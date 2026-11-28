@@ -1215,10 +1215,13 @@ const EMP = { every: [9, 8, 7], r: [100, 120, 140], stun: [3, 4, 5], speed: 110,
 const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg: [2.5, 3, 3.5], lets: [4, 5, 6], throw: 70, fly: 0.55, stagger: 0.07,
   letR: 30, letDmg: [1, 1.25, 1.5], shards: [6, 7, 8], shardDmg: 0.5, shardSpeed: 260, shardLife: 0.45 };
 // The Toxic Toot, by level. The owner: "It is a gas cloud that comes out the back of your ship and then drifts down
-// causing toxic damage. Like something your Uncle Bob would do." every: seconds between puffs. r: how wide a cloud
-// grows, in `grow` seconds. life: seconds it hangs about. sink: how fast it drifts down the screen. dps: what a
-// poisoned enemy loses a second, × a shot's damage. linger: seconds the poison goes on after an enemy has left the cloud.
-const TOOT = { every: [5, 4.5, 4], r: [80, 90, 100], grow: 0.7, life: 5, sink: 10, dps: [0.8, 1, 1.25], linger: 5 };
+// causing toxic damage. Like something your Uncle Bob would do." It floats down off the bottom of the screen, comes
+// back in at the top and floats down the whole field: the first version only hung behind the ship, and the owner said
+// "It is not floating 'down' and reappearing at the top and floating down. And the cloud is slightly too big".
+// every: seconds between puffs. r: how wide a cloud grows, in `grow` seconds. sink: how fast it floats down the screen.
+// dps: what a poisoned enemy loses a second, × a shot's damage. linger: seconds the poison goes on after an enemy has
+// left the cloud.
+const TOOT = { every: [8, 7, 6], r: [65, 72, 80], grow: 0.7, sink: 70, dps: [0.3, 0.4, 0.5], linger: 1.5 };
 const TOOT_COL = 0x9fb82a, TOOT_RGB = [0.62, 0.72, 0.16];   // a sickly yellow-green: not the Confusion Gas's mint, the repair cross's green or scrap's gold
 // Ball Lightning, by level. The owner: "a ball of lightning that travels up and arcs to enemies doing damage as well
 // including missles and bosses". every: seconds between balls. speed: how fast it climbs, straight up from where the
@@ -1285,7 +1288,7 @@ const UP = [
   { id: 'arc', c: 'w', n: 'Arc Caster', r: 2, max: 3, d: 'Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.' },
   { id: 'orb', c: 'w', n: 'Ball Lightning', r: 2, max: 3, d: 'Send a ball of lightning slowly up the field. It arcs to whatever it passes: enemies, missiles and bosses. More levels: further and harder, then two arcs at a time.' },
   { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.' },
-  { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship and sinks. Whatever flies into it is poisoned and keeps losing health. Blame Uncle Bob.' },
+  { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.' },
   { id: 'emp', c: 's', n: 'EMP Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. Its blast ring knocks out every enemy it reaches: they cannot fire or steer, and drift the way they were going.' },
   { id: 'chain', c: 's', n: 'Arc Coil', r: 2, max: 3, d: 'Hits have a 20% chance to arc lightning to 2 nearby enemies.' },
   { id: 'over', c: 'w', n: 'Overdrive', r: 2, max: 2, d: '+40% fire rate and +20% damage, but −1 max hull.', ok: () => S.maxHp > 1 },
@@ -2431,17 +2434,18 @@ function updateEmps(dt) {
   }
 }
 // ---- the Toxic Toot (numbers in TOOT) ----
-// A cloud puffs out of the ship's tail, swells, and sinks slowly down the screen behind the ship. An enemy that is in
-// it is poisoned (e.tox), and stays so for a little after it has left: it loses health every moment, with sickly
+// A cloud puffs out of the ship's tail, swells, and floats down off the bottom of the screen; it comes back in at the
+// top, above where it left, and floats down the whole field, through the formation and the lanes, and off the bottom
+// for good. An enemy that is in it is poisoned (e.tox), and stays so for a little after it has left: it loses health every moment, with sickly
 // sparks coming off it, and unlike a Flame Cloud's burn this does finish it off. Bosses too, should one come down that
 // far. Not a latcher clamped onto the ship (that one has to be shaken off), and not a hologram.
 // It is drawn with the other clouds' shader, so it has no halo. TOOTS counts what it does, for the tests and for tuning.
 const toots = [], TOOTS = { puffs: 0, kills: 0, dmg: 0 };
-for (let i = 0; i < 4; i++) { const mesh = new THREE.Mesh(geo.plane, cloudMat(TOOT_COL)); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); toots.push({ on: false, lv: 1, x: 0, y: 0, t: 0, r: 0, ph: 0, mesh }); }
+for (let i = 0; i < 5; i++) { const mesh = new THREE.Mesh(geo.plane, cloudMat(TOOT_COL)); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); toots.push({ on: false, lv: 1, x: 0, y: 0, t: 0, r: 0, ph: 0, round: false, mesh }); }
 function launchToot(lv) {
   let c = null; for (const o of toots) if (!o.on) { c = o; break; }
   if (!c) return false;
-  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y + 14; c.t = 0; c.r = 0; c.ph = rand(TAU); c.mesh.visible = true; TOOTS.puffs++; SFX.toot();
+  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y + 14; c.t = 0; c.r = 0; c.ph = rand(TAU); c.round = false; c.mesh.visible = true; TOOTS.puffs++; SFX.toot();
   burst(P.x, P.y + 12, TOOT_RGB, 8, 60, 0.5);
   return true;
 }
@@ -2450,10 +2454,13 @@ function updateToots(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): the clouds hang still
   for (const c of toots) {
     if (!c.on) continue;
-    c.t += dt; if (c.t >= TOOT.life) { c.on = false; c.mesh.visible = false; continue; }
-    const k = Math.min(1, c.t / TOOT.grow), ease = 1 - (1 - k) * (1 - k); c.r = TOOT.r[c.lv - 1] * (0.25 + 0.75 * ease);
-    c.y += TOOT.sink * dt; c.x += Math.sin(c.t * 1.3 + c.ph) * 7 * dt;   // it sinks, wandering a little
-    const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.55 * Math.min(1, (TOOT.life - c.t) / 0.9);   // thins out at the end
+    c.t += dt; const k = Math.min(1, c.t / TOOT.grow), ease = 1 - (1 - k) * (1 - k); c.r = TOOT.r[c.lv - 1] * (0.25 + 0.75 * ease);
+    c.y += TOOT.sink * dt; c.x = clamp(c.x + Math.sin(c.t * 1.3 + c.ph) * 7 * dt, 0, W);   // it floats down, wandering a little
+    if (c.y > H + c.r * 1.3) {   // off the bottom: the first time it comes back in at the top; the second time it is gone
+      if (c.round) { c.on = false; c.mesh.visible = false; continue; }
+      c.round = true; c.y = -c.r * 1.3;
+    }
+    const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5;
     c.mesh.position.set(TX(c.x), TY(c.y), 3); c.mesh.scale.set(c.r * 2.5, c.r * 2.5, 1);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 1, 14, 0.7); }
     for (const e of G.enemies) {
