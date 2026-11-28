@@ -115,7 +115,9 @@ const GROUPS = {
     s = await waitFor(x => x.state === 'station'); check(s.state === 'station' && s.mods === 'dmg,hull,shield', 'docked: Aegis Generator fitted', s.mods);
     check(s.scrap >= 120, 'docking banks the run\'s scrap', 'scrap ' + s.scrap);
     await shot('05-station');
-    const hp0 = await page.evaluate(() => window.__swarmfall.S.maxHp);
+    // (The run takes the first booster offered at each shuttle. When that was Hull Plate both times the ship was already at its
+    // two hull upgrades, the module could add nothing, and this check failed about one run in a great many: so they are set aside.)
+    const hp0 = await page.evaluate(() => { const s = window.__swarmfall; delete s.G.up.plate; s.recalc(); return s.S.maxHp; });
     await page.locator('#shop .item', { hasText: 'Reinforced Hull' }).locator('button').tap();
     check(await page.evaluate(() => window.__swarmfall.S.maxHp) === hp0 + 1, 'a module bought while docked applies at once');
     await page.tap('#btnUndock'); s = await waitFor(x => x.state === 'draft');
@@ -673,6 +675,251 @@ const GROUPS = {
     check(s.state === 'station' && after.meta - before.meta === before.run - before.banked + r3.reward + r3.lines * V.line, 'a key carries on too, and the station banks what the simulation paid with the rest of the run\'s scrap', JSON.stringify({ before, after }));
     await page.context().close();
   },
+  // The EMP Bomb: lobbed ahead of the ship, its ring knocks out what it reaches.
+  emp: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
+    // Helpers in the page. hold(): the field kept quiet between trials. field(): everything cleared but a guard that keeps the wave going.
+    await page.evaluate(() => { const w = window.__swarmfall, { G, P } = w, T = window.__t = { fire: false, x: 180 };
+      T.field = wave => { for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.wave = wave || 3; for (const c of w.emps) { c.on = false; c.mesh.visible = false; }
+        T.guard = w.spawnEnemy('mite', 7, 0); T.guard.hp = T.guard.maxHp = 1e12; P.empT = 99; };
+      T.diver = (type, x, y, vx, vy) => { const e = w.spawnEnemy(type, null, null, { x, y }); w.launchDive(e); e.x = x; e.y = y; e.vx = vx; e.vy = vy; e.hp = e.maxHp = 1e9; return e; };
+      T.wait = (secs, each) => new Promise(res => { const t0 = G.time; (function f() { if (each) each(); if (G.time - t0 >= secs) return res(); requestAnimationFrame(f); })(); });
+      // blast(things): the things held where they are, with the heading they have, while the bomb travels, bursts and its ring spreads to its full size
+      T.blast = async things => { const at = things.map(o => [o.x, o.y, o.vx, o.vy]), hold = () => things.forEach((o, i) => { o.x = at[i][0]; o.y = at[i][1]; o.vx = at[i][2]; o.vy = at[i][3]; }), t0 = performance.now();
+        await new Promise(res => (function f() { hold(); if (w.emps.some(c => c.on && c.burst) || performance.now() - t0 > 15000) return res(); requestAnimationFrame(f); })()); await T.wait(w.EMP.wave + 0.05, hold); };
+      T.bombAt = (x, y, lv) => { w.launchEmp(x, y, lv); const c = w.emps.find(c => c.on && !c.burst); c.x = x; c.y = y + 1; return c; };   // a bomb already where it is going: it bursts on the next frame
+      (function f() { G.diveT = 99; if (!T.fire) G.shootT = 99; P.fireT = 9; P.inv = 9; P.target = T.x; if (T.guard) T.guard.hp = 1e12; requestAnimationFrame(f); })(); });
+    const A = await page.evaluate(() => window.__swarmfall.EMP);
+    // 1. the booster lobs a bomb by itself; without it, none
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); G.up = {}; w.recalc(); P.empT = 0.2; await T.wait(1.2); out.none = w.emps.some(c => c.on);
+      G.up = { emp: 1 }; w.recalc(); P.empT = 0.2; await T.wait(0.4); const c = w.emps.find(c => c.on && !c.burst); out.lobbed = !!c; if (!c) return out; out.next = +P.empT.toFixed(1); const x0 = c.x, y0 = c.y, t0 = G.time; await T.wait(1);
+      out.speed = Math.round(Math.hypot(c.x - x0, c.y - y0) / (G.time - t0)); out.ahead = Math.round(P.y - c.y); out.shown = c.mesh.visible && !c.burst; return out; });
+    check(auto.none === false && auto.lobbed === true && auto.ahead > 100 && auto.next > A.every[0] - 1, 'EMP Bomb: with the booster the ship sends one out at the enemy and waits for the next; without it, none', JSON.stringify(auto));
+    check(auto.shown && auto.speed >= A.speed - 4 && auto.speed <= A.speed + 4, 'the bomb travels at its own slow pace (' + A.speed + ' a second, as Ball Lightning does) and can be seen going', 'speed ' + auto.speed);
+    // 2. divers: the one the ring reaches keeps its heading and holds its fire while the ship crosses the field; the one beyond it steers and fires as ever
+    const dv = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); T.x = 60; await T.wait(0.6);
+      const near = T.diver('wasp', 120, 150, 40, 70), far = T.diver('wasp', 120 + w.EMP.r[0] + 60, 150, -40, 70); near.shots = far.shots = 3; near.shootT = far.shootT = 0.3;
+      T.bombAt(120, 160, 1); let rs = [], shown = 0; const bomb = w.emps.find(c => c.on), watch = setInterval(() => { if (bomb.on && bomb.burst) { rs.push(bomb.r); if (bomb.ring.visible && bomb.fill.visible && Math.abs(bomb.ring.scale.x - Math.max(1, bomb.r * 2)) < 1) shown++; } }, 50);
+      const b0 = G.time; await T.blast([near, far]); clearInterval(watch); out.spread = +(G.time - b0).toFixed(2); out.steps = rs.length; out.grew = rs.every((r, i) => !i || r >= rs[i - 1]); out.shown = shown; out.ringGone = !bomb.ring.visible && !bomb.fill.visible;
+      out.hit = near.emp > 0; out.missed = !(far.emp > 0); out.lightsOut = near.meshes.filter(m => m.userData.base.userData.glow).every(m => !m.visible) && far.meshes.filter(m => m.userData.base.userData.glow).every(m => m.visible);
+      const v0 = [near.vx, near.vy], f0 = far.vx, shots0 = near.shots, t0 = G.time; T.x = 330; G.eb.length = 0; await T.wait(1.6);
+      out.keptHeading = near.vx === v0[0] && near.vy === v0[1]; out.nearShots = shots0 - near.shots; out.farTurned = Math.round(far.vx - f0); out.farShots = 3 - far.shots;
+      await T.wait(w.EMP.stun[0] - 1.6 + 0.3); out.over = !(near.emp > 0) && near.meshes.filter(m => m.userData.base.userData.glow).every(m => m.visible); out.lasted = +(G.time - t0).toFixed(1);
+      const v1 = near.vx; await T.wait(0.6); out.steersAgain = near.vx !== v1 || near.y > w.G.form.top + 400; return out; });
+    check(dv.hit && dv.missed && dv.lightsOut, 'the ring knocks out the enemy it reaches (its lights go out) and leaves the one beyond it alone', JSON.stringify(dv));
+    check(dv.spread >= A.wave && dv.spread < A.wave + 0.4 && dv.steps >= 8 && dv.grew && dv.shown >= dv.steps - 2 && dv.ringGone, 'the blast spreads slowly (' + A.wave + ' seconds), drawn as wide as it has really reached, and is gone at the end', JSON.stringify({ spread: dv.spread, steps: dv.steps, shown: dv.shown }));
+    check(dv.keptHeading && dv.nearShots === 0 && dv.farTurned > 20 && dv.farShots > 0, 'knocked out, a diver cannot steer or fire: it keeps the heading it had while the ship crosses the field; the other turns after the ship and fires', JSON.stringify({ kept: dv.keptHeading, itsShots: dv.nearShots, otherTurned: dv.farTurned, otherShots: dv.farShots }));
+    check(dv.over && dv.steersAgain, 'it comes round after its time (' + A.stun[0] + ' seconds at level 1): lights on, steering again', JSON.stringify({ over: dv.over, afterSecs: dv.lasted, steers: dv.steersAgain }));
+    // 3. in the formation: knocked out, nothing there fires or is picked to dive; afterwards it does
+    const fm = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(3); T.x = 180; G.form = { cols: 8, rows: 2, top: 96, shape: 0, size: 16 };
+      const ws = [2, 3, 4].map(c => { const e = w.spawnEnemy('wasp', c, 1); e.hp = e.maxHp = 1e9; return e; }); await T.wait(0.3);
+      T.bombAt(ws[1].x, ws[1].y, 1); await T.blast([]); out.all = ws.every(e => e.emp > 0); G.eb.length = 0; T.fire = true;
+      let fired = 0, dived = 0; await T.wait(1.5, () => { G.shootT = 0; G.diveT = 0; fired = Math.max(fired, G.eb.length); if (ws.some(e => e.state === 'dive')) dived++; }); out.firedOut = fired; out.divedOut = dived;
+      await T.wait(w.EMP.stun[0]); G.eb.length = 0; fired = 0; await T.wait(1, () => { G.shootT = 0; fired = Math.max(fired, G.eb.length); }); out.firedAfter = fired; T.fire = false; return out; });
+    check(fm.all && fm.firedOut === 0 && fm.divedOut === 0 && fm.firedAfter > 0, 'in the formation, knocked-out enemies neither fire nor leave to dive; once they come round they fire again', JSON.stringify(fm));
+    // 4. a missile flies straight on; a latcher drifts past without clamping on; a boss is not touched
+    const ms = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); T.x = 60; await T.wait(0.5);
+      w.fireMissile(200, 120); w.fireMissile(200 + w.EMP.r[0] + 80, 120); const [m, other] = G.em; await T.wait(0.5);
+      T.bombAt(m.x, m.y + 30, 1); await T.blast([m, other]); out.hit = m.emp > 0 && !(other.emp > 0);
+      const a0 = Math.atan2(m.vy, m.vx), b0 = Math.atan2(other.vy, other.vx); T.x = 330; await T.wait(1); out.turned = +Math.abs(Math.atan2(m.vy, m.vx) - a0).toFixed(3); out.otherTurned = +Math.abs(Math.atan2(other.vy, other.vx) - b0).toFixed(2);
+      T.field(); T.x = 180; await T.wait(0.4); P.inv = 0; const hp0 = P.hp; const L = T.diver('latcher', 180, P.y - 150, 0, 150); L.emp = 0; T.bombAt(180, P.y - 140, 1); await T.blast([L]); out.latcherOut = L.emp > 0;
+      let clamped = false, passed = false; await T.wait(1.6, () => { P.inv = 0; if (L.state === 'latch') clamped = true; if (L.y > P.y + 10) passed = true; }); out.clamped = clamped; out.passed = passed; out.hull = P.hp - hp0;
+      T.field(5); G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.4); const boss = G.enemies.find(e => e.def.boss); out.boss = !!boss; if (boss) { T.bombAt(boss.x, boss.y, 3); await T.blast([]); out.bossEmp = boss.emp || 0; }
+      G.up = { emp: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.emp; G.sim = false; w.recalc(); out.after = w.S.emp; return out; });
+    // its fuse: on its way to a far target it bursts early beside an enemy in flight that it passes, and not beside one sitting in the formation
+    const fz = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(3); T.x = 180; P.x = 180; G.form = { cols: 8, rows: 2, top: 96, shape: 0, size: 16 }; await T.wait(0.3);
+      const sitter = w.spawnEnemy('wasp', 3, 1); sitter.hp = sitter.maxHp = 1e9; await T.wait(0.3);
+      const c1 = (w.launchEmp(sitter.x, sitter.y - 60, 1), w.emps.find(c => c.on && !c.burst)); c1.x = sitter.x - 10; c1.y = sitter.y + 30; await T.blast([]); out.pastSitter = Math.round(Math.hypot(c1.x - c1.tx, c1.y - c1.ty));   // it flew by the sitter to where it was going
+      await T.wait(w.EMP.stun[0]); const flyer = T.diver('wasp', 180, P.y - 200, 0, 0);
+      const c2 = (w.launchEmp(180, 80, 1), w.emps.find(c => c.on && !c.burst)); await T.blast([flyer]); out.short = Math.round(Math.hypot(c2.x - c2.tx, c2.y - c2.ty)); out.fromFlyer = Math.round(Math.hypot(c2.x - flyer.x, c2.y - flyer.y)); out.caught = flyer.emp > 0; flyer.dead = true; w.scene.remove(flyer.g); return out; });
+    check(fz.pastSitter === 0 && fz.short > 100 && fz.fromFlyer <= A.fuse + 6 && fz.caught, 'it bursts early beside an enemy in flight that it passes (within ' + A.fuse + ' units) and knocks it out; it flies on past one sitting in the formation', JSON.stringify(fz));
+    check(ms.hit && ms.turned < 0.01 && ms.otherTurned > 0.2, 'a missile the ring reaches flies straight on, while one beyond it turns after the ship', JSON.stringify({ hit: ms.hit, turned: ms.turned, otherTurned: ms.otherTurned }));
+    check(ms.latcherOut && ms.passed && !ms.clamped && ms.hull === 0, 'a knocked-out latcher drifts past the ship without clamping on', JSON.stringify({ out: ms.latcherOut, passed: ms.passed, clamped: ms.clamped, hull: ms.hull }));
+    check(ms.boss && ms.bossEmp === 0 && ms.inSim === 0 && ms.after === 2, 'a boss is not touched by it, and the bare ship of the training simulation has none', JSON.stringify({ boss: ms.boss, bossEmp: ms.bossEmp, inSim: ms.inSim }));
+    await page.context().close();
+  },
+  // The Toxic Toot: a cloud out of the ship's tail that sinks and poisons what flies into it.
+  toot: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
+    // Helpers in the page. field(): everything cleared but a guard, far off, that keeps the wave going; the ship held in the middle with its gun held.
+    await page.evaluate(() => { const w = window.__swarmfall, { G, P } = w, T = window.__t = { x: 195 };
+      T.field = () => { for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; G.wave = 3;
+        for (const c of w.toots) { c.on = false; c.mesh.visible = false; }
+        T.guard = w.spawnEnemy('mite', null, null, { x: 20, y: 30 }); T.guard.hp = T.guard.maxHp = 1e12; T.guard.hx = 20; T.guard.hy = 30; T.hold = [T.guard]; P.tootT = 99; P.x = 195; };
+      T.held = (type, x, y, hp) => { const e = w.spawnEnemy(type, null, null, { x, y }); w.launchDive(e); e.x = e.hx = x; e.y = e.hy = y; e.vx = e.vy = 0; e.hp = e.maxHp = e.hp0 = hp || 1e9; T.hold.push(e); return e; };
+      T.took = e => e.hp0 - e.hp;
+      T.wait = (secs, each) => new Promise(res => { const t0 = G.time; (function f() { if (each) each(); if (G.time - t0 >= secs) return res(); requestAnimationFrame(f); })(); });
+      (function f() { G.diveT = 99; G.shootT = 99; G.eb.length = 0; P.fireT = 9; P.inv = 9; P.target = T.x; if (T.guard) T.guard.hp = 1e12;
+        if (T.hold) for (const e of T.hold) if (!e.dead) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; if (e.state === 'latch') e.fuse = 9; }
+        requestAnimationFrame(f); })(); });
+    const C = await page.evaluate(() => window.__swarmfall.TOOT);
+    // 1. the booster puffs a cloud out behind the ship, which swells and floats down off the bottom; it comes back in at the top, floats down the field, and is gone off the bottom the second time; without it, none
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.TOOT, H = P.y + 70, out = {}; T.field(); G.up = {}; w.recalc(); P.tootT = 0.2;   // (H: the field's height, from where the ship flies)
+      await T.wait(1); out.none = w.toots.some(c => c.on);
+      G.up = { toot: 1 }; w.recalc(); P.tootT = 0.2; await T.wait(0.3); const c = w.toots.find(c => c.on); out.puffed = !!c; if (!c) return out; out.next = +P.tootT.toFixed(1); P.tootT = 99;
+      out.behind = c.y > P.y && Math.abs(c.x - P.x) < 12; out.small = Math.round(c.r); const y0 = c.y, t0 = G.time, x0 = c.x; await T.wait(1);
+      out.sank = Math.round((c.y - y0) / (G.time - t0)); out.grown = Math.round(c.r); out.shown = c.mesh.visible;
+      let top = null, down = 0; await T.wait(4, () => { if (c.round && top === null) top = c.y; if (c.round) down = Math.max(down, c.y); }); out.round = c.round && c.on; out.cameInAt = Math.round(top); out.nowAt = Math.round(down); out.sameLane = Math.abs(c.x - x0) < 40;
+      const end = H + c.r * 1.3 - C.sink * C.early; c.y = end - 25; await T.wait(0.1); out.nearEnd = c.on && c.y < H + c.r * 1.3; out.thin = +c.mesh.material.uniforms.opacity.value.toFixed(2); await T.wait(0.5); out.gone = !c.on && !c.mesh.visible; out.wouldHaveLeftAt = Math.round(H + c.r * 1.3 - end); return out; });
+    check(auto.none === false && auto.puffed && auto.behind && auto.next === C.rest, 'Toxic Toot: with the booster a cloud puffs out behind the ship; without it, none', JSON.stringify(auto));
+    check(auto.small < C.r[0] * 0.9 && auto.grown === C.r[0] && auto.sank >= C.sink - 4 && auto.sank <= C.sink + 4 && auto.shown, 'the cloud swells to its size and floats down the screen at its pace', JSON.stringify({ from: auto.small, to: auto.grown, pace: auto.sank }));
+    check(auto.round && auto.cameInAt < 0 && auto.nowAt > 100 && auto.sameLane, 'off the bottom, it comes back in at the top, above where it left, and floats down the field', JSON.stringify({ cameInAt: auto.cameInAt, floatedTo: auto.nowAt }));
+    check(auto.nearEnd && auto.thin > 0 && auto.thin < 0.3 && auto.gone && auto.wouldHaveLeftAt === C.sink * C.early, 'its second time down it thins out and is gone ' + C.early + ' seconds before it would have left the bottom', JSON.stringify({ thin: auto.thin, gone: auto.gone, short: auto.wouldHaveLeftAt }));
+    // 1b. one cloud at a time: while one is out no other comes, however long; once it has gone, the next comes after its rest
+    const one = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); G.up = { toot: 1 }; w.recalc(); P.tootT = 0.1; await T.wait(0.3);
+      const c = w.toots.find(c => c.on); let most = 0; await T.wait(C.rest + 1.5, () => { if (c.on) { c.y = 100; c.round = false; } most = Math.max(most, w.toots.filter(o => o.on).length); }); out.most = most; out.stillOut = c.on;   // (held on the field, so that it outlasts the wait)
+      c.y = innerHeight * 2; c.round = true; await T.wait(0.1); out.gone = !c.on; const t0 = G.time; let back = null; await T.wait(C.rest + 1, () => { if (back === null && w.toots.some(o => o.on)) back = G.time - t0; });
+      out.nextAfter = back === null ? null : +back.toFixed(1); P.tootT = 99; for (const o of w.toots) { o.on = false; o.mesh.visible = false; } return out; });
+    check(one.most === 1 && one.stillOut && one.gone && one.nextAfter !== null && Math.abs(one.nextAfter - C.rest) < 0.25, 'one cloud at a time: none comes while one is out, and the next comes ' + C.rest + ' seconds after it has gone', JSON.stringify(one));
+    // 2. an enemy in the cloud is poisoned and loses health steadily; one outside it is not; the poison goes on for a while after the cloud has floated past, then stops
+    const tox = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); G.up = { toot: 1 }; w.recalc(); P.tootT = 99; await T.wait(0.3);
+      const inside = T.held('wasp', P.x, P.y + 45), outside = T.held('wasp', P.x, P.y - C.r[0] - 150); w.launchToot(1); const c = w.toots.find(c => c.on); await T.wait(0.4);
+      out.poisoned = inside.tox > 0; const h0 = T.took(inside), t0 = G.time; await T.wait(1.2); out.perSec = +((T.took(inside) - h0) / (G.time - t0) / S.dmg).toFixed(2); out.want = C.dps[0]; out.outside = T.took(outside); out.outsideTox = outside.tox > 0;
+      await new Promise(res => (function f() { if (c.round || c.y - inside.y > c.r + inside.rad) return res(); requestAnimationFrame(f); })());   // the cloud has floated past it
+      out.lingers = inside.tox > 0; const h1 = T.took(inside); await T.wait(0.5); out.stillLosing = T.took(inside) > h1; for (const o of w.toots) { o.on = false; o.mesh.visible = false; }
+      await T.wait(C.linger); out.over = !(inside.tox > 0); const h2 = T.took(inside); await T.wait(0.5); out.stopped = T.took(inside) === h2; return out; });
+    check(tox.poisoned && Math.abs(tox.perSec - tox.want) < 0.06 && tox.outside === 0 && !tox.outsideTox, 'an enemy in the cloud is poisoned and loses ' + tox.want + ' shots of health a second; one outside it is untouched', JSON.stringify({ perSec: tox.perSec, outside: tox.outside }));
+    check(tox.lingers && tox.stillLosing && tox.over && tox.stopped, 'the poison goes on after the cloud has floated past (' + C.linger + ' seconds), then stops', JSON.stringify({ lingers: tox.lingers, stillLosing: tox.stillLosing, over: tox.over, stopped: tox.stopped }));
+    // 3. come round from the top, it poisons what it floats through up there; the poison finishes an enemy off, and it counts as a kill; a latcher clamped onto the ship is not poisoned; none in the simulation
+    const end = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); await T.wait(0.3);
+      const up = T.held('wasp', P.x, 160); w.launchToot(1); const c0 = w.toots.find(c => c.on); await T.wait(0.8); out.upBefore = up.tox > 0; c0.y = innerHeight + 200; await T.wait(0.1); out.round = c0.round; c0.y = 150; await T.wait(0.2); out.upAfter = up.tox > 0 && T.took(up) > 0;
+      T.field(); await T.wait(0.3);
+      const weak = T.held('mite', P.x - 20, P.y + 40, S.dmg * C.dps[0] * 0.6), k0 = G.run.kills, n0 = w.TOOTS.kills;
+      const L = w.spawnEnemy('latcher', null, null, { x: P.x + 10, y: P.y }); L.state = 'latch'; L.side = 1; L.fuse = 9; L.hx = P.x + 10; L.hy = P.y; L.hp0 = L.hp; T.hold.push(L);
+      w.launchToot(1); await T.wait(2); out.died = weak.dead === true; out.kills = G.run.kills - k0; out.counted = w.TOOTS.kills - n0; out.latcher = T.took(L); out.latcherTox = L.tox > 0; L.dead = true; w.scene.remove(L.g);
+      G.up = { toot: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.toot; G.sim = false; w.recalc(); out.after = w.S.toot; return out; });
+    check(!end.upBefore && end.round && end.upAfter, 'come round from the top, it poisons an enemy it floats through up the field', JSON.stringify({ before: end.upBefore, round: end.round, after: end.upAfter }));
+    check(end.died && end.kills === 1 && end.counted === 1, 'the poison finishes an enemy off, and that is a kill', JSON.stringify({ died: end.died, kills: end.kills }));
+    check(end.latcher === 0 && !end.latcherTox, 'a latcher clamped onto the ship is not poisoned', JSON.stringify({ took: end.latcher }));
+    check(end.inSim === 0 && end.after === 2, 'the bare ship of the training simulation has none');
+    await page.context().close();
+  },
+  // The Cluster Bomb: a slow bomb whose blast throws out small bombs, which burst into shrapnel.
+  cluster: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
+    // Helpers in the page, as in the emp group. field(): everything cleared but a guard, far off, that keeps the wave going.
+    await page.evaluate(() => { const w = window.__swarmfall, { G, P } = w, T = window.__t = { x: 195 };
+      T.field = wave => { for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; G.wave = wave || 3;
+        for (const c of w.clusters) { c.on = false; c.mesh.visible = false; } for (const b of w.lets) { b.on = false; b.mesh.visible = false; }
+        T.guard = w.spawnEnemy('mite', null, null, { x: 20, y: 30 }); T.guard.hp = T.guard.maxHp = 1e12; T.hold = [T.guard]; T.guard.hx = 20; T.guard.hy = 30; P.clusterT = 99; };
+      T.held = (type, x, y) => { const e = w.spawnEnemy(type, null, null, { x, y }); w.launchDive(e); e.x = e.hx = x; e.y = e.hy = y; e.vx = e.vy = 0; e.hp = e.maxHp = e.hp0 = 1e9; T.hold.push(e); return e; };
+      T.took = e => Math.round((e.hp0 - e.hp) * 100) / 100;
+      T.wait = (secs, each) => new Promise(res => { const t0 = G.time; (function f() { if (each) each(); if (G.time - t0 >= secs) return res(); requestAnimationFrame(f); })(); });
+      T.bombAt = (x, y, lv) => { w.launchCluster(x, y, lv); const c = w.clusters.find(c => c.on); c.x = x; c.y = y + 1; return c; };   // a bomb already where it is going: it bursts on the next frame
+      T.burst = c => new Promise(res => { const t0 = performance.now(); (function f() { if (!c.on || performance.now() - t0 > 15000) return res(); requestAnimationFrame(f); })(); });
+      (function f() { G.diveT = 99; G.shootT = 99; G.eb.length = 0; P.fireT = 9; P.inv = 9; P.target = T.x; if (T.guard) T.guard.hp = 1e12;
+        if (T.hold) for (const e of T.hold) if (!e.dead) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; if (e.state === 'latch') e.fuse = 9; }
+        requestAnimationFrame(f); })(); });
+    const C = await page.evaluate(() => window.__swarmfall.CLUSTER);
+    // 1. the booster sends a bomb out by itself, at its slow pace; without it, none
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); T.held('wasp', 195, 120); G.up = {}; w.recalc(); P.clusterT = 0.2; await T.wait(1.2); out.none = w.clusters.some(c => c.on);
+      G.up = { cluster: 1 }; w.recalc(); P.clusterT = 0.2; await T.wait(0.4); const c = w.clusters.find(c => c.on); out.sent = !!c; if (!c) return out; out.next = +P.clusterT.toFixed(1); const x0 = c.x, y0 = c.y, t0 = G.time; await T.wait(1);
+      out.speed = Math.round(Math.hypot(c.x - x0, c.y - y0) / (G.time - t0)); out.ahead = Math.round(P.y - c.y); out.shown = c.mesh.visible; out.toward = Math.abs(c.tx - 195) < 30 && c.ty < 200; return out; });
+    check(auto.none === false && auto.sent && auto.toward && auto.next > C.every[0] - 1, 'Cluster Bomb: with the booster the ship sends one out at the enemy and waits for the next; without it, none', JSON.stringify(auto));
+    check(auto.shown && auto.speed >= C.speed - 4 && auto.speed <= C.speed + 4, 'the bomb travels at the EMP Bomb\'s slow pace and can be seen going', 'speed ' + auto.speed);
+    // 2. its blast damages what is close and not what is far; then it throws out small bombs, which fly out, burst and throw shrapnel that does not fly far
+    const blast = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.CLUSTER, out = {}; T.field(); G.up = { cluster: 1 }; w.recalc(); P.clusterT = 99; await T.wait(0.3);
+      const near = T.held('wasp', 195 + C.r - 10, 300), far = T.held('wasp', 195, 300 - (C.r + C.throw * 1.15 + C.shardSpeed * C.shardLife + 60));
+      const c = T.bombAt(195, 300, 1); await T.burst(c); out.near = T.took(near); out.want = S.dmg * C.dmg[0];
+      const flying = w.lets.filter(b => b.on); out.lets = flying.length; let maxOut = 0, shards = 0, shardFar = 0; const t0 = G.time, wentAt = flying.map(() => 0);
+      await T.wait(C.fly + C.lets[0] * C.stagger + 0.1, () => { flying.forEach((b, i) => { maxOut = Math.max(maxOut, Math.hypot(b.x - 195, b.y - 300)); if (!b.on && !wentAt[i]) wentAt[i] = G.time - t0; }); const n = G.pb.filter(q => q.kind === 4).length; shards = Math.max(shards, n); });
+      wentAt.sort((a, b) => a - b); out.first = +wentAt[0].toFixed(2); out.gaps = wentAt.slice(1).map((t, i) => +(t - wentAt[i]).toFixed(3));
+      out.thrown = Math.round(maxOut); out.letsGone = w.lets.every(b => !b.on && !b.mesh.visible); out.shards = shards;
+      await T.wait(C.shardLife + 0.15, () => { for (const q of G.pb) if (q.kind === 4) shardFar = Math.max(shardFar, Math.hypot(q.x - 195, q.y - 300)); }); out.shardFar = Math.round(shardFar); out.shardsGone = G.pb.filter(q => q.kind === 4).length; out.far = T.took(far); return out; });
+    check(blast.near >= blast.want && blast.far === 0, 'its blast damages an enemy close by (' + blast.want + ' at level 1, or more if a small bomb or shrapnel found it too) and nothing reaches one far off', JSON.stringify({ near: blast.near, far: blast.far }));
+    check(blast.lets === C.lets[0] && blast.thrown >= C.throw * 0.8 && blast.thrown <= C.throw * 1.2 && blast.letsGone, 'it throws out ' + C.lets[0] + ' small bombs, which fly about ' + C.throw + ' units and burst', JSON.stringify({ lets: blast.lets, thrown: blast.thrown }));
+    check(blast.first >= C.fly - 0.1 && blast.gaps.length === C.lets[0] - 1 && blast.gaps.every(g => g > C.stagger * 0.5 && g < C.stagger * 1.6), 'the small bombs go off one after another, a moment apart (' + C.stagger + ' s), not all at once', JSON.stringify({ first: blast.first, gaps: blast.gaps }));
+    check(blast.shards > C.shards[0] && blast.shards <= C.lets[0] * C.shards[0] && blast.shardsGone === 0 && blast.shardFar < C.throw * 1.15 + C.shardSpeed * C.shardLife + 30, 'each small bomb bursts into shrapnel, which flies a short way and is gone', JSON.stringify({ shards: blast.shards, furthest: blast.shardFar, left: blast.shardsGone }));
+    // 3. a small bomb's own blast, and a piece of shrapnel, each do their damage
+    const parts = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.CLUSTER, out = {}; T.field(); await T.wait(0.3);
+      const c = T.bombAt(195, 300, 1); await T.burst(c); const b = w.lets.find(b => b.on), e1 = T.held('wasp', b.tx, b.ty); e1.hp0 = e1.hp;   // set down where one small bomb will burst (out of the first blast's way: that is over)
+      await T.wait(b.dur + 0.04); out.letDmg = T.took(e1); out.letWant = S.dmg * C.letDmg[0]; e1.dead = true; w.scene.remove(e1.g);
+      // (the other small bombs, which go off a moment later, are put away first: their shrapnel would still be in the air)
+      for (const q of w.lets) { q.on = false; q.mesh.visible = false; } G.pb.length = 0; const e2 = T.held('wasp', 100, 400); G.pb.push({ x: 100, y: 440, vx: 0, vy: -C.shardSpeed, dmg: S.dmg * C.shardDmg, pierce: 0, rico: 0, crit: false, kind: 4, hit: null, life: C.shardLife, dead: false }); const h0 = w.CLUS.shardHits;
+      await T.wait(0.3); out.shardDmg = T.took(e2); out.shardWant = S.dmg * C.shardDmg; out.shardGone = G.pb.length === 0; out.counted = w.CLUS.shardHits - h0; return out; });
+    check(parts.letDmg >= parts.letWant && parts.letDmg <= parts.letWant + C.lets[0] * C.shards[0] * parts.shardWant, 'a small bomb\'s blast damages what it bursts beside (which may take shrapnel too)', JSON.stringify({ took: parts.letDmg, blast: parts.letWant }));
+    check(parts.shardDmg === parts.shardWant && parts.shardGone && parts.counted === 1, 'a piece of shrapnel damages the first enemy it hits (' + parts.shardWant + ') and is spent', JSON.stringify(parts));
+    // 4. levels: more small bombs and more shrapnel; a missile in the blast is destroyed; a latcher clamped onto the ship is not touched
+    const more = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.CLUSTER, out = {}; T.field(); await T.wait(0.3);
+      const c = T.bombAt(195, 300, 3); await T.burst(c); out.lets3 = w.lets.filter(b => b.on).length; let shards = 0; await T.wait(C.fly + C.lets[2] * C.stagger + 0.1, () => { shards = Math.max(shards, G.pb.filter(q => q.kind === 4).length); }); out.shards3 = shards; await T.wait(C.shardLife + 0.1);
+      T.field(); await T.wait(0.3); w.fireMissile(195 + 20, 300); const m = G.em[0]; const L = w.spawnEnemy('latcher', null, null, { x: 195 + 10, y: 310 }); L.state = 'latch'; L.side = 1; L.fuse = 9; L.hx = 205; L.hy = 310; L.hp0 = L.hp; T.hold.push(L);
+      const mx = m.x, my = m.y, c2 = T.bombAt(195, 300, 1); await new Promise(res => (function f() { if (!m.dead) { m.x = mx; m.y = my; } if (!c2.on) return res(); requestAnimationFrame(f); })()); out.missile = m.dead === true;
+      G.pb.length = 0; for (const b of w.lets) { b.on = false; b.mesh.visible = false; } out.latcher = T.took(L); L.dead = true; w.scene.remove(L.g); return out; });
+    check(more.lets3 === C.lets[2] && more.shards3 > C.lets[0] * C.shards[0], 'level 3 throws ' + C.lets[2] + ' small bombs and more shrapnel', JSON.stringify({ lets: more.lets3, shards: more.shards3 }));
+    check(more.missile && more.latcher === 0, 'its blast destroys a missile, and does not touch a latcher clamped onto the ship', JSON.stringify({ missile: more.missile, latcher: more.latcher }));
+    // 5. its fuse: it bursts early beside an enemy in flight; and against a boss, which takes its damage; none in the simulation
+    const fz = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.CLUSTER, out = {}; T.field(); T.x = 195; P.x = 195; await T.wait(0.3);
+      const flyer = T.held('wasp', 195, P.y - 220); w.launchCluster(195, 80, 1); const c = w.clusters.find(c => c.on); await T.burst(c); out.short = Math.round(Math.hypot(c.x - c.tx, c.y - c.ty)); out.fromFlyer = Math.round(Math.hypot(c.x - flyer.x, c.y - flyer.y)); out.flyerHurt = T.took(flyer) > 0;
+      await T.wait(C.fly + C.lets[0] * C.stagger + C.shardLife + 0.3); T.field(5); T.guard.dead = true; w.scene.remove(T.guard.g); T.guard = null; T.hold = []; G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.6);
+      const boss = G.enemies.find(e => e.def.boss); out.boss = !!boss; if (boss) { const left = () => G.enemies.reduce((a, e) => a + (e.def.boss && !e.dead ? e.hp : 0), 0), hp0 = left(); w.launchCluster(boss.x, boss.y, 1); const c2 = w.clusters.find(c => c.on); c2.x = boss.x; c2.y = boss.y + boss.rad + 30; await T.burst(c2);
+        out.atEdge = Math.round(Math.hypot(c2.x - boss.x, c2.y - boss.y) - boss.rad); out.bossLost = Math.round(hp0 - left()); }
+      G.up = { cluster: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.cluster; G.sim = false; w.recalc(); out.after = w.S.cluster; return out; });
+    check(fz.short > 100 && fz.fromFlyer <= C.fuse + 6 && fz.flyerHurt, 'it bursts early beside an enemy in flight that it passes (within ' + C.fuse + ' units) and damages it', JSON.stringify({ short: fz.short, fromFlyer: fz.fromFlyer }));
+    check(fz.boss && fz.atEdge <= 4 && fz.bossLost > 0, 'it bursts against a boss, and the boss loses health', JSON.stringify({ boss: fz.boss, atEdge: fz.atEdge, lost: fz.bossLost }));
+    check(fz.inSim === 0 && fz.after === 2, 'the bare ship of the training simulation has none');
+    await page.context().close();
+  },
+  // Ball Lightning: a ball that climbs the field and arcs to what it passes.
+  orb: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
+    // Helpers in the page, as in the emp group. field(): everything cleared but a guard that keeps the wave going, and the ship set well to one side of it.
+    await page.evaluate(() => { const w = window.__swarmfall, { G, P } = w, T = window.__t = { x: 180 };
+      T.field = wave => { for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.wave = wave || 3; for (const c of w.orbs) { c.on = false; c.mesh.visible = false; }
+        T.guard = w.spawnEnemy('mite', 7, 0); T.guard.hp = T.guard.maxHp = 1e12; P.orbT = 99; T.x = T.guard.x > 195 ? 110 : 280; P.x = T.x; };
+      T.held = (type, x, y) => { const e = w.spawnEnemy(type, null, null, { x, y }); w.launchDive(e); e.x = e.hx = x; e.y = e.hy = y; e.vx = e.vy = 0; e.hp = e.maxHp = e.hp0 = 1e9; (T.hold || (T.hold = [])).push(e); return e; };
+      T.took = e => Math.round((e.hp0 - e.hp) * 100) / 100;
+      T.wait = (secs, each) => new Promise(res => { const t0 = G.time; (function f() { if (each) each(); if (G.time - t0 >= secs) return res(); requestAnimationFrame(f); })(); });
+      T.pass = (y, each) => new Promise(res => { const t0 = performance.now(); (function f() { if (each) each(); const c = w.orbs.find(c => c.on); if (!c || c.y < y || performance.now() - t0 > 20000) return res(); requestAnimationFrame(f); })(); });   // until the ball has climbed past y (or gone)
+      (function f() { G.diveT = 99; G.shootT = 99; G.eb.length = 0; P.fireT = 9; P.inv = 9; P.target = T.x; if (T.guard) T.guard.hp = 1e12;
+        if (T.hold) for (const e of T.hold) if (!e.dead) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; if (e.state === 'latch') e.fuse = 9; }
+        if (T.pinM) for (const m of T.pinM) if (!m.dead) { m.x = m.hx; m.y = m.hy; }
+        requestAnimationFrame(f); })(); });
+    const O = await page.evaluate(() => window.__swarmfall.ORB);
+    // 1. the booster sends a ball up by itself, straight and at its own pace; without it, none
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); G.up = {}; w.recalc(); P.orbT = 0.2; await T.wait(1.2); out.none = w.orbs.some(c => c.on);
+      G.up = { orb: 1 }; w.recalc(); P.orbT = 0.2; await T.wait(0.5); const c = w.orbs.find(c => c.on); out.sent = !!c; if (!c) return out;
+      out.next = +P.orbT.toFixed(1); const x0 = c.x, y0 = c.y, t0 = G.time; out.fromShip = Math.abs(x0 - P.x) < 2 && y0 < P.y; T.x = T.x > 195 ? T.x - 60 : T.x + 60; await T.wait(1.5);
+      out.speed = Math.round((y0 - c.y) / (G.time - t0)); out.straight = c.x === x0; out.shown = c.mesh.visible; await T.pass(-100); out.gone = !c.on && !c.mesh.visible; return out; });
+    check(auto.none === false && auto.sent && auto.fromShip && auto.next > O.every[0] - 1, 'Ball Lightning: with the booster the ship sends a ball up and waits for the next; without it, none', JSON.stringify(auto));
+    check(auto.speed >= O.speed - 4 && auto.speed <= O.speed + 4 && auto.straight && auto.shown && auto.gone, 'the ball climbs straight up at its own pace, whatever the ship does, and is gone off the top', 'speed ' + auto.speed + ' (' + O.speed + ')');
+    // 2. it arcs to an enemy within its reach as it passes, several times, for a shot's damage each; one beyond its reach is not touched
+    const hit = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, out = {}; T.field(); G.up = { orb: 1 }; w.recalc(); T.hold = []; await T.wait(0.3);
+      const R = w.ORB.reach[0], near = T.held('wasp', T.x + 60, P.y - 250), far = T.held('wasp', T.x + (T.x > 195 ? -1 : 1) * (R + 50), P.y - 250), h0 = w.ORBS.hits;
+      w.launchOrb(1); let lines = 0; await T.pass(P.y - 250 - R - 30, () => { lines = Math.max(lines, w.scene.children.filter(o => o.isLine && o.visible).length); });
+      out.near = T.took(near); out.far = T.took(far); out.each = S.dmg * w.ORB.dmg[0]; out.strikes = out.near / out.each; out.counted = w.ORBS.hits - h0; out.lines = lines; return out; });
+    check(hit.strikes >= 2 && hit.strikes <= 6 && Number.isInteger(hit.strikes) && hit.counted === hit.strikes && hit.far === 0 && hit.lines > 0, 'it arcs to an enemy in its reach as it passes (' + hit.strikes + ' times, ' + hit.each + ' damage each, lightning drawn) and not to one beyond it', JSON.stringify(hit));
+    // 3. a missile it passes is destroyed; one out of reach flies on
+    const ms = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); T.hold = []; await T.wait(0.3);
+      const R = w.ORB.reach[0]; w.fireMissile(T.x + 40, P.y - 260); w.fireMissile(T.x + (T.x > 195 ? -1 : 1) * (R + 60), P.y - 260); const [m, other] = G.em; for (const q of [m, other]) { q.hx = q.x; q.hy = q.y; } T.pinM = [m, other];
+      w.launchOrb(1); await T.pass(P.y - 260 - R - 30); out.popped = m.dead === true; out.otherLives = !other.dead; T.pinM = null; other.dead = true; return out; });
+    check(ms.popped && ms.otherLives, 'it destroys a missile in its reach and leaves one beyond it', JSON.stringify(ms));
+    // 4. a latcher clamped onto the ship is never struck (the ball leaves from right beside it), and does not keep the ball from striking another
+    const lat = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(); T.hold = []; await T.wait(0.3);
+      const L = w.spawnEnemy('latcher', null, null, { x: P.x + 10, y: P.y }); L.state = 'latch'; L.side = 1; L.fuse = 9; L.hx = P.x + 10; L.hy = P.y; L.hp0 = L.hp; T.hold.push(L);
+      const other = T.held('mite', T.x + 30, P.y - 120); w.launchOrb(1); await T.pass(P.y - 260); out.latcher = T.took(L); out.other = T.took(other); L.dead = true; w.scene.remove(L.g); return out; });
+    check(lat.latcher === 0 && lat.other > 0, 'it never strikes a latcher that has clamped onto the ship', JSON.stringify(lat));
+    // 5. level 1 strikes one thing at a time; level 3 two. (Counted as the most struck in any one frame of the whole pass. An
+    // earlier version looked only at the first arc, which now and then came in the instant when just one of the two was in reach.)
+    const two = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, out = {};
+      for (const lv of [1, 3]) { T.field(); T.hold = []; await T.wait(0.3); const a = T.held('wasp', T.x - 42, P.y - 200), b = T.held('wasp', T.x + 42, P.y - 200), each = S.dmg * w.ORB.dmg[lv - 1]; let most = 0, was = 0;
+        w.launchOrb(lv); await T.pass(P.y - 330, () => { const now = Math.round((T.took(a) + T.took(b)) / each); most = Math.max(most, now - was); was = now; }); out['lv' + lv] = most; out['strikes' + lv] = was; }
+      return out; });
+    check(two.lv1 === 1 && two.lv3 === 2, 'one arc strikes one enemy at level 1 and two at level 3', JSON.stringify(two));
+    // 6. a boss is struck too; and the bare ship of the training simulation has none
+    const boss = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(5); T.hold = []; G.up = {}; w.recalc(); w.nextWave(); T.guard = null; await T.wait(3.6);
+      const b = G.enemies.find(e => e.def.boss); out.boss = !!b; if (!b) return out;
+      const left = () => G.enemies.reduce((a, e) => a + (e.def.boss && !e.dead ? e.hp : 0), 0), hp0 = left(), n0 = w.ORBS.boss;
+      for (let i = 0; i < 3 && w.ORBS.boss === n0; i++) { T.x = P.x = b.x; w.launchOrb(1); await T.pass(-20, () => { T.x = b.x; }); }   // the ship keeps under it; its own gun is held
+      out.struck = w.ORBS.boss - n0; out.lost = Math.round(hp0 - left());
+      G.up = { orb: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.orb; G.sim = false; w.recalc(); out.after = w.S.orb; return out; });
+    check(boss.boss && boss.struck > 0 && boss.lost > 0, 'it arcs to a boss as well, and the boss loses health', JSON.stringify(boss));
+    check(boss.inSim === 0 && boss.after === 2, 'the bare ship of the training simulation has none');
+    await page.context().close();
+  },
   // The Arc Caster: short-range lightning from the ship that jumps from enemy to enemy.
   arc: async () => {
     const { page, st, waitFor, shot } = await open(); let s;
@@ -859,7 +1106,7 @@ const GROUPS = {
     await page.reload(); await page.waitForTimeout(500);   // a fresh page for the next part
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
     const stress = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall;
-      for (const id of ['dash', 'arc', 'twin', 'pierce', 'rico', 'drone', 'crit', 'blast', 'missile', 'chain', 'nova', 'shield', 'gas', 'flame', 'sentry', 'beam']) s.G.up[id] = 2;
+      for (const id of ['dash', 'arc', 'emp', 'orb', 'cluster', 'toot', 'twin', 'pierce', 'rico', 'drone', 'crit', 'blast', 'missile', 'chain', 'nova', 'shield', 'gas', 'flame', 'sentry', 'beam']) s.G.up[id] = 2;
       s.recalc(); s.G.wave = 15; s.nextWave(); s.S.maxHp = 9; s.P.hp = 9;
       const seen = { kills: 0, maxShots: 0, maxMissiles: 0, splits: 0, beams: 0, waves: new Set() }; const t0 = performance.now(); let k0 = s.G.run.kills;
       (function f() { const G = s.G;
@@ -1043,6 +1290,10 @@ const ABOUT = {
   released: 'ships a boss releases',
   sentry: 'sentry satellites and the Laser Drone',
   sim: 'the simulation after a boss: the wavy scenes in and out, the grid and no station, bare ship only, harmless, a perfect score on every stage, the reward, pause, the result card and the touch that carries on, a part score in a real run on a short phone',
+  toot: 'the Toxic Toot: a cloud out behind the ship that floats off the bottom and comes back down from the top, poisons what is in it, lingers, finishes enemies off, leaves a clamped latcher alone',
+  cluster: 'the Cluster Bomb: sent out slowly, its blast, the small bombs it throws, their shrapnel, levels, missiles, a clamped latcher, its fuse, bosses',
+  orb: 'Ball Lightning: sent up by itself, climbs straight, arcs to enemies, missiles and bosses in its reach, never a clamped latcher, two at a time at level 3',
+  emp: 'the EMP Bomb: sent out slowly, bursts where it is going or beside an enemy in flight, its slow ring knocks out what it reaches (no steering, no fire), for how long, in the formation, missiles, latchers, bosses',
   arc: 'the Arc Caster: short reach, the chain from enemy to enemy, its damage, what it will not strike',
   burst: 'Burst Thrusters: a flick up or down, what does not count as one, the drift home, the hit shape, the keys',
   latcher: 'the latcher: leaping by itself, clamping on, going off, shaken off, slammed off; the shield; no harm by touch',
