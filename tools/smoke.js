@@ -1004,6 +1004,107 @@ const GROUPS = {
     const fresh = await dy(); check(mid.dy < -20 && fresh.dy === 0 && fresh.phase === 0, 'a run restarted in mid-burst starts with the ship at home', JSON.stringify({ mid, fresh }));
     await page.context().close();
   },
+  // Attack groups (ATTACK): the wedge (a V of mites in front of a wasp, weaver or splitter) and the pincer (two files
+  // from the two halves, mites at the head, on fixed lines out and down the edges, then cutting in across the field).
+  attack: async () => {
+    const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
+    // a full wave 8 in its places, nothing diving or firing by itself; the ship holds its fire
+    const build = (w = 8) => page.evaluate(w => new Promise(done => { const s = window.__swarmfall, { G, P } = s;
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = w - 1; s.nextWave(); G.flights = 0; for (const q of G.queue) q.fn(); G.queue.length = 0;
+      (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 99; for (const e of G.enemies) if (e.def.latch) e.leap = 99;
+        if (G.enemies.every(e => e.dead || e.state === 'form' || e.laser)) return done(G.enemies.length); requestAnimationFrame(f); })(); }), w);
+    // ---- the roll: one of alone, escort, wedge, pincer, each from its wave; none on a boss wave; a beetle keeps its escort ----
+    await build(8);
+    const roll = await page.evaluate(() => { const s = window.__swarmfall, { G } = s, A = s.ATTACK, out = { table: A.wedge.from + ' ' + A.pincer.from + ' ' + A.pincer.mites + ' ' + !!A.lead.beetle + !!A.lead.mite + !!A.lead.triplet + !!A.lead.latcher + !!A.lead.lancer };
+      const w = G.enemies.find(e => e.type === 'wasp' && e.state === 'form'), b = s.spawnEnemy('beetle', null, null, { x: 100, y: 100 }), wave = G.wave;
+      const count = (e, n = 600, room = 9) => { const c = { none: 0, escort: 0, wedge: 0, pincer: 0 }; e.state = 'dive'; for (let i = 0; i < n; i++) c[s.attackKind(e, room) || 'none']++; e.state = 'form'; return c; };
+      G.wave = 2; out.w2 = count(w); G.wave = 4; out.w4 = count(w); G.wave = 8; out.w8 = count(w); out.full = count(w, 300, 1); out.beetle = count(b);
+      const boss = G.boss; G.boss = b; out.boss = count(w, 200); G.boss = boss; G.wave = wave; b.dead = true; s.scene.remove(b.g);
+      return out; });
+    check(roll.table === '3 5 3 falsefalsefalsefalsefalse', 'attack groups: a wedge from wave 3, a pincer from wave 5, three mites at the head of each file; only wasps, weavers and splitters lead them', roll.table);
+    check(roll.w2.wedge === 0 && roll.w2.pincer === 0 && roll.w2.escort > 0 && roll.w2.none > 0, 'wave 2: a wasp goes alone or with an escort, never in a wedge or a pincer', JSON.stringify(roll.w2));
+    check(roll.w4.wedge > 0 && roll.w4.pincer === 0 && roll.w4.escort > 0, 'wave 4: wedges too, still no pincer', JSON.stringify(roll.w4));
+    check(roll.w8.wedge > 0 && roll.w8.pincer > 0 && roll.w8.escort > 0 && roll.w8.none > 0, 'wave 8: all four, one roll', JSON.stringify(roll.w8));
+    check(roll.full.wedge === 0 && roll.full.pincer === 0, 'with the field nearly at its most divers, no wedge or pincer starts (an escort or a lone dive instead)', JSON.stringify(roll.full));
+    check(roll.beetle.wedge === 0 && roll.beetle.pincer === 0 && roll.beetle.escort > 0, 'a beetle keeps its escort and never leads a group', JSON.stringify(roll.beetle));
+    check(roll.boss.wedge + roll.boss.pincer + roll.boss.escort === 0, 'on a boss wave nothing forms a group', JSON.stringify(roll.boss));
+    // ---- the wedge ----
+    const wd = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, A = s.ATTACK.wedge, out = {}, t0 = performance.now();
+      const L = G.enemies.filter(e => e.type === 'wasp' && e.state === 'form').sort((p, q) => Math.abs(p.x - 195) - Math.abs(q.x - 195))[0];
+      P.x = P.target = 195; s.launchDive(L); L.hp = L.maxHp = 1e9; L.shots = 0; out.sent = s.sendWedge(L); out.n = Math.min(A.most, A.n + Math.floor((G.wave - A.from) / A.every));
+      const ms = G.enemies.filter(e => e.lead === L); out.mites = ms.every(m => m.type === 'mite' && m.state === 'dive' && m.ahead != null);
+      let step = 0, at = G.time;
+      (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 99; G.eb.length = 0;
+        if (performance.now() - t0 > 20000) { out.timeout = step; return done(out); }
+        if (step === 0 && G.time - at > 1.1) {   // settled into its V: where is each mite, from the leader?
+          out.rel = ms.map(m => [Math.round(m.x - L.x), Math.round(m.y - L.y)]).sort((p, q) => q[1] - p[1]);
+          out.want = A.spots.slice(0, ms.length).map(p => p.slice()).sort((p, q) => q[1] - p[1]);
+          out.all = ms.every(m => !m.dead && m.state === 'dive'); out.leaderY = Math.round(L.y);
+          L.dead = true; s.scene.remove(L.g); step = 1; at = G.time; }
+        else if (step === 1 && G.time - at > 0.15) { out.released = ms.every(m => m.lead === null && m.ahead === null && (m.dead || m.state === 'dive')); return done(out); }
+        requestAnimationFrame(f); })(); }));
+    const vOk = wd.rel && wd.rel.length === wd.want.length && wd.rel.every((p, i) => Math.abs(p[1] - wd.want[i][1]) < 12) && wd.rel[0][1] > wd.rel[wd.rel.length - 1][1] && Math.abs(wd.rel[0][0]) < 12 && wd.rel.every(p => p[1] > 15);
+    check(wd.sent === wd.n && wd.n === 4 && wd.mites === true, 'a wedge on wave 8 takes four of the free mites with the wasp', JSON.stringify({ sent: wd.sent, n: wd.n, mites: wd.mites }));
+    check(vOk && wd.all === true, 'they fly in a V ahead of it (nearer the ship), the tip in the middle and nearest the ship, the leader in its mouth', JSON.stringify({ rel: wd.rel, want: wd.want, timeout: wd.timeout }));
+    check(wd.released === true, 'with the leader gone, the wedge carries on as ordinary divers');
+    // ---- the pincer: two files, their lines, a gap for the ship wherever it is, fire, the return ----
+    const pin = async X => { await build(8); return page.evaluate(X => new Promise(done => { const s = window.__swarmfall, { G, P, S } = s, out = { X }, t0 = performance.now(), W = 360, H = s.shipY() + 70;   // the field is 360 units wide; its height follows the screen
+      const L = G.enemies.filter(e => e.type === 'wasp' && e.state === 'form' && e.c < (G.form.cols - 1) / 2).sort((p, q) => p.x - q.x)[0] || G.enemies.find(e => e.type === 'wasp' && e.state === 'form');
+      P.x = P.target = X; s.launchDive(L); out.ok = s.sendPincer(L);
+      const mem = G.enemies.filter(e => e.pin), lines = [...new Set(mem.map(e => e.pin))], files = lines.map(l => mem.filter(e => e.pin === l).sort((p, q) => p.pinI - q.pinI));
+      out.files = files.map(f => f.map(e => e.type + (e.c < (G.form.cols - 1) / 2 ? 'L' : 'R')).join(' '));
+      for (const m of mem) { m.hp = m.maxHp = 1e9; }
+      out.shots0 = files.map(f => f[f.length - 1].shots); const tails = files.map(f => f[f.length - 1]);
+      const edge = [1e9, -1e9], cross = [null, null], ends = [false, false]; let hits = 0, back = 0;
+      (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 0; G.god = true; P.shieldUp = true; P.x = P.target = X;
+        if (performance.now() - t0 > 30000) { out.timeout = true; return done(out); }
+        files.forEach((fl, k) => { const h = fl[0], left = fl[0].c < (G.form.cols - 1) / 2;
+          if (h.state === 'dive' && h.y < H * 0.6) edge[k] = left ? Math.min(edge[k] === -1e9 ? 1e9 : edge[k], h.x) : Math.max(edge[k] === 1e9 ? -1e9 : edge[k], h.x);
+          if (h.state === 'dive' && cross[k] === null && h.y >= P.y) cross[k] = Math.round(h.x);
+          if (h.state === 'enter') ends[k] = true; });
+        for (const m of mem) if (!m.dead && m.state === 'dive' && s.shipHit(m.x, m.y, m.rad - 2)) hits++;
+        if (mem.every(m => m.state !== 'dive')) { out.edge = edge.map(Math.round); out.cross = cross; out.ends = ends; out.hits = hits; out.fired = tails.map((t, i) => out.shots0[i] - t.shots);
+          out.tailTypes = tails.map(t => t.type); out.back = mem.every(m => m.state === 'enter' || m.state === 'form'); out.left = files.map(fl => fl[0].c < (G.form.cols - 1) / 2);
+          G.god = false; P.shieldUp = false; return done(out); }
+        requestAnimationFrame(f); })(); }), X); };
+    const pm = await pin(195);
+    const filesOk = pm.ok === true && pm.files.length === 2 && pm.files.every(f => { const t = f.split(' '); return t.slice(0, 3).every(x => x.startsWith('mite')) && new Set(t.map(x => x.slice(-1))).size === 1; }) && pm.files[0].slice(-1) !== pm.files[1].slice(-1) && pm.files.some(f => f.split(' ').length === 4 && !f.split(' ')[3].startsWith('mite'));
+    check(filesOk, 'a pincer sends two files, one from each half: three mites at the head of each, the wasp at the tail of its own', JSON.stringify(pm.files));
+    const W0 = 360, inner = pm.edge && pm.left.every((l, k) => l ? pm.cross[k] - pm.edge[k] > 40 && pm.edge[k] < 50 : pm.edge[k] - pm.cross[k] > 40 && pm.edge[k] > W0 - 50);
+    check(inner, 'each file goes out and down its own edge, then cuts in across the field toward where the ship was', JSON.stringify({ left: pm.left, edge: pm.edge, cross: pm.cross, timeout: pm.timeout }));
+    check(pm.ends && pm.ends.every(Boolean) && pm.back === true, 'both files run off the bottom and fly back to their places', JSON.stringify({ ends: pm.ends, back: pm.back }));
+    check(pm.fired && pm.fired.some((n, i) => pm.tailTypes[i] === 'wasp' && n > 0), 'a wasp flying a pincer\'s line fires its darts', JSON.stringify({ fired: pm.fired, tails: pm.tailTypes }));
+    const gaps = [pm]; for (const X of [20, 340]) gaps.push(await pin(X));
+    check(gaps.every(g => g.ok === true && g.hits === 0 && !g.timeout), 'a shielded ship that stays where it was when a pincer left is never touched, in the middle or at either edge', JSON.stringify(gaps.map(g => ({ X: g.X, hits: g.hits, cross: g.cross }))));
+    await shot('25-pincer');
+    // ---- an EMP knocks a member out of its group ----
+    await build(8);
+    const em = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = {}, t0 = performance.now();
+      const ws = G.enemies.filter(e => e.type === 'wasp' && e.state === 'form'), a = ws[0], b = ws[ws.length - 1];
+      s.launchDive(a); s.sendWedge(a); s.launchDive(b); s.sendPincer(b);
+      const wm = G.enemies.find(e => e.lead === a), pm = G.enemies.find(e => e.pin && e.pinI === 0); let n = 0;
+      (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 99;
+        if (++n === 30) { wm.emp = 2; pm.emp = 2; }
+        if (n === 33) { out.wedge = wm.lead === null && wm.ahead === null; out.pincer = pm.pin === null; return done(out); }
+        requestAnimationFrame(f); })(); }));
+    check(em.wedge === true && em.pincer === true, 'a member knocked out by an EMP drops out of its wedge or its pincer', JSON.stringify(em));
+    await page.context().close();
+    // ---- the test bench's switch: a test run always sends the group chosen ----
+    for (const kind of ['wedge', 'pincer']) {
+      const b = await open('?gfx=low&intro=off&sim=off&debug');
+      await b.page.evaluate(kind => localStorage.setItem('swarmfall.debug', JSON.stringify({ wave: 3, attack: kind })), kind);
+      await b.page.reload(); await b.page.waitForTimeout(600);
+      const label = await b.page.textContent('#dbgAttack');
+      await b.page.tap('#dbgGo'); await b.waitFor(x => x.state === 'play', 15000);
+      const seen = await b.page.evaluate(kind => new Promise(done => { const s = window.__swarmfall, { G, P } = s, t0 = performance.now(); let lead = 0, other = 0;
+        (function f() { P.inv = 99; G.god = true;
+          for (const e of G.enemies) if (!e.dead && e.state === 'dive' && s.ATTACK.lead[e.type]) { if (kind === 'wedge' ? G.enemies.some(m => m.lead === e && m.ahead != null) : e.pin) lead++; else if (e.t < 0.1) other++; }
+          if (lead > 0 || performance.now() - t0 > 25000) return done({ lead, wave: G.wave, test: G.test }); requestAnimationFrame(f); })(); }), kind);
+      check(label === 'Attack groups: ' + kind && seen.lead > 0 && seen.test === true, 'test bench: "Attack groups: ' + kind + '" makes a test run send ' + (kind === 'wedge' ? 'wedges' : 'pincers'), JSON.stringify({ label, ...seen }));
+      await b.page.context().close();
+    }
+  },
   // The latcher: clamps onto the ship, goes off after 1.5 seconds, and is thrown off by flicks or by a slam into the edge.
   latcher: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
@@ -1296,6 +1397,7 @@ const ABOUT = {
   emp: 'the EMP Bomb: sent out slowly, bursts where it is going or beside an enemy in flight, its slow ring knocks out what it reaches (no steering, no fire), for how long, in the formation, missiles, latchers, bosses',
   arc: 'the Arc Caster: short reach, the chain from enemy to enemy, its damage, what it will not strike',
   burst: 'Burst Thrusters: a flick up or down, what does not count as one, the drift home, the hit shape, the keys',
+  attack: 'attack groups: the roll and its waves, the wedge (a V of mites ahead of its leader), the pincer (two files, out and down the edges, then cutting in, a gap for the ship), fire on the line, EMP, the bench switch',
   latcher: 'the latcher: leaping by itself, clamping on, going off, shaken off, slammed off; the shield; no harm by touch',
   stress: 'Volatile Payload in a full formation; the hull cap; Split Barrel\'s three levels; every booster at once on late waves; pause; the Graphics button',
   gfx: 'every effect on; the automatic step-down',

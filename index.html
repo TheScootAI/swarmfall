@@ -366,7 +366,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <div class="row quietrow"><button id="dbgModSave" class="btn quiet">As in my save</button><button id="dbgModNone" class="btn quiet">None</button><button id="dbgModMax" class="btn quiet">All at top level</button></div>
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
-        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button></div>
+        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgAttack" class="btn quiet">Attack groups: usual</button></div>
         <h3 class="grp">Your save <span>These do change your real save</span></h3>
         <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div>
         <div class="row dockbar">
@@ -1116,6 +1116,26 @@ const SWAY = { pace: [0.6, 1.4], reach: [0.55, 1], every: [1.6, 3.6], turn: 0.3,
 // wall in front of it while it stops to launch its missiles). ahead: how far in front of it they fly; gap: how far
 // apart; from: the first wave it can happen on.
 const ESCORT = { beetle: { chance: 0.8, n: 3 }, wasp: { chance: 0.6, n: 2 }, weaver: { chance: 0.6, n: 2 }, splitter: { chance: 0.6, n: 2 }, ahead: 30, gap: 24, from: 2 };
+// Attack groups (the owner: "Lets make 2 more types of formations the enemies can form into for attacking. The mites
+// should still be the pawns of those flying formations"). When a wasp, weaver or splitter leaves the formation, one
+// roll (attackKind) picks how it goes: alone, with an escort (ESCORT: the chance there is its weight here), in a
+// wedge or in a pincer. w: each one's weight, from: the first wave it can happen on. A beetle always keeps its escort
+// roll, and nothing forms a group on a boss wave. After a wedge or a pincer the next dive waits `rest` seconds longer;
+// neither is sent when `full` or fewer dives are left before the most allowed at once (maxDive): an escort or a lone
+// dive goes instead.
+//   wedge: a V of mites pointing down at the ship, the leader in its mouth. spots: each mite's place [across, ahead]
+//     of the leader, the tip first; n mites on its first wave, one more every `every` waves, up to `most`.
+//   pincer: two files leave together, one from each half of the formation: `mites` mites at the head of each and, at
+//     its tail, the enemy that set it off (and on the other side the nearest wasp, weaver or splitter on that half, if
+//     there is one). Each file flies a fixed line set as it leaves: out to its own edge (`edge` in from it), down it
+//     to `turn` of the way down the field, then it curls in and cuts down on a slant across the lower field, through
+//     ship height `cross` to its own side of where the ship was as it left (so there the two always leave a gap
+//     wider than the ship and its shield), and on off the bottom. lag: seconds between one member and the next along
+//     the line; stagger: how much later the second file sets off; speed: its pace along the line (units a second,
+//     `pace` faster each wave, up to `paceMost`), drawn afresh within `vary` each time.
+const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.9, full: 1,
+  wedge: { w: 0.3, from: 3, n: 3, every: 4, most: 5, spots: [[0, 70], [-22, 48], [22, 48], [-44, 26], [44, 26]] },
+  pincer: { w: 0.25, from: 5, mites: 3, lag: 0.2, stagger: 0.55, speed: 210, pace: 0.01, paceMost: 0.3, vary: 0.08, edge: [22, 40], turn: [0.42, 0.52], cross: 62, spring: 6, pull: 260 } };
 // The latcher: it leaps at the ship, clamps onto its side and blows up `fuse` seconds later, costing a hit (the
 // shield's, if one is up). Touching the ship never hurts by itself, which is why it can be so fast: the owner likened
 // it to the face-hugger in Alien. It does not wait its turn to dive: `wait` seconds (somewhere between the two) after
@@ -1500,7 +1520,7 @@ function buildEnemy(type, tint) {
 function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : (1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12));
-  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, lead: null, off: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
+  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
@@ -1540,6 +1560,7 @@ function startEnter(e, tpl, mirror) {
 function startReturn(e) {
   const s = slotPos(e), x0 = clamp(s.x + rand(-70, 70), 20, W - 20);
   e.p0 = { x: x0, y: -40 }; e.p1 = { x: x0, y: 20 }; e.p2 = { x: s.x, y: s.y - 50 }; e.state = 'enter'; e.u = 0; e.dur = 1.5 / enterPace(); e.z0 = -240;
+  e.lead = null; e.ahead = null; e.pin = null;   // whatever group it flew in is over
 }
 // An enemy leaves its place in the formation. A triplet does not dive itself: it breaks into three smaller
 // copies that fan out into the left, middle and right thirds of the field.
@@ -1553,7 +1574,7 @@ function launchDive(e) {
   }
 }
 function startDive(e) {
-  e.state = 'dive'; e.t = 0; e.z = 0; e.lead = null; e.hookT = 0; e.flank = e.x < P.x ? -1 : 1;   // flank and hookT: only a latcher uses them
+  e.state = 'dive'; e.t = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.hookT = 0; e.flank = e.x < P.x ? -1 : 1;   // flank and hookT: only a latcher uses them
   e.asideLeft = 0; e.asideDir = 0; e.diag = e.type === 'beetle' && !e.shots ? (e.x < P.x ? 1 : -1) : 0;   // only a beetle uses these; one with no missiles to launch goes straight into its diagonal dive
   e.vx = (e.x < W / 2 ? -1 : 1) * rand(40, 110) * (Math.random() < 0.7 ? 1 : -1); e.vy = -rand(60, 110);
   e.shots = quietWave(G.wave) ? 0 : e.type === 'wasp' ? 2 + (G.wave > 8 ? 1 : 0) : e.def.missiles || (G.wave >= UNLOCK.formationFire && !G.boss && e.def.balls) || 0; e.shootT = rand(0.3, 0.6);   // not what a boss lets loose: a boss's own attacks are the fire to read there   // nothing to fire on a quiet wave
@@ -1570,11 +1591,97 @@ function sendEscort(lead, n) {
   }
   return sent;
 }
-// An enemy leaves the formation to dive, and from wave ESCORT.from a stronger one sometimes takes mites with it.
-function launchFromFormation(e) {
+// The mites free to leave in a group (the same ones sendEscort takes), on the left half of the formation, the right
+// half, or both (half: -1, 1 or 0).
+const freeMite = m => !m.dead && m.state === 'form' && m.type === 'mite' && m.c != null && !(m.emp > 0);
+const halfOf = e => e.c < (G.form.cols - 1) / 2 ? -1 : 1;
+function freeMites(half = 0) { let n = 0; for (const m of G.enemies) if (freeMite(m) && (!half || halfOf(m) === half)) n++; return n; }
+// The test bench's "Attack groups": '' for the usual roll, or 'wedge' or 'pincer', which a test run then always sends.
+const forcedAttack = () => G.test && DBG.attack ? DBG.attack : '';
+// The one roll for how an enemy that has just left the formation goes: null (alone), 'escort', 'wedge' or 'pincer'.
+// room: how many more dives may start before the most allowed at once.
+function attackKind(e, room) {
+  const E = ESCORT[e.type], A = ATTACK, w = G.wave, force = forcedAttack();
+  if (!E || e.state !== 'dive' || G.boss) return null;   // a triplet has split instead; nothing forms a group on a boss wave
+  const lead = A.lead[e.type] && room > A.full;
+  if (force && lead && (force === 'wedge' ? freeMites() >= 1 : freeMites(-1) >= 1 && freeMites(1) >= 1)) return force;   // the bench: always that one, from wave 1
+  if (!lead) return w >= ESCORT.from && Math.random() < E.chance ? 'escort' : null;   // a beetle (and any leader with no room) keeps its escort roll
+  const wE = w >= ESCORT.from ? E.chance : 0, wW = w >= A.wedge.from && freeMites() >= A.wedge.n ? A.wedge.w : 0,
+    wP = w >= A.pincer.from && freeMites(-1) >= A.pincer.mites && freeMites(1) >= A.pincer.mites ? A.pincer.w : 0;
+  let r = Math.random() * (A.alone + wE + wW + wP);
+  if ((r -= A.alone) < 0) return null;
+  if ((r -= wE) < 0) return 'escort';
+  return r < wW ? 'wedge' : 'pincer';
+}
+// An enemy leaves the formation to dive, and from wave ESCORT.from a stronger one sometimes takes mites with it: an
+// escort, a wedge or a pincer (attackKind). Returns how many seconds longer the next dive should wait.
+function launchFromFormation(e, room = 9) {
   launchDive(e);
-  const E = ESCORT[e.type];
-  if (E && e.state === 'dive' && G.wave >= ESCORT.from && !G.boss && Math.random() < E.chance) sendEscort(e, E.n);
+  const k = attackKind(e, room);
+  if (k === 'wedge' && sendWedge(e)) return ATTACK.rest;
+  if (k === 'pincer' && sendPincer(e)) return ATTACK.rest;
+  if (k) sendEscort(e, ESCORT[e.type].n);   // an escort, or what a group falls back to
+  return 0;
+}
+// A wedge: a V of mites pointing down at the ship, the leader in its mouth. They are escorts (lead) with a place of
+// their own ahead of it (ahead), so if the leader goes they carry on as ordinary divers. Returns how many went.
+function sendWedge(lead) {
+  const A = ATTACK.wedge, n = Math.min(A.most, A.n + Math.floor(Math.max(0, G.wave - A.from) / A.every));
+  const sent = sendEscort(lead, n); if (!sent) return 0;
+  const ms = G.enemies.filter(m => m.lead === lead && !m.dead).sort((p, q) => p.x - q.x), spots = A.spots.slice(0, sent).sort((p, q) => p[0] - q[0]);   // left to right, so none crosses another on the way to its place
+  ms.forEach((m, i) => { m.off = spots[i][0]; m.ahead = spots[i][1]; });
+  return sent;
+}
+// A pincer: two files, one from each half of the formation, mites at the head and a stronger enemy at the tail, each
+// on a fixed line (pincerLine) that goes out and down its own edge, then cuts in across the lower field. Returns
+// whether it went.
+function sendPincer(e) {
+  const A = ATTACK.pincer, side = halfOf(e), X = clamp(P.x, 14, W - 14);
+  if (freeMites(-1) < 1 || freeMites(1) < 1) return false;
+  // where each file crosses the ship's height: either side of where the ship is now, or both on one side when it is
+  // near an edge, so the place it is in stays clear
+  let cl = X - A.cross - rand(0, 10), cr = X + A.cross + rand(0, 10);
+  if (cl < 14) cl = Math.min(W - 14, cr + A.cross); else if (cr > W - 14) cr = Math.max(14, cl - A.cross);
+  const speed = A.speed * (1 + Math.min(A.paceMost, G.wave * A.pace)) * rand(1 - A.vary, 1 + A.vary), turn = rand(A.turn[0], A.turn[1]), edge = rand(A.edge[0], A.edge[1]);
+  for (const s of [side, -side]) {
+    let tail = s === side ? e : null;
+    if (!tail) { let bd = 1e9; for (const o of G.enemies) { if (o.dead || o.state !== 'form' || !ATTACK.lead[o.type] || o.c == null || o.emp > 0 || halfOf(o) !== s) continue; const d = (o.x - (W - e.x)) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; tail = o; } } if (tail) startDive(tail); }   // the other side's: the nearest to the launcher's mirror image
+    const ax = tail ? tail.x : W - e.x, ay = tail ? tail.y : e.y, file = [];
+    for (let i = 0; i < A.mites; i++) {   // the mites nearest the tail, on its own half
+      let best = null, bd = 1e9;
+      for (const m of G.enemies) { if (!freeMite(m) || halfOf(m) !== s) continue; const d = (m.x - ax) ** 2 + (m.y - ay) ** 2; if (d < bd) { bd = d; best = m; } }
+      if (!best) break; startDive(best); file.push(best);
+    }
+    file.sort((p, q) => q.y - p.y);   // the lowest mite at the head
+    if (tail) file.push(tail);
+    const line = pincerLine(file[0], s, s < 0 ? cl : cr, edge, turn, speed), wait = s === side ? 0 : A.stagger;
+    file.forEach((m, i) => { m.pin = line; m.pinI = i; m.pinAt = wait + i * A.lag; m.vx = m.vy = 0; });
+  }
+  return true;
+}
+// A pincer file's line: three cubic curves end to end (out and down its edge; the curl in to where it crosses the
+// ship's height, cx; then on, straight, off the bottom), with how long each takes at `speed`. Made once, as it leaves.
+function pincerLine(head, s, cx, edge, turn, speed) {
+  const ex = s < 0 ? edge : W - edge, ky = H * turn, cy = shipY(), x0 = head.x, y0 = head.y;
+  let dx = cx - ex, dy = cy - ky; const dl = Math.hypot(dx, dy); dx /= dl; dy /= dl;
+  const bot = H + 70, run = (bot - cy) / dy, l2 = dl * 0.4;
+  const p = [x0, y0, lerp(x0, ex, 0.7), y0 + 40, ex, lerp(y0, ky, 0.4), ex, ky,
+    ex, ky + l2, cx - dx * l2, cy - dy * l2, cx, cy,
+    cx + dx * run / 3, cy + dy * run / 3, cx + dx * run * 2 / 3, cy + dy * run * 2 / 3, cx + dx * run, bot];
+  const dur = [0, 0, 0];
+  for (let k = 0; k < 3; k++) { let len = 0; for (let j = 0; j < 3; j++) { const a = k * 6 + j * 2; len += Math.hypot(p[a + 2] - p[a], p[a + 3] - p[a + 1]); } dur[k] = len * 0.92 / speed; }   // the control polygon is a little longer than the curve
+  return { p, dur, total: dur[0] + dur[1] + dur[2] };
+}
+// Where a pincer file's line is `t` seconds along it, and how fast it is going there. Returns a shared object: read
+// it straight away.
+const PIN = { x: 0, y: 0, vx: 0, vy: 0 };
+function pincerAt(L, t) {
+  let k = 0; while (k < 2 && t > L.dur[k]) { t -= L.dur[k]; k++; }
+  const d = L.dur[k], u = clamp(t / d, 0, 1), m = 1 - u, p = L.p, a = k * 6;
+  const w0 = m * m * m, w1 = 3 * m * m * u, w2 = 3 * m * u * u, w3 = u * u * u, d0 = 3 * m * m / d, d1 = 6 * m * u / d, d2 = 3 * u * u / d;
+  PIN.x = clamp(w0 * p[a] + w1 * p[a + 2] + w2 * p[a + 4] + w3 * p[a + 6], 14, W - 14); PIN.y = w0 * p[a + 1] + w1 * p[a + 3] + w2 * p[a + 5] + w3 * p[a + 7];
+  PIN.vx = d0 * (p[a + 2] - p[a]) + d1 * (p[a + 4] - p[a + 2]) + d2 * (p[a + 6] - p[a + 4]); PIN.vy = d0 * (p[a + 3] - p[a + 1]) + d1 * (p[a + 5] - p[a + 3]) + d2 * (p[a + 7] - p[a + 5]);
+  return PIN;
 }
 // Dive while holding a lane: used where several enemies leave together and must arrive spread out.
 // Sends a released enemy out to its own lane, so a group spreads across the field. The lane is only for its first
@@ -1629,10 +1736,21 @@ function updateLancer(e, dt) {
     if (L.t <= 0) { L.phase = 'idle'; L.t = rand(3.2, 5); }   // cooling down
   }
 }
+// A diver's fire on its way down: a wasp's darts; anything else, a slow ball (mites have none: e.shots is 0).
+function diveFire(e, dt) {
+  if (e.shots > 0 && e.y > 110 && e.y < H * 0.6) { e.shootT -= dt; if (e.shootT <= 0) { if (e.type === 'wasp') fireDart(e.x, e.y + 8, aimAt(e.x, e.y)); else fireE(e.x, e.y + 8, aimAt(e.x, e.y), ebSpeed() * 0.8, 5); e.shots--; e.shootT = 0.75; SFX.eshoot(); } }
+}
 function updateDive(e, dt) {
   e.t += dt;
   const sp = e.def.speed * (1 + Math.min(0.5, G.wave * 0.02)) * (e.pace || 1), steer = e.y < H * 0.58;
-  if (e.emp > 0) { /* knocked out by an EMP: no steering and no fire. It keeps the heading and the pace it had */ }
+  if (e.emp > 0) { if (e.pin || e.ahead != null) { if (e.pin && e.t < e.pinAt && e.c != null) e.state = 'form'; e.lead = null; e.ahead = null; e.pin = null; } }   /* knocked out by an EMP: no steering and no fire. It keeps the heading and the pace it had, and drops out of a wedge or a pincer (a plain escort picks up again when it comes round) */
+  else if (e.pin) {
+    // a pincer file: each member flies the file's line, a little behind the one before it. Until its turn comes it sits in its place.
+    const t = e.t - e.pinAt;
+    if (t < 0) { if (e.c != null) { const s = slotPos(e); e.x = s.x; e.y = s.y; } e.vx = e.vy = 0; }
+    else if (t > e.pin.total) e.pin = null;   // the end of the line: an ordinary dive from here
+    else { const A = ATTACK.pincer, q = pincerAt(e.pin, t); e.vx = q.vx + clamp((q.x - e.x) * A.spring, -A.pull, A.pull); e.vy = q.vy + clamp((q.y - e.y) * A.spring, -A.pull, A.pull); diveFire(e, dt); }
+  }
   else if (e.type === 'beetle') {
     if (e.shots > 0 && e.y >= H * 0.38) {
       e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt); e.shootT -= dt;
@@ -1669,9 +1787,9 @@ function updateDive(e, dt) {
   } else if (e.lead && !e.lead.dead && e.lead.state === 'dive') {
     // an escort: holds its place just ahead of the enemy it left with, matching its speed, so it is shot first
     const L = e.lead;
-    e.vx = L.vx + clamp((clamp(L.x + e.off, 14, W - 14) - e.x) * 6, -260, 260); e.vy = L.vy + clamp((L.y + ESCORT.ahead - e.y) * 6, -260, 260);
+    e.vx = L.vx + clamp((clamp(L.x + e.off, 14, W - 14) - e.x) * 6, -260, 260); e.vy = L.vy + clamp((L.y + (e.ahead != null ? e.ahead : ESCORT.ahead) - e.y) * 6, -260, 260);   // ahead: its place in a wedge
   } else {
-    e.lead = null;   // nobody to escort (any more): an ordinary dive from here
+    e.lead = null; e.ahead = null;   // nobody to escort (any more): an ordinary dive from here
     e.vy = Math.min(sp, e.vy + 330 * dt);
     const k = e.type === 'splitter' ? (e.t < 0.55 ? 4 : 0) : e.type === 'weaver' ? 0.6 : 1.5;
     if (e.lane != null) e.vx += (clamp((e.lane + clamp(P.x - e.lane, -28, 28) - e.x) * 3.5, -320, 320) - e.vx) * Math.min(1, 5 * dt);   // hold the lane, lean a little toward the player
@@ -1679,7 +1797,7 @@ function updateDive(e, dt) {
     if (e.type === 'weaver') e.x += Math.cos(e.t * 4.6 + e.ph) * 150 * dt;
     else if (e.type === 'mite' && e.lane == null) e.x += Math.sin(e.t * 3.4 + e.ph) * (e.sway || 62) * dt;   // a gentle side-to-side wobble all the way down
     else if (e.lane != null) e.x += Math.sin(e.t * 3.1 + e.ph) * (e.sway || 40) * 0.7 * dt;   // and a smaller one for those holding a lane
-    if (e.shots > 0 && e.y > 110 && e.y < H * 0.6) { e.shootT -= dt; if (e.shootT <= 0) { if (e.type === 'wasp') fireDart(e.x, e.y + 8, aimAt(e.x, e.y)); else fireE(e.x, e.y + 8, aimAt(e.x, e.y), ebSpeed() * 0.8, 5); e.shots--; e.shootT = 0.75; SFX.eshoot(); } }   // a wasp's darts; anything else, a slow ball
+    diveFire(e, dt);
   }
   e.x += e.vx * dt; e.y += e.vy * dt;
   if (e.x < 12) { e.x = 12; e.vx = Math.abs(e.vx); } else if (e.x > W - 12) { e.x = W - 12; e.vx = -Math.abs(e.vx); }
@@ -1709,7 +1827,7 @@ function latchOn(e) {
   let side = e.x < P.x ? -1 : 1;
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
-  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.tick = 0; e.z = 0; e.lead = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
+  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
   SFX.latch(); vibrate(40); toast('SHAKE IT OFF', finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
 }
@@ -2621,7 +2739,7 @@ function furthestFrom(e) { let t = null, far = 0; for (const o of G.enemies) { i
 function confuse(e) {
   if (e.state === 'latch') return;   // clamped onto the ship: it stays there
   const t = furthestFrom(e); if (!t) return;   // alone on the field: nobody to turn on
-  e.conf = CLOUD.conf; e.state = 'ram'; e.ramAt = t; e.z = 0; SFX.dive();
+  e.conf = CLOUD.conf; e.state = 'ram'; e.ramAt = t; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; SFX.dive();   // it leaves whatever group it was flying in
 }
 function updateRam(e, dt) {
   const C = CLOUD;
@@ -2815,8 +2933,10 @@ function updateEnemies(dt) {
   const alive = G.enemies.length, maxDive = Math.min(6, 2 + Math.floor(G.wave / 3));
   G.diveT -= dt * (alive <= 4 ? 4 : 1);
   if (G.diveT <= 0 && formed.length && diving < maxDive) {
-    launchFromFormation(pick(formed));   // lancers are not in this list: they never dive
-    G.diveT = Math.max(0.45, 2.3 - G.wave * 0.12) * rand(0.6, 1.3);
+    let e = pick(formed);
+    if (forcedAttack()) { let n = 0; for (const o of formed) if (ATTACK.lead[o.type] && Math.random() * ++n < 1) e = o; }   // the bench's "Attack groups": a leader whenever there is one
+    const rest = launchFromFormation(e, maxDive - diving);   // lancers are not in this list: they never dive
+    G.diveT = Math.max(0.45, 2.3 - G.wave * 0.12) * rand(0.6, 1.3) + rest;   // a wedge or a pincer: the next waits a little longer
   }
   // Shots from the formation. On the early waves only wasps fire from their place (the owner: "we let wasps shoot from
   // the formation but only wasps"). From UNLOCK.formationFire the rest join in with slow balls: on wave 9 the owner
@@ -3491,11 +3611,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { wave: 1, up: {}, god: false, intros: false, latch: false, mod: null };   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null };   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -3508,6 +3628,7 @@ function drawDebug() {
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual');
+  $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   const seenN = Object.keys(meta.seen).length; $('dbgSeen').textContent = seenN ? 'Introduce every enemy again (' + seenN + ' met)' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
   $('dbgMods').textContent = meta.mods.length < SHOP.length ? 'Fit every module' : 'Every module is fitted'; $('dbgMods').disabled = meta.mods.length >= SHOP.length;
@@ -3531,6 +3652,7 @@ $('dbgClear').onclick = () => { DBG.up = {}; drawDebug(); };
 $('dbgAll').onclick = () => { for (const u of UP) if (u.id !== 'patch' && !DBG.up[u.id]) DBG.up[u.id] = 1; drawDebug(); };
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
+$('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
 $('dbgSeen').onclick = () => { meta.seen = {}; save(); SFX.buy(); drawDebug(); };
 $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug(); };
@@ -3738,7 +3860,7 @@ function frame(now) {
 resize(); soundLabels(); gfxLabels(); showTitle();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { G, P, S, meta, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { G, P, S, meta, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>
