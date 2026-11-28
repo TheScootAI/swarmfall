@@ -739,6 +739,48 @@ const GROUPS = {
     check(ms.boss && ms.bossEmp === 0 && ms.inSim === 0 && ms.after === 2, 'a boss is not touched by it, and the bare ship of the training simulation has none', JSON.stringify({ boss: ms.boss, bossEmp: ms.bossEmp, inSim: ms.inSim }));
     await page.context().close();
   },
+  // The Toxic Toot: a cloud out of the ship's tail that sinks and poisons what flies into it.
+  toot: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
+    // Helpers in the page. field(): everything cleared but a guard, far off, that keeps the wave going; the ship held in the middle with its gun held.
+    await page.evaluate(() => { const w = window.__swarmfall, { G, P } = w, T = window.__t = { x: 195 };
+      T.field = () => { for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; G.wave = 3;
+        for (const c of w.toots) { c.on = false; c.mesh.visible = false; }
+        T.guard = w.spawnEnemy('mite', null, null, { x: 20, y: 30 }); T.guard.hp = T.guard.maxHp = 1e12; T.guard.hx = 20; T.guard.hy = 30; T.hold = [T.guard]; P.tootT = 99; P.x = 195; };
+      T.held = (type, x, y, hp) => { const e = w.spawnEnemy(type, null, null, { x, y }); w.launchDive(e); e.x = e.hx = x; e.y = e.hy = y; e.vx = e.vy = 0; e.hp = e.maxHp = e.hp0 = hp || 1e9; T.hold.push(e); return e; };
+      T.took = e => e.hp0 - e.hp;
+      T.wait = (secs, each) => new Promise(res => { const t0 = G.time; (function f() { if (each) each(); if (G.time - t0 >= secs) return res(); requestAnimationFrame(f); })(); });
+      (function f() { G.diveT = 99; G.shootT = 99; G.eb.length = 0; P.fireT = 9; P.inv = 9; P.target = T.x; if (T.guard) T.guard.hp = 1e12;
+        if (T.hold) for (const e of T.hold) if (!e.dead) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; if (e.state === 'latch') e.fuse = 9; }
+        requestAnimationFrame(f); })(); });
+    const C = await page.evaluate(() => window.__swarmfall.TOOT);
+    // 1. the booster puffs a cloud out behind the ship, which swells and sinks and is gone after its time; without it, none
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); G.up = {}; w.recalc(); P.tootT = 0.2; await T.wait(1); out.none = w.toots.some(c => c.on);
+      G.up = { toot: 1 }; w.recalc(); P.tootT = 0.2; await T.wait(0.35); const c = w.toots.find(c => c.on); out.puffed = !!c; if (!c) return out; out.next = +P.tootT.toFixed(1); P.tootT = 99;
+      out.behind = c.y > P.y && Math.abs(c.x - P.x) < 12; out.small = Math.round(c.r); const y0 = c.y, t0 = G.time; await T.wait(1.5);
+      out.sank = Math.round((c.y - y0) / (G.time - t0)); out.grown = Math.round(c.r); out.shown = c.mesh.visible; await T.wait(C.life - 1.5); out.gone = !c.on && !c.mesh.visible; return out; });
+    check(auto.none === false && auto.puffed && auto.behind && auto.next > C.every[0] - 1, 'Toxic Toot: with the booster a cloud puffs out behind the ship now and then; without it, none', JSON.stringify(auto));
+    check(auto.small < C.r[0] * 0.9 && auto.grown === C.r[0] && auto.sank >= C.sink - 2 && auto.sank <= C.sink + 2 && auto.shown && auto.gone, 'the cloud swells to its size, sinks slowly down the screen, and is gone after ' + C.life + ' seconds', JSON.stringify({ from: auto.small, to: auto.grown, sinks: auto.sank }));
+    // 2. an enemy in the cloud is poisoned and loses health steadily; one outside it is not; the poison goes on for a while after the cloud has gone, then stops
+    const tox = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); G.up = { toot: 1 }; w.recalc(); P.tootT = 99; await T.wait(0.3);
+      const inside = T.held('wasp', P.x + 30, P.y - 20), outside = T.held('wasp', P.x, P.y - C.r[0] - 120); w.launchToot(1); await T.wait(0.5);
+      out.poisoned = inside.tox > 0; const h0 = T.took(inside), t0 = G.time; await T.wait(2); out.perSec = +((T.took(inside) - h0) / (G.time - t0) / S.dmg).toFixed(2); out.want = C.dps[0]; out.outside = T.took(outside); out.outsideTox = outside.tox > 0;
+      await new Promise(res => (function f() { if (!w.toots.some(c => c.on)) return res(); requestAnimationFrame(f); })());   // the cloud runs out
+      out.lingers = inside.tox > 0; const h1 = T.took(inside); await T.wait(1); out.stillLosing = T.took(inside) > h1; await T.wait(C.linger); out.over = !(inside.tox > 0); const h2 = T.took(inside); await T.wait(0.5); out.stopped = T.took(inside) === h2; return out; });
+    check(tox.poisoned && Math.abs(tox.perSec - tox.want) < 0.12 && tox.outside === 0 && !tox.outsideTox, 'an enemy in the cloud is poisoned and loses ' + tox.want + ' shots of health a second; one outside it is untouched', JSON.stringify({ perSec: tox.perSec, outside: tox.outside }));
+    check(tox.lingers && tox.stillLosing && tox.over && tox.stopped, 'the poison goes on after the cloud has gone (' + C.linger + ' seconds), then stops', JSON.stringify({ lingers: tox.lingers, stillLosing: tox.stillLosing, over: tox.over, stopped: tox.stopped }));
+    // 3. unlike a Flame Cloud's burn, the poison finishes an enemy off, and it counts as a kill; a latcher clamped onto the ship is not poisoned; none in the simulation
+    const end = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); await T.wait(0.3);
+      const weak = T.held('mite', P.x - 30, P.y - 10, S.dmg * C.dps[0] * 0.8), k0 = G.run.kills, n0 = w.TOOTS.kills;
+      const L = w.spawnEnemy('latcher', null, null, { x: P.x + 10, y: P.y }); L.state = 'latch'; L.side = 1; L.fuse = 9; L.hx = P.x + 10; L.hy = P.y; L.hp0 = L.hp; T.hold.push(L);
+      w.launchToot(1); await T.wait(2); out.died = weak.dead === true; out.kills = G.run.kills - k0; out.counted = w.TOOTS.kills - n0; out.latcher = T.took(L); out.latcherTox = L.tox > 0; L.dead = true; w.scene.remove(L.g);
+      G.up = { toot: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.toot; G.sim = false; w.recalc(); out.after = w.S.toot; return out; });
+    check(end.died && end.kills === 1 && end.counted === 1, 'the poison finishes an enemy off, and that is a kill', JSON.stringify({ died: end.died, kills: end.kills }));
+    check(end.latcher === 0 && !end.latcherTox, 'a latcher clamped onto the ship is not poisoned', JSON.stringify({ took: end.latcher }));
+    check(end.inSim === 0 && end.after === 2, 'the bare ship of the training simulation has none');
+    await page.context().close();
+  },
   // The Cluster Bomb: a slow bomb whose blast throws out small bombs, which burst into shrapnel.
   cluster: async () => {
     const { page, st, waitFor, shot } = await open(); let s;
@@ -1048,7 +1090,7 @@ const GROUPS = {
     await page.reload(); await page.waitForTimeout(500);   // a fresh page for the next part
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
     const stress = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall;
-      for (const id of ['dash', 'arc', 'emp', 'orb', 'cluster', 'twin', 'pierce', 'rico', 'drone', 'crit', 'blast', 'missile', 'chain', 'nova', 'shield', 'gas', 'flame', 'sentry', 'beam']) s.G.up[id] = 2;
+      for (const id of ['dash', 'arc', 'emp', 'orb', 'cluster', 'toot', 'twin', 'pierce', 'rico', 'drone', 'crit', 'blast', 'missile', 'chain', 'nova', 'shield', 'gas', 'flame', 'sentry', 'beam']) s.G.up[id] = 2;
       s.recalc(); s.G.wave = 15; s.nextWave(); s.S.maxHp = 9; s.P.hp = 9;
       const seen = { kills: 0, maxShots: 0, maxMissiles: 0, splits: 0, beams: 0, waves: new Set() }; const t0 = performance.now(); let k0 = s.G.run.kills;
       (function f() { const G = s.G;
@@ -1232,6 +1274,7 @@ const ABOUT = {
   released: 'ships a boss releases',
   sentry: 'sentry satellites and the Laser Drone',
   sim: 'the simulation after a boss: the wavy scenes in and out, the grid and no station, bare ship only, harmless, a perfect score on every stage, the reward, pause, the result card and the touch that carries on, a part score in a real run on a short phone',
+  toot: 'the Toxic Toot: a cloud out behind the ship that swells and sinks, poisons what is in it, lingers, finishes enemies off, leaves a clamped latcher alone',
   cluster: 'the Cluster Bomb: sent out slowly, its blast, the small bombs it throws, their shrapnel, levels, missiles, a clamped latcher, its fuse, bosses',
   orb: 'Ball Lightning: sent up by itself, climbs straight, arcs to enemies, missiles and bosses in its reach, never a clamped latcher, two at a time at level 3',
   emp: 'the EMP Bomb: sent out slowly, bursts where it is going or beside an enemy in flight, its slow ring knocks out what it reaches (no steering, no fire), for how long, in the formation, missiles, latchers, bosses',
