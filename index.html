@@ -1172,8 +1172,8 @@ const ESCORT = { beetle: { chance: 0.8, n: 3 }, wasp: { chance: 0.6, n: 2 }, wea
 // roll, and nothing forms a group on a boss wave. After a wedge or a pincer the next dive waits `rest` seconds longer;
 // neither is sent when `full` or fewer dives are left before the most allowed at once (maxDive): an escort or a lone
 // dive goes instead.
-//   wedge: a V of mites pointing down at the ship, the leader in its mouth. spots: each mite's place [across, ahead]
-//     of the leader, the tip first; n mites on its first wave, one more every `every` waves, up to `most`.
+//   wedge: a V of mites pointing down at the ship, the leader in its mouth. spots: for each number of mites, each one's
+//     place [across, ahead] of the leader (an even number has two at the tip); n mites on its first wave, one more every `every` waves, up to `most`.
 //   pincer: two files leave together, one from each half of the formation: `mites` mites at the head of each and, at
 //     its tail, the enemy that set it off (and on the other side the nearest wasp, weaver or splitter on that half, if
 //     there is one). Each file flies a fixed line set as it leaves: out to its own edge (`edge` in from it), down it
@@ -1183,7 +1183,7 @@ const ESCORT = { beetle: { chance: 0.8, n: 3 }, wasp: { chance: 0.6, n: 2 }, wea
 //     the line; stagger: how much later the second file sets off; speed: its pace along the line (units a second,
 //     `pace` faster each wave, up to `paceMost`), drawn afresh within `vary` each time.
 const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.9, full: 1,
-  wedge: { w: 0.5, from: 3, n: 3, every: 4, most: 5, spots: [[0, 70], [-22, 48], [22, 48], [-44, 26], [44, 26]] },
+  wedge: { w: 0.5, from: 3, n: 3, every: 4, most: 5, spots: { 1: [[0, 70]], 2: [[-11, 70], [11, 70]], 3: [[0, 70], [-22, 48], [22, 48]], 4: [[-11, 70], [11, 70], [-33, 48], [33, 48]], 5: [[0, 70], [-22, 48], [22, 48], [-44, 26], [44, 26]] } },
   pincer: { w: 0.4, from: 5, mites: 3, lag: 0.2, stagger: 0.55, speed: 210, pace: 0.01, paceMost: 0.3, vary: 0.08, edge: [22, 40], turn: [0.42, 0.52], cross: 62, spring: 6, pull: 260 } };
 // The latcher: it leaps at the ship, clamps onto its side and blows up `fuse` seconds later, costing a hit (the
 // shield's, if one is up). Touching the ship never hurts by itself, which is why it can be so fast: the owner likened
@@ -1674,10 +1674,12 @@ function launchFromFormation(e, room = 9) {
 }
 // A wedge: a V of mites pointing down at the ship, the leader in its mouth. They are escorts (lead) with a place of
 // their own ahead of it (ahead), so if the leader goes they carry on as ordinary divers. Returns how many went.
+// The places of a wedge of n mites: an even number has two side by side at its tip, so the V stays even on both sides.
+const wedgeSpots = n => ATTACK.wedge.spots[clamp(n, 1, 5)];
 function sendWedge(lead) {
   const A = ATTACK.wedge, n = Math.min(A.most, A.n + Math.floor(Math.max(0, G.wave - A.from) / A.every));
   const sent = sendEscort(lead, n); if (!sent) return 0;
-  const ms = G.enemies.filter(m => m.lead === lead && !m.dead).sort((p, q) => p.x - q.x), spots = A.spots.slice(0, sent).sort((p, q) => p[0] - q[0]);   // left to right, so none crosses another on the way to its place
+  const ms = G.enemies.filter(m => m.lead === lead && !m.dead).sort((p, q) => p.x - q.x), spots = wedgeSpots(sent).slice().sort((p, q) => p[0] - q[0]);   // left to right, so none crosses another on the way to its place
   ms.forEach((m, i) => { m.off = spots[i][0]; m.ahead = spots[i][1]; });
   return sent;
 }
@@ -3914,7 +3916,7 @@ function frame(now) {
 resize(); soundLabels(); gfxLabels(); showTitle();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { G, P, S, meta, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { G, P, S, meta, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>

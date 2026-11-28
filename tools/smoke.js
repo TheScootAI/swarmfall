@@ -1039,14 +1039,14 @@ const GROUPS = {
         if (performance.now() - t0 > 20000) { out.timeout = step; return done(out); }
         if (step === 0 && G.time - at > 1.1) {   // settled into its V: where is each mite, from the leader?
           out.rel = ms.map(m => [Math.round(m.x - L.x), Math.round(m.y - L.y)]).sort((p, q) => q[1] - p[1]);
-          out.want = A.spots.slice(0, ms.length).map(p => p.slice()).sort((p, q) => q[1] - p[1]);
+          out.want = s.wedgeSpots(ms.length).map(p => p.slice()).sort((p, q) => q[1] - p[1]);
           out.all = ms.every(m => !m.dead && m.state === 'dive'); out.leaderY = Math.round(L.y);
           L.dead = true; s.scene.remove(L.g); step = 1; at = G.time; }
         else if (step === 1 && G.time - at > 0.15) { out.released = ms.every(m => m.lead === null && m.ahead === null && (m.dead || m.state === 'dive')); return done(out); }
         requestAnimationFrame(f); })(); }));
-    const vOk = wd.rel && wd.rel.length === wd.want.length && wd.rel.every((p, i) => Math.abs(p[1] - wd.want[i][1]) < 12) && wd.rel[0][1] > wd.rel[wd.rel.length - 1][1] && Math.abs(wd.rel[0][0]) < 12 && wd.rel.every(p => p[1] > 15);
+    const vOk = wd.rel && wd.rel.length === wd.want.length && wd.rel.every((p, i) => Math.abs(p[1] - wd.want[i][1]) < 12) && wd.rel[0][1] > wd.rel[wd.rel.length - 1][1] && Math.abs(wd.rel.filter(p => p[1] > wd.rel[0][1] - 8).reduce((a, p, i, r) => a + p[0] / r.length, 0)) < 12 && wd.rel.every(p => p[1] > 15);
     check(wd.sent === wd.n && wd.n === 4 && wd.mites === true, 'a wedge on wave 8 takes four of the free mites with the wasp', JSON.stringify({ sent: wd.sent, n: wd.n, mites: wd.mites }));
-    check(vOk && wd.all === true, 'they fly in a V ahead of it (nearer the ship), the tip in the middle and nearest the ship, the leader in its mouth', JSON.stringify({ rel: wd.rel, want: wd.want, timeout: wd.timeout }));
+    check(vOk && wd.all === true, 'they fly in an even V ahead of it (nearer the ship), the tip (one mite, or two side by side) in the middle and nearest the ship, the leader in its mouth', JSON.stringify({ rel: wd.rel, want: wd.want, timeout: wd.timeout }));
     check(wd.released === true, 'with the leader gone, the wedge carries on as ordinary divers');
     // ---- the pincer: two files, their lines, a gap for the ship wherever it is, fire, the return ----
     const pin = async X => { await build(8); return page.evaluate(X => new Promise(done => { const s = window.__swarmfall, { G, P, S } = s, out = { X }, t0 = performance.now(), W = 360, H = s.shipY() + 70;   // the field is 360 units wide; its height follows the screen
