@@ -541,13 +541,14 @@ const SFX = {
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
 };
 const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
-// Music, made with Suno: a short sting as the booster shuttle comes in, a cue as the ship docks after a boss, and a calm
-// theme while docked (the shop after a boss, and the station between runs). The files are in audio/ and load on the
+// Music, made with Suno: a short sting as the booster shuttle comes in, a cue as the ship docks after a boss, and three
+// themes: the title screen's, a calm one while docked (the shop after a boss, and the station between runs) and an upbeat
+// one for the training simulation. The files are in audio/ and load on the
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
-// and nothing else changes. The theme is a minute long and has a fade at each end, so it is laid over itself:
+// and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3 }, fade: 1.2, xfade: 4 };
-const MU = { buf: {}, asked: false, gain: null, src: null, next: 0, on: false };
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32 }, fade: 1.2, xfade: 4 };
+const THEMES = ['title', 'station', 'training'], MU = { buf: {}, asked: false, th: {} };
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 function musicLoad() {
   if (MU.asked || !AC || musicOff) return; MU.asked = true;
@@ -562,24 +563,31 @@ function sting(k) {
   return true;
 }
 // Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
+// Which theme a moment has: the title screen's, the station's, the training simulation's, or none (play is silent of music).
+const THEME = { title: 'title', browse: 'station', station: 'station', sim: 'training' };
+// Once a frame: each theme fades in while its place is on screen and sound is on, and fades out otherwise, so one
+// place hands over to the next with a short crossfade.
 function musicStep() {
   if (!AC) return;
-  if (MU.gain && MU.gain.context !== AC) { MU.gain = null; MU.src = null; MU.on = false; }   // the audio was started afresh (audioInit): the old nodes are gone with the old one
-  const want = !meta.mute && !!MU.buf.station && AC.state === 'running' && (G.state === 'station' || G.state === 'browse'), now = AC.currentTime;
-  if (want && !MU.on) {
-    MU.on = true; MU.stopAt = 0;
-    if (!MU.gain) { MU.gain = AC.createGain(); MU.gain.connect(AC.destination); }
-    MU.gain.gain.cancelScheduledValues(now); MU.gain.gain.setValueAtTime(Math.max(0.0001, MU.gain.gain.value), now); MU.gain.gain.linearRampToValueAtTime(MUSIC.vol.station, now + MUSIC.fade);
-    if (!MU.src) MU.next = now;   // nothing still sounding from last time: start from the top
-  } else if (!want && MU.on) {
-    MU.on = false; MU.gain.gain.cancelScheduledValues(now); MU.gain.gain.setValueAtTime(MU.gain.gain.value, now); MU.gain.gain.linearRampToValueAtTime(0, now + MUSIC.fade);
-    MU.stopAt = now + MUSIC.fade + 0.1;
+  const now = AC.currentTime, cur = !meta.mute && AC.state === 'running' ? THEME[G.state] : null;
+  for (const k of THEMES) {
+    let T = MU.th[k];
+    if (T && T.gain.context !== AC) T = MU.th[k] = null;   // the audio was started afresh (audioInit): the old nodes went with the old one
+    const want = cur === k && !!MU.buf[k];
+    if (!T) { if (!want) continue; const g = AC.createGain(); g.gain.value = 0; g.connect(AC.destination); T = MU.th[k] = { gain: g, src: null, next: 0, on: false, stopAt: 0 }; }
+    const gg = T.gain.gain;
+    if (want && !T.on) {
+      T.on = true; T.stopAt = 0; gg.cancelScheduledValues(now); gg.setValueAtTime(gg.value, now); gg.linearRampToValueAtTime(MUSIC.vol[k], now + MUSIC.fade);
+      if (!T.src) T.next = now;   // nothing still sounding from last time: start from the top
+    } else if (!want && T.on) {
+      T.on = false; gg.cancelScheduledValues(now); gg.setValueAtTime(gg.value, now); gg.linearRampToValueAtTime(0, now + MUSIC.fade); T.stopAt = now + MUSIC.fade + 0.1;
+    }
+    if (T.on && now >= T.next - 0.1) {   // the next copy goes in a little before the last one ends
+      const src = AC.createBufferSource(); src.buffer = MU.buf[k]; src.connect(T.gain); const at = Math.max(now, T.next); src.start(at);
+      T.src = src; T.next = at + MU.buf[k].duration - MUSIC.xfade; src.onended = () => { if (T.src === src) T.src = null; };
+    }
+    if (!T.on && T.src && T.stopAt && now >= T.stopAt) { try { T.src.stop(); } catch (e) {} T.src = null; T.stopAt = 0; }
   }
-  if (MU.on && now >= MU.next - 0.1) {   // the next copy goes in a little before the last one ends
-    const s = AC.createBufferSource(); s.buffer = MU.buf.station; s.connect(MU.gain); const at = Math.max(now, MU.next); s.start(at);
-    MU.src = s; MU.next = at + MU.buf.station.duration - MUSIC.xfade; s.onended = () => { if (MU.src === s) MU.src = null; };
-  }
-  if (!MU.on && MU.src && MU.stopAt && now >= MU.stopAt) { try { MU.src.stop(); } catch (e) {} MU.src = null; MU.stopAt = 0; }
 }
 
 // ---------- three.js stage ----------
