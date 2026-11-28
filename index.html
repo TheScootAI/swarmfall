@@ -1220,8 +1220,9 @@ const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg
 // "It is not floating 'down' and reappearing at the top and floating down. And the cloud is slightly too big".
 // every: seconds between puffs. r: how wide a cloud grows, in `grow` seconds. sink: how fast it floats down the screen.
 // dps: what a poisoned enemy loses a second, × a shot's damage. linger: seconds the poison goes on after an enemy has
-// left the cloud.
-const TOOT = { every: [8, 7, 6], r: [65, 72, 80], grow: 0.7, sink: 70, dps: [0.3, 0.4, 0.5], linger: 1.5 };
+// left the cloud. early: on its second time down it thins out and is gone this many seconds before it would have left
+// the bottom (the owner, of the cloud: "Have it last 1 second less").
+const TOOT = { every: [8, 7, 6], r: [65, 72, 80], grow: 0.7, sink: 70, dps: [0.3, 0.4, 0.5], linger: 1.5, early: 1 };
 const TOOT_COL = 0x9fb82a, TOOT_RGB = [0.62, 0.72, 0.16];   // a sickly yellow-green: not the Confusion Gas's mint, the repair cross's green or scrap's gold
 // Ball Lightning, by level. The owner: "a ball of lightning that travels up and arcs to enemies doing damage as well
 // including missles and bosses". every: seconds between balls. speed: how fast it climbs, straight up from where the
@@ -2456,11 +2457,10 @@ function updateToots(dt) {
     if (!c.on) continue;
     c.t += dt; const k = Math.min(1, c.t / TOOT.grow), ease = 1 - (1 - k) * (1 - k); c.r = TOOT.r[c.lv - 1] * (0.25 + 0.75 * ease);
     c.y += TOOT.sink * dt; c.x = clamp(c.x + Math.sin(c.t * 1.3 + c.ph) * 7 * dt, 0, W);   // it floats down, wandering a little
-    if (c.y > H + c.r * 1.3) {   // off the bottom: the first time it comes back in at the top; the second time it is gone
-      if (c.round) { c.on = false; c.mesh.visible = false; continue; }
-      c.round = true; c.y = -c.r * 1.3;
-    }
-    const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5;
+    const bottom = H + c.r * 1.3, end = bottom - TOOT.sink * TOOT.early;   // where it is off the bottom, and where its second time down ends
+    if (c.round && c.y >= end) { c.on = false; c.mesh.visible = false; continue; }
+    if (c.y > bottom) { c.round = true; c.y = -c.r * 1.3; }   // off the bottom the first time: it comes back in at the top
+    const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * (c.round ? clamp((end - c.y) / (TOOT.sink * 0.8), 0, 1) : 1);   // it thins out over its last moments
     c.mesh.position.set(TX(c.x), TY(c.y), 3); c.mesh.scale.set(c.r * 2.5, c.r * 2.5, 1);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 1, 14, 0.7); }
     for (const e of G.enemies) {

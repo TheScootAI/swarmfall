@@ -756,15 +756,17 @@ const GROUPS = {
         requestAnimationFrame(f); })(); });
     const C = await page.evaluate(() => window.__swarmfall.TOOT);
     // 1. the booster puffs a cloud out behind the ship, which swells and floats down off the bottom; it comes back in at the top, floats down the field, and is gone off the bottom the second time; without it, none
-    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.TOOT, H = innerHeight, out = {}; T.field(); G.up = {}; w.recalc(); P.tootT = 0.2; await T.wait(1); out.none = w.toots.some(c => c.on);
+    const auto = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.TOOT, H = P.y + 70, out = {}; T.field(); G.up = {}; w.recalc(); P.tootT = 0.2;   // (H: the field's height, from where the ship flies)
+      await T.wait(1); out.none = w.toots.some(c => c.on);
       G.up = { toot: 1 }; w.recalc(); P.tootT = 0.2; await T.wait(0.3); const c = w.toots.find(c => c.on); out.puffed = !!c; if (!c) return out; out.next = +P.tootT.toFixed(1); P.tootT = 99;
       out.behind = c.y > P.y && Math.abs(c.x - P.x) < 12; out.small = Math.round(c.r); const y0 = c.y, t0 = G.time, x0 = c.x; await T.wait(1);
       out.sank = Math.round((c.y - y0) / (G.time - t0)); out.grown = Math.round(c.r); out.shown = c.mesh.visible;
       let top = null, down = 0; await T.wait(6, () => { if (c.round && top === null) top = c.y; if (c.round) down = Math.max(down, c.y); }); out.round = c.round && c.on; out.cameInAt = Math.round(top); out.nowAt = Math.round(down); out.sameLane = Math.abs(c.x - x0) < 40;
-      c.y = 1e4; await T.wait(0.2); out.gone = !c.on && !c.mesh.visible; return out; });
+      const end = H + c.r * 1.3 - C.sink * C.early; c.y = end - 25; await T.wait(0.1); out.nearEnd = c.on && c.y < H + c.r * 1.3; out.thin = +c.mesh.material.uniforms.opacity.value.toFixed(2); await T.wait(0.5); out.gone = !c.on && !c.mesh.visible; out.wouldHaveLeftAt = Math.round(H + c.r * 1.3 - end); return out; });
     check(auto.none === false && auto.puffed && auto.behind && auto.next > C.every[0] - 1, 'Toxic Toot: with the booster a cloud puffs out behind the ship now and then; without it, none', JSON.stringify(auto));
     check(auto.small < C.r[0] * 0.9 && auto.grown === C.r[0] && auto.sank >= C.sink - 4 && auto.sank <= C.sink + 4 && auto.shown, 'the cloud swells to its size and floats down the screen at its pace', JSON.stringify({ from: auto.small, to: auto.grown, pace: auto.sank }));
-    check(auto.round && auto.cameInAt < 0 && auto.nowAt > 100 && auto.sameLane && auto.gone, 'off the bottom, it comes back in at the top, above where it left, and floats down the field; off the bottom a second time, it is gone', JSON.stringify({ cameInAt: auto.cameInAt, floatedTo: auto.nowAt, gone: auto.gone }));
+    check(auto.round && auto.cameInAt < 0 && auto.nowAt > 100 && auto.sameLane, 'off the bottom, it comes back in at the top, above where it left, and floats down the field', JSON.stringify({ cameInAt: auto.cameInAt, floatedTo: auto.nowAt }));
+    check(auto.nearEnd && auto.thin > 0 && auto.thin < 0.3 && auto.gone && auto.wouldHaveLeftAt === C.sink * C.early, 'its second time down it thins out and is gone ' + C.early + ' second before it would have left the bottom', JSON.stringify({ thin: auto.thin, gone: auto.gone, short: auto.wouldHaveLeftAt }));
     // 2. an enemy in the cloud is poisoned and loses health steadily; one outside it is not; the poison goes on for a while after the cloud has floated past, then stops
     const tox = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, C = w.TOOT, out = {}; T.field(); G.up = { toot: 1 }; w.recalc(); P.tootT = 99; await T.wait(0.3);
       const inside = T.held('wasp', P.x, P.y + 45), outside = T.held('wasp', P.x, P.y - C.r[0] - 150); w.launchToot(1); const c = w.toots.find(c => c.on); await T.wait(0.4);
