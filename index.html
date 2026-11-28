@@ -462,6 +462,7 @@ function audioInit() {
   if (isIOS && (!navigator.audioSession || embedded) && !meta.mute && !hush) {
     try { hush = new Audio(silentClip()); hush.loop = true; hush.setAttribute('playsinline', ''); const r = hush.play(); if (r && r.catch) r.catch(() => { hush = null; }); } catch (e) { hush = null; }
   }
+  musicLoad();   // the music files, once: decoding needs the audio started
 }
 function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {
   if (!AC || meta.mute) return;
@@ -540,6 +541,46 @@ const SFX = {
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
 };
 const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+// Music, made with Suno: a short sting as the booster shuttle comes in, a cue as the ship docks after a boss, and a calm
+// theme while docked (the shop after a boss, and the station between runs). The files are in audio/ and load on the
+// first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
+// and nothing else changes. The theme is a minute long and has a fade at each end, so it is laid over itself:
+// each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3 }, fade: 1.2, xfade: 4 };
+const MU = { buf: {}, asked: false, gain: null, src: null, next: 0, on: false };
+const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
+function musicLoad() {
+  if (MU.asked || !AC || musicOff) return; MU.asked = true;
+  for (const k in MUSIC.files) {
+    try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && new Promise((ok, no) => AC.decodeAudioData(a, ok, no))).then(b => { if (b) MU.buf[k] = b; }).catch(() => {}); } catch (e) {}
+  }
+}
+// A one-shot cue. Returns false when its file is not there, so the caller can play the synth sound instead.
+function sting(k) {
+  if (!AC || meta.mute || !MU.buf[k]) return false;
+  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = MU.buf[k]; g.gain.value = MUSIC.vol[k]; s.connect(g); g.connect(AC.destination); s.start(); } catch (e) { return false; }
+  return true;
+}
+// Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
+function musicStep() {
+  if (!AC) return;
+  if (MU.gain && MU.gain.context !== AC) { MU.gain = null; MU.src = null; MU.on = false; }   // the audio was started afresh (audioInit): the old nodes are gone with the old one
+  const want = !meta.mute && !!MU.buf.station && AC.state === 'running' && (G.state === 'station' || G.state === 'browse'), now = AC.currentTime;
+  if (want && !MU.on) {
+    MU.on = true; MU.stopAt = 0;
+    if (!MU.gain) { MU.gain = AC.createGain(); MU.gain.connect(AC.destination); }
+    MU.gain.gain.cancelScheduledValues(now); MU.gain.gain.setValueAtTime(Math.max(0.0001, MU.gain.gain.value), now); MU.gain.gain.linearRampToValueAtTime(MUSIC.vol.station, now + MUSIC.fade);
+    if (!MU.src) MU.next = now;   // nothing still sounding from last time: start from the top
+  } else if (!want && MU.on) {
+    MU.on = false; MU.gain.gain.cancelScheduledValues(now); MU.gain.gain.setValueAtTime(MU.gain.gain.value, now); MU.gain.gain.linearRampToValueAtTime(0, now + MUSIC.fade);
+    MU.stopAt = now + MUSIC.fade + 0.1;
+  }
+  if (MU.on && now >= MU.next - 0.1) {   // the next copy goes in a little before the last one ends
+    const s = AC.createBufferSource(); s.buffer = MU.buf.station; s.connect(MU.gain); const at = Math.max(now, MU.next); s.start(at);
+    MU.src = s; MU.next = at + MU.buf.station.duration - MUSIC.xfade; s.onended = () => { if (MU.src === s) MU.src = null; };
+  }
+  if (!MU.on && MU.src && MU.stopAt && now >= MU.stopAt) { try { MU.src.stop(); } catch (e) {} MU.src = null; MU.stopAt = 0; }
+}
 
 // ---------- three.js stage ----------
 const canvas = $('stage');
@@ -2995,10 +3036,10 @@ function startCut(kind, done) {
   G.state = 'cut'; G.cut = { kind, t: 0, dur: CUTS[kind].dur, done, x0: P.x, y0: P.y, fx: false }; P.target = null; drag = null; show(null);
   P.dy = 0; P.bPhase = 0;   // a scene takes the ship from wherever a burst had it
   if (kind === 'launch') { dockPose(); SH.on = false; toast('LAUNCH'); }
-  else if (kind === 'dock') { ST.on = true; toast('DOCKING'); }
+  else if (kind === 'dock') { ST.on = true; toast('DOCKING'); sting('dock'); }
   else if (kind === 'simIn' || kind === 'simOut') SFX.warp(kind === 'simIn');
   else if (kind === 'shuttle') {   // the shuttle appears at the side of the screen, a third of the way down
-    SH.side = P.x > W - 100 ? -1 : 1; SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; SFX.shuttle();
+    SH.side = P.x > W - 100 ? -1 : 1; SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; if (!sting('shuttle')) SFX.shuttle();
   }
 }
 function updateCut(dt) {
@@ -3841,6 +3882,7 @@ if (finePointer) $('howto').textContent = 'Steer with the mouse, or ← → / A 
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  musicStep();   // before the paused frame returns: the station theme must still fade out
   const ms = now - last, real = Math.min(0.034, ms / 1000 || 0); last = now;
   const paused = G.state === 'pause';
   if (paused && drewPaused) return;   // a paused frame never changes: draw it once
@@ -3860,7 +3902,7 @@ function frame(now) {
 resize(); soundLabels(); gfxLabels(); showTitle();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { G, P, S, meta, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { G, P, S, meta, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>

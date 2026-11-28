@@ -4,7 +4,7 @@
 // are dropped because the host supplies its own.
 //   node tools/artifact.js [out.html] [title]     (default: tools/out/swarmfall.html, title as in index.html)
 // It also copies vendor/three.min.js next to the page. Publish that file with the page, as the supporting
-// file "vendor/three.min.js", or the game has no three.js to run on.
+// file "vendor/three.min.js", or the game has no three.js to run on. The same goes for each file in audio/ (the music).
 // Give a title (for example "Swarmfall Staging") for a trial copy that must not be mistaken for the live one.
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
@@ -16,4 +16,7 @@ const out = process.argv[2] || path.join(__dirname, 'out', 'swarmfall.html');
 fs.mkdirSync(path.join(path.dirname(out), 'vendor'), { recursive: true });
 fs.writeFileSync(out, head.trim() + '\n' + body.trim() + '\n');
 fs.copyFileSync(path.join(root, 'vendor', 'three.min.js'), path.join(path.dirname(out), 'vendor', 'three.min.js'));
-console.log('wrote', out, 'and vendor/three.min.js beside it');
+// and the music (audio/), which the page fetches from beside itself: publish each file as "audio/<name>.mp3" too
+fs.mkdirSync(path.join(path.dirname(out), 'audio'), { recursive: true });
+for (const f of fs.readdirSync(path.join(root, 'audio'))) fs.copyFileSync(path.join(root, 'audio', f), path.join(path.dirname(out), 'audio', f));
+console.log('wrote', out, 'and vendor/three.min.js and audio/ beside it');
