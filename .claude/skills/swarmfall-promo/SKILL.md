@@ -6,8 +6,9 @@ description: Make a high-energy promo or trailer video for Swarmfall (a booster 
 # Making a Swarmfall promo video
 
 The first one was "Uncle Bob's Booster Pack" (2026-11-28): 41 seconds, vertical, five boosters, an infomercial
-announcer, and the owner called it "incredible". `examples/uncle-bob/spec.json` is that video, whole. Start every
-new promo by copying it.
+announcer, and the owner called it "incredible". `examples/uncle-bob/spec.json` is that video, whole. `examples/general/spec.json` is the
+general 31-second trailer: the swarm, one-hit danger, boosters, a latcher clamping on, three bosses, a boss blowing up
+into its scrap shower, and the close. Start every new promo by copying whichever is closer.
 
 How it works:
 
@@ -48,6 +49,10 @@ Copy `examples/uncle-bob/spec.json` to the work directory and change it:
     the bolt fired once in nine seconds.
   - `setup` is a JS string run once the wave has started, with `s = window.__swarmfall`, for anything else (for
     example `"s.LATCH.chance = 0.4"`).
+  - **`god: true`** makes the ship unhittable the test bench's way instead of by blinking. A latcher can't clamp onto
+    a blinking ship, so the latcher shot needs it.
+  - `setup` may also set `window.__extra = (s, frame) => {...}`, which then runs every frame. The general example
+    uses it to send latchers at the ship, and to drop a boss's health so it blows up on camera.
   - `frames` defaults to 270 (9 s). `warm` (default 150) is how many frames to play first, so the formation has flown
     in.
 - **`segments`**: one per shot, in order.

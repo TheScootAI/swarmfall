@@ -5,7 +5,8 @@
 // Scene options: up (booster levels, ids from UP in index.html), wave, frames (default 270), warm (frames run before
 // recording, default 150, so the formation has flown in), dive (enemies dive often), chase (the ship steers under the
 // lowest diver: for boosters with short reach such as the Arc Caster), setup (a JS string run in the page once the wave
-// has started, with s = window.__swarmfall). The ship cannot be hurt and weaves from side to side on its own.
+// has started, with s = window.__swarmfall; it may set window.__extra = (s, frame) => {...}, run every frame),
+// god (the ship is unhittable the test bench's way instead of by blinking, so a latcher can clamp on). The ship cannot be hurt and weaves from side to side on its own.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const [specPath, WORK, ...only] = process.argv.slice(2);
@@ -38,9 +39,11 @@ async function scene(browser, name) {
     Object.assign(G.up, set.up || {}); s.recalc(); G.wave = (set.wave || 5) - 1; s.nextWave(); let f = 0;
     if (set.setup) new Function('s', set.setup)(s);
     const gap = set.chase ? 0.25 : 0.6;
-    window.__tick = () => { f++; P.inv = 9; P.hp = s.S.maxHp; G.revive = 9; P.target = 180 + Math.sin(f / 38) * 110;
+    if (set.god) G.god = true;
+    window.__tick = () => { f++; if (!set.god) P.inv = 9; P.hp = s.S.maxHp; G.revive = 9; P.target = 180 + Math.sin(f / 38) * 110;
       if (set.dive && G.state === 'play' && G.waveT > 4 && G.diveT > gap) G.diveT = gap;
-      if (set.chase) { const d = G.enemies.filter(e => !e.dead && e.state !== 'form' && e.y > 150).sort((a, b) => b.y - a.y)[0]; if (d) P.target = d.x; } };
+      if (set.chase) { const d = G.enemies.filter(e => !e.dead && e.state !== 'form' && e.y > 150).sort((a, b) => b.y - a.y)[0]; if (d) P.target = d.x; }
+      if (window.__extra) window.__extra(s, f); };
   }, set);
   await page.evaluate(n => window.__adv(n), set.warm ?? 150);
   for (let i = 0; i < N; i++) {
