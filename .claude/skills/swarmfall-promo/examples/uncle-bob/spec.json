@@ -1,0 +1,78 @@
+{
+  "title": "Uncle Bob's Booster Pack",
+  "out": "uncle-bob-booster-pack.mp4",
+  "length": 41.5,
+  "voice": {
+    "style": "hyped infomercial announcer, high energy, fast, booming, excited sales pitch, monster truck rally voice",
+    "gender": "male",
+    "script": "Pilots! Tired of getting swarmed? Introducing... the UNCLE BOB BOOSTER PACK! Five boosters. Zero chill!\nFirst up: the Sentry Satellite! Your very own buddy in orbit, blasting the swarm while you dodge!\nThe Cluster Bomb! One bomb becomes five bombs... becomes a WHOLE LOT of shrapnel!\nBall Lightning! A crackling orb that zaps everything it passes. Missiles? Zapped. Bosses? ZAPPED!\nThe Arc Caster! Chain lightning that jumps from bug, to bug, to bug!\nAnd of course... the one... the only... the TOXIC TOOT! One whiff, and the swarm turns on itself!\nThe Uncle Bob Booster Pack! Uncle Bob says: get it while it's hot! Swarmfall. Play now!"
+  },
+  "music": { "style": "high energy electronic arcade, driving synthwave, chiptune leads, punchy drums, 150 bpm, hype commercial bed, video game trailer", "duration": 60 },
+  "sounds": { "toot.mp3": "a long comedic cartoon fart, funny, juicy, short" },
+  "audio": {
+    "vo": "vo.mp3", "music": "music.mp3", "align": "align.json", "voDelay": 0.5, "musicVol": 0.32, "voVol": 1.5,
+    "sfx": [ { "file": "toot.mp3", "at": { "cue": "toot", "plus": 0.27 }, "vol": 0.9 } ]
+  },
+  "scenes": {
+    "intro":   { "up": {}, "wave": 11, "dive": true, "frames": 250 },
+    "sentry":  { "up": { "sentry": 3, "rapid": 2 }, "wave": 5 },
+    "cluster": { "up": { "cluster": 3 }, "wave": 9 },
+    "orb":     { "up": { "orb": 3 }, "wave": 9 },
+    "arc":     { "up": { "arc": 3 }, "wave": 9, "dive": true, "chase": true },
+    "gas":     { "up": { "gas": 3 }, "wave": 9, "dive": true },
+    "all":     { "up": { "sentry": 3, "cluster": 3, "orb": 3, "arc": 3, "gas": 3, "rapid": 3, "twin": 2 }, "wave": 15, "dive": true }
+  },
+  "segments": [
+    { "scene": "intro", "dim": 0.9, "flash": false, "pops": [
+      { "html": "PILOTS!", "top": 200, "size": 54, "at": 0.55, "until": 1.4, "shake": true },
+      { "html": "TIRED OF GETTING<br>SWARMED?", "top": 290, "size": 30, "at": 1.4, "until": { "cue": "theuncle", "plus": -0.05 }, "from": 0.3 },
+      { "html": "INTRODUCING", "cls": "sub", "size": 18, "style": "letter-spacing:4px", "top": 150, "at": { "cue": "theuncle" }, "shake": true, "from": 3, "rot": -8 },
+      { "html": "UNCLE<br>BOB'S", "cls": "gold", "top": 176, "size": 52, "at": { "cue": "theuncle" }, "shake": true, "pulse": true, "from": 3, "rot": -8 },
+      { "html": "BOOSTER PACK", "top": 282, "size": 31, "at": { "cue": "theuncle" }, "shake": true, "pulse": true, "from": 3, "rot": -8 },
+      { "html": "5 BOOSTERS", "top": 420, "size": 26, "at": { "cue": "five" }, "from": 0.2 },
+      { "html": "ZERO CHILL", "cls": "gold", "top": 450, "size": 26, "at": { "cue": "five" }, "from": 0.2 }
+    ]},
+    { "scene": "sentry", "f0": 40, "start": { "cue": "first" }, "pops": [
+      { "html": "BOOSTER #1", "cls": "badge", "top": 70, "shake": true },
+      { "html": "SENTRY<br>SATELLITE", "top": 104, "size": 36, "shake": true },
+      { "html": "Your very own buddy in orbit", "cls": "sub", "top": 186 },
+      { "html": "PEW PEW PEW!", "cls": "gold", "top": 470, "size": 34, "at": { "cue": "blasting" }, "shake": true, "from": 3, "pulse": true }
+    ]},
+    { "scene": "cluster", "f0": 30, "start": { "cue": "thecluster" }, "pops": [
+      { "html": "BOOSTER #2", "cls": "badge", "top": 70, "shake": true, "rot": -6 },
+      { "html": "CLUSTER BOMB", "top": 104, "size": 36, "shake": true, "rot": -6 },
+      { "html": "1 bomb ➜ 5 bombs ➜", "cls": "sub", "top": 150 },
+      { "html": "SHRAPNEL!", "cls": "gold", "top": 470, "size": 34, "at": { "cue": "wholelot" }, "shake": true, "from": 3, "pulse": true }
+    ]},
+    { "scene": "orb", "f0": 30, "start": { "cue": "ball" }, "pops": [
+      { "html": "BOOSTER #3", "cls": "badge", "top": 70, "shake": true, "rot": 6 },
+      { "html": "BALL LIGHTNING", "top": 104, "size": 36, "shake": true, "rot": 6 },
+      { "html": "Zaps everything it passes", "cls": "sub", "top": 150 },
+      { "html": "MISSILES? ZAPPED.<br>BOSSES? ZAPPED!", "cls": "gold", "top": 455, "size": 30, "at": { "cue": "missiles" }, "shake": true, "from": 3, "pulse": true }
+    ]},
+    { "scene": "arc", "f0": 148, "start": { "cue": "thearc" }, "pops": [
+      { "html": "BOOSTER #4", "cls": "badge", "top": 70, "shake": true, "rot": -6 },
+      { "html": "ARC CASTER", "top": 104, "size": 36, "shake": true, "rot": -6 },
+      { "html": "Chain lightning", "cls": "sub", "top": 150 },
+      { "html": "BUG ➜ BUG ➜ BUG!", "cls": "gold", "top": 470, "size": 34, "at": { "cue": "frombug" }, "shake": true, "from": 3, "pulse": true }
+    ]},
+    { "scene": "gas", "f0": 20, "start": { "cue": "andofcourse" }, "pops": [
+      { "html": "AND OF COURSE…", "cls": "badge", "top": 70, "shake": true },
+      { "html": "THE TOXIC TOOT", "cls": "green", "top": 104, "size": 36, "shake": true },
+      { "html": "One whiff and the swarm<br>turns on itself!", "cls": "sub", "top": 150 },
+      { "html": "💨 PFFFT! 💨", "cls": "green", "top": 470, "size": 34, "at": { "cue": "toxic" }, "shake": true, "from": 3, "pulse": true },
+      { "html": "💨", "cls": "sub", "size": 30, "top": 250, "style": "left:40px;right:auto", "at": { "cue": "toxic" }, "float": true },
+      { "html": "💨", "cls": "sub", "size": 30, "top": 320, "style": "left:270px;right:auto", "at": { "cue": "toxic", "plus": 0.15 }, "float": true },
+      { "html": "🤢", "cls": "sub", "size": 30, "top": 380, "style": "left:150px;right:auto", "at": { "cue": "toxic", "plus": 0.3 }, "float": true }
+    ]},
+    { "scene": "all", "f0": 30, "start": { "cue": "theunclebob" }, "dim": 0.8, "pops": [
+      { "html": "UNCLE<br>BOB'S", "cls": "gold", "top": 110, "size": 46, "at": 0.05, "shake": true, "pulse": true, "from": 3, "rot": 6 },
+      { "html": "BOOSTER PACK", "top": 206, "size": 28, "at": 0.05, "shake": true, "pulse": true, "from": 3, "rot": 6 },
+      { "html": "UNCLE<br>BOB<br>APPROVED<br>★★★", "cls": "stamp", "top": 246, "at": 1.6, "from": 4, "rot": -40, "dur": 0.18 },
+      { "html": "GET IT WHILE<br>IT'S HOT! 🔥", "top": 345, "size": 25, "at": { "cue": "getit" }, "from": 0.2 },
+      { "html": "SWARMFALL", "top": 455, "size": 40, "style": "letter-spacing:2px", "at": { "cue": "swarmfall" }, "shake": true, "from": 2.6 },
+      { "html": "PLAY NOW", "cls": "badge", "size": 20, "style": "font-size:20px", "top": 505, "at": { "cue": "swarmfall" }, "shake": true, "from": 2.6 },
+      { "html": "thescootai.github.io/swarmfall", "cls": "sub", "size": 15, "top": 545, "at": { "cue": "swarmfall" }, "from": 2.6 }
+    ]}
+  ]
+}
