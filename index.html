@@ -3877,7 +3877,11 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 // sound. Buttons, links, text boxes and the scrolling screens always keep theirs. Steering uses pointer events, which
 // this does not affect. The listener has to be non-passive to be allowed to refuse.
 let touchEnded = -1e9;
-addEventListener('touchend', () => { touchEnded = performance.now(); }, { passive: true });
+addEventListener('touchend', () => { touchEnded = performance.now(); audioInit(); }, { passive: true });
+// An iPhone lets sound start only from the end of a tap (touchend, click), not from its start (pointerdown, where
+// audioInit also runs). Without these, the title theme waited for a button that starts sound itself: the owner heard
+// none on the title screen until they had opened the test bench.
+addEventListener('click', () => audioInit(), true);
 addEventListener('touchstart', e => { const t = e.target; if (e.cancelable && performance.now() - touchEnded < 450 && !(t && t.closest && t.closest('button, a, input, textarea, select, label, .screen, #fb'))) e.preventDefault(); }, { passive: false });
 addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, audioInit, { capture: true, passive: true });   // releases count as gestures on phones; presses do not
