@@ -11,6 +11,17 @@ A roguelite swarm shooter played mostly on phones. The whole game is `index.html
 
 The `swarmfall-dev` skill (`.claude/skills/swarmfall-dev/`) has the step-by-step workflow for a change. Use it.
 
+## Working with subagents
+
+The owner's rule for every session and every repo: use subagents as much as possible. Act as the orchestrator. Split the work into jobs, give each to a subagent, run independent jobs in parallel, and choose each subagent's model by the job (the Agent tool's `model` option):
+
+- `fable`: architecture, design, creative work, hard debugging, review that needs judgment.
+- `opus`: substantial implementation of an agreed design, multi-file refactors, careful code review.
+- `sonnet`: simple adjustments to existing logic, tuning numbers in tables, small fixes, tests, docs, routine publishing.
+- `haiku`: purely mechanical lookups (grep, listing files, formatting).
+
+Brief each subagent fully, because it knows nothing else. Keep the conversation, the decisions and the final report in the orchestrating session, and say in the report which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
+
 ## What the owner wants from the game
 
 These came from playtesting feedback; keep them unless the owner says otherwise.
