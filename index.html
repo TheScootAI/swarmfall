@@ -1134,8 +1134,8 @@ const ESCORT = { beetle: { chance: 0.8, n: 3 }, wasp: { chance: 0.6, n: 2 }, wea
 //     the line; stagger: how much later the second file sets off; speed: its pace along the line (units a second,
 //     `pace` faster each wave, up to `paceMost`), drawn afresh within `vary` each time.
 const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.9, full: 1,
-  wedge: { w: 0.3, from: 3, n: 3, every: 4, most: 5, spots: [[0, 70], [-22, 48], [22, 48], [-44, 26], [44, 26]] },
-  pincer: { w: 0.25, from: 5, mites: 3, lag: 0.2, stagger: 0.55, speed: 210, pace: 0.01, paceMost: 0.3, vary: 0.08, edge: [22, 40], turn: [0.42, 0.52], cross: 62, spring: 6, pull: 260 } };
+  wedge: { w: 0.5, from: 3, n: 3, every: 4, most: 5, spots: [[0, 70], [-22, 48], [22, 48], [-44, 26], [44, 26]] },
+  pincer: { w: 0.4, from: 5, mites: 3, lag: 0.2, stagger: 0.55, speed: 210, pace: 0.01, paceMost: 0.3, vary: 0.08, edge: [22, 40], turn: [0.42, 0.52], cross: 62, spring: 6, pull: 260 } };
 // The latcher: it leaps at the ship, clamps onto its side and blows up `fuse` seconds later, costing a hit (the
 // shield's, if one is up). Touching the ship never hurts by itself, which is why it can be so fast: the owner likened
 // it to the face-hugger in Alien. It does not wait its turn to dive: `wait` seconds (somewhere between the two) after
