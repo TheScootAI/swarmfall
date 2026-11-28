@@ -462,7 +462,7 @@ function audioInit() {
   if (isIOS && (!navigator.audioSession || embedded) && !meta.mute && !hush) {
     try { hush = new Audio(silentClip()); hush.loop = true; hush.setAttribute('playsinline', ''); const r = hush.play(); if (r && r.catch) r.catch(() => { hush = null; }); } catch (e) { hush = null; }
   }
-  musicLoad();   // the music files, once: decoding needs the audio started
+  musicLoad();   // decode whatever music has arrived: decoding needs the audio started
 }
 function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {
   if (!AC || meta.mute) return;
@@ -548,12 +548,24 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
 const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32 }, fade: 1.2, xfade: 4 };
-const THEMES = ['title', 'station', 'training'], MU = { buf: {}, asked: false, th: {} };
+const THEMES = ['title', 'station', 'training'], MU = { buf: {}, th: {} };
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
+// The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
+// they used to wait for the first tap, and the title theme, last of five, could take longer than anyone stays on the
+// title screen. Each is decoded once both its bytes and the audio (started by the first tap) are there.
+const musicRaw = {};
+if (!musicOff) {
+  const order = ['title', 'shuttle', 'station', 'dock', 'training'];
+  (function next(i) {
+    if (i >= order.length) return; const k = order[i];
+    try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => { if (a) { musicRaw[k] = a; musicLoad(); } next(i + 1); }).catch(() => next(i + 1)); } catch (e) {}
+  })(0);
+}
 function musicLoad() {
-  if (MU.asked || !AC || musicOff) return; MU.asked = true;
-  for (const k in MUSIC.files) {
-    try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && new Promise((ok, no) => AC.decodeAudioData(a, ok, no))).then(b => { if (b) MU.buf[k] = b; }).catch(() => {}); } catch (e) {}
+  if (!AC || musicOff) return;
+  for (const k in musicRaw) {
+    const a = musicRaw[k]; delete musicRaw[k];
+    try { AC.decodeAudioData(a, b => { MU.buf[k] = b; }, () => {}); } catch (e) {}
   }
 }
 // A one-shot cue. Returns false when its file is not there, so the caller can play the synth sound instead.
