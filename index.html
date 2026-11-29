@@ -128,7 +128,13 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 .lede{color:var(--dim);max-width:34ch}
 .lede.lines{white-space:pre-line;max-width:none;font-size:.95rem}   /* one point per line */
 .fine{color:var(--dim);font-size:.9rem}
-#soundHint{color:var(--arc)}   /* the title screen's 'tap for music', until its theme plays */
+/* The start screen: one tap, before the title, so a phone lets sound (and the title theme) begin. */
+#gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;border:0;
+  background:var(--void);color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+#gate b{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em}
+#gate b em{font-style:normal;color:var(--hot)}
+#gate span{font:700 .9rem/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--arc);animation:introGo 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#gate span{animation:none}}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 /* Every screen ends in a bar holding its main buttons (.dockbar). When a screen is taller than the phone
    (.scrolls, set by fitScreens), the bar stays at the bottom while the rest scrolls under it behind a fade, and a
@@ -226,6 +232,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 </head>
 <body>
 <canvas id="stage" aria-label="Swarmfall playfield"></canvas>
+<button id="gate" type="button" hidden><b>SWARM<em>FALL</em></b><span>Tap to start</span></button>
 <div id="ui">
   <div id="intro" hidden>
     <div id="introRing"></div>
@@ -276,7 +283,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <h1 id="logo">SWARM<b>FALL</b></h1>
         <p class="lede">One hit destroys a new ship. A booster shuttle arrives after wave 1, then every few waves. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
-        <p class="fine" id="soundHint" hidden>Tap the screen to start the music.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
         <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
@@ -578,17 +584,12 @@ function sting(k) {
 }
 // Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
 // Which theme a moment has: the title screen's, the station's, the training simulation's, or none (play is silent of music).
-const soundHint = document.getElementById('soundHint');
 const THEME = { title: 'title', browse: 'station', station: 'station', sim: 'training' };
 // Once a frame: each theme fades in while its place is on screen and sound is on, and fades out otherwise, so one
 // place hands over to the next with a short crossfade.
 function musicStep() {
-  // On the title screen, until its theme is playing, a line asks for a tap: a phone lets no page start sound before
-  // one. It goes as soon as the theme starts (and never shows with sound off, or where the music cannot load).
-  const hint = meta.mute || musicOff || G.state !== 'title' || !!(MU.th.title && MU.th.title.on);
-  if (soundHint.hidden !== hint) soundHint.hidden = hint;
   if (!AC) return;
-  const now = AC.currentTime, cur = !meta.mute && AC.state === 'running' ? THEME[G.state] : null;
+  const now = AC.currentTime, cur = !meta.mute ? THEME[G.state] : null;   // not tied to the audio's state: on an iPhone it can flicker, and each flicker faded the theme out and in
   for (const k of THEMES) {
     let T = MU.th[k];
     if (T && T.gain.context !== AC) T = MU.th[k] = null;   // the audio was started afresh (audioInit): the old nodes went with the old one
@@ -3938,6 +3939,11 @@ function frame(now) {
   if (G.state === 'play') gfxWatch(ms);
 }
 resize(); soundLabels(); gfxLabels(); showTitle();
+// The start screen. No phone lets a page start sound before a tap, and on the owner's iPhone the title theme waited for
+// one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
+// they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
+// (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
+if (!musicOff) { const gate = $('gate'); gate.hidden = false; gate.onclick = () => { audioInit(); gate.hidden = true; }; }
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
