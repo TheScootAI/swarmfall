@@ -3139,7 +3139,7 @@ let bossFrac = -1;   // the boss bar's last drawn fill, so it is only restyled w
 function clearedToast() {
   const left = wavesToShuttle(G.wave);
   if (G.bossDown) { if (FIN.on) FIN.toast = true; else CORE_TOAST(); }   // the words wait for the death scene to end, so the explosion plays uncluttered
-  else toast('SWARM CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next swarm' : 'Booster shuttle arrives in ' + left + ' swarms');   // the owner: "Waves should be called Swarms" (to the player; the code still says wave)
+  else { if (!sting('wave')) SFX.waveUp(); /* the riff plays as a swarm is cleared (the owner: "the music for a new swarm should play when the swarm is complete versus at the start") */ toast('SWARM CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next swarm' : 'Booster shuttle arrives in ' + left + ' swarms'); }   // the owner: "Waves should be called Swarms" (to the player; the code still says wave)
 }
 function updateGame(dt) {
   if (G.state === 'dying') dt *= 0.45;
@@ -3566,7 +3566,6 @@ function startRun(test, drill) {   // drill: a test run that goes straight into 
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave); }
-  else { const d = SH.on ? 1.3 : 0; if (!sting('wave', d)) SFX.waveUp(d); }   // a riff as the wave starts; after the shuttle's own, when it is still leaving
   if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
 }
 function rollCards(kind) {
@@ -4027,7 +4026,18 @@ for (const el of [...document.querySelectorAll('.screen'), canvas]) el.addEventL
 addEventListener('touchstart', e => { const t = e.target; if (e.cancelable && performance.now() - touchEnded < 450 && !(t && t.closest && t.closest('button, a, input, textarea, select, label, .screen, #fb'))) e.preventDefault(); }, { passive: false });
 addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, audioInit, { capture: true, passive: true });   // releases count as gestures on phones; presses do not
-document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); });
+// A page in the background draws no frames, so the music's own fade-out never runs and it played on. The owner: "When the game
+// goes to the background it pauses but the music keeps playing. Should pause and then start again when focus comes back."
+// So the audio is held (suspended) while the page is hidden and started again when it is shown; where a phone will not
+// restart it without a touch, audioStale makes the next touch do it.
+function holdAudio(hold) {
+  if (!AC) return;
+  try {
+    if (hold) { const r = AC.suspend(); if (r && r.catch) r.catch(() => {}); if (hush && !hush.paused) hush.pause(); }
+    else if (!meta.mute) { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); if (hush && hush.paused) { const q = hush.play(); if (q && q.catch) q.catch(() => {}); } }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); holdAudio(document.hidden); });
 addEventListener('pageshow', () => { audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 if (finePointer) $('howto').textContent = 'Steer with the mouse, or ← → / A D. Your ship fires on its own. P pauses, M mutes.';
@@ -4066,7 +4076,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { G, P, S, M, meta, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>
