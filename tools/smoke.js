@@ -82,11 +82,11 @@ const GROUPS = {
     s = await waitFor(x => x.state === 'draft'); check(s.state === 'draft', 'booster choice opens after the shuttle');
     check((await page.textContent('#draftEyebrow')).startsWith('Booster shuttle'), 'booster screen heading');
     await shot('04-booster');
-    const side = await page.evaluate(() => { const s = window.__swarmfall; return { beside: Math.abs(s.SH.x - s.P.x) < 70 && Math.abs(s.SH.y - s.P.y) < 12, pod: s.SH.pod, on: s.SH.on }; });
+    const side = await page.evaluate(() => { const s = window.__swarmfall; return { beside: Math.abs(s.SH.x - s.P.x) < 70 && Math.abs(s.SH.y - s.P.y) < 12, middle: Math.abs(s.P.x - 180) < 2, pod: s.SH.pod, on: s.SH.on }; });
     await page.tap('.card'); s = await waitFor(x => x.state === 'play'); check(s.wave === 2, 'wave 2 starts after picking a booster');
     const handOver = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, out = { crossed: false, gone: false }, t0 = performance.now();
       (function f() { if (s.SH.gift >= 0) { out.crossed = true; out.podLeftShuttle = !s.SH.pod; } if (out.crossed && s.SH.gift < 0 && !s.SH.on) { out.gone = true; return res(out); } if (performance.now() - t0 > 8000) return res(out); requestAnimationFrame(f); })(); }));
-    check(side.beside && side.pod && side.on && handOver.crossed && handOver.podLeftShuttle && handOver.gone, 'the shuttle holds beside the ship, the chosen booster crosses over, and the shuttle drops back', JSON.stringify({ ...side, ...handOver }));
+    check(side.beside && side.middle && side.pod && side.on && handOver.crossed && handOver.podLeftShuttle && handOver.gone, 'the ship glides to the middle of the screen and the shuttle holds beside it there, the chosen booster crosses over, and the shuttle drops back', JSON.stringify({ ...side, ...handOver }));
 
     await page.evaluate(() => { window.__swarmfall.G.run.scrap += 120; });   // enough to buy Reinforced Hull (90) at the station
     // watch the Hive Core's death scene from inside the page: slowest game speed, closest camera, and hull lost during it
@@ -842,7 +842,7 @@ const GROUPS = {
     check(d1.scrapShown0 === d1.hudAtEnd && d1.hudAtEnd === 5 * V.line && d1.hudAtPay === d1.hudAtEnd + Math.round(40 * V.per) && d1.hudAtGo === V.all && c1.run === c1.hud, 'the scrap counter at the top goes up as the card reaches each line', JSON.stringify({ atEnd: d1.hudAtEnd, atPay: d1.hudAtPay, atGo: d1.hudAtGo }));
     check(!d1.early && !d1.pausedCard && e1.held === 'sim', 'the result stays until a touch: it does not go by itself, and it cannot be paused', JSON.stringify({ early: !!d1.early, paused: !!d1.pausedCard, held: e1.held }));
     check(e1.out.state === 'cut' && e1.out.kind === 'simOut' && e1.out.card === false, 'a fresh touch carries on: the card goes and the screen goes wavy again; a touch, a key and Pause change nothing', JSON.stringify(e1.out));
-    check(e1.back.kind === 'simBack' && e1.back.station === true && e1.back.backdrop === 'MeshBasicMaterial' && e1.back.frame === false && e1.back.shipLow === true && e1.back.words === 'TRAINING COMPLETE40 of 40 hit · ◆ +' + V.all && e1.back.slow, 'the wave settles back at the station: the grid gone, the ship at its port, and the words "Training complete" with the score', JSON.stringify(e1.back));
+    check(e1.back.kind === 'simBack' && e1.back.station === true && e1.back.backdrop === 'MeshBasicMaterial' && e1.back.frame === false && e1.back.shipLow === true && !e1.back.words.includes('TRAINING COMPLETE'), 'the wave settles back at the station: the grid gone, the ship at its port, and no "Training complete" words over the white station', JSON.stringify(e1.back));
     check(e1.state === 'station' && e1.cardGone && e1.undock && e1.warp === 0 && e1.ms > 1500, 'then the station opens', JSON.stringify({ state: e1.state, warp: e1.warp, ms: e1.ms }));
     check(d1.topHit >= 30 && d1.topHit < 1e9, 'no hologram is shot before it has been seen: each was well inside the top edge when it was hit', 'the highest was hit ' + Math.round(d1.topHit) + ' units down');
     check(d1.paused === 'Training simulation' && d1.resumedTo === 'sim', 'pausing in the simulation and resuming goes back into it', JSON.stringify({ paused: d1.paused, resumedTo: d1.resumedTo }));

@@ -3172,7 +3172,7 @@ const easeIO = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 // dur: seconds the scene lasts. hold: seconds at its end when the flying is over and things just sit. The shuttle
 // holds beside the ship for 0.75 seconds before the booster menu opens: the owner found the menu came up too soon.
 const CUTS = { launch: { dur: 2.4 }, shuttle: { dur: 3.05, hold: 0.75 }, dock: { dur: 2.8 },
-  simIn: { dur: 0.9 }, simOut: { dur: 0.8 }, simBack: { dur: 2.6, hold: 1.7 } };   // the screen going wavy into the simulation, wavy again out of it, and settling back at the station, where it holds while "Training complete" is read
+  simIn: { dur: 0.9 }, simOut: { dur: 0.8 }, simBack: { dur: 0.9 } };   // the screen going wavy into the simulation, wavy again out of it, and settling back at the station (it used to hold 1.7 seconds more while "Training complete" was read)
 const WARP = { k: 0, was: -1 };   // how wavy the screen is, from 0 to 1. The scene behind is swapped at 1, where nothing of it can be made out
 function dockedBelow() { ST.on = true; ST.y = H * 0.4; P.x = W / 2; P.y = ST.y + DOCK_BOTTOM; P.vx = 0; }   // where the docking scene leaves the ship: at the station's lower port
 function dockPose() { ST.on = true; ST.y = dockY(); P.x = W / 2; P.y = ST.y - DOCK_TOP; P.vx = 0; }   // docked on top, ready to leave
@@ -3184,7 +3184,7 @@ function startCut(kind, done) {
   else if (kind === 'dock') { ST.on = true; toast('DOCKING'); sting('dock'); }
   else if (kind === 'simIn' || kind === 'simOut') SFX.warp(kind === 'simIn');
   else if (kind === 'shuttle') {   // the shuttle appears at the side of the screen, a third of the way down
-    SH.side = P.x > W - 100 ? -1 : 1; SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; if (!sting('shuttle')) SFX.shuttle(); sting('engine');   // its music, and its engines as it flies in
+    SH.side = P.x < W / 2 ? 1 : -1; /* from the side away from where the ship is, since it is about to glide to the middle */ SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; if (!sting('shuttle')) SFX.shuttle(); sting('engine');   // its music, and its engines as it flies in
   }
 }
 function updateCut(dt) {
@@ -3205,8 +3205,8 @@ function updateCut(dt) {
   else if (c.kind === 'simBack') WARP.k = 1 - u;
   else {
     // the shuttle comes in from the side, a third of the way down, and curves down to pull up beside the ship
-    P.y = shipY();
-    const e = easeIO(u), m = 1 - e, x0 = SH.side > 0 ? W + 50 : -50, y0 = H / 3, x1 = clamp(P.x + SH.side * 52, 26, W - 26), y1 = P.y + 2;
+    P.y = shipY(); P.vx = 0; P.x = lerp(c.x0, W / 2, easeIO(clamp(u / 0.75, 0, 1)));   // the ship glides to the middle of the screen (the owner: "move my ship to the center of the screen and dock there")
+    const e = easeIO(u), m = 1 - e, x0 = SH.side > 0 ? W + 50 : -50, y0 = H / 3, x1 = clamp(W / 2 + SH.side * 52, 26, W - 26), y1 = P.y + 2;
     const cx = x1 + SH.side * 30, cy = y0 + (y1 - y0) * 0.3;   // bend of the curve
     const nx = m * m * x0 + 2 * m * e * cx + e * e * x1, ny = m * m * y0 + 2 * m * e * cy + e * e * y1;
     if (Math.abs(nx - SH.x) + Math.abs(ny - SH.y) > 0.01) {   // nose follows its path, then straightens to match the ship
@@ -3323,7 +3323,7 @@ function simStep(dt) {
   const E = SIM.end, a = SIMS.at;
   if (SIMS.leaving) {   // carried on: the card fades, and a moment after the finger has lifted the screen goes wavy and comes back at the station. The wait and the two scenes keep that tap from pressing a button there
     SIMS.outT += dt; if (SIMS.lifted) SIMS.liftT += dt;
-    if (SIMS.outT >= E.out && (SIMS.liftT >= E.lift || SIMS.outT >= 2)) startCut('simOut', () => { const said = SIMS.hits + ' of ' + SIMS.total + ' hit · ◆ +' + (SIMS.reward + SIMS.lines * SIM.line); simOver(); dockedBelow(); startCut('simBack', arriveStation); toast('TRAINING COMPLETE', said, true); });
+    if (SIMS.outT >= E.out && (SIMS.liftT >= E.lift || SIMS.outT >= 2)) startCut('simOut', () => { simOver(); dockedBelow(); startCut('simBack', arriveStation); });   // no words here: they were white over the white station, and the result card has already said it
     return;
   }
   if (SIMS.step === 0 && SIMS.t >= a[0]) {
