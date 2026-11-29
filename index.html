@@ -226,13 +226,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 .fb-row{display:flex;gap:8px;justify-content:flex-end}
 .fb-row .btn{min-height:44px;padding:0 14px;font-size:.85rem;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
-#nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
+#nogl{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
 @media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-duration:.01s;opacity:1}#scrap.pop{animation:none}.more::after{animation:none}}
 </style>
 </head>
 <body>
 <canvas id="stage" aria-label="Swarmfall playfield"></canvas>
-<button id="gate" type="button" hidden><b>SWARM<em>FALL</em></b><span>Tap to start</span></button>
+<button id="gate" type="button"><b>SWARM<em>FALL</em></b><span>Tap to start</span></button>
 <div id="ui">
   <div id="intro" hidden>
     <div id="introRing"></div>
@@ -3949,7 +3949,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 // one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
 // (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
-if (!musicOff) { const gate = $('gate'); gate.hidden = false; gate.onclick = () => { audioInit(); gate.hidden = true; }; }
+{ const gate = $('gate'); if (musicOff) gate.hidden = true; else gate.onclick = () => { audioInit(); gate.hidden = true; }; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
