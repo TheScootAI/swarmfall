@@ -10,6 +10,7 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 let head = src.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<meta charset[^>]*>\n/, '').replace(/<meta name="viewport"[^>]*>\n/, '');
+head = head.replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]*>\n/g, '');   // the icons and the manifest live beside index.html, not beside the artifact
 if (process.argv[3]) head = head.replace(/<title>[^<]*<\/title>/, '<title>' + process.argv[3] + '</title>');
 const body = src.match(/<body>([\s\S]*)<\/body>/)[1];
 const out = process.argv[2] || path.join(__dirname, 'out', 'swarmfall.html');
