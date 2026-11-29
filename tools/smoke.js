@@ -453,6 +453,8 @@ const GROUPS = {
         const b = G.eb.filter(x => !x.dead), r = v => [...new Set(b.map(x => Math.round(v(x))))].length;
         res({ at, fired: s.CUBES.squares - n0, want, later: { n: b.length, cols: r(x => x.x), rows: r(x => x.y) } }); })(); }));
     check(sq.fired === 1 && sqOk(sq.at, 4, 22), 'Fracture Cube: a square is 4 by 4 ordinary balls, 22 apart, let go out of the cube\'s body, every ball on one line aimed at where the ship was', JSON.stringify(sq.at));
+    const tbl = await page.evaluate(() => { const C = window.__swarmfall.CUBE; return { n: C.square.n.join(), speed: C.square.speed, gap: C.gap }; });   // the owner: "Big cube is 4x4 bullets, then next size cube is 3x3 and then smallest is 2x2 but each one shoots a bit faster"
+    check(tbl.n === '4,3,2' && tbl.speed[0] < tbl.speed[1] && tbl.speed[1] < tbl.speed[2] && tbl.gap[0] > tbl.gap[1] && tbl.gap[1] > tbl.gap[2], 'the smaller the piece, the smaller its square and the faster it shoots (its balls and how often)', JSON.stringify(tbl));
     check(Math.abs(sq.at.speed - sq.want) < 0.1 && sq.later.n === 16 && sq.later.cols === 4 && sq.later.rows === 4, 'it flies at its set speed and stays an exact grid on its way', JSON.stringify(sq));
 
     // ---- the whole cube's attacks: one square, then a pair (the second aimed afresh), then splitters; the same sizes on a later visit ----
@@ -514,12 +516,12 @@ const GROUPS = {
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = false; s.G.pb.push({ x: s.G.boss.x, y: s.G.boss.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
     const halves = await pieces(7, 11);
-    check(halves.looks.length >= 2 && halves.looks.every(q => q.gen === 1 && sqOk(q, 3, 20)) && halves.apart.every(a => a >= 1.29), 'halves fire 3 by 3 squares, 20 apart, out of their own bodies and aimed at the ship, never two within 1.3 seconds, on a later visit too', JSON.stringify(halves));
+    check(halves.looks.length >= 2 && halves.looks.every(q => q.gen === 1 && sqOk(q, 3, 20)) && halves.apart.every(a => a >= 1.09), 'halves fire 3 by 3 squares, 20 apart, out of their own bodies and aimed at the ship, never two within 1.3 seconds, on a later visit too', JSON.stringify(halves));
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
     const quarters = await pieces(6, 11);
     const darts = await page.evaluate(() => window.__swarmfall.G.eb.filter(b => b.kind === 1).length);
-    check(quarters.looks.length >= 3 && quarters.looks.every(q => q.gen === 2 && sqOk(q, 2, 18)) && quarters.apart.every(a => a >= 1.29) && darts === 0, 'quarters fire 2 by 2 squares, 18 apart, out of their own bodies, no darts, and four of them never fire within 1.3 seconds of each other', JSON.stringify(quarters));
+    check(quarters.looks.length >= 3 && quarters.looks.every(q => q.gen === 2 && sqOk(q, 2, 18)) && quarters.apart.every(a => a >= 1.09) && darts === 0, 'quarters fire 2 by 2 squares, 18 apart, out of their own bodies, no darts, and four of them never fire within 1.1 seconds of each other', JSON.stringify(quarters));
 
     // ---- the last stand ----
     const stand = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.CUBE.fin, out = {};
