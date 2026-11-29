@@ -279,7 +279,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <p class="fine" id="soundHint" hidden>Tap the screen to start the music.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
-        <div class="row quietrow"><button id="btnSound" class="btn quiet">Turn sound off</button><button id="btnReset" class="btn quiet">Start over</button></div>
+        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnPlay" class="btn primary">Launch</button>
@@ -3405,7 +3405,8 @@ function loadoutHtml() {
   return ids.length ? ids.map(id => '<span>' + UPBY[id].n + ' <b>' + G.up[id] + '</b></span>').join('') : '<span>No boosters yet</span>';
 }
 function gfxLabels() { $('btnGfx').textContent = 'Graphics: ' + GFX.mode + (GFX.mode === 'auto' && GFX.q < 2 ? (GFX.q ? ' (reduced)' : ' (effects off)') : ''); }
-function soundLabels() { $('btnSound').textContent = $('btnSound2').textContent = meta.mute ? 'Sound is off: turn on' : 'Turn sound off'; }
+function soundLabels() { $('btnSound2').textContent =   // the sound switch is on the pause screen only (the owner: "That should only be in the settings/pause screen")
+  meta.mute ? 'Sound is off: turn on' : 'Turn sound off'; }
 function toggleMute() {
   meta.mute = !meta.mute; save(); soundLabels();
   if (meta.mute && hush) { try { hush.pause(); } catch (e) {} hush = null; }
@@ -3542,7 +3543,7 @@ function openStation() { if (G.state !== 'title') { titleScene(); $('hud').hidde
 
 $('btnPlay').onclick = () => startRun(); $('btnAgain').onclick = () => startRun(G.test); $('btnStationLaunch').onclick = () => startRun();
 $('btnStation').onclick = openStation; $('btnDeadStation').onclick = openStation; $('btnStationBack').onclick = showTitle;
-$('btnSound').onclick = $('btnSound2').onclick = toggleMute;
+$('btnSound2').onclick = toggleMute;
 // Graphics: auto (steps down by itself on a slow device), high (all effects, always) or low (no effects).
 $('btnGfx').onclick = () => {
   GFX.mode = meta.gfx = { auto: 'high', high: 'low', low: 'auto' }[GFX.mode]; if (GFX.mode === 'auto') meta.autoQ = 2;   // choosing auto again gives the device a fresh try
