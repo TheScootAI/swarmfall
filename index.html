@@ -128,6 +128,7 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 .lede{color:var(--dim);max-width:34ch}
 .lede.lines{white-space:pre-line;max-width:none;font-size:.95rem}   /* one point per line */
 .fine{color:var(--dim);font-size:.9rem}
+#soundHint{color:var(--arc)}   /* the title screen's 'tap for music', until its theme plays */
 .row{display:flex;flex-wrap:wrap;gap:10px}
 /* Every screen ends in a bar holding its main buttons (.dockbar). When a screen is taller than the phone
    (.scrolls, set by fitScreens), the bar stays at the bottom while the rest scrolls under it behind a fade, and a
@@ -275,6 +276,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <h1 id="logo">SWARM<b>FALL</b></h1>
         <p class="lede">One hit destroys a new ship. A booster shuttle arrives after wave 1, then every few waves. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
+        <p class="fine" id="soundHint" hidden>Tap the screen to start the music.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
         <div class="row quietrow"><button id="btnSound" class="btn quiet">Turn sound off</button><button id="btnReset" class="btn quiet">Start over</button></div>
@@ -576,10 +578,15 @@ function sting(k) {
 }
 // Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
 // Which theme a moment has: the title screen's, the station's, the training simulation's, or none (play is silent of music).
+const soundHint = document.getElementById('soundHint');
 const THEME = { title: 'title', browse: 'station', station: 'station', sim: 'training' };
 // Once a frame: each theme fades in while its place is on screen and sound is on, and fades out otherwise, so one
 // place hands over to the next with a short crossfade.
 function musicStep() {
+  // On the title screen, until its theme is playing, a line asks for a tap: a phone lets no page start sound before
+  // one. It goes as soon as the theme starts (and never shows with sound off, or where the music cannot load).
+  const hint = meta.mute || musicOff || G.state !== 'title' || !!(MU.th.title && MU.th.title.on);
+  if (soundHint.hidden !== hint) soundHint.hidden = hint;
   if (!AC) return;
   const now = AC.currentTime, cur = !meta.mute && AC.state === 'running' ? THEME[G.state] : null;
   for (const k of THEMES) {
