@@ -1112,10 +1112,10 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // "the small cubes should still shoot squares"). n: balls a side, the same on every visit (the owner, of 6 by 6 and
 // 5 by 5 on later visits: "i would not do the bigger sets of bullets. It takes up to much space"). gap: units between
 // neighbouring balls, less than the ship is wide, so nothing gets through it: the way out is round the side. speed: as
-// a share of ebSpeed(). pairN: balls a side of each square of the whole cube's pair, and pair: seconds between the two;
-// the second is aimed afresh, and comes once the first has nearly passed, so a ship that dodged the first toward a wall
-// can still get out round the open side. apart: a half or a quarter waits until this long after the last square from
-// any piece, so two never land together and four quarters are not a wall of fire.
+// a share of ebSpeed(). Every piece fires on its own clock (the owner: "The timing is for each cube
+// not for the total of all cubes"), so pieces may fire together. splitHalf: splitters a half releases on the third
+// attack of its cycle, as the whole cube does (the owner: "The medium size cubes should release the splitters too");
+// one more each later visit.
 // fin: the last stand of the last quarter (the owner: "when it is down to it's last small box it should stop, shake,
 // glow and then fracture into 10 of the normal fracture enemies as it's final hurrah"). shake: seconds it trembles
 // and its glow grows; then it fractures and releases splitters (10, and more per later visit), in groups of at
@@ -1123,8 +1123,8 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // cap: the most enemies on the field the release fills up to. shield: seconds it then cannot be hurt (about two
 // passes of the splitters), dimming over its last `fade`; it ends sooner once every splitter it released is gone.
 const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17], speed: [0, 62, 104], floor: 0.42, born: 0.35,
-  gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3,
-  square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9], pairN: 4, pair: 1.25, apart: 1.1 },
+  gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3, splitHalf: 2,
+  square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9] },
   fin: { shake: 1.4, splitters: 10, more: 2, group: 5, groupGap: 1.4, cap: 28, shield: 6, fade: 2 } };
 // Beam Warden. charge and fire: seconds its beams are aimed (thin lines) and then on. spread: the angle between
 // neighbouring beams, in radians. At the ship's rows that is about 170 apart, so every gap is far wider than
@@ -1962,7 +1962,7 @@ function spawnBoss(tier) {
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = 1.2; e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
-  if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.pairT = 0; e.fin = 0; CUBES.last = -99; }
+  if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
     e.pv = 1; e.bm = { phase: 'idle', t: 0, n: 0, again: false, ang: [0, 0, 0, 0, 0], tan: [0, 0, 0, 0, 0], cos: [1, 1, 1, 1, 1] };
     e.beams = [];   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves the beams alone
@@ -2076,7 +2076,7 @@ function updateTriad(e, dt) {
 // into two quarters; halves and quarters drift on their own, bouncing off the walls and the edges of their band.
 // Every piece fires squares of bullets (CUBE.square). The last quarter left makes a last stand (CUBE.fin): it stops,
 // shakes and glows, fractures into splitters, and cannot be hurt until its glow has faded.
-const CUBES = { squares: 0, last: -99, stands: 0, released: 0 };   // squares fired and when the last one was, for the halves' spacing and the tests
+const CUBES = { squares: 0, stands: 0, released: 0 };   // squares fired, last stands and splitters they released, for the tests
 const STAND_RGB = [0.93, 0.87, 1], STAND_HEX = 0xeee4ff;   // the last stand's glow: pale violet-white, never red, blue, gold or green
 const bossBodies = () => { let n = 0; for (const o of G.enemies) if (!o.dead && o.def.boss) n++; return n; };
 const cubeGuard = e => e.fin === 1 || e.fin === 2;   // shaking or shielded: nothing can hurt it
@@ -2089,7 +2089,7 @@ function cubeSquare(e, n, gap, k) {
   const cy = e.y + Math.max(0, e.rad * 0.7 - (n - 1) / 2 * gap), lead = cy + (n - 1) / 2 * gap, a = Math.atan2(P.y - cy, P.x - e.x), v = ebSpeed() * k;   // a block too tall for the body's lower part is centred on the body
   for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) fireE(e.x + (i - (n - 1) / 2) * gap, lead - r * gap, a, v, 5);
   const q = e.sq; q.x = e.x; q.y = cy; q.n = n; q.gap = gap; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.at = G.time;
-  CUBES.squares++; CUBES.last = G.time; SFX.eshoot();
+  CUBES.squares++; SFX.eshoot();
   return true;
 }
 function updateCube(e, dt) {
@@ -2104,7 +2104,6 @@ function updateCube(e, dt) {
     if (e.x < r) { e.x = r; e.vx = Math.abs(e.vx); } else if (e.x > W - r) { e.x = W - r; e.vx = -Math.abs(e.vx); }
     if (e.y < 74) { e.y = 74; e.vy = Math.abs(e.vy); } else if (e.y > low) { e.y = low; e.vy = -Math.abs(e.vy); }
   }
-  if (e.pairT > 0 && (e.pairT -= dt) <= 0) cubeSquare(e, Q.pairN, Q.gap[0], Q.speed[0]);   // the second square of a pair, aimed afresh
   e.atkT -= dt;
   if (e.atkT > 0 || e.born > 0) return;
   if (e.gen === 0) {
@@ -2112,19 +2111,24 @@ function updateCube(e, dt) {
     const k = e.atk++ % 3;
     if (k === 0) cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);
     else if (k === 1) cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);   // a second square, a full wait after the first: it used to be a pair 1.25 seconds apart, and the owner saw it "fired again in 1 second"
-    else { const n = Math.max(0, Math.min(CUBE.splitters + lv, 18 - G.enemies.length)); for (let i = 0; i < n; i++) diveToLane(spawnEnemy('splitter', null, null, { x: e.x, y: e.y + 20 }), W * (i + 0.5) / n, -50); SFX.eshoot(); }
-  } else {   // a half or a quarter: a smaller square, but never on the heels of another piece's
-    const g = e.gen, since = G.time - CUBES.last;
-    if (since < Q.apart) { e.atkT = Q.apart - since + rand(0.1, 0.4); return; }
-    e.atkT = CUBE.gap[g] - 0.2 * lv + rand(-CUBE.jit[g], CUBE.jit[g]); cubeSquare(e, Q.n[g], Q.gap[g], Q.speed[g]);
-  }
+    else cubeSplitters(e, CUBE.splitters + lv);
+  } else if (e.gen === 1) {   // a half: the same cycle, smaller: square, square, splitters
+    e.atkT = CUBE.gap[1] - 0.2 * lv + rand(-CUBE.jit[1], CUBE.jit[1]);
+    if (e.atk++ % 3 < 2) cubeSquare(e, Q.n[1], Q.gap[1], Q.speed[1]); else cubeSplitters(e, CUBE.splitHalf + lv);
+  } else { e.atkT = CUBE.gap[2] - 0.2 * lv + rand(-CUBE.jit[2], CUBE.jit[2]); cubeSquare(e, Q.n[2], Q.gap[2], Q.speed[2]); }   // a quarter: squares only
+}
+// Splitters from a whole cube or a half, each to its own lane across the field; never past 18 enemies on it.
+function cubeSplitters(e, want) {
+  const n = Math.max(0, Math.min(want, 18 - G.enemies.length));
+  for (let i = 0; i < n; i++) diveToLane(spawnEnemy('splitter', null, null, { x: e.x, y: e.y + e.rad * 0.55 }), W * (i + 0.5) / n, -50);
+  if (n) SFX.eshoot();
 }
 // The last stand. shake: it stops where it is and trembles while its glow grows. Then it fractures: a flash, and
 // the splitters come out in groups. shield: it glows on, unhurt, dimming toward the end, until its time is up or
 // every splitter it let out is gone; then it is an ordinary quarter again and can be finished off.
 function cubeStand(e) {
   const F = CUBE.fin;
-  e.fin = 1; e.finT = F.shake; e.finQ = 0; e.finGT = 0; e.finKids = []; e.born = 0; e.pairT = 0;
+  e.fin = 1; e.finT = F.shake; e.finQ = 0; e.finGT = 0; e.finKids = []; e.born = 0;
   e.finN = F.splitters + F.more * bossLv(e); e.finG = Math.ceil(e.finN / F.group);
   if (!e.finRing) { e.finRing = part(geo.hoop, M.cubeFin, 1, 1, 1); e.finRing.rotation.order = 'ZYX'; e.g.add(e.finRing); }   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves it alone
   e.finRing.visible = true; M.cubeFin.opacity = 0;
@@ -2177,7 +2181,7 @@ function splitCube(e) {
   const gen = e.gen + 1, sp = CUBE.speed[gen];
   for (const side of [-1, 1]) {
     const c = spawnEnemy('cube', null, null, { boss: true, hpMul: e.mul * CUBE.share[gen], x: clamp(e.x + side * e.rad * 0.5, CUBE.r[gen], W - CUBE.r[gen]), y: e.y });
-    c.state = 'boss'; c.tier = e.tier; c.intro = 0; c.gen = gen; c.mul = e.mul; c.born = CUBE.born; c.atk = 0; c.atkT = rand(0.9, 2.2); c.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; c.pairT = 0; c.fin = 0;
+    c.state = 'boss'; c.tier = e.tier; c.intro = 0; c.gen = gen; c.mul = e.mul; c.born = CUBE.born; c.atk = 0; c.atkT = rand(0.9, 2.2); c.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; c.fin = 0;
     c.after = gen < 2 ? e.def.hp * e.mul * CUBE.share[2] * 2 : 0;
     c.rad = CUBE.r[gen]; c.g.scale.setScalar(CUBE.size[gen]);
     c.vx = side * sp * rand(0.85, 1.15); c.vy = -sp * rand(0.3, 0.8);
@@ -4054,7 +4058,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { G, P, S, M, meta, CUBE, CUBES, cubeSquare, cubeStand, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { G, P, S, M, meta, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>
