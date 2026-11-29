@@ -118,6 +118,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await phase('charge', 0.35); await snap(page, '12-warden-aim');
   await phase('fire', 0.9); await snap(page, '13-warden-beams');
   await phase('idle', 9); await phase('charge', 9); await phase('fire', 0.9); await snap(page, '14-warden-second-fan');
+  await page.waitForFunction(() => { const b = window.__swarmfall.G.boss, l = b && b.lnc; return l && !l.dead && l.state === 'form' && l.laser.phase === 'charge' && l.laser.t < 0.4; }, null, { timeout: 180000 }); await snap(page, '14b-warden-lancer');
 
   // the Siege Beetle: shell shut with missiles out, its lane marked, mid-charge, and open at the top
   page = await open(); await start(page); await safe(page);

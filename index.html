@@ -1098,7 +1098,7 @@ const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; retur
 const BOSSES = [
   { type: 'boss', name: 'Hive Core', short: 'Core', down: 'CORE DESTROYED', tip: '' },
   { type: 'cube', name: 'Fracture Cube', short: 'Cube', down: 'CUBE DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
-  { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Thin red lines show where its beams will fire' },
+  { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'Its shell stops most shots. It opens after it charges.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Three cores. The fewer are left, the faster they spin.' },
 ];
@@ -1134,14 +1134,25 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
   gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3, splitHalf: 2, halfEvery: 4,
   square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9] },
   fin: { shake: 1.4, splitters: 10, more: 2, group: 5, groupGap: 1.4, cap: 28, shield: 6, fade: 2 } };
-// Beam Warden. charge and fire: seconds its beams are aimed (thin lines) and then on. spread: the angle between
-// neighbouring beams, in radians. At the ship's rows that is about 170 apart, so every gap is far wider than
-// the ship and its shield. max: the most beams it ever fires at once. afterMissiles: seconds it waits after
-// launching missiles before its next attack. gap: seconds between its other attacks. darts: volleys of darts the
-// first time it is met. mites: mites it releases each time its beams come on, the first time it is met, and
-// mitesMore: how many more on each later visit (the owner asked for mites during the beams, and for more next
-// time). helpers: it releases no more while this many of its mites and wasps are still flying.
-const WARDEN = { charge: 1.2, fire: 1.3, spread: 0.3, max: 5, afterMissiles: 3.6, gap: 1.3, darts: 3, mites: 3, mitesMore: 2, helpers: 8 };
+// Beam Warden. Its own fire is beams only (the owner). charge and fire: seconds its beams are aimed (thin lines)
+// and then on. spread: the angle between neighbouring beams, in radians; the fan is aimed at the ship with the ship
+// in a gap, and at the ship's rows neighbouring beams are 100 apart on the shortest field (more on a taller one), so
+// the ship and its shield clear both beams of its gap by 20 or more. tilt: no beam leans further from straight
+// down than this. max: the most beams it ever fires at once. gap: seconds from a fan to its minions. rest: seconds
+// from its minions to the next fan (0.2 less each visit). mites: mites that come down as a fan's lines appear, the
+// first time it is met, and mitesMore: how many more on each later visit; they go down the ship's lane and the lanes
+// beside it, lane apart. helpers: no more of those while this many of its mites and wasps are still flying. pack:
+// mites it sends at the ship in place of a lancer while its lancer is out (one more each visit).
+// lancer: the lancer it lets loose, walled in by mites (the owner: "it should release a lancer that is protected by
+// three mites in front of it"). One at a time, at its minions' turn when none is out. mites: its wall (the owner's
+// three), riding ESCORT.ahead below it; gap: how far apart the mites fly (20: their edges touch, so a shot straight
+// up at the lancer meets a mite first); y: its height as a share of the field, kept between lo and the ship's rows
+// less clear (a Burst Thrusters lunge must not reach the mites); edge: how far its patrol keeps from the sides;
+// patrol: the pace of its patrol; out: seconds to fly from the Warden's body to its place; shot: seconds before its
+// first beam once there; calm: seconds its beam and the Warden's fans keep apart (neither starts within this of the
+// other being aimed or on); room: none of its minions is let loose past this many enemies on the field.
+const WARDEN = { charge: 1.2, fire: 1.3, spread: 0.3, tilt: 1.3, max: 5, gap: 1.3, rest: 2.4, mites: 3, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
+  lancer: { mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, calm: 0.8, room: 18 } };
 // Siege Beetle. armour: the share of a hit that gets through while its shell is shut. salvo: missiles in a
 // salvo the first time it is met, salvoGap seconds apart, and afterSalvo: seconds it waits afterwards so they can
 // be shot down. fan: balls in its fan. aim: seconds it marks its lane before a charge (it slides over the ship
@@ -1644,6 +1655,9 @@ function spawnEnemy(type, c, r, o = {}) {
 // read it straight away.
 const SLOT = { x: 0, y: 0 };
 function slotPos(e) {
+  if (e.ward) {   // a lancer the Beam Warden let loose: it patrols lower down, with its wall of mites below it
+    const Q = WARDEN.lancer; SLOT.x = W / 2 + Math.sin(e.pt * Q.patrol + e.ph) * (W / 2 - Q.edge); SLOT.y = e.wy; return SLOT;
+  }
   if (e.laser) {   // a lancer has no slot: it patrols a rail above the top row, from one side of the field to the other
     SLOT.x = W / 2 + Math.sin(e.pt * 0.63 + e.ph) * (W / 2 - 26); SLOT.y = G.form.top - 30; return SLOT;
   }
@@ -1832,7 +1846,7 @@ function updateLancer(e, dt) {
     let busy = 0;
     if (quietWave(G.wave)) L.t = Math.max(L.t, 1);   // a quiet wave: it never charges
     if (L.t <= 0 && G.state === 'play' && P.alive) for (const o of G.enemies) if (o.laser && o.laser.phase !== 'idle') busy++;
-    if (L.t <= 0 && G.state === 'play' && P.alive && busy < 2) {   // no more than two lasers charge or fire at once
+    if (L.t <= 0 && G.state === 'play' && P.alive && busy < 2 && (!e.ward || wardenCalm(e.ward))) {   // no more than two lasers charge or fire at once; one the Beam Warden let loose waits until the Warden's own beams have been off a while
       L.phase = 'charge'; L.t = 1.3; SFX.charge();
     }
   } else if (L.phase === 'charge') { if (L.t <= 0) { L.phase = 'fire'; L.t = 1.7; SFX.beam(); shake(3); } }
@@ -1840,6 +1854,7 @@ function updateLancer(e, dt) {
     if (P.alive && P.y > e.y && Math.abs(P.x - e.x) < BEAM_HALF + (P.shieldUp ? SHIELD_R : 16)) hitPlayer();
     if (L.t <= 0) { L.phase = 'idle'; L.t = rand(3.2, 5); }   // cooling down
   }
+  if (e.ward && L.phase !== 'idle') e.busyAt = G.time;   // when its beam was last aimed or on, so the Warden's fans keep apart from it
 }
 // A diver's fire on its way down: a wasp's darts; anything else, a slow ball (mites have none: e.shots is 0).
 function diveFire(e, dt) {
@@ -1889,8 +1904,8 @@ function updateDive(e, dt) {
       e.vy += (clamp((P.y + 2 - e.y) * 8, -220, 220) - e.vy) * Math.min(1, 10 * dt);
       e.vx += (clamp((P.x - e.x) * 8, -L.hook, L.hook) - e.vx) * Math.min(1, 10 * dt);
     }
-  } else if (e.lead && !e.lead.dead && e.lead.state === 'dive') {
-    // an escort: holds its place just ahead of the enemy it left with, matching its speed, so it is shot first
+  } else if (e.lead && !e.lead.dead && (e.lead.state === 'dive' || e.lead.ward)) {
+    // an escort: holds its place just ahead of the enemy it left with, matching its speed, so it is shot first (a Beam Warden's lancer is led on its patrol as well as in its dive)
     const L = e.lead;
     e.vx = L.vx + clamp((clamp(L.x + e.off, 14, W - 14) - e.x) * 6, -260, 260); e.vy = L.vy + clamp((L.y + (e.ahead != null ? e.ahead : ESCORT.ahead) - e.y) * 6, -260, 260);   // ahead: its place in a wedge
   } else {
@@ -1972,7 +1987,7 @@ function spawnBoss(tier) {
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
-    e.pv = 1; e.bm = { phase: 'idle', t: 0, n: 0, again: false, ang: [0, 0, 0, 0, 0], tan: [0, 0, 0, 0, 0], cos: [1, 1, 1, 1, 1] };
+    e.pv = 1; e.lnc = null; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, ang: [0, 0, 0, 0, 0], tan: [0, 0, 0, 0, 0], cos: [1, 1, 1, 1, 1] };
     e.beams = [];   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves the beams alone
     for (let i = 0; i < WARDEN.max; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
   }
@@ -2198,56 +2213,80 @@ function splitCube(e) {
 }
 
 // ---- Beam Warden ----
-// It glides across the top and eases to a stop to fire a fan of laser beams from its eye: thin lines first
-// (charge), then the beams (fire). Two fans alternate, the second filling the gaps of the first, so the safe
-// places swap, and mites come down as the beams light. Between fans it fires darts and missiles.
+// The owner: "It should not shoot missles. It should only use beams. It can release lancers and mites for attacks and
+// for defense ... wherever the warden is it shoots the beam at the ship instead of straight down. So it is always
+// trying to contain my ship so it minions can get me?" So its own fire is beams and nothing else. It glides across
+// the top and eases to a stop to fire a fan of laser beams from its eye, aimed at the ship: thin lines first
+// (charge), then the beams (fire). The fan is set where the ship is as the lines appear and does not follow it, and
+// the ship sits in a gap (an even fan is centred on it; an odd one is set half a spacing to one side), so a ship
+// that keeps still is not hit by a beam but is hemmed into a narrow lane, and mites come down that lane at it. Two
+// fans alternate (n beams, then n - 1). Between fans it lets its minions loose: a lancer walled in by three mites
+// (wardenLancer) when none is out, otherwise a pack of mites at the ship, and from its second visit wasps.
 function wardenFan(e, n, charge) {
-  const B = e.bm, tilt = rand(-0.07, 0.07);
-  B.phase = 'charge'; B.t = charge; B.n = n;
-  for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * WARDEN.spread + tilt; B.ang[i] = a; B.tan[i] = Math.tan(a); B.cos[i] = Math.cos(a); }
+  const B = e.bm, sp = WARDEN.spread, ey = e.y + WARDEN_EYE, half = (n - 1) / 2 * sp, off = n % 2 ? (Math.random() < 0.5 ? -0.5 : 0.5) * sp : 0;
+  const c = clamp(Math.atan2(P.x - e.x, Math.max(40, P.y - ey)), -WARDEN.tilt + half + Math.abs(off), WARDEN.tilt - half - Math.abs(off));   // toward the ship, kept so no beam leans past WARDEN.tilt
+  B.phase = 'charge'; B.t = charge; B.n = n; B.aim = c; B.cx = P.x;
+  for (let i = 0; i < n; i++) { const a = c + off + (i - (n - 1) / 2) * sp; B.ang[i] = a; B.tan[i] = Math.tan(a); B.cos[i] = Math.cos(a); }
+  let flying = 0; for (const o of G.enemies) if (!o.dead && !o.def.boss && !o.ward && !o.wall) flying++;   // its lancer and that lancer's mites do not count
+  e.sumN = e.sum = Math.max(0, Math.min(WARDEN.mites + WARDEN.mitesMore * bossLv(e), WARDEN.helpers + 2 * bossLv(e) - flying)); e.sumT = 0;   // mites leave as the lines appear, so they reach the ship's lane while it is hemmed in
   SFX.charge();
 }
+// Its lancer and its beams keep apart: neither starts while the other is aimed or on, nor for WARDEN.lancer.calm
+// seconds after, so the field never holds the lancer's beam and a fan at once.
+const wardenCalm = w => w.dead || !w.bm || (w.bm.phase === 'idle' && G.time - w.bm.busyAt >= WARDEN.lancer.calm);
+const lancerCalm = l => !l || l.dead || (l.laser.phase === 'idle' && G.time - (l.busyAt || -1e9) >= WARDEN.lancer.calm);
+// It lets a lancer loose (WARDEN.lancer): it flies out of the Warden's body to a patrol lower down, with a wall of
+// mites riding side by side just below it, between it and the ship (an escort: e.lead, held in updateDive). If the
+// lancer is destroyed the mites dive on as ordinary divers; if they are destroyed it is left exposed.
+function wardenLancer(e) {
+  const Q = WARDEN.lancer, l = spawnEnemy('lancer', null, null, { x: e.x, y: e.y + 20 });
+  l.ward = e; l.busyAt = -1e9; l.wy = clamp(H * Q.y, Q.lo, shipY() - Q.clear); l.pt = 0; l.ph = Math.asin(clamp((e.x - W / 2) / (W / 2 - Q.edge), -1, 1));   // its patrol starts right under the Warden
+  l.laser.t = Q.shot; l.p0 = { x: e.x, y: e.y + 20 }; l.p1 = { x: e.x, y: e.y + 60 }; l.p2 = { x: e.x, y: l.wy - 20 }; l.state = 'enter'; l.u = 0; l.dur = Q.out; l.z0 = 0;
+  for (let i = 0; i < Q.mites; i++) { const m = spawnEnemy('mite', null, null, { x: e.x + (i - (Q.mites - 1) / 2) * Q.gap, y: e.y + 26 }); startDive(m); m.vx = m.vy = 0; m.lead = l; m.off = (i - (Q.mites - 1) / 2) * Q.gap; m.wall = e; }
+  e.lnc = l; WARDENS.lancers++; SFX.dive();
+}
+const WARDENS = { lancers: 0, packs: 0, fans: 0 };   // counts for the tests
+const fieldCount = () => { let n = 0; for (const o of G.enemies) if (!o.dead) n++; return n; };
 function updateWarden(e, dt) {
-  const B = e.bm, lv = bossLv(e), rage = e.hp < e.maxHp * 0.35;
-  e.pv += ((B.phase === 'idle' ? 1 : 0) - e.pv) * Math.min(1, 5 * dt); e.t += dt * e.pv;
-  e.x = bossSway(e, dt * e.pv, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.2) * 10;   // 130 is where the entrance ends, so it does not jump. It holds still while its beams are on (e.pv)
-  if (e.sum > 0) {   // mites leave one at a time, each bound for its own lane
+  const B = e.bm, lv = bossLv(e), rage = e.hp < e.maxHp * 0.35, Q = WARDEN.lancer;
+  if (B.phase !== 'idle') B.busyAt = G.time;
+  if (e.lnc && e.lnc.dead) e.lnc = null;
+  e.pv = B.phase === 'idle' ? Math.min(1, e.pv + 2.5 * dt) : 0; e.t += dt * e.pv;
+  e.x = bossSway(e, dt * e.pv, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.2) * 10;   // 130 is where the entrance ends, so it does not jump. It stops dead the moment a fan is set, so the beams stay exactly where their lines showed, and eases back into its sweep afterwards (e.pv)
+  if (e.sum > 0) {   // mites leave one at a time, down the lane the fan hems the ship into and the lanes beside it
     e.sumT -= dt;
-    if (e.sumT <= 0) { diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), W * (e.sumN - e.sum + 0.5) / e.sumN, -50); e.sum--; e.sumT = 0.25; }
+    if (e.sumT <= 0) { const j = e.sumN - e.sum, lane = clamp(B.cx + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * WARDEN.lane, 20, W - 20); diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), lane, -50); e.sum--; e.sumT = 0.25; }
   }
-  if (B.phase !== 'idle') {   // it fires nothing else of its own while beams are aimed or on, but mites come down as the beams light
+  if (B.phase !== 'idle') {   // nothing else of its own while beams are aimed or on
     B.t -= dt;
-    if (B.phase === 'charge') {
-      if (B.t <= 0) {
-        B.phase = 'fire'; B.t = WARDEN.fire; SFX.beam(); shake(4);
-        let flying = 0; for (const o of G.enemies) if (!o.dead && !o.def.boss) flying++;
-        e.sumN = e.sum = Math.max(0, Math.min(WARDEN.mites + WARDEN.mitesMore * lv, WARDEN.helpers + 2 * lv - flying)); e.sumT = 0;
-      }
-    }
+    if (B.phase === 'charge') { if (B.t <= 0) { B.phase = 'fire'; B.t = WARDEN.fire; WARDENS.fans++; SFX.beam(); shake(4); } }
     else {
       const ey = e.y + WARDEN_EYE, reach = BEAM_HALF + (P.shieldUp ? SHIELD_R : 16);
       if (P.alive && P.y > ey) for (let i = 0; i < B.n; i++) if (Math.abs(P.x - e.x - B.tan[i] * (P.y - ey)) * B.cos[i] < reach) { hitPlayer(); break; }
       if (B.t <= 0) {
-        // badly hurt, it follows a fan straight away with the other one, which fills the gaps of the first
+        // badly hurt, it follows a fan straight away with the other one, aimed afresh
         if (rage && !B.again) { B.again = true; wardenFan(e, B.n % 2 ? B.n - 1 : B.n + 1, WARDEN.charge * 0.8); }
         else { B.phase = 'idle'; B.again = false; }
       }
     }
     return;
   }
-  if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { const a = aimAt(e.x, e.y + 20); for (let i = -1; i <= 1; i++) fireDart(e.x, e.y + 20, a + i * 0.16); e.burst--; e.burstT = 0.45; SFX.eshoot(); } return; }
   e.atkT -= dt * (rage ? 1.4 : 1);
   if (e.atkT > 0) return;
+  if (e.atk % 2 === 0 && !lancerCalm(e.lnc)) return;   // a fan is next: it waits while its lancer's beam is aimed or on (the clock stays run down, so it fires the moment that is over)
   e.atkT = WARDEN.gap - 0.1 * lv;
   const k = e.atk++ % 4, wide = Math.min(WARDEN.max, 3 + 2 * Math.floor(lv / 2));   // 3 beams, 5 from its third visit on
   if (k === 0) wardenFan(e, wide, WARDEN.charge);
-  else if (k === 1) { e.burst = WARDEN.darts + lv; e.burstT = 0; }
   else if (k === 2) wardenFan(e, wide - 1, WARDEN.charge);
-  else {
-    fireMissile(e.x - 34, e.y + 6); fireMissile(e.x + 34, e.y + 6);
-    const n = Math.max(0, Math.min(2 * lv, 18 - G.enemies.length));   // from its second visit it also sends wasps
-    for (let i = 0; i < n; i++) diveToLane(spawnEnemy('wasp', null, null, { x: e.x, y: e.y + 20 }), W * (i + 0.5) / n, -50);
-    e.atkT = WARDEN.afterMissiles;   // time to shoot the missiles down or slip them before beams hold the ship in a lane
+  else {   // its minions: the walled-in lancer if none is out, otherwise a pack of mites at the ship; wasps too from its second visit
+    if (!e.lnc && fieldCount() + 1 + Q.mites <= Q.room) wardenLancer(e);
+    else {
+      const n = Math.max(0, Math.min(WARDEN.pack + lv, Q.room - fieldCount()));
+      for (let j = 0; j < n; j++) diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), clamp(P.x + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * WARDEN.lane, 20, W - 20), -50);   // the first down the ship's own lane, the rest either side of it
+      if (n) WARDENS.packs++;
+    }
+    if (k === 3) { const n = Math.max(0, Math.min(2 * lv, Q.room - fieldCount())); for (let i = 0; i < n; i++) diveToLane(spawnEnemy('wasp', null, null, { x: e.x, y: e.y + 20 }), W * (i + 0.5) / n, -50); }
+    e.atkT = WARDEN.rest - 0.2 * lv;   // time to shoot them before beams hold the ship in a lane again
   }
 }
 
@@ -2568,7 +2607,7 @@ function updateSats(dt) {
 // Flame Cloud's, this fire does finish an enemy off.
 // A missile is a target too (the owner: "should target missiles"): held in the beam for LASER.missile seconds, it
 // burns up. An enemy has a `def`; a missile has none, and is in flight for as long as it exists.
-const inFlight = e => !e.def || e.state === 'dive' || e.state === 'ram';
+const inFlight = e => !e.def || e.state === 'dive' || e.state === 'ram' || !!e.ward;   // a lancer the Beam Warden let loose counts: it is something a boss let loose
 // Arc Caster (numbers in ARC). The bolt goes from the ship to the nearest enemy in reach and jumps on from each to the
 // nearest not yet struck. It never takes a latcher that has clamped onto the ship (that one has to be shaken off),
 // nor an enemy still flying in from far off.
@@ -3044,9 +3083,9 @@ function updateEnemies(dt) {
       e.u += dt / e.dur; const u = Math.min(1, e.u), s = slotPos(e), m = 1 - u;
       const w0 = m * m * m, w1 = 3 * m * m * u, w2 = 3 * m * u * u, w3 = u * u * u;
       const nx = w0 * e.p0.x + w1 * e.p1.x + w2 * e.p2.x + w3 * s.x; e.vx = (nx - e.x) / Math.max(dt, 0.001); e.x = nx;
-      e.y = w0 * e.p0.y + w1 * e.p1.y + w2 * e.p2.y + w3 * s.y; e.z = e.z0 * (1 - smooth(Math.min(1, u / 0.55)));
+      const ny = w0 * e.p0.y + w1 * e.p1.y + w2 * e.p2.y + w3 * s.y; if (e.ward) e.vy = (ny - e.y) / Math.max(dt, 0.001); e.y = ny; e.z = e.z0 * (1 - smooth(Math.min(1, u / 0.55)));   // a Beam Warden's lancer: its wall of mites reads its pace
       if (u >= 1) { e.state = 'form'; e.vx = 0; e.leap = rand(LATCH.wait[0], LATCH.wait[1]); }
-    } else if (e.state === 'form') { const s = slotPos(e); e.x = s.x; e.y = s.y; e.z = 0; e.vx = 0;
+    } else if (e.state === 'form') { const s = slotPos(e); e.vx = e.ward ? (s.x - e.x) / Math.max(dt, 0.001) : 0; if (e.ward) e.vy = 0; e.x = s.x; e.y = s.y; e.z = 0;   /* a Beam Warden's lancer keeps a true pace on its patrol, so its wall of mites keeps up */
       if (e.emp > 0) { if (e.laser) { e.laser.phase = 'idle'; e.laser.t = Math.max(e.laser.t, 1); } }   // knocked out in its place: it is not picked to fire or to dive, a lancer's beam goes out, a latcher does not leap
       else { if (e.laser) updateLancer(e, dt); else formed.push(e);
         if (e.def.latch && G.state === 'play' && P.alive && (e.leap -= dt) <= 0) { launchDive(e); SFX.leap(); } } }   // a latcher does not wait to be picked: it leaps on its own
@@ -3721,7 +3760,7 @@ const INTRO_TEXT = {
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
   boss: ['Sweeps across the top, firing fans and rings of shots, missiles and ships.', 'It attacks faster when it is badly hurt.'],
   cube: ['Fires squares of shots. Breaks in two, then four.', 'Step round the squares. The last piece glows: shoot it once that fades.'],
-  warden: ['Stops, then fires a fan of laser beams down the screen.', 'Stand between the thin red lines.'],
+  warden: ['Fires fans of beams at you to hem you in, while its ships come at you.', 'Stay between the thin red lines and shoot your way out.'],
   siege: ['Its shell stops most shots. It marks a lane, then charges down it.', 'Step aside, then hit it while its shell is open.'],
   triad: ['Three cores circling one centre.', 'Each one you destroy makes the others faster.'],
   // not enemies, but introduced the same way, at the owner's request: the first scrap ring, repair cross and missile
@@ -4077,7 +4116,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenFan, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>

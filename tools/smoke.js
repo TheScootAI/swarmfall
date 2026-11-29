@@ -375,7 +375,7 @@ const GROUPS = {
         check(lane.beside === true && lane.shielded === true, b.name + ': a ship beside the marked lane is untouched, and one in the lane behind a shield loses only the shield', JSON.stringify(lane));
       } else if (b.type === 'triad') check(seen.cores === 3 && seen.wheel && seen.balls >= 3 && seen.triplets >= 6, b.name + ': three cores, aimed fans, the pinwheel, and two triplets that each break into three', JSON.stringify(seen));
       else {
-        check(seen.beamFrames > 20 && seen.fans[3] && seen.fans[2] && seen.darts && seen.missiles && seen.helpers.mite, b.name + ': both beam fans, darts, missiles and mites all happen', JSON.stringify(seen));
+        check(seen.beamFrames > 20 && seen.fans[3] && seen.fans[2] && !seen.darts && !seen.missiles && seen.helpers.mite && seen.helpers.lancer, b.name + ': both beam fans, mites and its walled-in lancer all happen, and no darts or missiles (beams only)', JSON.stringify(seen));
         check(seen.gapSafe === true && seen.beamHurts === true, b.name + ': the gap between two beams is safe and a beam is not', 'gap safe ' + seen.gapSafe + ', beam hurts ' + seen.beamHurts);
         check(seen.followUp === true, b.name + ': badly hurt, it follows a fan at once with the other one', JSON.stringify(seen.fans));
       }
@@ -415,6 +415,117 @@ const GROUPS = {
         check(top.undockInView && top.more && top.toGo > 100 && mid.toGo < top.toGo && mid.undockInView && end.undockInView && !end.more, 'station: Undock stays on screen while the list scrolls, and "More below" shows until its end', JSON.stringify([top, mid, end]));
       }
       await shot('1' + (b.wave / 6 - 1) + '-after-' + b.type);
+    }
+    await page.context().close();
+  },
+  // The Beam Warden: beams only, aimed at the ship with the ship in a gap; its lancer walled in by three mites; the
+  // lancer's beam and the Warden's fans never lit together; the wall takes shots meant for the lancer; the mites dive
+  // on when the lancer goes; nothing let loose while beams are on; the fight ends cleanly with the lancer still out;
+  // and a bot that steers at the ship's own speed survives the fight.
+  warden: async () => {
+    const { page, waitFor } = await open();
+    const begin = async wave => {
+      await page.reload(); await page.waitForTimeout(500);
+      await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
+      await page.evaluate(wave => { const s = window.__swarmfall; s.G.wave = wave - 1; s.nextWave(); }, wave);
+      await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.G.revive = 1; return e && e.type === 'warden' && e.intro <= 0; }, null, { timeout: 30000 });
+    };
+    await begin(18);
+    // ---- 40 seconds of the fight with the ship safe, moved about between fans; badly hurt from 20 seconds ----
+    const w = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, g0 = G.time;
+      const o = { darts: 0, balls: 0, missiles: 0, fans: [], together: 0, lancerLit: 0, fanLit: 0, lancers: 0, wall: [], room: 0, hurt: false }; let was = 'idle', moveT = 0;
+      (function f() {
+        P.inv = 9; P.hp = Math.max(P.hp, 3); G.revive = 1;
+        if (G.eb.some(x => x.kind === 1)) o.darts++; if (G.eb.some(x => x.kind === 0)) o.balls++; if (G.em.length) o.missiles++;
+        if (B.phase === 'charge' && was !== 'charge') {   // a fan has just been set: where the ship was then, against every beam
+          const ey = e.y + 26, dy = P.y - ey; let near = 1e9; for (let i = 0; i < B.n; i++) near = Math.min(near, Math.abs(B.cx - e.x - B.tan[i] * dy) * B.cos[i]);
+          o.fans.push({ n: B.n, near: Math.round(near), aimErr: +Math.abs(B.aim - Math.atan2(B.cx - e.x, dy)).toFixed(3), lean: +Math.max(...B.ang.slice(0, B.n).map(Math.abs)).toFixed(2) });
+        }
+        was = B.phase;
+        const l = e.lnc, lit = l && !l.dead && l.laser.phase !== 'idle';
+        if (lit) o.lancerLit++; if (B.phase !== 'idle') o.fanLit++; if (lit && B.phase !== 'idle') o.together++;
+        o.lancers = s.WARDENS.lancers; o.room = Math.max(o.room, G.enemies.filter(x => !x.dead).length);
+        if (l && !l.dead && l.state === 'form') {   // the wall: its three mites side by side just below it
+          const m = G.enemies.filter(x => !x.dead && x.lead === l).sort((a, b) => a.off - b.off);
+          if (o.wall.length < 200) o.wall.push({ n: m.length, below: m.map(x => Math.round(x.y - l.y)), side: m.map(x => Math.round(x.x - l.x - x.off)) });
+        }
+        if (B.phase === 'idle' && (moveT -= 1 / 60) <= 0) { moveT = 1.5; P.x = P.target = 30 + Math.random() * 300; }
+        if (G.time - g0 > 20 && !o.hurt) { o.hurt = true; e.hp = e.maxHp * 0.3; }
+        if (B.again) o.again = true;
+        if (G.time - g0 > 40) res(o); else requestAnimationFrame(f); })(); }));
+    const wallOk = w.wall.filter(x => x.n === 3 && x.below.every(d => d > 20 && d < 40) && x.side.every(d => Math.abs(d) <= 12));
+    check(!w.darts && !w.missiles && !w.balls, 'Beam Warden: it fires nothing but beams (no darts, balls or missiles)', JSON.stringify({ darts: w.darts, balls: w.balls, missiles: w.missiles }));
+    check(w.fans.length >= 4 && w.fans.every(f => f.aimErr < 0.01 || f.lean > 1.1) && w.fans.every(f => f.near >= 22 + 6 + 15), 'each fan is aimed at the ship where it was when the lines appeared, with the ship in a gap that clears it and its shield', JSON.stringify(w.fans));
+    check(w.fans.every(f => f.lean <= 1.31) && w.again === true, 'no beam leans past its limit, and badly hurt it follows a fan with the other', JSON.stringify({ again: w.again }));
+    check(w.lancers >= 1 && w.wall.length > 30 && wallOk.length >= w.wall.length * 0.9, 'it lets loose a lancer with three mites side by side just below it, which keep with it on its patrol', w.lancers + ' lancers, ' + wallOk.length + ' of ' + w.wall.length + ' looks right: ' + JSON.stringify(w.wall.slice(-2)));
+    check(w.lancerLit > 30 && w.fanLit > 60 && w.together === 0, 'its lancer\'s beam and its own fans each light, and never at the same time', JSON.stringify({ lancer: w.lancerLit, fan: w.fanLit, together: w.together }));
+    check(w.room <= 19, 'the field never holds more than its cap of enemies (and the Warden)', 'most at once: ' + w.room);
+
+    // ---- a shot straight up at the lancer meets a mite of the wall first ----
+    const shotAt = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
+      (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
+        P.fireT = 99;   /* the ship's gun held, so it does not thin the wall */
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (l && !l.dead && l.state === 'form') { for (const x of G.enemies) if (x.lead === l) x.dead = true; l.dead = true; e.lnc = null; } if (!e.lnc && e.bm.phase === 'idle') { e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        P.fireT = 99; const hp = l.hp, mites = G.enemies.filter(x => !x.dead && x.lead === l), t0 = G.time;
+        G.pb.push({ x: l.x, y: l.y + 90, vx: 0, vy: -700, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
+        (function g() { if (G.time - t0 < 0.35) return requestAnimationFrame(g); P.fireT = 0; res({ lancerHurt: l.dead || l.hp < hp, miteGone: mites.filter(x => x.dead).length }); })(); })(); }));
+    check(shotAt.lancerHurt === false && shotAt.miteGone === 1, 'a shot fired straight up at the lancer is taken by a mite of its wall', JSON.stringify(shotAt));
+
+    // ---- the lancer destroyed: its mites dive on as ordinary divers ----
+    const after = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
+      (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
+        P.fireT = 99;
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (l && !l.dead && l.state === 'form') { for (const x of G.enemies) if (x.lead === l) x.dead = true; l.dead = true; e.lnc = null; } if (!e.lnc && e.bm.phase === 'idle') { e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        const mites = G.enemies.filter(x => !x.dead && x.lead === l), y0 = mites.map(x => x.y), t0 = G.time; s.damageEnemy(l, 1e7);
+        (function g() { P.inv = 9; if (G.time - t0 < 0.8) return requestAnimationFrame(g); P.fireT = 0;
+          res({ n: mites.length, alive: mites.filter(x => !x.dead).length, led: mites.filter(x => x.lead).length, diving: mites.filter((x, i) => !x.dead && x.state === 'dive' && x.y > y0[i] + 40).length, lancerGone: l.dead }); })(); })(); }));
+    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(after));
+
+    // ---- nothing let loose while its beams are aimed or on: its minions' turn waits for them to go off ----
+    const wait = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm; let forced = false, during = 0, at = null; const n0 = s.WARDENS.lancers;
+      (function f() { P.inv = 9; G.revive = 1;
+        for (const o of G.enemies) if (!o.dead && !o.def.boss && !o.ward && !o.wall) o.dead = true;   /* room on the field */
+        if (!forced) { if (B.phase === 'charge') { forced = true; if (e.lnc) { e.lnc.dead = true; e.lnc = null; } e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        if (B.phase !== 'idle' && s.WARDENS.lancers > n0) during++;
+        if (B.phase === 'idle' && at === null && s.WARDENS.lancers > n0) at = 'after';
+        if (at || G.time > 9999) res({ during, at }); else requestAnimationFrame(f); })(); }));
+    check(wait.during === 0 && wait.at === 'after', 'its lancer is never let loose while its beams are aimed or on, and comes once they are off', JSON.stringify(wait));
+
+    // ---- destroyed with its lancer and the wall still out: the fight ends cleanly ----
+    await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.G.revive = 1; return e && e.lnc && !e.lnc.dead && s.G.enemies.some(x => !x.dead && x.lead === e.lnc); }, null, { timeout: 30000 }).catch(() => {});
+    const out = await page.evaluate(() => { const s = window.__swarmfall; return s.G.enemies.filter(x => !x.dead && !x.def.boss).length; });
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9; s.G.eb.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
+    const s1 = await waitFor(x => x.state === 'station', 40000), left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
+    check(out >= 4 && s1.state === 'station' && left === 0, 'destroyed with its lancer and its wall still out, the fight ends and docks with nothing left on the field', 'out at the end: ' + out + ', then ' + s1.state + ', enemies left ' + left);
+
+    // ---- a bot that steers at the ship's own speed (240 a second) with no protection: it keeps under the lowest enemy in
+    // flight to shoot it, sidesteps what is about to reach it, and never crosses a beam that is aimed or on. Its gun does
+    // three times a bare ship's damage (a ship this far in has upgrades), as in the cube group's bot.
+    for (const wave of [18, 48]) {
+      await begin(wave);
+      const bot = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, g0 = G.time; let hits = 0, hp = 99, caught = 0, last = G.time;
+        P.inv = 0; P.hp = 99; G.revive = 0; s.S.dmg *= 3;
+        (function f() {
+          const dt = Math.min(0.05, G.time - last); last = G.time;
+          if (P.hp < hp) hits++; hp = P.hp;
+          const ey = e.y + 26, dy = P.y - ey, inBeam = (x, m) => { if (B.phase !== 'idle') for (let i = 0; i < B.n; i++) if (Math.abs(x - e.x - B.tan[i] * dy) * B.cos[i] < 22 + m) return true;
+            const l = e.lnc; return !!(l && !l.dead && l.laser.phase !== 'idle' && Math.abs(x - l.x) < 22 + m); };
+          if (B.phase === 'fire') for (let i = 0; i < B.n; i++) if (Math.abs(P.x - e.x - B.tan[i] * dy) * B.cos[i] < 20) { caught++; break; }
+          let tgt = null, ty = -1e9; for (const o of G.enemies) if (!o.dead && !o.def.boss && o.state === 'dive' && o.y < P.y - 60 && o.y > ty) { ty = o.y; tgt = o; }
+          const aim = tgt ? tgt.x : e.x, mg = inBeam(P.x, 10) ? (inBeam(P.x, 2) ? -99 : 2) : 10; let best = P.x, bs = 1e9;
+          for (let x = 16; x <= 344; x += 6) {
+            if (Math.abs(x - P.x) > 150) continue;
+            let blocked = false; if (mg > -99) for (let q = Math.min(x, P.x); q <= Math.max(x, P.x); q += 3) if (inBeam(q, mg)) { blocked = true; break; }
+            if (!blocked && inBeam(x, 10)) blocked = mg === -99 ? inBeam(x, 2) : true;
+            let d = Math.abs(x - aim) * 0.01 + (blocked ? 100 : 0);
+            for (const o of G.enemies) if (!o.dead && !o.def.boss && o.y > P.y - 110 && o.y < P.y + 20 && Math.abs(o.x - x) < 36) d += 5;
+            for (const b of G.eb) if (!b.dead && b.y < P.y + 10 && b.y > P.y - 220) { const px = b.x + b.vx * (P.y - b.y) / Math.max(30, b.vy); if (Math.abs(px - x) < 26) d += 4 / (Math.max(10, P.y - b.y) / 100); }
+            if (d < bs) { bs = d; best = x; } }
+          P.target = P.x + Math.max(-240 * dt, Math.min(240 * dt, best - P.x));
+          if (G.time - g0 > 60 || e.dead) res({ hits, caught, secs: Math.round(G.time - g0), bossLeft: +(e.hp / e.maxHp).toFixed(2), fans: s.WARDENS.fans, lancers: s.WARDENS.lancers });
+          else requestAnimationFrame(f); })(); }));
+      if (wave === 18) check(bot.caught === 0 && bot.hits <= 3, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is never caught in a beam and takes at most 3 hits in a minute', JSON.stringify(bot));
+      else check(bot.caught === 0 && bot.fans >= 6, 'Beam Warden on swarm 48: the bot is never caught in a beam either (hits from its many mites and wasps are reported, not judged: the old Warden gave this bot about as many)', JSON.stringify(bot));
     }
     await page.context().close();
   },
@@ -1598,6 +1709,7 @@ const ABOUT = {
   core: 'a whole run: launch, shuttle, booster, Hive Core and its death scene, docking, station, death, reload',
   waves: 'which enemy arrives on which wave, how fast they fly in, the order of the bosses, the beetle\'s numbers, escorts, reinforcements, a boss\'s sweep',
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
+  warden: 'the Beam Warden: beams only, fans aimed at the ship with the ship in a gap, its lancer walled in by three mites, the lancer\'s beam never lit with a fan, the wall, the mites after the lancer, a clean end, a bot that survives',
   cube: 'the Fracture Cube: its squares of bullets (out of the piece that fires them, the grid, the speed, the aim, a way out from anywhere), each piece on its own clock, a half\'s splitters, the last stand (shake, fracture into splitters, shield, early end, the end of the fight)',
   clouds: 'Flame Cloud, Confusion Gas, darts',
   released: 'ships a boss releases',
