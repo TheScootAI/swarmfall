@@ -375,7 +375,7 @@ const GROUPS = {
         check(lane.beside === true && lane.shielded === true, b.name + ': a ship beside the marked lane is untouched, and one in the lane behind a shield loses only the shield', JSON.stringify(lane));
       } else if (b.type === 'triad') check(seen.cores === 3 && seen.wheel && seen.balls >= 3 && seen.triplets >= 6, b.name + ': three cores, aimed fans, the pinwheel, and two triplets that each break into three', JSON.stringify(seen));
       else {
-        check(seen.beamFrames > 20 && seen.fans[3] && seen.fans[2] && !seen.darts && !seen.missiles && seen.helpers.mite && seen.helpers.lancer, b.name + ': both beam fans, mites and its walled-in lancer all happen, and no darts or missiles (beams only)', JSON.stringify(seen));
+        check(seen.beamFrames > 20 && seen.fans[2] && !seen.fans[3] && !seen.darts && !seen.missiles && seen.helpers.mite && seen.helpers.lancer, b.name + ': its pairs of beams (never more than two), mites and its walled-in lancer all happen, and no darts or missiles (beams only)', JSON.stringify(seen));
         check(seen.gapSafe === true && seen.beamHurts === true, b.name + ': the gap between two beams is safe and a beam is not', 'gap safe ' + seen.gapSafe + ', beam hurts ' + seen.beamHurts);
         check(seen.followUp === true, b.name + ': badly hurt, it follows a fan at once with the other one', JSON.stringify(seen.fans));
       }
@@ -418,8 +418,8 @@ const GROUPS = {
     }
     await page.context().close();
   },
-  // The Beam Warden: beams only, aimed at the ship with the ship in a gap; its lancer walled in by three mites; the
-  // lancer's beam and the Warden's fans never lit together; the wall takes shots meant for the lancer; the mites dive
+  // The Beam Warden: two beams only, aimed by the ship, a pen and a side pair; its lancers, each walled in by three mites; their
+  // beams and the Warden's two beams each light on their own clocks; the wall takes shots meant for the lancer; the mites dive
   // on when the lancer goes; nothing let loose while beams are on; the fight ends cleanly with the lancer still out;
   // and a bot that steers at the ship's own speed survives the fight.
   warden: async () => {
@@ -439,7 +439,8 @@ const GROUPS = {
         if (G.eb.some(x => x.kind === 1)) o.darts++; if (G.eb.some(x => x.kind === 0)) o.balls++; if (G.em.length) o.missiles++;
         if (B.phase === 'charge' && was !== 'charge') {   // a fan has just been set: where the ship was then, against every beam
           const ey = e.y + 26, dy = P.y - ey; let near = 1e9; for (let i = 0; i < B.n; i++) near = Math.min(near, Math.abs(B.cx - e.x - B.tan[i] * dy) * B.cos[i]);
-          o.fans.push({ n: B.n, near: Math.round(near), aimErr: +Math.abs(B.aim - Math.atan2(B.cx - e.x, dy)).toFixed(3), lean: +Math.max(...B.ang.slice(0, B.n).map(Math.abs)).toFixed(2) });
+          let out = 1e9; for (let x = 14; x <= 346; x += 2) { let ok = true; for (let i = 0; i < B.n; i++) if (Math.abs(x - e.x - B.tan[i] * dy) * B.cos[i] < 22 + 6) ok = false; if (ok) out = Math.min(out, Math.abs(x - P.x)); }
+          o.fans.push({ kind: B.kind, n: B.n, x: Math.round(P.x), near: Math.round(near), out, aimErr: +Math.abs(B.aim - Math.atan2(P.x - e.x, dy)).toFixed(3), lean: +Math.max(...B.ang.slice(0, B.n).map(Math.abs)).toFixed(2), t: +B.t.toFixed(2) });
         }
         was = B.phase;
         P.fireT = 99;   /* the ship's gun held, so its lancers pile up as the fight goes on */
@@ -459,8 +460,11 @@ const GROUPS = {
         if (G.time - g0 > 40) res(o); else requestAnimationFrame(f); })(); }));
     const wallOk = w.wall.filter(x => x.n === 3 && x.below.every(d => d > 20 && d < 40) && x.side.every(d => Math.abs(d) <= 12));
     check(!w.darts && !w.missiles && !w.balls, 'Beam Warden: it fires nothing but beams (no darts, balls or missiles)', JSON.stringify({ darts: w.darts, balls: w.balls, missiles: w.missiles }));
-    check(w.fans.length >= 4 && w.fans.every(f => f.aimErr < 0.01 || f.lean > 1.1) && w.fans.every(f => f.near >= 22 + 6 + 15), 'each fan is aimed at the ship where it was when the lines appeared, with the ship in a gap that clears it and its shield', JSON.stringify(w.fans));
-    check(w.fans.every(f => f.lean <= 1.31) && w.again === true, 'no beam leans past its limit, and badly hurt it follows a fan with the other', JSON.stringify({ again: w.again }));
+    const pens = w.fans.filter(f => f.kind === 'pen'), sides = w.fans.filter(f => f.kind === 'side');
+    check(w.fans.length >= 4 && w.fans.every(f => f.n === 2 && f.aimErr < 0.01) && pens.length >= 2 && sides.length >= 2, 'it always fires exactly two beams, aimed by where the ship is as the lines appear, a pen and a side pair in turn', JSON.stringify(w.fans));
+    check(pens.every(f => f.near >= 22 + 6 + 20 && f.out === 0), 'a pen: one beam either side of the ship, which is safe where it is, its shield clear by 20 or more', JSON.stringify(pens));
+    check(sides.every(f => f.near < 22 && f.out > 0 && f.out <= 240 * f.t * 0.5), 'a side pair: the near beam is on the ship, and a safe place is within half the warning time at the ship\'s speed', JSON.stringify(sides));
+    check(w.fans.every(f => f.lean <= 1.31) && w.again === true, 'no beam leans past its limit, and badly hurt it follows one pair at once with the other', JSON.stringify({ again: w.again }));
     check(w.lancers >= 1 && w.wall.length > 30 && wallOk.length >= w.wall.length * 0.9, 'it lets loose a lancer with three mites side by side just below it, which keep with it on its patrol', w.lancers + ' lancers, ' + wallOk.length + ' of ' + w.wall.length + ' looks right: ' + JSON.stringify(w.wall.slice(-2)));
     check(w.lancerLit > 30 && w.fanLit > 60, 'its lancers\' beams and its own fans each light (on their own clocks: the owner, "They are their own enemy")', JSON.stringify({ lancer: w.lancerLit, fan: w.fanLit, withFan: w.together, mostLit: w.twoLit }));
     check(w.most === 2 && w.lancers === 2, 'left alone, a second walled-in lancer joins the first, and no more than two on its first visit', JSON.stringify({ most: w.most, released: w.lancers }));
