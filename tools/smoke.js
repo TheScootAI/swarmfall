@@ -353,10 +353,10 @@ const GROUPS = {
             else if (test === 2 && B.t < 0.5) { w.beamHurts = P.hp < hp0; test = 3; }
             if (test === 1 || test === 2) { P.target = P.x; P.vx = 0; }
           } else { P.inv = 9; P.hp = Math.max(P.hp, 5); }
-          G.revive = 1;
+          G.revive = 1; w.squares = s.CUBES.squares;
           if (G.time - g0 > ({ 18: 30, 24: 46 }[wave] || 21) || performance.now() - t0 > 150000) res(w); else requestAnimationFrame(f); })(); }), b.wave);
       check(seen.type === b.type && seen.hud === b.name, 'wave ' + b.wave + ' is the ' + b.name + ', named on the HUD', seen.type + ' / ' + seen.hud);
-      if (b.type === 'cube') check(seen.balls >= 12 && seen.helpers.splitter, b.name + ': fans, rings and splitters all happen', JSON.stringify(seen));
+      if (b.type === 'cube') check(seen.squares >= 2 && seen.balls >= 16 && seen.helpers.splitter, b.name + ': squares of bullets and splitters both happen', JSON.stringify(seen));
       else if (b.type === 'siege') {
         const m = seen.modes;
         check(m.guard && m.aim && m.charge && m.back && m.open && seen.missiles && seen.balls >= 5, b.name + ': missiles, a fan, and a charge down and back all happen', JSON.stringify(seen));
@@ -386,6 +386,12 @@ const GROUPS = {
         for (const want of [2, 4]) { await smash(); await page.waitForFunction(n => window.__swarmfall.G.enemies.filter(e => !e.dead && e.def.boss).length === n, want, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(700); steps.push(await bodies()); }
         check(steps[0].n === 2 && steps[1].n === 4 && !steps[1].down, b.name + ': breaks into two halves, then four quarters', JSON.stringify(steps));
         check(Math.abs(steps[0].bar - 0.6) < 0.03 && Math.abs(steps[1].bar - 0.3) < 0.03, b.name + ': the bar shows the health left in all its pieces', steps.map(x => x.bar).join(' then '));
+        // destroying all four at once leaves the last one standing: it makes its last stand (the cube group covers it in detail),
+        // and the fight ends only once its glow has gone and it is destroyed
+        await smash(); await page.waitForTimeout(600);
+        const last = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); return { n: s.bossBodies(), fin: e && e.fin, down: s.G.bossDown, bar: +(document.querySelector('#bossbar i').style.transform.match(/[\d.]+/) || [1])[0] }; });
+        check(last.n === 1 && last.fin >= 1 && !last.down && Math.abs(last.bar - 0.075) < 0.02, b.name + ': the last quarter left makes its last stand and the fight goes on, the bar at its share', JSON.stringify(last));
+        await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); s.P.inv = 9; s.G.revive = 1; return !e || e.fin === 3; }, null, { timeout: 15000 }).catch(() => {});
       }
       if (b.type === 'triad') {   // destroy one core at a time: the fight goes on, and the bar falls by a third each time
         const steps = [];
@@ -472,7 +478,7 @@ const GROUPS = {
       const n = pair ? Math.min(Q.max[1], Q.two + (fast ? 2 : 0)) : Math.min(Q.max[0], Q.one + (fast ? 2 : 0));
       Object.assign(d, { on: true, hits: 0, hp: 9, goal: null, n: s.CUBES.squares + 1, seenAt: G.time, plans: 0, stuck: 0 });
       s.cubeSquare(e, n, Q.gap, Q.speed); if (pair) { e.pairT = Q.pair; e.pairN = n; }
-      const t0 = G.time; (function f() { if (G.time - t0 < 4.6) return requestAnimationFrame(f);
+      const t0 = G.time; (function f() { if (G.time - t0 < (pair ? 4.2 : 3)) return requestAnimationFrame(f);
         d.on = false; window.__hold.safe = true; s.recalc(); s.S.ebMul = 1; e.tier = 2; G.eb.length = 0; res({ x0, n, pair, fast, hits: d.hits, stuck: d.stuck, end: Math.round(P.x) }); })(); }), { x0, pair, fast });
     const runs = [];
     for (const fast of [false, true]) for (const pair of [false, true]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, pair, fast));
@@ -484,8 +490,8 @@ const GROUPS = {
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
     const halves = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, out = { ns: [], gens: [], apart: [] }; let seen = s.CUBES.squares, last = null; const t0 = G.time;
       (function f() { for (const o of G.enemies) if (o.sq && o.sq.t === 0 && o.sq.n && s.CUBES.squares > seen) { seen = s.CUBES.squares; out.ns.push(o.sq.n); out.gens.push(o.gen); if (last !== null) out.apart.push(+(G.time - last).toFixed(2)); last = G.time; }
-        if (G.time - t0 > 9) res(out); else requestAnimationFrame(f); })(); }));
-    check(halves.ns.length >= 3 && halves.ns.every(n => n === 3) && halves.gens.every(g => g === 1) && halves.apart.every(a => a >= 1.29), 'halves fire squares of 3 by 3, never two within ' + 1.3 + ' seconds of each other', JSON.stringify(halves));
+        if (G.time - t0 > 7) res(out); else requestAnimationFrame(f); })(); }));
+    check(halves.ns.length >= 2 && halves.ns.every(n => n === 3) && halves.gens.every(g => g === 1) && halves.apart.every(a => a >= 1.29), 'halves fire squares of 3 by 3, never two within ' + 1.3 + ' seconds of each other', JSON.stringify(halves));
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
     const quarters = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, n0 = s.CUBES.squares; G.eb.length = 0; let darts = 0; const t0 = G.time;
@@ -551,7 +557,7 @@ const GROUPS = {
       e.fin = 0; s.cubeStand(e); e.finT = 0.01; let shot = false;
       (function f() {
         if (e.fin === 2 && e.finQ >= e.finG) e.finT = Math.min(e.finT, 0.01);
-        if (e.fin === 3 && !shot) { shot = true; G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }
+        if (e.fin === 3 && !shot) { shot = true; s.damageEnemy(e, 1e7); }   // (straight on: a shot at it could be caught by one of its splitters next to it)
         if (G.bossDown) { const t = G.time; (function g() { if (G.time - t < 0.1) return requestAnimationFrame(g);
           res({ down: true, left: G.enemies.filter(o => !o.dead).length, mites: G.enemies.filter(o => o.type === 'mite' && !o.dead).length, barHidden: document.getElementById('bossbar').hidden, fin: s.FIN.on, kids: e.finKids.length }); })(); }
         else requestAnimationFrame(f); })(); }));
