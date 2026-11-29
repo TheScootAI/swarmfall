@@ -2387,7 +2387,8 @@ function killEnemy(e) {
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss) { more = true; G.boss = o; }
     if (more) { SFX.big(); shake(9); vibrate(80); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); vibrate(200); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
-    G.bossDown = true; clearBoss();   // its shots already in flight finish their course
+    G.bossDown = true; clearBoss();   // its balls and darts already in flight finish their course
+    for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
     // is left on the field for them to get in the way of. Each flies to the ship at its own speed, so they arrive

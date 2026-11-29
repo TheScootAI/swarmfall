@@ -614,11 +614,11 @@ const GROUPS = {
       e.fin = 0; s.cubeStand(e); e.finT = 0.01; let shot = false;
       (function f() {
         if (e.fin === 2 && e.finQ >= e.finG) e.finT = Math.min(e.finT, 0.01);
-        if (e.fin === 3 && !shot) { shot = true; s.damageEnemy(e, 1e7); }   // (straight on: a shot at it could be caught by one of its splitters next to it)
+        if (e.fin === 3 && !shot) { shot = true; s.fireMissile(180, 220); s.fireMissile(90, 250); s.damageEnemy(e, 1e7); }   // two missiles in flight when it goes   // (straight on: a shot at it could be caught by one of its splitters next to it)
         if (G.bossDown) { const t = G.time; (function g() { if (G.time - t < 0.1) return requestAnimationFrame(g);
-          res({ down: true, left: G.enemies.filter(o => !o.dead).length, mites: G.enemies.filter(o => o.type === 'mite' && !o.dead).length, barHidden: document.getElementById('bossbar').hidden, fin: s.FIN.on, kids: e.finKids.length }); })(); }
+          res({ down: true, left: G.enemies.filter(o => !o.dead).length, mites: G.enemies.filter(o => o.type === 'mite' && !o.dead).length, barHidden: document.getElementById('bossbar').hidden, fin: s.FIN.on, kids: e.finKids.length, missiles: G.em.filter(m => !m.dead).length }); })(); }
         else requestAnimationFrame(f); })(); }));
-    check(end.down && end.left === 0 && end.mites === 0 && end.barHidden && end.fin && end.kids >= 5, 'destroying the last quarter ends the fight in its death scene, its splitters go with it and leave no mites', JSON.stringify(end));
+    check(end.down && end.left === 0 && end.mites === 0 && end.missiles === 0 && end.barHidden && end.fin && end.kids >= 5, 'destroying the last quarter ends the fight in its death scene, its splitters go with it and leave no mites, and a missile still in flight goes up with it', JSON.stringify(end));
     const dock = await waitFor(x => x.state === 'cut' && x.cut === 'dock', 30000);
     check(dock.cut === 'dock', 'and the ship docks', JSON.stringify(dock));
     await page.context().close();
