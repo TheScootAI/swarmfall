@@ -427,36 +427,53 @@ const GROUPS = {
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'cube' && e.intro <= 0; }, null, { timeout: 20000 });
     // waits for `sec` of game time, keeping the ship safe and its gun quiet unless told otherwise, and the whole cube still
-    await page.evaluate(() => { const s = window.__swarmfall; window.__hold = { safe: true, quiet: true, still: true };
+    await page.evaluate(() => { const s = window.__swarmfall; window.__hold = { safe: true, quiet: true, still: true, x: 180 };
       (function f() { const h = window.__hold, e = s.G.boss; if (h.quiet) s.P.fireT = 9; if (h.safe) { s.P.inv = 9; s.P.hp = Math.max(s.P.hp, 3); s.G.revive = 1; }
-        if (h.still && e && !e.dead && e.gen === 0) { e.atkT = 99; e.pairT = 0; e.x = 180; e.y = 130; } requestAnimationFrame(f); })(); });
+        if (h.still && e && !e.dead && e.gen === 0) { e.atkT = 99; e.x = h.x; e.y = 130; } requestAnimationFrame(f); })(); });
     const game = sec => page.evaluate(sec => new Promise(res => { const G = window.__swarmfall.G, t0 = G.time; (function f() { if (G.time - t0 >= sec) res(); else requestAnimationFrame(f); })(); }), sec);
     const H = await page.evaluate(() => window.__swarmfall.shipY() + 70);
 
-    // ---- a square: n by n balls on the grid, straight down at its speed, centred on the ship ----
-    const sq = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, Q = s.CUBE.square;
-      G.eb.length = 0; s.P.x = s.P.target = 130; const n0 = s.CUBES.squares; s.cubeSquare(e, 4, Q.gap, Q.speed); const t0 = G.time, want = Q.speed * Math.min(230, 130 + G.wave * 5) * s.S.ebMul;
-      (function f() { if (G.time - t0 < 0.7) return requestAnimationFrame(f);
-        const b = G.eb.filter(x => !x.dead), xs = [...new Set(b.map(x => Math.round(x.x)))].sort((p, q) => p - q), ys = [...new Set(b.map(x => Math.round(x.y)))].sort((p, q) => p - q);
-        res({ n: b.length, fired: s.CUBES.squares - n0, xs, ys, kinds: [...new Set(b.map(x => x.kind))], r: [...new Set(b.map(x => x.r))], vx: Math.max(...b.map(x => Math.abs(x.vx))), vy: [Math.min(...b.map(x => x.vy)), Math.max(...b.map(x => x.vy))], want, gap: Q.gap }); })(); }));
-    const steps = a => a.slice(1).map((v, i) => v - a[i]);
-    check(sq.fired === 1 && sq.n === 16 && sq.xs.length === 4 && sq.ys.length === 4 && sq.kinds.join() === '0' && steps(sq.xs).every(d => Math.abs(d - sq.gap) <= 1) && steps(sq.ys).every(d => Math.abs(d - sq.gap) <= 1),
-      'Fracture Cube: a square is 4 by 4 ordinary balls, ' + sq.gap + ' apart each way', JSON.stringify(sq));
-    check(sq.vx < 0.01 && Math.abs(sq.vy[0] - sq.want) < 0.01 && Math.abs(sq.vy[1] - sq.want) < 0.01 && Math.abs((sq.xs[0] + sq.xs[3]) / 2 - 130) <= 1, 'it falls straight down at its set speed, centred on where the ship was', 'speed ' + sq.vy[0].toFixed(1) + ' of ' + sq.want.toFixed(1) + ', columns ' + sq.xs.join(' '));
+    // Looks at the balls of the square a piece has just let go (those not seen before): their grid, where they start
+    // against the piece's body, and their one shared velocity, aimed so the block's centre crosses the ship's height
+    // where the ship was. `back`: seconds they have flown since (a ball fired in a frame has already moved once).
+    await page.evaluate(() => { const s = window.__swarmfall;
+      window.__sqLook = (o, back, shipX) => { const G = s.G, b = G.eb.filter(x => !x.dead && !x.looked); for (const x of b) x.looked = true;
+        const steps = a => a.slice(1).map((v, i) => v - a[i]), xs = [...new Set(b.map(x => Math.round((x.x - x.vx * back) * 2) / 2))].sort((p, q) => p - q), ys = [...new Set(b.map(x => Math.round((x.y - x.vy * back) * 2) / 2))].sort((p, q) => p - q);
+        const vx = b.map(x => x.vx), vy = b.map(x => x.vy), same = Math.max(...vx) - Math.min(...vx) < 1e-6 && Math.max(...vy) - Math.min(...vy) < 1e-6;
+        const cx = xs.reduce((p, q) => p + q, 0) / xs.length, cy = ys.reduce((p, q) => p + q, 0) / ys.length, aimX = cx + vx[0] * (s.P.y - cy) / vy[0];
+        const out = b.reduce((m, x) => Math.max(m, Math.abs(x.x - x.vx * back - o.x) - o.rad, Math.abs(x.y - x.vy * back - o.y) - o.rad), -1e9);
+        return { n: b.length, side: xs.length, rows: ys.length, gaps: steps(xs).concat(steps(ys)).map(v => +v.toFixed(1)), kinds: [...new Set(b.map(x => x.kind))].join(), same, speed: +Math.hypot(vx[0], vy[0]).toFixed(1), aimOff: +(aimX - shipX).toFixed(1), outside: +out.toFixed(1), gen: o.gen }; }; });
+    const sqOk = (q, n, gap) => q.n === n * n && q.side === n && q.rows === n && q.gaps.every(g => Math.abs(g - gap) <= 1) && q.kinds === '0' && q.same && Math.abs(q.aimOff) <= 2 && q.outside <= 6;
 
-    // ---- the whole cube's attacks: one square, then a pair aimed afresh, then splitters ----
-    const cyc = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; window.__hold.still = false;
-      G.eb.length = 0; s.P.x = s.P.target = 180; e.atk = 0; e.atkT = 0; const n0 = s.CUBES.squares, out = { at: [], ns: [], cx: [], splitters: 0 }; let seen = n0; const t0 = G.time;
-      (function f() { if (s.CUBES.squares > seen) { seen = s.CUBES.squares; out.at.push(+(G.time - t0).toFixed(2)); out.ns.push(e.sq.n); out.cx.push(Math.round(e.sq.x)); s.P.x = s.P.target = out.at.length === 1 ? 250 : out.at.length === 2 ? 90 : s.P.x; }
+    // ---- a square: n by n balls on the grid, let go out of the cube's body, all on one line aimed at the ship ----
+    const sq = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, Q = s.CUBE.square;
+      G.eb.length = 0; s.P.x = s.P.target = 60; const n0 = s.CUBES.squares; s.cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);
+      const at = window.__sqLook(e, 0, 60), want = Q.speed[0] * Math.min(230, 130 + G.wave * 5) * s.S.ebMul, t0 = G.time;
+      (function f() { if (G.time - t0 < 0.7) return requestAnimationFrame(f);
+        const b = G.eb.filter(x => !x.dead), r = v => [...new Set(b.map(x => Math.round(v(x))))].length;
+        res({ at, fired: s.CUBES.squares - n0, want, later: { n: b.length, cols: r(x => x.x), rows: r(x => x.y) } }); })(); }));
+    check(sq.fired === 1 && sqOk(sq.at, 4, 22), 'Fracture Cube: a square is 4 by 4 ordinary balls, 22 apart, let go out of the cube\'s body, every ball on one line aimed at where the ship was', JSON.stringify(sq.at));
+    check(Math.abs(sq.at.speed - sq.want) < 0.1 && sq.later.n === 16 && sq.later.cols === 4 && sq.later.rows === 4, 'it flies at its set speed and stays an exact grid on its way', JSON.stringify(sq));
+
+    // ---- the whole cube's attacks: one square, then a pair (the second aimed afresh), then splitters; the same sizes on a later visit ----
+    const cycle = tier => page.evaluate(tier => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; window.__hold.still = false; e.tier = tier;
+      G.eb.length = 0; s.P.x = s.P.target = 180; e.atk = 0; e.atkT = 0; e.pairT = 0; const n0 = s.CUBES.squares, out = { at: [], ns: [], aim: [], from: [], splitters: 0 }; let seen = n0; const t0 = G.time;
+      (function f() { if (s.CUBES.squares > seen) { seen = s.CUBES.squares; const q = e.sq; out.at.push(+(G.time - t0).toFixed(2)); out.ns.push(q.n); out.aim.push(Math.round(q.x + q.vx * (s.P.y - q.y) / q.vy)); out.from.push(Math.round(Math.abs(q.x - e.x)));
+          s.P.x = s.P.target = out.at.length === 1 ? 250 : out.at.length === 2 ? 90 : s.P.x; }
         out.splitters = Math.max(out.splitters, G.enemies.filter(o => !o.dead && o.type === 'splitter').length);
-        if (G.time - t0 > 6.6) { res(out); } else requestAnimationFrame(f); })(); }));
-    await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = true; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
+        if (G.time - t0 > 6.6) { e.tier = 2; res(out); } else requestAnimationFrame(f); })(); }), tier);
+    const cyc = await cycle(2);
+    await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
     check(cyc.ns.slice(0, 3).join() === '4,3,3' && Math.abs(cyc.at[2] - cyc.at[1] - 1.25) < 0.1 && cyc.splitters >= 3, 'the whole cube: one square of 4, then two squares of 3 a beat apart, then splitters', JSON.stringify(cyc));
-    check(Math.abs(cyc.cx[0] - 180) <= 1 && cyc.cx[1] === 250 && cyc.cx[2] === 90, 'each square is aimed at the ship when it starts, the second of a pair too', cyc.cx.join(', '));
+    check(Math.abs(cyc.aim[0] - 180) <= 1 && Math.abs(cyc.aim[1] - 250) <= 1 && Math.abs(cyc.aim[2] - 90) <= 1 && cyc.from.every(d => d <= 1), 'each square leaves the cube aimed at where the ship is then, the second of a pair too', JSON.stringify({ aim: cyc.aim, from: cyc.from }));
+    const cyc3 = await cycle(11);   // a third visit
+    await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = true; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
+    check(cyc3.ns.slice(0, 3).join() === '4,3,3', 'on a later visit the squares are the same size', JSON.stringify(cyc3.ns));
 
     // ---- fairness: a ship that only sidesteps, at the base steering speed (240 a second), and starts to move a
     // quarter of a second after a square appears, always has a way out. It takes the nearest place it can reach
     // without being hit, so from the middle it goes toward a wall and must find its way out round the other side.
+    // The cube fires from the left, the middle and the right, so squares come in on a slant toward either wall.
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P;
       const hit = (dx, dy, r) => { const fy = Math.max(-13, Math.min(11, dy)); if (dx * dx + (dy - fy) ** 2 < (r + 4) ** 2) return true; const wx = Math.max(-12, Math.min(12, dx)); return (dx - wx) ** 2 + (dy - 5) ** 2 < (r + 4.5) ** 2; };
       const safe = (x0, goal, bs) => { for (let k = 0; k <= 180; k++) { const t = k / 60, x = x0 + Math.sign(goal - x0) * Math.min(Math.abs(goal - x0), 240 * t);
@@ -473,30 +490,36 @@ const GROUPS = {
           if (P.hp < d.hp) { d.hits += d.hp - P.hp; d.hp = P.hp; }
         }
         requestAnimationFrame(f); })(); });
-    const dodge = (x0, pair, fast) => page.evaluate(({ x0, pair, fast }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, Q = s.CUBE.square, d = window.__dodge;
-      window.__hold.safe = false; G.eb.length = 0; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2; e.tier = fast ? 11 : 2; s.S.ebMul = fast ? 230 / 190 : 1;
-      const n = pair ? Math.min(Q.max[1], Q.two + (fast ? 2 : 0)) : Math.min(Q.max[0], Q.one + (fast ? 2 : 0));
+    const dodge = (x0, pair, fast, cx) => page.evaluate(({ x0, pair, fast, cx }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, Q = s.CUBE.square, d = window.__dodge;
+      window.__hold.safe = false; window.__hold.x = cx; G.eb.length = 0; e.x = cx; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2; s.S.ebMul = fast ? 230 / 190 : 1;
       Object.assign(d, { on: true, hits: 0, hp: 9, goal: null, n: s.CUBES.squares + 1, seenAt: G.time, plans: 0, stuck: 0 });
-      s.cubeSquare(e, n, Q.gap, Q.speed); if (pair) { e.pairT = Q.pair; e.pairN = n; }
-      const t0 = G.time; (function f() { if (G.time - t0 < (pair ? 4.2 : 3)) return requestAnimationFrame(f);
-        d.on = false; window.__hold.safe = true; s.recalc(); s.S.ebMul = 1; e.tier = 2; G.eb.length = 0; res({ x0, n, pair, fast, hits: d.hits, stuck: d.stuck, end: Math.round(P.x) }); })(); }), { x0, pair, fast });
+      s.cubeSquare(e, pair ? Q.pairN : Q.n[0], Q.gap[0], Q.speed[0]); if (pair) e.pairT = Q.pair;
+      const t0 = G.time; (function f() { if (G.time - t0 < (pair ? 4.4 : 3.2)) return requestAnimationFrame(f);
+        d.on = false; window.__hold.safe = true; window.__hold.x = 180; s.recalc(); s.S.ebMul = 1; G.eb.length = 0; res({ x0, cx, pair, fast, hits: d.hits, stuck: d.stuck, end: Math.round(P.x) }); })(); }), { x0, pair, fast, cx });
     const runs = [];
-    for (const fast of [false, true]) for (const pair of [false, true]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, pair, fast));
+    for (const cx of [70, 180, 290]) for (const pair of [false, true]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, pair, false, cx));
+    for (const x0 of [20, 340]) runs.push(await dodge(x0, true, true, x0 < 180 ? 290 : 70));   // a later visit's faster shots, the pair coming in on the long slant
     const bad = runs.filter(r => r.hits || r.stuck);
-    check(bad.length === 0, 'squares and pairs leave a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, now and on later visits (bigger and faster), on a short phone (field ' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
+    check(bad.length === 0, 'squares and pairs leave a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, fired from either side or the middle, on a short phone (field ' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
 
-    // ---- halves fire small squares and quarters a dart ----
+    // ---- halves and quarters fire their own smaller squares, out of their own bodies, never two close together; the same sizes on a later visit ----
+    const pieces = (want, tier) => page.evaluate(({ want, tier }) => new Promise(res => { const s = window.__swarmfall, G = s.G, out = { looks: [], apart: [] }; let seen = s.CUBES.squares, last = null; const t0 = G.time;
+      for (const o of G.enemies) if (!o.dead && o.def.boss) o.tier = tier;
+      for (const b of G.eb) b.looked = true; s.P.x = s.P.target = 180;
+      (function f() {
+        if (s.CUBES.squares > seen) { seen = s.CUBES.squares; const o = G.enemies.find(o => !o.dead && o.def.boss && o.sq.at === s.CUBES.last);
+          if (o) out.looks.push(window.__sqLook(o, 0, s.P.x)); if (last !== null) out.apart.push(+(G.time - last).toFixed(2)); last = G.time; }
+        else for (const b of G.eb) b.looked = true;
+        if (G.time - t0 > want) { for (const o of G.enemies) if (o.def.boss) o.tier = 2; res(out); } else requestAnimationFrame(f); })(); }), { want, tier });
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = false; s.G.pb.push({ x: s.G.boss.x, y: s.G.boss.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
-    const halves = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, out = { ns: [], gens: [], apart: [] }; let seen = s.CUBES.squares, last = null; const t0 = G.time;
-      (function f() { for (const o of G.enemies) if (o.sq && o.sq.t === 0 && o.sq.n && s.CUBES.squares > seen) { seen = s.CUBES.squares; out.ns.push(o.sq.n); out.gens.push(o.gen); if (last !== null) out.apart.push(+(G.time - last).toFixed(2)); last = G.time; }
-        if (G.time - t0 > 7) res(out); else requestAnimationFrame(f); })(); }));
-    check(halves.ns.length >= 2 && halves.ns.every(n => n === 3) && halves.gens.every(g => g === 1) && halves.apart.every(a => a >= 1.29), 'halves fire squares of 3 by 3, never two within ' + 1.3 + ' seconds of each other', JSON.stringify(halves));
+    const halves = await pieces(7, 11);
+    check(halves.looks.length >= 2 && halves.looks.every(q => q.gen === 1 && sqOk(q, 3, 20)) && halves.apart.every(a => a >= 1.29), 'halves fire 3 by 3 squares, 20 apart, out of their own bodies and aimed at the ship, never two within 1.3 seconds, on a later visit too', JSON.stringify(halves));
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
-    const quarters = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, n0 = s.CUBES.squares; G.eb.length = 0; let darts = 0; const t0 = G.time;
-      (function f() { darts = Math.max(darts, G.eb.filter(b => b.kind === 1).length); if (G.time - t0 > 4.5) res({ darts, squares: s.CUBES.squares - n0, balls: G.eb.filter(b => b.kind === 0).length }); else requestAnimationFrame(f); })(); }));
-    check(quarters.darts >= 1 && quarters.squares === 0, 'quarters fire darts, and no squares', JSON.stringify(quarters));
+    const quarters = await pieces(6, 11);
+    const darts = await page.evaluate(() => window.__swarmfall.G.eb.filter(b => b.kind === 1).length);
+    check(quarters.looks.length >= 3 && quarters.looks.every(q => q.gen === 2 && sqOk(q, 2, 18)) && quarters.apart.every(a => a >= 1.29) && darts === 0, 'quarters fire 2 by 2 squares, 18 apart, out of their own bodies, no darts, and four of them never fire within 1.3 seconds of each other', JSON.stringify(quarters));
 
     // ---- the last stand ----
     const stand = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.CUBE.fin, out = {};
