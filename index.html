@@ -3896,6 +3896,10 @@ addEventListener('touchend', () => { touchEnded = performance.now(); audioInit()
 // audioInit also runs). Without these, the title theme waited for a button that starts sound itself: the owner heard
 // none on the title screen until they had opened the test bench.
 addEventListener('click', () => audioInit(), true);
+// And an iPhone sends a click only for something it counts as clickable: a tap on the bare title screen was nothing to
+// it, so the owner still heard no title music until they tapped the logo (which has its own click) to open the test
+// bench. A click handler on each screen and on the playfield makes any tap there a click, and so a start for sound.
+for (const el of [...document.querySelectorAll('.screen'), canvas]) el.addEventListener('click', () => {});
 addEventListener('touchstart', e => { const t = e.target; if (e.cancelable && performance.now() - touchEnded < 450 && !(t && t.closest && t.closest('button, a, input, textarea, select, label, .screen, #fb'))) e.preventDefault(); }, { passive: false });
 addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, audioInit, { capture: true, passive: true });   // releases count as gestures on phones; presses do not
