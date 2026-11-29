@@ -277,7 +277,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
-        <p class="fine" id="audioDbg" hidden></p>
         <div class="row quietrow"><button id="btnSound" class="btn quiet">Turn sound off</button><button id="btnReset" class="btn quiet">Start over</button></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -3936,14 +3935,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
 // with starting it. Maybe load it before you even show the title screen?"
 audioInit();
-if (new URLSearchParams(location.search).has('debug')) openDebug();
-// TEMPORARY, trial copy only (its title says Staging): a line on the title screen saying what the sound is doing, to
-// find out on the owner's phone why the title theme waits for the test bench. Remove before merging.
-if ([...document.querySelectorAll('title')].some(t => /Staging/.test(t.textContent))) {
-  const el = $('audioDbg'); el.hidden = false; let taps = 0, clicks = 0, ends = 0;
-  addEventListener('pointerdown', () => taps++, true); addEventListener('click', () => clicks++, true); addEventListener('touchend', () => ends++, true);
-  setInterval(() => { const T = MU.th.title; el.textContent = 'sound: ' + (AC ? AC.state : 'none') + ' · music ' + Object.keys(MU.buf).length + '/5 · title ' + (T ? (T.on ? 'on ' : 'off ') + T.gain.gain.value.toFixed(2) : '-') + ' · state ' + G.state + ' · taps ' + taps + '/' + ends + '/' + clicks + (meta.mute ? ' · MUTED' : '') + (hush ? ' · hush ' + (hush.paused ? 'paused' : 'playing') : ''); }, 300);
-}   // the test bench, straight from the address
+if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
 window.__swarmfall = { G, P, S, meta, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
