@@ -1113,9 +1113,11 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // 5 by 5 on later visits: "i would not do the bigger sets of bullets. It takes up to much space"). gap: units between
 // neighbouring balls, less than the ship is wide, so nothing gets through it: the way out is round the side. speed: as
 // a share of ebSpeed(). Every piece fires on its own clock (the owner: "The timing is for each cube
-// not for the total of all cubes"), so pieces may fire together. splitHalf: splitters a half releases on the third
+// not for the total of all cubes"), so pieces may fire together. splitHalf: splitters a half releases on the last
 // attack of its cycle, as the whole cube does (the owner: "The medium size cubes should release the splitters too");
-// one more each later visit.
+// one more each later visit. halfEvery: attacks in a half's cycle, so it makes halfEvery - 1 squares and then releases
+// splitters (3 at first, which was too often: the owner asked for "more time between releasing another wave of
+// splitters for the medium ones", so 4: a release about every 10 seconds).
 // fin: the last stand of the last quarter (the owner: "when it is down to it's last small box it should stop, shake,
 // glow and then fracture into 10 of the normal fracture enemies as it's final hurrah"). shake: seconds it trembles
 // and its glow grows; then it fractures and releases splitters (10, and more per later visit), in groups of at
@@ -1123,7 +1125,7 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // cap: the most enemies on the field the release fills up to. shield: seconds it then cannot be hurt (about two
 // passes of the splitters), dimming over its last `fade`; it ends sooner once every splitter it released is gone.
 const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17], speed: [0, 62, 104], floor: 0.42, born: 0.35,
-  gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3, splitHalf: 2,
+  gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3, splitHalf: 2, halfEvery: 4,
   square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9] },
   fin: { shake: 1.4, splitters: 10, more: 2, group: 5, groupGap: 1.4, cap: 28, shield: 6, fade: 2 } };
 // Beam Warden. charge and fire: seconds its beams are aimed (thin lines) and then on. spread: the angle between
@@ -1960,7 +1962,7 @@ function spawnBoss(tier) {
   G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn(); sting('boss');   // the warning, and under it a deep rumble as it arrives
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
-  e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = 1.2; e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
+  e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = cube ? 0 : 1.2;   /* the cube shoots the moment its entrance is over (the owner: "I can hit it too many times at the start") */ e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
@@ -2114,7 +2116,7 @@ function updateCube(e, dt) {
     else cubeSplitters(e, CUBE.splitters + lv);
   } else if (e.gen === 1) {   // a half: the same cycle, smaller: square, square, splitters
     e.atkT = CUBE.gap[1] - 0.2 * lv + rand(-CUBE.jit[1], CUBE.jit[1]);
-    if (e.atk++ % 3 < 2) cubeSquare(e, Q.n[1], Q.gap[1], Q.speed[1]); else cubeSplitters(e, CUBE.splitHalf + lv);
+    if (e.atk++ % CUBE.halfEvery < CUBE.halfEvery - 1) cubeSquare(e, Q.n[1], Q.gap[1], Q.speed[1]); else cubeSplitters(e, CUBE.splitHalf + lv);
   } else { e.atkT = CUBE.gap[2] - 0.2 * lv + rand(-CUBE.jit[2], CUBE.jit[2]); cubeSquare(e, Q.n[2], Q.gap[2], Q.speed[2]); }   // a quarter: squares only
 }
 // Splitters from a whole cube or a half, each to its own lane across the field; never past 18 enemies on it.

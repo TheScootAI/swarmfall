@@ -510,7 +510,7 @@ const GROUPS = {
         d.on = false; window.__hold.safe = true; s.recalc(); for (const o of G.enemies) if (!o.def.boss) o.dead = true; G.eb.length = 0; res({ x0, hits: d.hits, stuck: d.stuck, squares: s.CUBES.squares - n0 }); })(); }), { x0, sec });
 
     // ---- halves and quarters fire their own smaller squares, out of their own bodies, each on its own clock; a half
-    // also releases splitters on every third attack; the same sizes on a later visit ----
+    // also releases splitters on every fourth attack; the same sizes on a later visit ----
     const pieces = (want, tier) => page.evaluate(({ want, tier }) => new Promise(res => { const s = window.__swarmfall, G = s.G, out = { looks: [], times: {}, releases: [], together: false }; const t0 = G.time;
       const ps = G.enemies.filter(o => !o.dead && o.def.boss), last = new Map(), atk = new Map(), had = new Set(G.enemies.filter(o => o.type === 'splitter'));
       ps.forEach((o, i) => { o.tier = tier; last.set(o, o.sq.at); atk.set(o, o.atk); out.times[i] = []; });
@@ -532,14 +532,15 @@ const GROUPS = {
           out.gaps = Object.values(out.times).map(ts => ts.slice(1).map((t, k) => +(t - ts[k]).toFixed(2)));
           for (const o of ps) o.tier = 2; res(out); }
         else requestAnimationFrame(f); })(); }), { want, tier });
-    const CG = await page.evaluate(() => ({ gap: window.__swarmfall.CUBE.gap, jit: window.__swarmfall.CUBE.jit }));
+    const CG = await page.evaluate(() => ({ gap: window.__swarmfall.CUBE.gap, jit: window.__swarmfall.CUBE.jit, every: window.__swarmfall.CUBE.halfEvery }));
     const ownGaps = (r, g, lv) => { const want = CG.gap[g] - (g ? 0.2 : 0.15) * lv; return r.gaps.every(gs => gs.length >= 2 && gs.every(x => Math.abs(x - want) <= CG.jit[g] + 0.06)); };
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = false; s.G.pb.push({ x: s.G.boss.x, y: s.G.boss.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
+    await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.dead && o.gen === 1) o.atk = s.CUBE.halfEvery - 1; });   // so the first attack of each half is its release
     const halves = await pieces(9, 11);
     check(halves.looks.length >= 2 && halves.looks.every(q => q.gen === 1 && sqOk(q, 3, 20)), 'halves fire 3 by 3 squares, 20 apart, out of their own bodies and aimed at the ship, on a later visit too', JSON.stringify(halves.looks.slice(0, 2)));
     const rel = halves.releases;
-    check(rel.length >= 1 && rel.every(r => r.atk % 3 === 0 && r.n === 2 + r.lv && Math.min(...r.lanes.slice(1).map((v, i) => v - r.lanes[i])) > 60), 'a half releases splitters on every third attack, 2 and one more each later visit, each to its own lane', JSON.stringify(rel));
+    check(rel.length >= 1 && rel.every(r => r.atk % CG.every === 0 && r.n === 2 + r.lv && Math.min(...r.lanes.slice(1).map((v, i) => v - r.lanes[i])) > 60), 'a half releases splitters on the last attack of its cycle (every 4th), 2 and one more each later visit, each to its own lane', JSON.stringify(rel));
     check(ownGaps(halves, 1, 2), 'each half keeps its own clock: about 2.5 seconds between its attacks (2.1 on a third visit), whatever the other does', JSON.stringify(halves.gaps));
     const hd = []; for (const x0 of [20, 180, 340]) hd.push(await swarmDodge(x0, 15));
     check(hd.every(r => !r.hits), 'with both halves firing on their own clocks and their splitters out, the dodger finds a way out', JSON.stringify(hd));
