@@ -2183,7 +2183,7 @@ function splitCube(e) {
   const gen = e.gen + 1, sp = CUBE.speed[gen];
   for (const side of [-1, 1]) {
     const c = spawnEnemy('cube', null, null, { boss: true, hpMul: e.mul * CUBE.share[gen], x: clamp(e.x + side * e.rad * 0.5, CUBE.r[gen], W - CUBE.r[gen]), y: e.y });
-    c.state = 'boss'; c.tier = e.tier; c.intro = 0; c.gen = gen; c.mul = e.mul; c.born = CUBE.born; c.atk = 0; c.atkT = rand(0.9, 2.2); c.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; c.fin = 0;
+    c.state = 'boss'; c.tier = e.tier; c.intro = 0; c.gen = gen; c.mul = e.mul; c.born = CUBE.born; c.atk = gen === 1 ? CUBE.halfEvery - 1 : 0; /* a half's first attack is its splitter release */ c.atkT = rand(0.9, 2.2); c.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; c.fin = 0;
     c.after = gen < 2 ? e.def.hp * e.mul * CUBE.share[2] * 2 : 0;
     c.rad = CUBE.r[gen]; c.g.scale.setScalar(CUBE.size[gen]);
     c.vx = side * sp * rand(0.85, 1.15); c.vy = -sp * rand(0.3, 0.8);
