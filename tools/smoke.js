@@ -903,21 +903,6 @@ const GROUPS = {
     check(sg.tookLeaper === true && sg.letGo === true, 'Laser Drone: it takes a latcher on its way in, and lets go of one that has clamped onto the ship', JSON.stringify({ tookLeaper: sg.tookLeaper, letGo: sg.letGo, timeout: sg.latcherTimeout }));
     check(sg.tookMissile === true && sg.missileGone === true && sg.missileIn < 1.5, 'Laser Drone: it locks onto a missile and burns it out of the air', JSON.stringify({ took: sg.tookMissile, gone: sg.missileGone, seconds: sg.missileIn }));
     check(sg.bossWatched === true && !sg.tookBoss, 'Laser Drone: it never locks onto a boss', JSON.stringify({ watched: sg.bossWatched, tookBoss: !!sg.tookBoss, tookHelper: !!sg.tookHelper, timeout: sg.bossTimeout }));
-    // ---- Wing Drone: each drone aims at the nearest enemy (the owner: "The wing drone should target enemies not just shoot straight up") ----
-    const wing = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, out = {};
-      const fire = () => { G.pb.length = 0; P.droneT = 0; P.fireT = 99; P.missT = 99; };
-      G.queue.length = 0; for (const e of G.enemies) e.dead = true; s.S.drones = 1;
-      const keep = s.spawnEnemy('mite', null, null, { x: 20, y: -300 }); keep.state = 'dive'; keep.c = null; keep.pin = { total: 99 }; keep.pinAt = 999; keep.t = 0; keep.z = -400;   /* far off and still flying in, so the wave is not cleared and the drones do not aim at it */ P.x = P.target = 180; P.inv = 9; G.revive = 1;
-      let step = 0, t0 = G.time;
-      (function f() { P.inv = 9; P.fireT = 99; s.S.drones = 1; keep.z = -400;
-        if (step === 0 && G.time - t0 > 0.3) { if (G.enemies.some(e => !e.dead && e !== keep)) { for (const e of G.enemies) if (e !== keep) e.dead = true; return requestAnimationFrame(f); } fire(); step = 1; t0 = G.time; }
-        else if (step === 1 && G.time - t0 > 0.05) { const d = G.pb.filter(b => b.kind === 2); out.alone = d.map(b => +(b.vx / Math.hypot(b.vx, b.vy)).toFixed(3));
-          const e = s.spawnEnemy('mite', null, null, { x: 330, y: P.y - 220 }); e.state = 'dive'; e.vx = e.vy = 0; e.t = 0; e.pin = { total: 99 }; e.pinAt = 99; e.c = null; window.__wingE = e; fire(); step = 2; t0 = G.time; }
-        else if (step === 2 && G.time - t0 > 0.05) { const d = G.pb.filter(b => b.kind === 2), e = window.__wingE;
-          out.aimed = d.map(b => ({ sx: +(b.vx / Math.hypot(b.vx, b.vy)).toFixed(3), off: +(Math.abs(Math.atan2(b.vx, -b.vy) - Math.atan2(e.x - b.x, b.y - e.y))).toFixed(3) })); e.dead = true; keep.dead = true; s.S.drones = 0; out.state = G.state; return res(out); }
-        requestAnimationFrame(f); })(); }));
-    check(wing.alone.length >= 1 && wing.alone.every(v => v === 0), 'Wing Drone: with no enemy about, its shot goes straight up', JSON.stringify(wing.alone));
-    check(wing.aimed.length >= 1 && wing.aimed.every(a => a.sx > 0.3 && a.off < 0.08), 'Wing Drone: with an enemy off to the side, its shot is aimed at it (a sideways velocity)', JSON.stringify(wing.aimed));
     await page.context().close();
   },
   // The simulation: the holographic drill the station runs once the ship has docked after a boss.
