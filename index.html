@@ -1123,7 +1123,7 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // cap: the most enemies on the field the release fills up to. shield: seconds it then cannot be hurt (about two
 // passes of the splitters), dimming over its last `fade`; it ends sooner once every splitter it released is gone.
 const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17], speed: [0, 62, 104], floor: 0.42, born: 0.35,
-  gap: [3, 2.5, 2], jit: [0, 0, 0], splitters: 3,
+  gap: [3, 2.5, 2], jit: [0.3, 0.3, 0.3], splitters: 3,
   square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9], pairN: 4, pair: 1.25, apart: 1.1 },
   fin: { shake: 1.4, splitters: 10, more: 2, group: 5, groupGap: 1.4, cap: 28, shield: 6, fade: 2 } };
 // Beam Warden. charge and fire: seconds its beams are aimed (thin lines) and then on. spread: the angle between
@@ -2108,15 +2108,15 @@ function updateCube(e, dt) {
   e.atkT -= dt;
   if (e.atkT > 0 || e.born > 0) return;
   if (e.gen === 0) {
-    e.atkT = CUBE.gap[0] - 0.15 * lv;
+    e.atkT = CUBE.gap[0] - 0.15 * lv + rand(-CUBE.jit[0], CUBE.jit[0]);
     const k = e.atk++ % 3;
     if (k === 0) cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);
-    else if (k === 1) { cubeSquare(e, Q.pairN, Q.gap[0], Q.speed[0]); e.pairT = Q.pair; }
+    else if (k === 1) cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);   // a second square, a full wait after the first: it used to be a pair 1.25 seconds apart, and the owner saw it "fired again in 1 second"
     else { const n = Math.max(0, Math.min(CUBE.splitters + lv, 18 - G.enemies.length)); for (let i = 0; i < n; i++) diveToLane(spawnEnemy('splitter', null, null, { x: e.x, y: e.y + 20 }), W * (i + 0.5) / n, -50); SFX.eshoot(); }
   } else {   // a half or a quarter: a smaller square, but never on the heels of another piece's
     const g = e.gen, since = G.time - CUBES.last;
     if (since < Q.apart) { e.atkT = Q.apart - since + rand(0.1, 0.4); return; }
-    e.atkT = CUBE.gap[g] - 0.2 * lv + rand(CUBE.jit[g]); cubeSquare(e, Q.n[g], Q.gap[g], Q.speed[g]);
+    e.atkT = CUBE.gap[g] - 0.2 * lv + rand(-CUBE.jit[g], CUBE.jit[g]); cubeSquare(e, Q.n[g], Q.gap[g], Q.speed[g]);
   }
 }
 // The last stand. shake: it stops where it is and trembles while its glow grows. Then it fractures: a flash, and
