@@ -412,6 +412,154 @@ const GROUPS = {
     }
     await page.context().close();
   },
+  // The Fracture Cube's squares of bullets and its last stand. Played on the shortest field the game has (560 high, a
+  // wide short screen), where the squares have the least room to fall.
+  cube: async () => {
+    const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off', { viewport: { width: 390, height: 600 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
+    // the fight on wave 12, with the cube held still and its own attacks stopped, so each check fires what it needs
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); });
+    await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'cube' && e.intro <= 0; }, null, { timeout: 20000 });
+    // waits for `sec` of game time, keeping the ship safe and its gun quiet unless told otherwise, and the whole cube still
+    await page.evaluate(() => { const s = window.__swarmfall; window.__hold = { safe: true, quiet: true, still: true };
+      (function f() { const h = window.__hold, e = s.G.boss; if (h.quiet) s.P.fireT = 9; if (h.safe) { s.P.inv = 9; s.P.hp = Math.max(s.P.hp, 3); s.G.revive = 1; }
+        if (h.still && e && !e.dead && e.gen === 0) { e.atkT = 99; e.pairT = 0; e.x = 180; e.y = 130; } requestAnimationFrame(f); })(); });
+    const game = sec => page.evaluate(sec => new Promise(res => { const G = window.__swarmfall.G, t0 = G.time; (function f() { if (G.time - t0 >= sec) res(); else requestAnimationFrame(f); })(); }), sec);
+    const H = await page.evaluate(() => window.__swarmfall.shipY() + 70);
+
+    // ---- a square: n by n balls on the grid, straight down at its speed, centred on the ship ----
+    const sq = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, Q = s.CUBE.square;
+      G.eb.length = 0; s.P.x = s.P.target = 130; const n0 = s.CUBES.squares; s.cubeSquare(e, 4, Q.gap, Q.speed); const t0 = G.time, want = Q.speed * Math.min(230, 130 + G.wave * 5) * s.S.ebMul;
+      (function f() { if (G.time - t0 < 0.7) return requestAnimationFrame(f);
+        const b = G.eb.filter(x => !x.dead), xs = [...new Set(b.map(x => Math.round(x.x)))].sort((p, q) => p - q), ys = [...new Set(b.map(x => Math.round(x.y)))].sort((p, q) => p - q);
+        res({ n: b.length, fired: s.CUBES.squares - n0, xs, ys, kinds: [...new Set(b.map(x => x.kind))], r: [...new Set(b.map(x => x.r))], vx: Math.max(...b.map(x => Math.abs(x.vx))), vy: [Math.min(...b.map(x => x.vy)), Math.max(...b.map(x => x.vy))], want, gap: Q.gap }); })(); }));
+    const steps = a => a.slice(1).map((v, i) => v - a[i]);
+    check(sq.fired === 1 && sq.n === 16 && sq.xs.length === 4 && sq.ys.length === 4 && sq.kinds.join() === '0' && steps(sq.xs).every(d => Math.abs(d - sq.gap) <= 1) && steps(sq.ys).every(d => Math.abs(d - sq.gap) <= 1),
+      'Fracture Cube: a square is 4 by 4 ordinary balls, ' + sq.gap + ' apart each way', JSON.stringify(sq));
+    check(sq.vx < 0.01 && Math.abs(sq.vy[0] - sq.want) < 0.01 && Math.abs(sq.vy[1] - sq.want) < 0.01 && Math.abs((sq.xs[0] + sq.xs[3]) / 2 - 130) <= 1, 'it falls straight down at its set speed, centred on where the ship was', 'speed ' + sq.vy[0].toFixed(1) + ' of ' + sq.want.toFixed(1) + ', columns ' + sq.xs.join(' '));
+
+    // ---- the whole cube's attacks: one square, then a pair aimed afresh, then splitters ----
+    const cyc = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; window.__hold.still = false;
+      G.eb.length = 0; s.P.x = s.P.target = 180; e.atk = 0; e.atkT = 0; const n0 = s.CUBES.squares, out = { at: [], ns: [], cx: [], splitters: 0 }; let seen = n0; const t0 = G.time;
+      (function f() { if (s.CUBES.squares > seen) { seen = s.CUBES.squares; out.at.push(+(G.time - t0).toFixed(2)); out.ns.push(e.sq.n); out.cx.push(Math.round(e.sq.x)); s.P.x = s.P.target = out.at.length === 1 ? 250 : out.at.length === 2 ? 90 : s.P.x; }
+        out.splitters = Math.max(out.splitters, G.enemies.filter(o => !o.dead && o.type === 'splitter').length);
+        if (G.time - t0 > 6.6) { res(out); } else requestAnimationFrame(f); })(); }));
+    await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = true; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
+    check(cyc.ns.slice(0, 3).join() === '4,3,3' && Math.abs(cyc.at[2] - cyc.at[1] - 1.25) < 0.1 && cyc.splitters >= 3, 'the whole cube: one square of 4, then two squares of 3 a beat apart, then splitters', JSON.stringify(cyc));
+    check(Math.abs(cyc.cx[0] - 180) <= 1 && cyc.cx[1] === 250 && cyc.cx[2] === 90, 'each square is aimed at the ship when it starts, the second of a pair too', cyc.cx.join(', '));
+
+    // ---- fairness: a ship that only sidesteps, at the base steering speed (240 a second), and starts to move a
+    // quarter of a second after a square appears, always has a way out. It takes the nearest place it can reach
+    // without being hit, so from the middle it goes toward a wall and must find its way out round the other side.
+    await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P;
+      const hit = (dx, dy, r) => { const fy = Math.max(-13, Math.min(11, dy)); if (dx * dx + (dy - fy) ** 2 < (r + 4) ** 2) return true; const wx = Math.max(-12, Math.min(12, dx)); return (dx - wx) ** 2 + (dy - 5) ** 2 < (r + 4.5) ** 2; };
+      const safe = (x0, goal, bs) => { for (let k = 0; k <= 180; k++) { const t = k / 60, x = x0 + Math.sign(goal - x0) * Math.min(Math.abs(goal - x0), 240 * t);
+        for (const b of bs) if (hit(b.x + b.vx * t - x, b.y + b.vy * t - P.y, b.r + 1.5)) return false; } return true; };
+      window.__dodge = { on: false, hits: 0, plans: 0, stuck: 0 };
+      (function f() { const d = window.__dodge;
+        if (d.on) {
+          if (s.CUBES.squares !== d.n) { d.n = s.CUBES.squares; d.seenAt = G.time; }
+          if (G.time - d.seenAt >= 0.25) {   // it has seen the newest square: keep to the plan while it is safe, else take the nearest safe place
+            const bs = G.eb.filter(b => !b.dead && b.y < P.y + 30);
+            if (d.goal == null || !safe(P.x, d.goal, bs)) { d.plans++; let best = null; for (let g = 14; g <= 346; g += 2) if ((best === null || Math.abs(g - P.x) < Math.abs(best - P.x)) && safe(P.x, g, bs)) best = g; if (best === null) d.stuck++; d.goal = best === null ? P.x : best; }
+            P.target = d.goal;
+          } else P.target = P.x;
+          if (P.hp < d.hp) { d.hits += d.hp - P.hp; d.hp = P.hp; }
+        }
+        requestAnimationFrame(f); })(); });
+    const dodge = (x0, pair, fast) => page.evaluate(({ x0, pair, fast }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, Q = s.CUBE.square, d = window.__dodge;
+      window.__hold.safe = false; G.eb.length = 0; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2; e.tier = fast ? 11 : 2; s.S.ebMul = fast ? 230 / 190 : 1;
+      const n = pair ? Math.min(Q.max[1], Q.two + (fast ? 2 : 0)) : Math.min(Q.max[0], Q.one + (fast ? 2 : 0));
+      Object.assign(d, { on: true, hits: 0, hp: 9, goal: null, n: s.CUBES.squares + 1, seenAt: G.time, plans: 0, stuck: 0 });
+      s.cubeSquare(e, n, Q.gap, Q.speed); if (pair) { e.pairT = Q.pair; e.pairN = n; }
+      const t0 = G.time; (function f() { if (G.time - t0 < 4.6) return requestAnimationFrame(f);
+        d.on = false; window.__hold.safe = true; s.recalc(); s.S.ebMul = 1; e.tier = 2; G.eb.length = 0; res({ x0, n, pair, fast, hits: d.hits, stuck: d.stuck, end: Math.round(P.x) }); })(); }), { x0, pair, fast });
+    const runs = [];
+    for (const fast of [false, true]) for (const pair of [false, true]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, pair, fast));
+    const bad = runs.filter(r => r.hits || r.stuck);
+    check(bad.length === 0, 'squares and pairs leave a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, now and on later visits (bigger and faster), on a short phone (field ' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
+
+    // ---- halves fire small squares and quarters a dart ----
+    await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = false; s.G.pb.push({ x: s.G.boss.x, y: s.G.boss.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
+    await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
+    const halves = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, out = { ns: [], gens: [], apart: [] }; let seen = s.CUBES.squares, last = null; const t0 = G.time;
+      (function f() { for (const o of G.enemies) if (o.sq && o.sq.t === 0 && o.sq.n && s.CUBES.squares > seen) { seen = s.CUBES.squares; out.ns.push(o.sq.n); out.gens.push(o.gen); if (last !== null) out.apart.push(+(G.time - last).toFixed(2)); last = G.time; }
+        if (G.time - t0 > 9) res(out); else requestAnimationFrame(f); })(); }));
+    check(halves.ns.length >= 3 && halves.ns.every(n => n === 3) && halves.gens.every(g => g === 1) && halves.apart.every(a => a >= 1.29), 'halves fire squares of 3 by 3, never two within ' + 1.3 + ' seconds of each other', JSON.stringify(halves));
+    await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
+    await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
+    const quarters = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, n0 = s.CUBES.squares; G.eb.length = 0; let darts = 0; const t0 = G.time;
+      (function f() { darts = Math.max(darts, G.eb.filter(b => b.kind === 1).length); if (G.time - t0 > 4.5) res({ darts, squares: s.CUBES.squares - n0, balls: G.eb.filter(b => b.kind === 0).length }); else requestAnimationFrame(f); })(); }));
+    check(quarters.darts >= 1 && quarters.squares === 0, 'quarters fire darts, and no squares', JSON.stringify(quarters));
+
+    // ---- the last stand ----
+    const stand = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.CUBE.fin, out = {};
+      const qs = G.enemies.filter(e => !e.dead && e.def.boss); for (const e of qs) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });   // all four at once: the last to be reached must not go
+      let e = null, t0 = 0, x0 = 0, y0 = 0, hp0 = 0, fracAt = 0, groups = [];
+      (function f() {
+        if (!e) { if (s.bossBodies() === 1) { e = G.enemies.find(o => !o.dead && o.def.boss); t0 = G.time; x0 = e.x; y0 = e.y; hp0 = e.hp; out.fin = e.fin; out.bar = s.G.bossMax; } else if (G.time > 0 && s.bossBodies() === 0) return res({ gone: true }); return requestAnimationFrame(f); }
+        const tt = G.time - t0;
+        if (e.fin === 1) { out.still = (out.still !== false) && Math.abs(e.x - x0) < 0.01 && Math.abs(e.y - y0) < 0.01; out.ringOn = e.finRing && e.finRing.visible;
+          if (tt > 0.3 && !out.shotShake) { out.shotShake = true; G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } }
+        if (e.fin === 2 && !fracAt) { fracAt = G.time; out.shake = +(fracAt - t0).toFixed(2); }
+        const kids = G.enemies.filter(o => !o.dead && o.type === 'splitter'); for (const o of kids) o.born = 99;   // not destroyed here (not even by flying into the ship), so the shield runs its full time
+        if (e.fin >= 2 && kids.length > (groups.length ? groups[groups.length - 1].total : 0)) groups.push({ at: +(G.time - fracAt).toFixed(2), total: kids.length, lanes: kids.filter(o => !groups.some(g => g.ids && g.ids.includes(o))).map(o => Math.round(o.lane)), ids: kids.slice() });
+        if (e.fin === 3 && !out.over) { out.over = +(G.time - fracAt).toFixed(2); out.hpSame = Math.abs(e.hp - hp0) < 1e-6; out.ringOff = !e.finRing.visible; out.moving = true; out.x1 = e.x; }
+        if (out.over && G.time - fracAt > out.over + 0.6) { out.movedAfter = Math.abs(e.x - out.x1) + Math.abs(e.y - y0) > 1; out.groups = groups.map(g => ({ at: g.at, lanes: g.lanes.sort((p, q) => p - q) })); return res(out); }
+        if (G.time - t0 > 15) { out.timeout = true; out.groups = groups.map(g => ({ at: g.at, lanes: g.lanes })); return res(out); }
+        requestAnimationFrame(f); })(); }));
+    check(stand.fin === 1 && stand.still && stand.ringOn && Math.abs(stand.shake - 1.4) < 0.1, 'the last quarter left stops dead, shakes and glows for its 1.4 seconds', JSON.stringify({ fin: stand.fin, still: stand.still, ring: stand.ringOn, shake: stand.shake }));
+    const lanes = (stand.groups || []).map(g => g.lanes), gaps = lanes.map(l => Math.min(...l.slice(1).map((v, i) => v - l[i])));
+    check(lanes.length === 2 && lanes[0].length === 5 && lanes[1].length === 5 && Math.abs(stand.groups[1].at - 1.4) < 0.15 && gaps.every(g => g >= 60) && lanes[1].every(x => !lanes[0].includes(x)), 'then it fractures into 10 splitters, in two groups of 5 a moment apart, the second group\'s lanes between the first\'s, at least 60 apart', JSON.stringify(stand.groups));
+    check(stand.hpSame && Math.abs(stand.over - 6) < 0.15 && stand.ringOff && stand.movedAfter, 'it cannot be hurt while it shakes or for its 6-second shield; then the glow goes and it drifts again', JSON.stringify({ hpSame: stand.hpSame, over: stand.over, ringOff: stand.ringOff, moved: stand.movedAfter }));
+
+    // ---- during the shield nothing gets through: the main gun, the Arc Caster, Ball Lightning, a Flame Cloud's burn; and the glow dims over its last 2 seconds ----
+    const shield = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, F = s.CUBE.fin, e = G.enemies.find(o => !o.dead && o.def.boss);
+      for (const o of G.enemies) if (!o.def.boss) o.dead = true;
+      e.fin = 0; s.cubeStand(e); e.vx = 0; e.vy = 0; e.x = 180; e.y = P.y - 160;   // a fresh stand, brought down within the Arc Caster's reach
+      const hp0 = e.hp, out = { full: [], dim: [], arcs: 0, orbBoss: s.ORBS.boss, burnt: false }; let lastArc = P.arcT, frac = 0;
+      G.up.arc = 3; G.up.orb = 1; s.recalc(); P.arcT = 0; window.__hold.quiet = false;
+      (function f() {
+        P.x = P.target = 180;
+        for (const o of G.enemies) if (!o.def.boss) o.born = 99;   // its splitters cannot be destroyed here, so the shield runs its full time
+        if (P.arcT > lastArc + 0.5) out.arcs++; lastArc = P.arcT;
+        if (e.fin === 2) {
+          if (!frac) { frac = G.time; e.burn = 4; e.burnLv = 3; e.burnT = 0; s.launchOrb(1); }
+          if (e.burn > 0) out.burnt = true;
+          (e.finT > F.fade ? out.full : e.finT < F.fade / 2 ? out.dim : []).push(s.M.cubeFin.opacity);
+        }
+        if (e.fin === 3 || G.time - frac > 12 && frac) { window.__hold.quiet = true; delete G.up.arc; delete G.up.orb; s.recalc();
+          const avg = a => a.reduce((p, q) => p + q, 0) / Math.max(1, a.length);
+          res({ hpSame: Math.abs(e.hp - hp0) < 1e-6, fin: e.fin, ended: +(G.time - frac).toFixed(2), arcs: out.arcs, orbBoss: s.ORBS.boss - out.orbBoss, burnt: out.burnt, full: +avg(out.full).toFixed(2), dim: +avg(out.dim).toFixed(2) }); }
+        else requestAnimationFrame(f); })(); }));
+    check(shield.hpSame && shield.arcs >= 2 && shield.orbBoss >= 1 && shield.burnt, 'the shield takes the main gun, the Arc Caster, Ball Lightning and a Flame Cloud\'s burn, and loses nothing', JSON.stringify(shield));
+    check(shield.full > 0.8 && shield.dim < 0.5 && shield.fin === 3 && Math.abs(shield.ended - 6) < 0.15, 'its glow is bright, then dims over its last 2 seconds, and with its splitters still out it lasts its full 6 seconds', JSON.stringify(shield));
+
+    // ---- it ends sooner once every splitter it let out is gone; then it can be hurt, and destroying it ends the fight ----
+    const early = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.enemies.find(o => !o.dead && o.def.boss);
+      for (const o of G.enemies) if (!o.def.boss) o.dead = true;
+      e.fin = 0; s.cubeStand(e); let frac = 0, goneAt = 0, n = 0;
+      (function f() {
+        if (e.fin === 2 && !frac) frac = G.time;
+        if (frac && e.finQ >= e.finG && !goneAt) { n = e.finKids.length; let i = 0; for (const o of G.enemies) if (!o.def.boss) { o.born = 0; o.x = 20 + (i++ % 12) * 28; o.y = P.y - 60; G.pb.push({ x: o.x, y: o.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } goneAt = G.time; }
+        if (e.fin === 3) { const hp0 = e.hp; s.damageEnemy(e, 5); res({ n, after: +(G.time - frac).toFixed(2), lag: +(G.time - goneAt).toFixed(2), hurt: +(hp0 - e.hp).toFixed(2) }); }
+        else if (frac && G.time - frac > 8) res({ stuck: true, fin: e.fin });
+        else requestAnimationFrame(f); })(); }));
+    check(early.n === 10 && early.after < 2.2 && early.lag < 0.5 && early.hurt > 4, 'once every splitter it let out is destroyed, the shield ends at once, and the quarter can be hurt again', JSON.stringify(early));
+    // a last stand with its splitters still out, cut short, and the quarter destroyed: the fight ends, the bar is empty, its splitters go with it and leave no mites, and the ship docks
+    const end = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.enemies.find(o => !o.dead && o.def.boss);
+      e.fin = 0; s.cubeStand(e); e.finT = 0.01; let shot = false;
+      (function f() {
+        if (e.fin === 2 && e.finQ >= e.finG) e.finT = Math.min(e.finT, 0.01);
+        if (e.fin === 3 && !shot) { shot = true; G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }
+        if (G.bossDown) { const t = G.time; (function g() { if (G.time - t < 0.1) return requestAnimationFrame(g);
+          res({ down: true, left: G.enemies.filter(o => !o.dead).length, mites: G.enemies.filter(o => o.type === 'mite' && !o.dead).length, barHidden: document.getElementById('bossbar').hidden, fin: s.FIN.on, kids: e.finKids.length }); })(); }
+        else requestAnimationFrame(f); })(); }));
+    check(end.down && end.left === 0 && end.mites === 0 && end.barHidden && end.fin && end.kids >= 5, 'destroying the last quarter ends the fight in its death scene, its splitters go with it and leave no mites', JSON.stringify(end));
+    const dock = await waitFor(x => x.state === 'cut' && x.cut === 'dock', 30000);
+    check(dock.cut === 'dock', 'and the ship docks', JSON.stringify(dock));
+    await page.context().close();
+  },
   // Flame Cloud, Confusion Gas, and darts.
   clouds: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
@@ -1387,6 +1535,7 @@ const ABOUT = {
   core: 'a whole run: launch, shuttle, booster, Hive Core and its death scene, docking, station, death, reload',
   waves: 'which enemy arrives on which wave, how fast they fly in, the order of the bosses, the beetle\'s numbers, escorts, reinforcements, a boss\'s sweep',
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
+  cube: 'the Fracture Cube: its squares of bullets (the grid, the speed, the aim, a way out from anywhere), halves and quarters, the last stand (shake, fracture into splitters, shield, early end, the end of the fight)',
   clouds: 'Flame Cloud, Confusion Gas, darts',
   released: 'ships a boss releases',
   sentry: 'sentry satellites and the Laser Drone',
