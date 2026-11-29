@@ -1123,7 +1123,7 @@ const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
 // cap: the most enemies on the field the release fills up to. shield: seconds it then cannot be hurt (about two
 // passes of the splitters), dimming over its last `fade`; it ends sooner once every splitter it released is gone.
 const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17], speed: [0, 62, 104], floor: 0.42, born: 0.35,
-  gap: [2.1, 1.8, 1.5], jit: [0, 0.4, 0.4], splitters: 3,
+  gap: [3, 2.5, 2], jit: [0, 0, 0], splitters: 3,
   square: { n: [4, 3, 2], gap: [22, 20, 18], speed: [0.8, 0.85, 0.9], pairN: 4, pair: 1.25, apart: 1.1 },
   fin: { shake: 1.4, splitters: 10, more: 2, group: 5, groupGap: 1.4, cap: 28, shield: 6, fade: 2 } };
 // Beam Warden. charge and fire: seconds its beams are aimed (thin lines) and then on. spread: the angle between
