@@ -444,6 +444,8 @@ const GROUPS = {
         was = B.phase;
         P.fireT = 99;   /* the ship's gun held, so its lancers pile up as the fight goes on */
         const l = e.lnc, lns = G.enemies.filter(x => !x.dead && x.ward === e), lit = lns.filter(x => x.laser.phase !== 'idle').length;
+        for (const x of lns) { if (x.laser.phase === 'charge') o.lines = (o.lines || 0) + 1; if (x.laser.phase === 'fire' && !x.charged) o.unwarned = (o.unwarned || 0) + 1; if (x.laser.phase === 'charge') x.charged = true; else if (x.laser.phase === 'idle') x.charged = false; }
+        if (lns.length >= 2) { o.bothOut = (o.bothOut || 0) + 1; for (const x of lns) if (x.laser.phase === 'fire') o['fired' + lns.indexOf(x)] = true; }
         o.most = Math.max(o.most || 0, lns.length); o.twoLit = Math.max(o.twoLit || 0, lit);
         if (lit) o.lancerLit++; if (B.phase !== 'idle') o.fanLit++; if (lit && B.phase !== 'idle') o.together++;
         o.lancers = s.WARDENS.lancers; o.room = Math.max(o.room, G.enemies.filter(x => !x.dead).length);
@@ -460,8 +462,9 @@ const GROUPS = {
     check(w.fans.length >= 4 && w.fans.every(f => f.aimErr < 0.01 || f.lean > 1.1) && w.fans.every(f => f.near >= 22 + 6 + 15), 'each fan is aimed at the ship where it was when the lines appeared, with the ship in a gap that clears it and its shield', JSON.stringify(w.fans));
     check(w.fans.every(f => f.lean <= 1.31) && w.again === true, 'no beam leans past its limit, and badly hurt it follows a fan with the other', JSON.stringify({ again: w.again }));
     check(w.lancers >= 1 && w.wall.length > 30 && wallOk.length >= w.wall.length * 0.9, 'it lets loose a lancer with three mites side by side just below it, which keep with it on its patrol', w.lancers + ' lancers, ' + wallOk.length + ' of ' + w.wall.length + ' looks right: ' + JSON.stringify(w.wall.slice(-2)));
-    check(w.lancerLit > 30 && w.fanLit > 60 && w.together === 0 && w.twoLit === 1, 'its lancers\' beams and its own fans each light, never a lancer\'s with a fan, and never two lancers\' at once', JSON.stringify({ lancer: w.lancerLit, fan: w.fanLit, together: w.together, mostLit: w.twoLit }));
+    check(w.lancerLit > 30 && w.fanLit > 60, 'its lancers\' beams and its own fans each light (on their own clocks: the owner, "They are their own enemy")', JSON.stringify({ lancer: w.lancerLit, fan: w.fanLit, withFan: w.together, mostLit: w.twoLit }));
     check(w.most === 2 && w.lancers === 2, 'left alone, a second walled-in lancer joins the first, and no more than two on its first visit', JSON.stringify({ most: w.most, released: w.lancers }));
+    check(w.bothOut > 60 && w.fired0 && w.fired1 && !w.unwarned && w.lines > 30, 'with two out, each fires on its own clock, and every lancer beam has its thin red line first', JSON.stringify({ bothOut: w.bothOut, fired0: !!w.fired0, fired1: !!w.fired1, unwarned: w.unwarned || 0 }));
     check(w.room <= 19, 'the field never holds more than its cap of enemies (and the Warden)', 'most at once: ' + w.room);
 
     // ---- a shot straight up at the lancer meets a mite of the wall first ----
@@ -531,7 +534,7 @@ const GROUPS = {
           P.target = P.x + Math.max(-240 * dt, Math.min(240 * dt, best - P.x));
           if (G.time - g0 > (keep ? 45 : 60) || e.dead) res({ hits, caught, lcaught, most, lit2, secs: Math.round(G.time - g0), bossLeft: +(e.hp / e.maxHp).toFixed(2), fans: s.WARDENS.fans, lancers: s.WARDENS.lancers });
           else requestAnimationFrame(f); })(); }), keep);
-      if (keep) check(bot.most === (wave === 18 ? 2 : 3) && bot.lit2 === 1 && bot.caught === 0 && bot.lcaught === 0 && (wave === 48 || bot.hits <= 4), 'Beam Warden on swarm ' + wave + ' with ' + (wave === 18 ? 'two' : 'three') + ' lancers kept out: one lancer beam at a time, and the bot is never caught in a beam' + (wave === 18 ? ' and takes at most 4 hits' : ''), JSON.stringify(bot));
+      if (keep) check(bot.most === (wave === 18 ? 2 : 3) && bot.caught === 0 && bot.lcaught === 0 && (wave === 48 || bot.hits <= 4), 'Beam Warden on swarm ' + wave + ' with ' + (wave === 18 ? 'two' : 'three') + ' lancers kept out, firing when they like: the bot is never caught in a beam' + (wave === 18 ? ' and takes at most 4 hits' : ''), JSON.stringify(bot));
       else if (wave === 18) check(bot.caught === 0 && bot.lcaught === 0 && bot.hits <= 3, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is never caught in a beam and takes at most 3 hits in a minute', JSON.stringify(bot));
       else check(bot.caught === 0 && bot.fans >= 6, 'Beam Warden on swarm 48: the bot is never caught in a beam either (hits from its many mites and wasps are reported, not judged: the old Warden gave this bot about as many)', JSON.stringify(bot));
     }

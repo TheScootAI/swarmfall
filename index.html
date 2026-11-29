@@ -1146,15 +1146,15 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // lancer: the lancers it lets loose, each walled in by mites (the owner: "it should release a lancer that is protected by
 // three mites in front of it"). One at its minions' turn when none is out; then, the owner: "it would be better with
 // more than one if i don't kill it", so another every `every` seconds, up to most[visit] alive at once (2, then 3
-// from its second visit). Only one lancer's beam is aimed or on at a time. mites: its wall (the owner's
+// from its second visit). They fire on their own clocks, as any lancer does, even with each other or with the
+// Warden's fans (the owner: "They are their own enemy and can do what they need to"). mites: its wall (the owner's
 // three), riding ESCORT.ahead below it; gap: how far apart the mites fly (20: their edges touch, so a shot straight
 // up at the lancer meets a mite first); y: its height as a share of the field, kept between lo and the ship's rows
 // less clear (a Burst Thrusters lunge must not reach the mites); edge: how far its patrol keeps from the sides;
 // patrol: the pace of its patrol; out: seconds to fly from the Warden's body to its place; shot: seconds before its
-// first beam once there; calm: seconds its beam and the Warden's fans keep apart (neither starts within this of the
-// other being aimed or on); room: none of its minions is let loose past this many enemies on the field.
+// first beam once there (each beam has a lancer's usual thin red line first); room: none of its minions is let loose past this many enemies on the field.
 const WARDEN = { charge: 1.2, fire: 1.3, spread: 0.3, tilt: 1.3, max: 5, gap: 1.3, rest: 2.4, mites: 3, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
-  lancer: { every: 12, most: [2, 3], mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, calm: 0.8, room: 18 } };
+  lancer: { every: 12, most: [2, 3], mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, room: 18 } };
 // Siege Beetle. armour: the share of a hit that gets through while its shell is shut. salvo: missiles in a
 // salvo the first time it is met, salvoGap seconds apart, and afterSalvo: seconds it waits afterwards so they can
 // be shot down. fan: balls in its fan. aim: seconds it marks its lane before a charge (it slides over the ship
@@ -1848,7 +1848,7 @@ function updateLancer(e, dt) {
     let busy = 0;
     if (quietWave(G.wave)) L.t = Math.max(L.t, 1);   // a quiet wave: it never charges
     if (L.t <= 0 && G.state === 'play' && P.alive) for (const o of G.enemies) if (o.laser && o.laser.phase !== 'idle') busy++;
-    if (L.t <= 0 && G.state === 'play' && P.alive && busy < 2 && (!e.ward || (wardenCalm(e.ward) && G.time - e.ward.lncAt >= WARDEN.lancer.calm))) {   // no more than two lasers charge or fire at once; one the Beam Warden let loose also waits until the Warden's own beams, and every other lancer it let loose, have been off a while (one lancer beam at a time) beams have been off a while
+    if (L.t <= 0 && G.state === 'play' && P.alive && busy < 2) {   // no more than two lasers charge or fire at once (a lancer the Beam Warden let loose follows the same rule: the owner, "They are their own enemy and can do what they need to")
       L.phase = 'charge'; L.t = 1.3; SFX.charge();
     }
   } else if (L.phase === 'charge') { if (L.t <= 0) { L.phase = 'fire'; L.t = 1.7; SFX.beam(); shake(3); } }
@@ -1856,7 +1856,6 @@ function updateLancer(e, dt) {
     if (P.alive && P.y > e.y && Math.abs(P.x - e.x) < BEAM_HALF + (P.shieldUp ? SHIELD_R : 16)) hitPlayer();
     if (L.t <= 0) { L.phase = 'idle'; L.t = rand(3.2, 5); }   // cooling down
   }
-  if (e.ward && L.phase !== 'idle') e.ward.lncAt = G.time;   // when any of the Warden's lancers last had its beam aimed or on, so the fans and the other lancers keep apart from it
 }
 // A diver's fire on its way down: a wasp's darts; anything else, a slow ball (mites have none: e.shots is 0).
 function diveFire(e, dt) {
@@ -1989,7 +1988,7 @@ function spawnBoss(tier) {
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
-    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncT = 0; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, ang: [0, 0, 0, 0, 0], tan: [0, 0, 0, 0, 0], cos: [1, 1, 1, 1, 1] };
+    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncT = 0; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, ang: [0, 0, 0, 0, 0], tan: [0, 0, 0, 0, 0], cos: [1, 1, 1, 1, 1] };
     e.beams = [];   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves the beams alone
     for (let i = 0; i < WARDEN.max; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
   }
@@ -2233,10 +2232,6 @@ function wardenFan(e, n, charge) {
   e.sumN = e.sum = Math.max(0, Math.min(WARDEN.mites + WARDEN.mitesMore * bossLv(e), WARDEN.helpers + 2 * bossLv(e) - flying)); e.sumT = 0;   // mites leave as the lines appear, so they reach the ship's lane while it is hemmed in
   SFX.charge();
 }
-// Its lancer and its beams keep apart: neither starts while the other is aimed or on, nor for WARDEN.lancer.calm
-// seconds after, so the field never holds the lancer's beam and a fan at once.
-const wardenCalm = w => w.dead || !w.bm || (w.bm.phase === 'idle' && G.time - w.bm.busyAt >= WARDEN.lancer.calm);
-const lancersCalm = w => G.time - w.lncAt >= WARDEN.lancer.calm;
 // It lets a lancer loose (WARDEN.lancer): it flies out of the Warden's body to a patrol lower down, with a wall of
 // mites riding side by side just below it, between it and the ship (an escort: e.lead, held in updateDive). If the
 // lancer is destroyed the mites dive on as ordinary divers; if they are destroyed it is left exposed.
@@ -2278,7 +2273,6 @@ function updateWarden(e, dt) {
   }
   e.atkT -= dt * (rage ? 1.4 : 1);
   if (e.atkT > 0) return;
-  if (e.atk % 2 === 0 && !lancersCalm(e)) return;   // a fan is next: it waits while a lancer's beam is aimed or on (the clock stays run down, so it fires the moment that is over)
   e.atkT = WARDEN.gap - 0.1 * lv;
   const k = e.atk++ % 4, wide = Math.min(WARDEN.max, 3 + 2 * Math.floor(lv / 2));   // 3 beams, 5 from its third visit on
   if (k === 0) wardenFan(e, wide, WARDEN.charge);
