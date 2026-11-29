@@ -104,7 +104,7 @@ const GROUPS = {
     // the next shuttle comes after wave 4 (SHUTTLE), and the words after each wave count down to it
     s = await playTo(x => x.state === 'clear' && x.wave === 2); const toast2 = await page.textContent('#toast');
     s = await playTo(x => x.state === 'clear' && x.wave === 3); const toast3 = await page.textContent('#toast');
-    check(toast2.includes('arrives in 2 waves') && toast3.includes('after the next wave'), 'the countdown to the next shuttle after waves 2 and 3', toast2 + ' | ' + toast3);
+    check(toast2.includes('arrives in 2 swarms') && toast3.includes('after the next swarm'), 'the countdown to the next shuttle after swarms 2 and 3', toast2 + ' | ' + toast3);
     s = await playTo(x => x.state === 'cut' && x.cut === 'shuttle'); check(s.wave === 4, 'the second shuttle arrives after wave 4', 'wave ' + s.wave);
     s = await playTo(x => x.state === 'cut' && x.cut === 'dock'); check(s.wave === 6 && s.state === 'cut', 'Hive Core on wave 6 leads to docking', 'wave ' + s.wave + ' ' + s.state);
     const fin = await page.evaluate(() => { const s = window.__swarmfall; return { ...window.__fin, on: s.FIN.on, speed: s.G.speed, z: s.camera.position.z, picksLeft: s.G.picks.length }; });
@@ -226,7 +226,7 @@ const GROUPS = {
         if (step === 0) { G.shootT = 99; G.diveT = 99; if (G.waveT > 2.6 && formed.length >= G.form.size) { out.lancers = G.enemies.filter(e => e.laser).length; w = s.spawnEnemy('wasp', null, null, { x: 110, y: 130 }); b = s.spawnEnemy('beetle', null, null, { x: 250, y: 130 }); s.launchDive(w); s.launchDive(b); out.sent = 'wasp beetle'; out.waspShots = w && w.shots; out.beetleShots = b && b.shots; at = G.time; step = 1; } }
         else if (step === 1) { G.shootT = 0; G.diveT = 99; if (G.time - at > 4) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; return done(out); } }
         requestAnimationFrame(f); })(); }));
-    check(qw.which === 'true,true,false,false,true' && qw.toast.includes('Quiet wave'), 'quiet waves: every 14th wave, but never a boss wave, and the player is told', JSON.stringify({ '14,28,42,13,56': qw.which, toast: qw.toast }));
+    check(qw.which === 'true,true,false,false,true' && qw.toast.includes('Quiet swarm'), 'quiet waves: every 14th wave, but never a boss wave, and the player is told', JSON.stringify({ '14,28,42,13,56': qw.which, toast: qw.toast }));
     check(qw.sent === 'wasp beetle' && qw.lancers > 0 && qw.shots === 0 && qw.missiles === 0 && qw.laser === false && qw.waspShots === 0 && qw.beetleShots === 0, 'on a quiet wave nothing fires: no darts from the formation or a diving wasp, no missiles from a beetle, no laser', JSON.stringify(qw));
     // Drops. Every enemy's scrap chance is halved (SCRAP_RATE): a mite pays 15% of the time. An elite's ring is worth 3. Elites give at most two repair crosses a wave.
     const dr = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P, S } = s, real = Math.random, out = { rate: s.SCRAP_RATE, got: [] }, t0 = performance.now();
@@ -1274,7 +1274,7 @@ const GROUPS = {
     await page.tap('#dbgClear'); await page.tap('#dbgModNone'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="hull"]'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgUps [data-id="gas"]'); await page.tap('#dbgUps [data-id="flame"]'); await page.tap('#dbgUps [data-id="flame"]');
     if ((await page.textContent('#dbgGod')).endsWith('off')) await page.tap('#dbgGod');
     const bench = await page.evaluate(() => ({ all: window.__swarmfall.UP.filter(u => u.id !== 'patch').length, wave: document.getElementById('dbgWave').textContent, god: document.getElementById('dbgGod').textContent, on: [...document.querySelectorAll('#dbgUps .chip.on')].map(c => c.textContent), mods: [...document.querySelectorAll('#dbgMod .chip.on')].map(c => c.textContent), offered: [...document.querySelectorAll('#dbgUps .chip')].map(c => c.textContent) }));
-    check(bench.wave === 'Wave 12 · Fracture Cube' && bench.on.join() === 'Flame Cloud2,Confusion Gas1' && bench.god.endsWith('on'), 'test bench: a wave, boosters with levels and "cannot be hit" can be chosen', JSON.stringify(bench.on));
+    check(bench.wave === 'Swarm 12 · Fracture Cube' && bench.on.join() === 'Flame Cloud2,Confusion Gas1' && bench.god.endsWith('on'), 'test bench: a wave, boosters with levels and "cannot be hit" can be chosen', JSON.stringify(bench.on));
     check(bench.mods.join() === 'Feed Mechanism2,Reinforced Hull1' && bench.offered.includes('Sentry Satellite') && bench.offered.includes('Laser Drone') && bench.offered.includes('Burst Thrusters') && bench.offered.length === bench.all, 'test bench: station modules can be chosen for the test, and every booster is offered', bench.offered.length + ' boosters · modules: ' + bench.mods.join(', '));
     if (OUT) await page.screenshot({ path: path.join(OUT, '16-test-bench.png') });
     await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000);
@@ -1296,7 +1296,7 @@ const GROUPS = {
     check(await saved() === before && /nothing saved/.test(over.eyebrow) && over.again === 'Test again', 'test run: ending it leaves scrap, records and modules as they were', JSON.stringify(over));
     await page.tap('#btnAgain'); s = await waitFor(x => x.state === 'play', 15000); check(s.wave === 12, '"Test again" repeats the same test', 'wave ' + s.wave);
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(600);
-    check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Wave 12'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
+    check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Swarm 12'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
     await page.context().close();
   },
   // Enemy introductions.

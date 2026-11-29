@@ -271,7 +271,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
   <div id="col">
     <header id="hud" hidden>
       <div id="hull" aria-label="Hull"></div>
-      <div id="wave">WAVE 1</div>
+      <div id="wave">SWARM 1</div>
       <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
@@ -281,7 +281,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
       <div class="inner">
         <p class="eyebrow">Roguelite swarm shooter</p>
         <h1 id="logo">SWARM<b>FALL</b></h1>
-        <p class="lede">One hit destroys a new ship. A booster shuttle arrives after wave 1, then every few waves. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
+        <p class="lede">One hit destroys a new ship. A booster shuttle arrives after swarm 1, then every few swarms. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
@@ -296,7 +296,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 
     <section id="scrDraft" class="screen" hidden>
       <div class="inner">
-        <p class="eyebrow" id="draftEyebrow">Wave cleared</p>
+        <p class="eyebrow" id="draftEyebrow">Swarm cleared</p>
         <h2>Choose a booster</h2>
         <div class="cards" id="cards"></div>
         <div class="loadout" id="draftLoadout"></div>
@@ -311,7 +311,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
     <section id="scrPause" class="screen" hidden>
       <div class="inner">
         <p class="eyebrow">Paused</p>
-        <h2 id="pauseWave">Wave 1</h2>
+        <h2 id="pauseWave">Swarm 1</h2>
         <div class="loadout" id="pauseLoadout"></div>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <div class="row quietrow"><button id="btnSound2" class="btn quiet">Turn sound off</button><button id="btnGfx" class="btn quiet">Graphics: auto</button></div>
@@ -326,7 +326,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
     <section id="scrDead" class="screen" hidden>
       <div class="inner">
         <p class="eyebrow" id="deadEyebrow">Ship lost</p>
-        <h2 id="deadTitle">Wave 1</h2>
+        <h2 id="deadTitle">Swarm 1</h2>
         <dl class="stats" id="deadStats"></dl>
         <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p>
         <div class="row dockbar">
@@ -358,11 +358,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <p class="eyebrow">Test bench</p>
         <h2>Set up a test run</h2>
         <p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
-        <h3 class="grp">Start at wave</h3>
+        <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
-          <button class="btn" data-d="-6" aria-label="6 waves earlier">−6</button><button class="btn" data-d="-1" aria-label="1 wave earlier">−1</button>
+          <button class="btn" data-d="-6" aria-label="6 swarms earlier">−6</button><button class="btn" data-d="-1" aria-label="1 swarm earlier">−1</button>
           <output id="dbgWave">1</output>
-          <button class="btn" data-d="1" aria-label="1 wave later">+1</button><button class="btn" data-d="6" aria-label="6 waves later">+6</button>
+          <button class="btn" data-d="1" aria-label="1 swarm later">+1</button><button class="btn" data-d="6" aria-label="6 swarms later">+6</button>
         </div>
         <div class="chips" id="dbgBoss"></div>
         <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button></div>
@@ -3030,7 +3030,7 @@ let bossFrac = -1;   // the boss bar's last drawn fill, so it is only restyled w
 function clearedToast() {
   const left = wavesToShuttle(G.wave);
   if (G.bossDown) { if (FIN.on) FIN.toast = true; else CORE_TOAST(); }   // the words wait for the death scene to end, so the explosion plays uncluttered
-  else toast('WAVE CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next wave' : 'Booster shuttle arrives in ' + left + ' waves');
+  else toast('SWARM CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next swarm' : 'Booster shuttle arrives in ' + left + ' swarms');   // the owner: "Waves should be called Swarms" (to the player; the code still says wave)
 }
 function updateGame(dt) {
   if (G.state === 'dying') dt *= 0.45;
@@ -3403,7 +3403,7 @@ function drawHud() {
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
   const waveKey = G.sim ? 'sim' : G.wave;
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'WAVE ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -3434,7 +3434,7 @@ function titleScene() {
 function showTitle() {
   testMods = null; G.state = 'title'; titleScene(); $('hud').hidden = true;
   $('btnStation').textContent = 'Station ◆ ' + meta.scrap;   // short, to stay on one line beside Launch
-  $('bestLine').textContent = meta.best ? 'Deepest run: wave ' + meta.best + '. Runs flown: ' + meta.runs + '.' : '';
+  $('bestLine').textContent = meta.best ? 'Deepest run: swarm ' + meta.best + '. Runs flown: ' + meta.runs + '.' : '';
   show('scrTitle', 'btnPlay');
 }
 // test: a run set up on the test bench. It starts on the wave and with the boosters chosen there, and nothing it
@@ -3456,9 +3456,9 @@ function startRun(test, drill) {   // drill: a test run that goes straight into 
 }
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
-  if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Wave ' + G.wave); }
+  if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave); }
   else { const d = SH.on ? 1.3 : 0; if (!sting('wave', d)) SFX.waveUp(d); }   // a riff as the wave starts; after the shuttle's own, when it is still leaving
-  if (!isBossWave(G.wave)) toast('WAVE ' + G.wave, quietWave(G.wave) ? 'Quiet wave: they hold their fire' : G.wave === 1 && !meta.runs ? (finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
+  if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : [55, 35, 8 + Math.min(10, G.wave)];
@@ -3482,7 +3482,7 @@ function drawDraft() {
 }
 function openDraft(kind) {
   G.state = 'draft'; G.draftKind = kind; clearEnemyFire(); G.cards = rollCards(kind);
-  $('draftEyebrow').textContent = kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · wave ' + G.wave + ' cleared';
+  $('draftEyebrow').textContent = kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
   drawDraft(); show('scrDraft');
 }
 // After a booster is fitted (or skipped): the shuttle drops back and the next wave begins, or the ship leaves the station.
@@ -3509,7 +3509,7 @@ function choose(i) {
 function togglePause() {
   if (IN.on || SIMS.ended || SIMS.wait) return;   // the game is already stopped for an introduction, or one of the simulation's cards is up
   if (inPlay()) {
-    G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Wave ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
+    G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
 function endRun() {
@@ -3520,7 +3520,7 @@ function endRun() {
   G.state = 'dead';
   $('deadEyebrow').textContent = test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost';
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
-  $('deadTitle').textContent = 'Reached wave ' + G.wave;
+  $('deadTitle').textContent = 'Reached swarm ' + G.wave;
   $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd><dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus +
     '</dd><dt>Banked now</dt><dd class="gold">◆ ' + got + '</dd><dt>Station total</dt><dd class="gold">◆ ' + meta.scrap + '</dd>';
   show('scrDead', 'btnDeadStation');
@@ -3699,7 +3699,7 @@ try {
 function drawDebug() {
   if (!DBG.mod) DBG.mod = modsOfSave();
   try { localStorage.setItem('swarmfall.debug', JSON.stringify(DBG)); } catch (e) {}
-  $('dbgWave').textContent = 'Wave ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
+  $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
   $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
@@ -3774,9 +3774,9 @@ function issueUrl(text, info, shot) {
   return url;
 }
 function fbInfo() {
-  if (G.state === 'title' || G.state === 'browse') return 'at the menu · runs flown: ' + meta.runs + ' · deepest wave: ' + meta.best + ' · graphics ' + GFX.mode + ' ' + GFX.q;
+  if (G.state === 'title' || G.state === 'browse') return 'at the menu · runs flown: ' + meta.runs + ' · deepest swarm: ' + meta.best + ' · graphics ' + GFX.mode + ' ' + GFX.q;
   const ups = Object.keys(G.up).map(id => UPBY[id].n + ' ' + G.up[id]).join(', ');
-  return 'wave ' + G.wave + ' · hull ' + Math.max(0, P.hp) + '/' + S.maxHp + ' · destroyed ' + G.run.kills + ' · upgrades: ' + (ups || 'none') + ' · graphics ' + GFX.mode + ' ' + GFX.q;
+  return 'swarm ' + G.wave + ' · hull ' + Math.max(0, P.hp) + '/' + S.maxHp + ' · destroyed ' + G.run.kills + ' · upgrades: ' + (ups || 'none') + ' · graphics ' + GFX.mode + ' ' + GFX.q;
 }
 // A reduced copy of the playfield as it is right now. A WebGL canvas is cleared after each frame,
 // so draw the scene and copy it in the same task.
