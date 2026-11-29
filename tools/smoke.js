@@ -466,11 +466,11 @@ const GROUPS = {
         if (G.time - t0 > 6.6) { e.tier = 2; res(out); } else requestAnimationFrame(f); })(); }), tier);
     const cyc = await cycle(2);
     await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
-    check(cyc.ns.slice(0, 3).join() === '4,3,3' && Math.abs(cyc.at[2] - cyc.at[1] - 1.25) < 0.1 && cyc.splitters >= 3, 'the whole cube: one square of 4, then two squares of 3 a beat apart, then splitters', JSON.stringify(cyc));
+    check(cyc.ns.slice(0, 3).join() === '4,4,4' && Math.abs(cyc.at[2] - cyc.at[1] - 1.25) < 0.1 && cyc.splitters >= 3, 'the whole cube: one square of 4, then two squares of 4 a beat apart, then splitters', JSON.stringify(cyc));
     check(Math.abs(cyc.aim[0] - 180) <= 1 && Math.abs(cyc.aim[1] - 250) <= 1 && Math.abs(cyc.aim[2] - 90) <= 1 && cyc.from.every(d => d <= 1), 'each square leaves the cube aimed at where the ship is then, the second of a pair too', JSON.stringify({ aim: cyc.aim, from: cyc.from }));
     const cyc3 = await cycle(11);   // a third visit
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = true; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });
-    check(cyc3.ns.slice(0, 3).join() === '4,3,3', 'on a later visit the squares are the same size', JSON.stringify(cyc3.ns));
+    check(cyc3.ns.slice(0, 3).join() === '4,4,4', 'on a later visit the squares are the same size', JSON.stringify(cyc3.ns));
 
     // ---- fairness: a ship that only sidesteps, at the base steering speed (240 a second), and starts to move a
     // quarter of a second after a square appears, always has a way out. It takes the nearest place it can reach
