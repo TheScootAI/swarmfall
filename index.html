@@ -559,7 +559,7 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32 }, fade: 1.2, xfade: 4 };
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.45, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
 const THEMES = ['title', 'station', 'training'], MU = { buf: {}, th: {} };
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
@@ -567,7 +567,7 @@ const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol ==
 // title screen. Each is decoded once both its bytes and the audio (started by the first tap) are there.
 const musicRaw = {};
 if (!musicOff) {
-  const order = ['title', 'shuttle', 'station', 'dock', 'training'];
+  const order = ['title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'];
   (function next(i) {
     if (i >= order.length) return; const k = order[i];
     try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => { if (a) { musicRaw[k] = a; musicLoad(); } next(i + 1); }).catch(() => next(i + 1)); } catch (e) {}
@@ -1903,7 +1903,8 @@ function latchOn(e) {
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
   e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
-  SFX.latch(); vibrate(40); toast('SHAKE IT OFF', finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
+  if (sting('latch')) tone('sawtooth', 880, 620, 0.12, 0.16, 0.1); else SFX.latch();   // the recorded clamp, then the synth's falling warning note
+  vibrate(40); toast('SHAKE IT OFF', finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
 }
 function updateLatch(e, dt) {
@@ -1934,7 +1935,7 @@ function bossSway(o, dt, rate, reach) {
 }
 function spawnBoss(tier) {
   const B = bossFor(G.wave), mul = (1 + 0.55 * (tier - 1)) * Math.pow(1.2, tier - 1), cube = B.type === 'cube';
-  G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn();
+  G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn(); sting('boss');   // the warning, and under it a deep rumble as it arrives
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = 1.2; e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
@@ -3073,7 +3074,7 @@ function startCut(kind, done) {
   else if (kind === 'dock') { ST.on = true; toast('DOCKING'); sting('dock'); }
   else if (kind === 'simIn' || kind === 'simOut') SFX.warp(kind === 'simIn');
   else if (kind === 'shuttle') {   // the shuttle appears at the side of the screen, a third of the way down
-    SH.side = P.x > W - 100 ? -1 : 1; SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; if (!sting('shuttle')) SFX.shuttle();
+    SH.side = P.x > W - 100 ? -1 : 1; SH.x = SH.side > 0 ? W + 50 : -50; SH.y = H / 3; SH.rot = SH.side * 2; SH.bank = 0; SH.on = true; SH.pod = true; SH.leave = false; SH.gift = -1; if (!sting('shuttle')) SFX.shuttle(); sting('engine');   // its music, and its engines as it flies in
   }
 }
 function updateCut(dt) {
