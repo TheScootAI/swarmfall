@@ -848,7 +848,7 @@ const smokeCloud = (() => {
         #include <colorspace_fragment>
       }` });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 2; scene.add(p);
-  return { g, pos, col, al, sz, m, p };
+  return { g, pos, col, al, sz, m };
 })();
 function smoke(x, y, c, vx, vy, life, size, a = 0.7) {
   if (puffs.length >= SMAX) return;
@@ -2148,8 +2148,11 @@ function siegeSlam(e) {
   SFX.slam();
   siegeKids(e);
 }
-// The beetles it lets loose as it slams: they pop up out of its back, inside the lane it came down, so that the player sees
-// them come out and a ship that has stepped out of that lane is never under them; then they fly down it (siegeKids, kidFly).
+// The beetles it lets loose as it slams: they pop up out of its back and above it, so that the player sees them come out,
+// fanning out sideways to lanes K.fan apart as they rise; then they fly straight down those lanes (kidFly).
+// kin: another beetle let loose by the same Siege Beetle; kidLow: the height above which one may yet stop to launch;
+// kidPace: a new pace for a pass.
+const kin = (o, e) => !o.dead && o !== e && o.pack === e.pack, kidLow = () => H * (SIEGE.kids.late + 0.1), kidPace = () => SIEGE.kids.speed * rand(1 - SIEGE.kids.jit, 1 + SIEGE.kids.jit);
 function siegeKids(e) {
   const K = SIEGE.kids, lv = bossLv(e);
   let on = 0, mine = 0; for (const o of G.enemies) if (!o.dead) { on++; if (o.pack === e) mine++; }
@@ -2158,22 +2161,22 @@ function siegeKids(e) {
   for (let i = 0; i < n; i++) {
     const k = n > 1 ? i / (n - 1) * 2 - 1 : 0, m = spawnEnemy('beetle', null, null, { x: clamp(e.x + k * K.out, 16, W - 16), y: e.y - 24, hpMul: K.hp });
     startDive(m); m.shots = 0; m.diag = 0; m.pack = e; m.pass = 0; m.launch = false; m.lane = m.x; m.vx = m.vy = 0; m.z = 6;
-    m.popT = K.pop.t; m.px = m.x; m.py = m.y; m.tx = cx + k * half; m.sp = K.speed * rand(1 - K.jit, 1 + K.jit); SIEGES.kids++;
+    m.popT = K.pop.t; m.px = m.x; m.py = m.y; m.tx = cx + k * half; m.sp = kidPace(); SIEGES.kids++;
   }
 }
 // which way it slides after launching: away from the ship if that side has room and keeps clear of the others near its
 // height (so two never end up in one lane), else the other way, else not at all (0)
 function kidAside(e) {
-  const K = SIEGE.kids, a = e.def.aside, first = e.x < P.x ? -1 : 1;
-  for (const d of [first, -first]) {
-    const x = e.x + d * a; if (x < 20 || x > W - 20) continue;
-    let ok = true; for (const o of G.enemies) if (!o.dead && o !== e && o.pack === e.pack && o.y < H * (K.late + 0.1) && Math.abs(o.x - x) < K.gap) { ok = false; break; }
+  const K = SIEGE.kids, a = e.def.aside, first = e.x < P.x ? -1 : 1, low = kidLow();
+  for (let s = 0; s < 2; s++) {
+    const d = s ? -first : first, x = e.x + d * a; if (x < 20 || x > W - 20) continue;
+    let ok = true; for (const o of G.enemies) if (kin(o, e) && o.y < low && Math.abs(o.x - x) < K.gap) { ok = false; break; }
     if (ok) return d;
   }
   return 0;
 }
 function kidBusy(e) { const B = e.pack; if (B.mode === 'aim' || B.mode === 'charge') return true;   /* none launches while it is getting mad or charging: one attack of its own to read at a time */
-  for (const o of G.enemies) if (!o.dead && o !== e && o.pack === e.pack && o.launch) return true; return false; }
+  for (const o of G.enemies) if (kin(o, e) && o.launch) return true; return false; }
 // their flight: up out of its back, then straight down their lanes, wavering a little. Off the bottom they come back in at the
 // top, each in a lane clear of the others near its height (kidWrap, called from updateDive).
 function kidFly(e, dt) {
@@ -2198,16 +2201,16 @@ function kidFly(e, dt) {
   }
   if (e.asideLeft > 0) { e.vy += (8 - e.vy) * Math.min(1, 4 * dt); e.vx += (e.asideDir * B.asideSpeed - e.vx) * Math.min(1, 8 * dt); e.asideLeft -= Math.abs(e.vx) * dt; if (e.asideLeft <= 0) e.lane = clamp(e.x, 16, W - 16); return; }   // then on down from where it slid to
   e.vy += (e.sp - e.vy) * Math.min(1, 3 * dt);
-  e.vx += (clamp((e.lane + (e.pass ? Math.sin(e.t * 2.2 + e.ph) * K.sway : 0) - e.x) * 4, -120, 120) - e.vx) * Math.min(1, 6 * dt);   /* straight down the slam's lane on the way out: it wavers only once it has come round */
+  e.vx += (clamp((e.lane + (e.pass ? Math.sin(e.t * 2.2 + e.ph) * K.sway : 0) - e.x) * 4, -120, 120) - e.vx) * Math.min(1, 6 * dt);   /* straight down its lane on the way out: it wavers only once it has come round */
 }
 function kidWrap(e) {
-  const K = SIEGE.kids, low = H * (K.late + 0.1); let best = W / 2, bestD = -1;
-  for (let x = 30 + rand(5), tries = 0; x <= W - 30; x += 5, tries++) {   // the lane furthest from every other of its beetles that may still be up the field (or may yet stop there to launch)
-    let d = 1e9; for (const o of G.enemies) if (!o.dead && o !== e && o.pack === e.pack && o.y < low) d = Math.min(d, Math.abs(o.x - x));
+  const K = SIEGE.kids, low = kidLow(); let best = W / 2, bestD = -1;
+  for (let x = 30 + rand(5); x <= W - 30; x += 5) {   // the lane furthest from every other of its beetles that may still be up the field (or may yet stop there to launch)
+    let d = 1e9; for (const o of G.enemies) if (kin(o, e) && o.y < low) d = Math.min(d, Math.abs(o.x - x));
     if (d > bestD + (Math.random() < 0.5 ? 0 : 1e-6)) { bestD = d; best = x; }
   }
   if (bestD < K.gap) { e.y = H + 35; e.vy = 0; e.vx = 0; return; }   // no lane clear enough yet: it waits out of sight below the field and tries again
-  e.pass++; SIEGES.wraps++; e.lane = e.x = best; e.y = -34; e.vx = 0; e.sp = K.speed * rand(1 - K.jit, 1 + K.jit); e.vy = e.sp; e.t = 0;
+  e.pass++; SIEGES.wraps++; e.lane = e.x = best; e.y = -34; e.vx = 0; e.sp = kidPace(); e.vy = e.sp; e.t = 0;
   e.shots = quietWave(G.wave) ? 0 : e.def.missiles; e.shootT = 0.3; e.asideLeft = 0; e.launch = false;   /* each pass it stops to launch its missiles */
 }
 // a shot lands on its open core: brighter sparks, a flash of the core and its own sound, so it is plain that this hurts
@@ -2571,8 +2574,11 @@ function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the s
   // a boss is under constant fire, so it only blinks now and then instead of staying white
   if (!quiet) {
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
-    else if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } SFX.hit(); }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
-    else { if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; } SFX.hit(); }
+    else {
+      if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
+      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; }
+      SFX.hit();
+    }
   }
   if (e.hp <= 0) killEnemy(e);
 }
@@ -3319,7 +3325,7 @@ function updateEnemies(dt) {
     else if (e.type === 'beetle') { g.rotation.y = Math.sin(t * 1.5) * 0.35; g.rotation.z = tilt * 0.5; }
     else if (e.type === 'triad') { g.rotation.z = -(e.oa || 0); g.userData.spin.rotation.z = t * 2.2; }   // the spoke points back at the centre
     else if (e.type === 'siege') {
-      const u = g.userData, Q = SIEGE, o = e.open || 0, mad = e.mode === 'aim' ? e.mad : 0, peek = mad * Q.mad.peek * (0.55 + 0.45 * Math.sin(G.time * 31)), od = Math.max(o, peek);
+      const u = g.userData, Q = SIEGE, o = e.open || 0, mad = e.mode === 'aim' ? e.mad : 0, flick = Math.sin(G.time * 31), peek = mad * Q.mad.peek * (0.55 + 0.45 * flick), od = Math.max(o, peek);
       u.body.rotation.y = Math.sin(t * 1.3) * 0.25 * (1 - o); u.body.rotation.z = 0;
       if (mad > 0 && !reduceMotion) { const j = lerp(Q.mad.jit[0], Q.mad.jit[1], mad); g.position.x += rand(-j, j); g.position.y += rand(-j, j) * 0.7; u.body.rotation.z = rand(-1, 1) * 0.05 * mad; }   // mad: it trembles harder as the charge nears (only where it is drawn: its hit circle holds still over the lane)
       u.shL.position.x = -13.5 - od * 17; u.shR.position.x = 13.5 + od * 17; u.shL.rotation.z = od * 0.5; u.shR.rotation.z = -od * 0.5;
@@ -3328,7 +3334,7 @@ function updateEnemies(dt) {
       const f = e.mode === 'open' ? clamp(e.openT / Q.open, 0, 1) : 0, hit = G.time - e.weakAt < Q.weak.flash, pulse = Math.sin(G.time * (7 + 9 * f));
       let cs, k;
       if (o > 0.08) { cs = 11 * (0.6 + o * (0.55 + pulse * (0.05 + 0.08 * f))); k = 1 + 1.1 * f + pulse * (0.15 + 0.25 * f); }
-      else { cs = 11 * 0.5; k = 0.3 + 0.6 * mad * (0.6 + 0.4 * Math.sin(G.time * 31)); }
+      else { cs = 11 * 0.5; k = 0.3 + 0.6 * mad * (0.6 + 0.4 * flick); }
       if (hit) { cs *= 1.22; k += 1.6; }
       u.core.scale.set(cs, cs, cs * 0.75); u.core.visible = o > 0.08 || peek > 0.02; M.siegeCore.color.copy(CORE_C).multiplyScalar(k);
     }
