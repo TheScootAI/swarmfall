@@ -505,6 +505,8 @@ function deepBoom(dur, vol = 0.45) {
 }
 const sfxAt = {};
 const limited = (k, gap) => { const n = performance.now(); if (n - (sfxAt[k] || 0) < gap) return false; sfxAt[k] = n; return true; };
+let rageG = null;   // the Siege Beetle's growl, so that pausing in the middle of it can hush it
+function hushRage() { if (!rageG || !AC) return; const t = AC.currentTime; rageG.gain.cancelScheduledValues(t); rageG.gain.setTargetAtTime(0, t, 0.03); rageG = null; }
 const SFX = {
   hit() { if (limited('h', 50)) noise(0.05, 0.22, 3000); },
   boom() { if (limited('b', 90)) { noise(0.2, 0.3, 1100, 0.012); tone('sine', 330, 120, 0.22, 0.3); } },
@@ -546,7 +548,7 @@ const SFX = {
     o.type = 'sawtooth'; o.frequency.setValueAtTime(48, t); o.frequency.exponentialRampToValueAtTime(96, t + dur);
     f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(720, t + dur);
     g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.13, t + dur); g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.12);
-    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.15);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.15); rageG = g;
     noise(dur, 0.07, 500, dur * 0.85);
   },
   weak() { if (limited('wk', 120)) { tone('triangle', 1760, 1320, 0.24, 0.2); tone('sine', 2640, 2150, 0.16, 0.07); noise(0.07, 0.16, 4200, 0.002); tone('sine', 190, 52, 0.3, 0.27); tone('triangle', 380, 140, 0.2, 0.1); } },   /* a ting with its harmonic, a dry crack, and a full low thump under it: the owner found the first one too weak. Five layers, about 0.8 at their peaks together, like the slam's */
@@ -2149,7 +2151,8 @@ function siegeSlam(e) {
   siegeKids(e);
 }
 // The beetles it lets loose as it slams: they pop up out of its back and above it, so that the player sees them come out,
-// fanning out sideways to lanes K.fan apart as they rise; then they fly straight down those lanes (kidFly).
+// fanning out sideways to lanes K.fan apart as they rise; then they fly straight down those lanes (kidFly). No lane is its
+// own column, where it is climbing back up: an odd number is shifted half a lane, away from the ship if the field allows.
 // kin: another beetle let loose by the same Siege Beetle; kidLow: the height above which one may yet stop to launch;
 // kidPace: a new pace for a pass.
 const kin = (o, e) => !o.dead && o !== e && o.pack === e.pack, kidLow = () => H * (SIEGE.kids.late + 0.1), kidPace = () => SIEGE.kids.speed * rand(1 - SIEGE.kids.jit, 1 + SIEGE.kids.jit);
@@ -2157,7 +2160,13 @@ function siegeKids(e) {
   const K = SIEGE.kids, lv = bossLv(e);
   let on = 0, mine = 0; for (const o of G.enemies) if (!o.dead) { on++; if (o.pack === e) mine++; }
   const n = Math.min(K.n + (lv > 0 ? K.more : 0), K.most - mine, K.room - on); if (n <= 0) return;
-  const half = (n - 1) / 2 * K.fan, cx = clamp(e.x, 30 + half, W - 30 - half);   // they fan out evenly, K.fan apart, kept inside the field
+  const half = (n - 1) / 2 * K.fan, at = sh => clamp(e.x + sh, 30 + half, W - 30 - half);   // the middle of the fan, K.fan apart, kept inside the field
+  let cx = at(0);
+  if (n % 2) {   // an odd number would put one in its own column: shift the fan half a lane, away from the ship, or toward it if that keeps clearer of it
+    const clear = c => { const j = Math.round(clamp((e.x - c) / K.fan, -(n - 1) / 2, (n - 1) / 2)); return Math.abs(c + j * K.fan - e.x); };   // how far its nearest lane is from its column
+    const away = (e.x < P.x ? -1 : 1) * K.fan / 2, a = at(away), b = at(-away), ca = clear(a);
+    cx = ca >= K.fan / 2 - 1 || ca >= clear(b) ? a : b;
+  }
   for (let i = 0; i < n; i++) {
     const k = n > 1 ? i / (n - 1) * 2 - 1 : 0, m = spawnEnemy('beetle', null, null, { x: clamp(e.x + k * K.out, 16, W - 16), y: e.y - 24, hpMul: K.hp });
     startDive(m); m.shots = 0; m.diag = 0; m.pack = e; m.pass = 0; m.launch = false; m.lane = m.x; m.vx = m.vy = 0; m.z = 6;
@@ -2175,7 +2184,8 @@ function kidAside(e) {
   }
   return 0;
 }
-function kidBusy(e) { const B = e.pack; if (B.mode === 'aim' || B.mode === 'charge') return true;   /* none launches while it is getting mad or charging: one attack of its own to read at a time */
+const siegeBusy = B => B.mode === 'aim' || B.mode === 'charge';   // getting mad or charging: its beetles launch nothing then, so it is one attack of its own to read at a time
+function kidBusy(e) { if (siegeBusy(e.pack)) return true;
   for (const o of G.enemies) if (kin(o, e) && o.launch) return true; return false; }
 // their flight: up out of its back, then straight down their lanes, wavering a little. Off the bottom they come back in at the
 // top, each in a lane clear of the others near its height (kidWrap, called from updateDive).
@@ -2190,11 +2200,13 @@ function kidFly(e, dt) {
   if (e.shots > 0 && e.y >= H * K.stop) {
     if (!e.launch) { if (e.y > H * K.late) e.shots = 0; else if (!kidBusy(e)) e.launch = true; }   // one at a time, so their missiles never all come at once
     if (e.launch) {   // as an ordinary beetle does: it stops, launches its missiles, then slides aside
-      e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt); e.shootT -= dt;
+      e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt);
+      if (siegeBusy(e.pack)) { if (e.y > H * K.late) { const fired = e.shots < B.missiles; e.shots = 0; e.launch = false; if (fired) kidSlide(e); } return; }   // it holds its next missile while the Siege Beetle is mad or charging; past `late`, it gives the rest up
+      e.shootT -= dt;
       if (e.shootT <= 0) {
         const n0 = G.em.length; fireMissile(e.x, e.y + 12); if (G.em.length > n0) SIEGES.kidMissiles++;
         e.shots--; e.shootT = B.missileGap;
-        if (!e.shots) { e.launch = false; e.asideDir = kidAside(e); e.asideLeft = e.asideDir ? B.aside : 0; }
+        if (!e.shots) { e.launch = false; kidSlide(e); }
       }
       return;
     }
@@ -2203,14 +2215,15 @@ function kidFly(e, dt) {
   e.vy += (e.sp - e.vy) * Math.min(1, 3 * dt);
   e.vx += (clamp((e.lane + (e.pass ? Math.sin(e.t * 2.2 + e.ph) * K.sway : 0) - e.x) * 4, -120, 120) - e.vx) * Math.min(1, 6 * dt);   /* straight down its lane on the way out: it wavers only once it has come round */
 }
+function kidSlide(e) { e.asideDir = kidAside(e); e.asideLeft = e.asideDir ? e.def.aside : 0; }   // after its missiles: aside, out from over them
 function kidWrap(e) {
-  const K = SIEGE.kids, low = kidLow(); let best = W / 2, bestD = -1;
-  for (let x = 30 + rand(5); x <= W - 30; x += 5) {   // the lane furthest from every other of its beetles that may still be up the field (or may yet stop there to launch)
+  const K = SIEGE.kids, low = kidLow(); let best = 0, n = 0;
+  for (let x = 30 + rand(5); x <= W - 30; x += 5) {   // a lane at random among those clear of every other of its beetles that may still be up the field (or may yet stop there to launch)
     let d = 1e9; for (const o of G.enemies) if (kin(o, e) && o.y < low) d = Math.min(d, Math.abs(o.x - x));
-    if (d > bestD + (Math.random() < 0.5 ? 0 : 1e-6)) { bestD = d; best = x; }
+    if (d >= K.gap && Math.random() * ++n < 1) best = x;
   }
-  if (bestD < K.gap) { e.y = H + 35; e.vy = 0; e.vx = 0; return; }   // no lane clear enough yet: it waits out of sight below the field and tries again
-  e.pass++; SIEGES.wraps++; e.lane = e.x = best; e.y = -34; e.vx = 0; e.sp = kidPace(); e.vy = e.sp; e.t = 0;
+  if (!n) { e.y = H + 35; e.vy = 0; e.vx = 0; e.z = -100; return; }   // no lane clear enough yet: it waits out of sight below the field, out of reach of the ship's drones, and tries again
+  e.pass++; SIEGES.wraps++; e.lane = e.x = best; e.y = -34; e.z = 0; e.vx = 0; e.sp = kidPace(); e.vy = e.sp; e.t = 0;
   e.shots = quietWave(G.wave) ? 0 : e.def.missiles; e.shootT = 0.3; e.asideLeft = 0; e.launch = false;   /* each pass it stops to launch its missiles */
 }
 // a shot lands on its open core: brighter sparks, a flash of the core and its own sound, so it is plain that this hurts
@@ -2933,6 +2946,7 @@ function bombGo(c, dt, speed, fuse, ok) {
 }
 function clearEmps() { for (const c of emps) { c.on = false; c.mesh.visible = c.ring.visible = c.fill.visible = false; } }
 function empHit(e, secs) {   // an enemy knocked out
+  if (e.pack) e.launch = false;   // a Siege Beetle's beetle stops launching; when it comes round it may start again, unless it is past `late` by then
   if (!(e.emp > 0)) for (const m of e.meshes) if (m.userData.base.userData.glow) m.visible = false;   // its lights go out
   e.emp = Math.max(e.emp, secs); burst(e.x, e.y, HIT_RGB, 8, 120, 0.35);
 }
@@ -3147,6 +3161,7 @@ function confuse(e) {
   if (e.state === 'latch') return;   // clamped onto the ship: it stays there
   const t = furthestFrom(e); if (!t) return;   // alone on the field: nobody to turn on
   e.conf = CLOUD.conf; e.state = 'ram'; e.ramAt = t; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; SFX.dive();   // it leaves whatever group it was flying in
+  if (e.pack) { e.launch = false; e.popT = 0; }   // a Siege Beetle's beetle: no longer launching, nor rising out of its back
 }
 function updateRam(e, dt) {
   const C = CLOUD;
@@ -3159,7 +3174,8 @@ function updateRam(e, dt) {
     if (e.c != null) {   // it flies home from where it is (startReturn would bring it in from the top of the screen)
       const sl = slotPos(e), hx = sl.x, hy = sl.y;
       e.p0 = { x: e.x, y: e.y }; e.p1 = { x: e.x, y: e.y - 70 }; e.p2 = { x: hx, y: hy + 60 }; e.state = 'enter'; e.u = 0; e.dur = 1.5 / enterPace(); e.z0 = 0;
-    } else startDive(e);
+    } else if (e.pack) { e.state = 'dive'; e.t = 0; e.asideLeft = 0; e.lane = clamp(e.x, 16, W - 16); }   // a Siege Beetle's beetle flies on down from here, keeping what missiles it has left (kidFly applies `late`)
+    else startDive(e);
     return;
   }
   const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, 6 * dt);
@@ -3868,7 +3884,7 @@ function choose(i) {
 function togglePause() {
   if (IN.on || SIMS.ended || SIMS.wait) return;   // the game is already stopped for an introduction, or one of the simulation's cards is up
   if (inPlay()) {
-    G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
+    hushRage(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
 function endRun() {
@@ -4327,7 +4343,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>
