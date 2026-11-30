@@ -1675,6 +1675,19 @@ const GROUPS = {
         if (l.dead || G.time - t0 > 10) { out.off = l.dead && out.latched; out.hurt = hp0 - P.hp; out.kill = G.run.kills - kills0; out.shake = seq ? +(G.time - at).toFixed(2) : null; Object.assign(k, { free: false, safe: true }); k.clear(); e.mode = 'guard'; e.x = 180; return res(out); }
         requestAnimationFrame(f); })(); }));
     check(lat.latched && lat.after >= X.t + X.hold && lat.noHitYet && lat.off && lat.hurt === 0 && lat.kill === 1, 'Siege Beetle: its latcher waits ' + X.hold + ' seconds after rising, then catches a ship that stands still, and is shaken off as any latcher', JSON.stringify(lat));
+    // ---- its latcher, already on its way in, while it is mad: it does not clamp on, and comes for the ship again afterwards
+    const latBusy = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, out = { during: 0, after: false };
+      k.clear(); Object.assign(k, { free: true, safe: false }); e.y = s.shipY() + 26; e.x = 120; s.siegeBrood(e); e.y = 130;
+      for (const o of G.enemies) if (!o.dead && o.brood && o.type === 'mite') s.despawn(o);
+      const l = G.enemies.find(o => !o.dead && o.brood && o.type === 'latcher'); P.x = P.target = 240; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 3; G.revive = 0;
+      l.popT = 0; l.z = 0; l.x = P.x + 40; l.y = P.y - 10; l.vx = -200; l.vy = 0; l.hookT = 0; l.t = 0;   /* hooking in from the side */
+      const t0 = G.time;
+      (function f() { G.em.length = 0; const busy = G.time - t0 < 4;
+        if (busy) { e.mode = 'aim'; e.pt = e.aimT = 99; e.y = 130; if (l.state === 'latch') out.during++; } else if (e.mode === 'aim') { e.mode = 'open'; e.pt = 99; } else e.pt = 99;
+        if (!busy && l.state === 'latch') out.after = true;
+        if (out.after || l.dead || G.time - t0 > 16) { out.dead = l.dead; for (const o of G.enemies) if (!o.dead && o.state === 'latch') s.despawn(o); Object.assign(k, { free: false, safe: true }); k.clear(); e.mode = 'guard'; e.x = 180; P.hp = 3; return res(out); }
+        requestAnimationFrame(f); })(); }));
+    check(latBusy.during === 0 && latBusy.after, 'Siege Beetle: its latcher, even one already hooking in or come round from the top, does not clamp on while it is mad or charging, and comes for the ship again once it is not', JSON.stringify(latBusy));
     // ---- fairness with the beetles out: the fight as it runs, with a dodger that only steers (240 a second), sees a beetle a
     // quarter of a second after it comes into view, and treats the Siege Beetle as coming down its lane once it holds still
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();

@@ -1253,7 +1253,7 @@ const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 5
 // slams down beside the ship), from no wider than `out` either side of it: the mites to lanes spread evenly across the
 // field, the latcher `side` units to the side away from the ship. Then the mites dive as ordinary pawns (they drop
 // nothing, so a slam cannot be farmed for scrap), and the latcher holds where it rose for `hold` seconds, where it can be
-// shot, and leaps as a latcher does; never while the Siege Beetle is mad or charging.
+// shot, and leaps as a latcher does; it never leaps, comes at the ship or clamps on while the Siege Beetle is mad or charging.
 const SIEGE = { armour: 0.4, rest: 2, restLess: 0.25, restMin: 1.2, aim: 1.3, follow: 0.5, again: 0.85, speed: 750, steer: 70, drift: 34, back: 150, backFast: 220, open: 2.6,
   kids: { n: 2, more: 1, most: 4, out: 16, fan: 120, pop: { t: 0.8, rise: 190 }, gap: 100, speed: 150, jit: 0.15, sway: 8, hp: 0.5, room: 18, stop: 0.38, late: 0.55 },
   brood: { mites: 4, latchers: 1, mostMites: 8, mostLatchers: 1, t: 0.9, rise: 300, out: 30, side: 90, hold: 1.5 },
@@ -2046,7 +2046,7 @@ function updateDive(e, dt) {
     // the side at the ship's own height.
     const L = LATCH;
     if (P.x + e.flank * L.wide < 16 || P.x + e.flank * L.wide > W - 16) e.flank = -e.flank;   // no room on that side of the ship: the other flank
-    if (e.hookT > L.chase || !P.alive) e.vy = Math.min(sp, e.vy + L.accel * dt);   // outrun (or nothing to catch): it drops away
+    if (e.hookT > L.chase || !P.alive || (e.brood && siegeBusy(e.brood))) e.vy = Math.min(sp, e.vy + L.accel * dt);   // outrun (or nothing to catch, or a Siege Beetle's latcher while it is mad or charging): it drops away
     else if (e.y < P.y - L.hookAt) {
       e.vy = Math.min(sp, e.vy + L.accel * dt);
       e.vx += (clamp((P.x + e.flank * L.wide + Math.sin(e.t * 7 + e.ph) * L.jink - e.x) * L.turn, -L.side, L.side) - e.vx) * Math.min(1, 6 * dt);
@@ -2095,7 +2095,7 @@ function shakeStep(dt) {
 // A latcher has touched the ship. It clamps onto the side it came in on (over the shield, if one is up), unless the
 // ship is blinking after a hit or both sides are taken already: then nothing happens and it flies on by (false).
 function latchOn(e) {
-  if (P.inv > 0 || FIN.on) return false;
+  if (P.inv > 0 || FIN.on || (e.brood && siegeBusy(e.brood))) return false;   // a Siege Beetle's latcher does not clamp on while it is mad or charging: its charge is the one attack to read
   let side = e.x < P.x ? -1 : 1;
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
