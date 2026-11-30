@@ -524,7 +524,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.ee35';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.2134';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1738,7 +1738,8 @@ const PLATFORM_PAID = [0, 160, 460, 940];   // what a save had spent on the Sent
 const ARC = { every: [2.2, 1.9, 1.6], range: [220, 240, 260], hits: [3, 4, 5], jump: 95, dmg: [2.5, 3, 3.5] };
 const LASER = { dps: [0.9, 1.3, 1.7], burn: 2, relock: 2, missile: [0.45, 0.35, 0.25], range: 900, width: 2.2, side: 24 };
 // Wing Drone shots are aimed, fast, and home slightly. The owner: "For the wing drone that we tried to have it target
-// things. Lets try that again but increase the speed of it's shot by 2.5x so it has a chance to hit things." Each shot
+// things. Lets try that again but increase the speed of it's shot by 2.5x so it has a chance to hit things." Then 2,
+// then 1.75, then "Try 1.5 and reduce fire rate by 50%": a drone fires every gap seconds (was 0.7). Each shot
 // flies at speed times the ship's shot speed and leaves aimed at the nearest enemy above the drone (not a latcher clamped
 // on, a hologram or one still flying in from far off; bosses yes), led by that enemy's pace (its position plus its
 // velocity times the flight time, worked out twice). A target whose aim would lean more than max radians from straight up
@@ -1746,7 +1747,7 @@ const LASER = { dps: [0.9, 1.3, 1.7], burn: 2, relock: 2, missile: [0.45, 0.35, 
 // radians a second toward the nearest enemy ahead of it (within cone radians of its heading, above it and within look
 // units), never leaning past max, keeping its speed (the earlier "slightly homing shots", kept). A seeker pod's rocket,
 // by contrast, turns at 7 radians a second toward anything within 900. Fast shots are hit-tested along the whole step.
-const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 2.5, aim: true, owed: 0.5 };
+const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 1.5, gap: 1.4, aim: true, owed: 0.5 };
 const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
 // A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
@@ -1908,7 +1909,7 @@ const CODEX = {
     twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every volley fires 1 extra. Level 3: every volley fires 2 extra, so a one-barrel ship fires 3 shots a volley (4 with the Twin Mount module).',
     pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
     shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
-    drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 0.7 seconds for half your shot damage. Its shots fly 2.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
+    drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 1.4 seconds for half your shot damage. Its shots fly 1.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
     crit: 'Each level adds 15%: 60% of shots at level 4. A critical shot does 2.5× damage. Homing missiles never crit.',
     blast: 'One destroyed enemy in four explodes. The blast damages everything within 40, 45, then 50 units, for 50%, 60%, then 75% of your shot damage. An enemy destroyed by a blast does not explode itself, so one kill never sets off a chain.',
     rico: 'Each level is 1 bounce to another enemy, up to 2 bounces per shot.',
@@ -1936,7 +1937,7 @@ const CODEX = {
     'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
     'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
     'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
-    'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 0.7 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
+    'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
     'm:scrap': '+20% scrap per level: +60% with all 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
@@ -3164,7 +3165,7 @@ function updatePlayer(dt) {
   }
   if (S.drones > 0) {
     P.droneT -= dt;
-    if (P.droneT <= 0) { P.droneT = 0.7; for (let i = 0; i < S.drones; i++) { const x = P.x + Math.cos(G.time * 2.4 + i * TAU / S.drones) * 30, y = P.y - 8; shot(x, y, droneAim(x, y), 2, 0.5); DRONES.shots++; } }
+    if (P.droneT <= 0) { P.droneT = DRONE.gap; for (let i = 0; i < S.drones; i++) { const x = P.x + Math.cos(G.time * 2.4 + i * TAU / S.drones) * 30, y = P.y - 8; shot(x, y, droneAim(x, y), 2, 0.5); DRONES.shots++; } }
   }
   if (S.missile > 0) { P.missT -= dt; if (P.missT <= 0 && nearest(P.x, P.y, null, 900)) { P.missT = 1.7 / S.missile; shot(P.x, P.y - 10, rand(-0.6, 0.6), 1, 2.5); } }
   P.gasT = cloudTimer(0, S.gas, P.gasT, dt); P.flameT = cloudTimer(1, S.flame, P.flameT, dt);

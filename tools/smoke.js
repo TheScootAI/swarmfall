@@ -936,7 +936,7 @@ const GROUPS = {
     check(sg.tookMissile === true && sg.missileGone === true && sg.missileIn < 1.5, 'Laser Drone: it locks onto a missile and burns it out of the air', JSON.stringify({ took: sg.tookMissile, gone: sg.missileGone, seconds: sg.missileIn }));
     check(sg.bossWatched === true && !sg.tookBoss, 'Laser Drone: it never locks onto a boss', JSON.stringify({ watched: sg.bossWatched, tookBoss: !!sg.tookBoss, tookHelper: !!sg.tookHelper, timeout: sg.bossTimeout }));
     // ---- Wing Drone: each shot is aimed (with a lead) at the nearest enemy above, flies at DRONE.speed times a shot's speed,
-    // still bends gently toward an enemy just ahead, and is hit-tested along its whole step (the owner: "increase the speed of it's shot by 2.5x") ----
+    // still bends gently toward an enemy just ahead, and is hit-tested along its whole step (the owner first asked for 2.5 times a shot's speed, then "Try 1.5 and reduce fire rate by 50%") ----
     const wing = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, D = s.DRONE, out = {};
       G.queue.length = 0; for (const e of G.enemies) e.dead = true; s.S.drones = 1; P.x = P.target = 180;
       const keep = s.spawnEnemy('mite', null, null, { x: 20, y: -300 }); keep.state = 'dive'; keep.c = null; keep.pin = { total: 99 }; keep.pinAt = 999; keep.t = 0; keep.z = -400;   /* far off and still flying in, so the wave is not cleared */
@@ -963,7 +963,7 @@ const GROUPS = {
         requestAnimationFrame(f); })(); }));
     const D = await page.evaluate(() => ({ ...window.__swarmfall.DRONE, base: window.__swarmfall.S.shotSpeed }));
     const fast = Math.round(D.base * D.speed);
-    check(D.speed === 2.5 && wing.none && wing.none.vx === 0 && Math.abs(wing.none.speed - fast) <= 1, 'Wing Drone: its shots fly at ' + D.speed + ' times a shot\'s speed (' + fast + '), and with no enemy about it fires straight up', JSON.stringify({ none: wing.none, base: D.base }));
+    check(D.speed === 1.5 && D.gap === 1.4 && wing.none && wing.none.vx === 0 && Math.abs(wing.none.speed - fast) <= 1, 'Wing Drone: its shots fly at ' + D.speed + ' times a shot\'s speed (' + fast + '), a drone fires every ' + D.gap + ' s, and with no enemy about it fires straight up', JSON.stringify({ none: wing.none, base: D.base }));
     check(wing.aimed && wing.aimed.hit && Math.abs(wing.aimed.first - wing.aimed.direct) < 0.05 && wing.aimed.first > 0.3, 'Wing Drone: a shot is aimed at an enemy well off to the side as it leaves, and hits it', JSON.stringify(wing.aimed));
     check(wing.moving && wing.moving.hit && wing.moving.first - wing.moving.direct > 0.05, 'Wing Drone: aiming at a crossing enemy, it leads it (aims ahead of where it is) and hits it', JSON.stringify(wing.moving));
     check(wing.tooSteep && wing.tooSteep.first === 0 && !wing.tooSteep.hit, 'Wing Drone: an enemy that would need a lean past ' + D.max + ' radians is passed over, and the shot goes straight up', JSON.stringify(wing.tooSteep));
