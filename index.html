@@ -331,7 +331,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <div class="row quietrow"><button id="btnSound2" class="btn quiet">Turn sound off</button><button id="btnGfx" class="btn quiet">Graphics: auto</button><button id="btnRumble" class="btn quiet">Rumble: on</button></div>
         <div class="row quietrow"><button id="btnRestart" class="btn quiet">Restart run</button><button id="btnQuit" class="btn quiet">End this run</button></div>
-        <p class="fine padonly">A chooses, B or Start resumes.</p>
+        <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnResume" class="btn primary">Resume</button>
@@ -4402,9 +4402,20 @@ function padGet() {
   if (!PADS.ok) return null;
   let list = null; try { list = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { PADS.ok = false; return null; }
   if (!list) return null;
-  if (PADS.idx >= 0 && PADS.idx < list.length) { const g = list[PADS.idx]; if (g && g.connected) return g; }
+  const cur = PADS.idx >= 0 && PADS.idx < list.length ? list[PADS.idx] : null, live = cur && cur.connected ? cur : null;
+  if (PADS.used) return live;   // the one in use, until it goes (then the game pauses: padLost)
+  // Not in use yet: take whichever is being pressed. Some phones and computers list devices that are not controllers at
+  // all (a fingerprint sensor, a headset), often first, and the real controller must not be ignored for them.
+  for (let i = 0; i < list.length; i++) { const g = list[i]; if (g && g.connected && g !== live && padBusy(g)) { PADS.idx = i; PADS.btn.fill(0); PADS.id = g.id; PADS.map = g.mapping || ''; return g; } }
+  if (live) return live;
   for (let i = 0; i < list.length; i++) { const g = list[i]; if (g && g.connected) { PADS.idx = i; return g; } }
   return null;
+}
+function padBusy(g) {   // a button down or a stick leant: someone is holding this one
+  const bs = g.buttons, ax = g.axes;
+  for (let i = 0; i < bs.length; i++) { const b = bs[i]; if (b && (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5)) return true; }
+  for (let i = 0; i < ax.length && i < 4; i++) if (Math.abs(ax[i]) > PAD.used) return true;
+  return false;
 }
 // Copies the controller's buttons and sticks. The standard layout is read as it is; any other is read by the same
 // numbers as a best guess, with a hat switch on axes 6 and 7 taken for the D-pad when there are too few buttons.
@@ -4419,7 +4430,7 @@ function padRead(g) {
 function padUse(on) {
   if (PADS.used === on) return;
   PADS.used = on; document.body.classList.toggle('pad', on);
-  if (PADS.focus) PADS.focus.classList.toggle('padfocus', on);
+  if (PADS.focus) { PADS.focus.classList.toggle('padfocus', on); if (!on && document.activeElement === PADS.focus) PADS.focus.blur(); }   // no browser focus ring left behind for a touch player
   for (const id of ['introGo', 'simHelloGo', 'simGo']) $(id).textContent = goWord();
 }
 function padTouch() { if (PADS.used) padUse(false); PADS.wantPause = false; }   // a touch (or the mouse): the page goes back to how a touch player sees it

@@ -13,7 +13,12 @@ module.exports = `(() => {
       playEffect(type, p) { log.push({ type, d: p.duration, w: p.weakMagnitude, s: p.strongMagnitude, t: performance.now() }); return Promise.resolve('complete'); },
       reset() { log.push({ type: 'reset', t: performance.now() }); return Promise.resolve('complete'); } } };
   let present = false;
-  Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value: function () { return [present ? pad : null, null, null, null]; } });
+  // window.__padMode: 'throw' (a page refused controllers, as one inside another page may be), 'ghost' (an idle device listed first, as some phones list a fingerprint sensor; the controller is then second)
+  const ghost = { id: 'Not a controller', index: 0, connected: true, mapping: '', timestamp: 0, axes: [0, 0], buttons: Array.from({ length: 4 }, btn) };
+  Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value: function () {
+    if (window.__padMode === 'throw') throw new DOMException('Use of the Gamepad API is not allowed here', 'SecurityError');
+    if (window.__padMode === 'ghost') { pad.index = 1; return [ghost, present ? pad : null, null, null]; }
+    return [present ? pad : null, null, null, null]; } });
   const fire = name => { const e = new Event(name); Object.defineProperty(e, 'gamepad', { value: pad }); window.dispatchEvent(e); };
   window.__pad = { pad, log: () => log,
     connect() { present = true; pad.connected = true; fire('gamepadconnected'); },

@@ -421,7 +421,7 @@ const GROUPS = {
       }
       await smash();
       s = await waitFor(x => x.state === 'cut' && x.cut === 'dock', 40000);
-      const after = await bodies(); check(s.state === 'cut' && after.down && after.n === 0, b.name + ': destroying it leads to docking', s.state + ' ' + JSON.stringify(after));
+      const after = await bodies(); check(s.state === 'cut' && after.down && after.n === 0, b.name + ': destroying it leads to docking', s.state + ' ' + JSON.stringify(afterTouch));
       s = await waitFor(x => x.state === 'station', 20000);
       const left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
       check(s.state === 'station' && s.mods.split(',').length === mods0 + 1 && left === 0, b.name + ': a new module is fitted and nothing is left on the field', s.mods + ', enemies left ' + left);
@@ -507,7 +507,7 @@ const GROUPS = {
         const mites = G.enemies.filter(x => !x.dead && x.lead === l), y0 = mites.map(x => x.y), t0 = G.time; s.damageEnemy(l, 1e7);
         (function g() { P.inv = 9; if (G.time - t0 < 0.8) return requestAnimationFrame(g); P.fireT = 0;
           res({ n: mites.length, alive: mites.filter(x => !x.dead).length, led: mites.filter(x => x.lead).length, diving: mites.filter((x, i) => !x.dead && x.state === 'dive' && x.y > y0[i] + 40).length, lancerGone: l.dead }); })(); })(); }));
-    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(after));
+    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(afterTouch));
 
     // ---- nothing let loose while its beams are aimed or on: its minions' turn waits for them to go off ----
     const wait = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm; let forced = false, during = 0, at = null; const n0 = s.WARDENS.lancers;
@@ -2071,6 +2071,9 @@ const GROUPS = {
     const scr = await page.evaluate(async () => { const el = document.getElementById('scrDebug'); el.scrollTop = 0; await __frames(2); const t0 = el.scrollTop; __pad.axis(3, 1); await new Promise(r => setTimeout(r, 300)); __pad.axis(3, 0); await __frames(2); return { scrolls: el.classList.contains('scrolls'), moved: el.scrollTop - t0 }; });
     check(scr.scrolls && scr.moved > 40, 'the right stick scrolls a long screen', JSON.stringify(scr));
     await K.press(K.B.b); s = await st(); check(s.state === 'title', 'B on the test bench goes back to the title');
+    await K.press(K.B.right); await page.touchscreen.tap(195, 120); await K.frames(2);
+    const afterTouch = await page.evaluate(() => ({ ring: !!document.querySelector('body.pad .padfocus'), outline: [...document.querySelectorAll('#scrTitle button')].some(b => getComputedStyle(b).outlineStyle !== 'none' && b !== document.getElementById('btnPlay')) }));
+    check(!afterTouch.ring && !afterTouch.outline, 'touch on a menu screen after the controller: no ring and no focus outline left on the control the ring was on', JSON.stringify(afterTouch));
     await page.context().close();
     // ---- an introduction's card: a fresh press carries on, and does nothing else ----
     const ip = await open('?gfx=low&sim=off', 'iPhone 13', FAKE_PAD), IK = padKit(ip.page);
@@ -2102,6 +2105,18 @@ const GROUPS = {
     check(hello === 'Press a button to continue' && begun && leaving && uf === '#btnUndock', 'the simulation: its opening card and its result carry on at a fresh press; then the docked station opens with the ring on Undock', JSON.stringify({ hello, begun, leaving, uf }));
     check(/#cards/.test(cf) && cf2 !== cf && /#cards/.test(cf2) && s.state === 'cut', 'the booster choice: the ring starts on the first card, moves down the cards, and A takes one', [cf, cf2, s.state].join(' → '));
     await sp.page.context().close();
+    // ---- a page that refuses controllers (as one inside another page may): the game plays on by touch ----
+    const tp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD + '\nwindow.__padMode = "throw";');
+    await tp.page.tap('#btnPlay'); s = await tp.waitFor(x => x.state === 'play', 20000);
+    const thr = await tp.page.evaluate(async () => { const s = window.__swarmfall, t0 = s.G.time; await __frames(20); return { ok: s.PADS.ok, time: s.G.time > t0, state: s.G.state }; });
+    check(s.state === 'play' && thr.ok === false && thr.time, 'a page that refuses controllers: the controller part switches itself off and the game plays on', JSON.stringify(thr));
+    await tp.page.context().close();
+    // ---- an idle device listed before the controller (some phones list a fingerprint sensor as one) ----
+    const gp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD + '\nwindow.__padMode = "ghost";'), GK = padKit(gp.page);
+    await GK.wake(GK.B.a); s = await gp.waitFor(x => x.state === 'cut', 5000);
+    const gh = await gp.page.evaluate(() => ({ idx: window.__swarmfall.PADS.idx, id: window.__swarmfall.PADS.id }));
+    check(s.state === 'cut' && gh.idx === 1, 'an idle device listed first does not hide the real controller: its first press is the one taken', JSON.stringify(gh));
+    await gp.page.context().close();
   },
   // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
   rumble: async () => {
@@ -2110,9 +2125,12 @@ const GROUPS = {
     const np = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD);
     await np.page.tap('#btnPlay'); await np.waitFor(x => x.state === 'play');
     await np.page.evaluate(() => { const s = window.__swarmfall; s.G.up.plate = 2; s.G.up.shield = 1; s.recalc(); s.P.hp = 2; s.P.shieldUp = true; s.P.shieldT = 99; s.G.revive = 0; __vib.length = 0; });
+    const latchVib = await np.page.evaluate(async () => { const s = window.__swarmfall, P = s.P; __vib.length = 0; P.inv = 0; s.G.diveT = 99; s.G.shootT = 99;
+      const e = s.spawnEnemy('latcher', null, null, { x: P.x + 6, y: P.y - 90 }); s.launchDive(e); e.x = P.x + 6; e.y = P.y - 90; e.vx = 0; e.vy = 220;
+      for (let i = 0; i < 200 && e.state !== 'latch' && !e.dead; i++) { P.fireT = 9; await __frames(1); } const out = __vib.slice(); s.despawn(e); P.shieldUp = true; P.inv = 0; __vib.length = 0; return out; });
     await hurt(np.page); await hurt(np.page); await hurt(np.page);
     const vib = await np.page.evaluate(() => ({ vib: __vib.slice(), log: __pad.log().length, state: window.__swarmfall.G.state }));
-    check(JSON.stringify(vib.vib) === '[30,70,70,200]' && vib.log === 0, 'no controller: a touch phone buzzes as before, for the shield (30 ms), a hit (70) and losing the ship (200), and nothing else', JSON.stringify(vib));
+    check(JSON.stringify(latchVib) === '[40]' && JSON.stringify(vib.vib) === '[30,70,70,200]' && vib.log === 0, 'no controller: a touch phone buzzes as before, for a latcher clamping on (40 ms), the shield (30), a hit (70) and losing the ship (200), and nothing else', JSON.stringify({ latch: latchVib, ...vib }));
     await np.page.context().close();
     // ---- with a controller ----
     const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); const K = padKit(page);
