@@ -2250,8 +2250,8 @@ const GROUPS = {
       const fbClear = !hs.some(b => over(b, R.fb)), clear = !hs.some(b => over(b, R.logo) || over(b, R.reset));
       check(hs.every(b => b.w >= 64 && b.h >= 64 && onS(b)) && fbClear && clear && !over(R.con, R.play) && !over(R.play, R.shop) && !over(R.con, R.shop) && !R.scrolls && R.sw <= R.vw,
         name + ': the three hotspots are on screen, at least 64 px each way, apart, clear of the logo, the feedback button and Start over; the title never scrolls', JSON.stringify({ hs: hs.map(b => [b.l, b.t, b.w, b.h].map(Math.round)), scrolls: R.scrolls }));
-      check(R.models.every((p, i) => inside(p, hs[i])) && inside(R.ship, R.play) && R.reset.t > Math.max(R.con.b, R.play.b, R.shop.b) - 2 && R.tag.t < R.reset.t,
-        name + ': each station\'s model sits inside its hotspot, the ship inside Launch; the build stamp and Start over at the bottom', JSON.stringify({ m: R.models.map(p => p.map(Math.round)), ship: R.ship.map(Math.round) }));
+      check(R.models.every((p, i) => inside(p, hs[i])) && inside(R.ship, R.play) && (R.reset.t > Math.max(R.con.b, R.play.b, R.shop.b) - 2 || R.reset.r <= Math.min(R.con.l, R.play.l, R.shop.l)) && R.tag.t < R.reset.t,   // below the stations (on a phone on its side, beside them, bottom left)
+        name + ': each station\'s model sits inside its hotspot, the ship inside Launch; the build stamp and Start over at the bottom (bottom left on its side)', JSON.stringify({ m: R.models.map(p => p.map(Math.round)), ship: R.ship.map(Math.round) }));
       await shot('hangar-' + name.replace(/\W+/g, ''));
       if (name === '320 by 480') {
         const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2; for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
