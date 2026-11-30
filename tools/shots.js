@@ -1,5 +1,5 @@
 // Takes a fixed set of screenshots for judging the game's look by eye: colours, glow, readability.
-//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console|version]  e.g.  node shots.js /tmp/look "gfx=high"
+//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console|version|bay]  e.g.  node shots.js /tmp/look "gfx=high"
 // The checks in smoke.js cannot see colour. Run this after any change to rendering and look at the pictures:
 // enemy fire must read red, pickup halos blue, scrap gold, and nothing good may look red.
 const { chromium, devices } = require('playwright');
@@ -9,6 +9,7 @@ const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the 
 const CONSOLE_ONLY = process.argv[4] === 'console';   // only the Console: a fresh save, a save that has met some things, an entry opened, on two phones
 const VERSION_ONLY = process.argv[4] === 'version';   // only the version check's card ("New version ready"), the build stamp on the title and on the pause screen, on three phones
 const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
+const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save, a save that has met everything, the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, iPhone 13 and a 1280 by 720 window
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
 (async () => {
@@ -31,6 +32,19 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const snap = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 
   let page;
+  if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['390', devices['iPhone 13']], ['wide', { viewport: { width: 1280, height: 720 } }]]) {
+    if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+    await page.goto(GAME); await page.waitForTimeout(700);
+    const fly = sec => page.evaluate(sec => new Promise(r => { const s = window.__swarmfall; for (let i = 0; i < sec * 30; i++) s.bayStep(1 / 30); requestAnimationFrame(() => requestAnimationFrame(r)); }), sec);
+    await fly(8); await snap(page, 'bay-' + tag + '-0-fresh');
+    await page.evaluate(() => { const s = window.__swarmfall; for (const k of s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.save(); s.bayRefresh(); s.bayClear(); s.bayFlight('group'); s.bayFlight('arc'); });
+    await fly(2.5); await snap(page, 'bay-' + tag + '-1-met');
+    for (const id of ['btnConsole', 'btnPlay', 'btnStation']) { await page.evaluate(id => { document.body.classList.add('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById(id).classList.add('padfocus'); }, id); await page.waitForTimeout(150); await snap(page, 'bay-' + tag + '-2-pad-' + id); }
+    await page.evaluate(() => { document.body.classList.remove('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById('btnStation').click(); }); await page.waitForTimeout(400); await snap(page, 'bay-' + tag + '-3-shop');
+    await page.evaluate(() => document.getElementById('btnStationBack').click()); await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById('btnPlay').click()); await page.waitForTimeout(200); await snap(page, 'bay-' + tag + '-4-launch');
+  }
   if (PAD_ONLY) {   // the start screen, title, pause, booster choice, station and death screen, with a controller's ring (pad) and as touch sees them (touch)
     for (const dev of ['iPhone 13', 'iPhone SE']) for (const pad of [false, true]) {
       const tag = (dev === 'iPhone SE' ? 'se-' : '390-') + (pad ? 'pad-' : 'touch-'), press = async i => { if (!pad) return; await page.evaluate(i => { __pad.set(i, true); __pad.connect(); }, i); await page.evaluate(() => __frames(3)); await page.evaluate(i => __pad.set(i, false), i); await page.evaluate(() => __frames(3)); };
@@ -57,10 +71,10 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
     await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.togglePause(); }); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-2-pause');
   }
-  if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
+  if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY && !BAY_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
     const tag = 'console-' + (dev === 'iPhone SE' ? 'se-' : '');
     page = await open(dev);
-    await page.evaluate(() => { window.__swarmfall.meta.scrap = 1234; document.getElementById('btnStation').textContent = 'Station ◆ 1234'; }); await snap(page, tag + '0-title');
+    await page.evaluate(() => { window.__swarmfall.meta.scrap = 1234; window.__swarmfall.bayRefresh(); }); await snap(page, tag + '0-title');
     await page.tap('#btnConsole'); await page.waitForTimeout(300); await snap(page, tag + '1-fresh');
     await page.evaluate(() => { const s = window.__swarmfall; for (const k of ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'boss', 'cube', 'scrap', 'heart']) s.meta.seen[k] = true;
       for (const k of ['rapid', 'heavy', 'twin', 'shield', 'arc', 'emp']) s.meta.seenUp[k] = true; s.meta.mods.push('shield', 'rate'); s.meta.up.dmg = 2; s.drawConsole(); });
@@ -73,7 +87,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => document.querySelector('#cxBody [data-id="b:twin"]').click()); await page.waitForTimeout(300); await snap(page, tag + '7-twin');
     await page.tap('#cxBack'); await page.evaluate(() => document.querySelector('#cxBody [data-id="m:dmg"]').click()); await page.waitForTimeout(300); await snap(page, tag + '8-module');
   }
-  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY) {
+  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY) {
   page = await open();
   await snap(page, '1-title');
   await page.tap('#btnPlay'); await page.waitForTimeout(1300); await snap(page, '2-launch');
@@ -146,7 +160,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   }
 
-  if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY) {
+  if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY) {
   // the Fracture Cube: whole and firing, then broken into quarters
   const safe = page => page.evaluate(() => { const s = window.__swarmfall; (function k() { s.P.inv = 9; s.P.target = 150; s.G.revive = 9; requestAnimationFrame(k); })(); });
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });

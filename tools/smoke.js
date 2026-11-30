@@ -2292,8 +2292,9 @@ const GROUPS = {
     const shown = await page.evaluate(() => [...document.querySelectorAll('.padonly')].some(el => el.offsetParent));
     check(t1 === '#btnPlay' && ringCss === '3px' && shown, 'the title: the ring starts on Launch and shows, with the controller\'s line', t1 + ' · ' + ringCss);
     await shot('pad-01-title');
-    await K.press(K.B.up); const up = await K.focus(); await K.press(K.B.down); const down = await K.focus(); await K.press(K.B.right); const right = await K.focus(); await K.press(K.B.left); const left = await K.focus();
-    check(up === '#btnReset' && down !== '#btnReset' && right === '#btnStation' && left === '#btnPlay', 'the title: the D-pad moves the ring to the nearest control that way', [up, down, right, left].join(' → '));
+    await K.press(K.B.left); const left = await K.focus(); await K.press(K.B.right); const back = await K.focus(); await K.press(K.B.right); const right = await K.focus(); await K.press(K.B.left); await K.press(K.B.up); const up = await K.focus(); await K.press(K.B.down); const down = await K.focus();
+    check(left === '#btnConsole' && back === '#btnPlay' && right === '#btnStation' && up === '#btnReset' && down !== '#btnReset', 'the title (the docking bay): the D-pad moves the ring to the nearest station that way, and up to Start over', [left, back, right, up, down].join(' → '));
+    if (down !== '#btnPlay') { await page.evaluate(() => { const s = window.__swarmfall; s.padSet(document.getElementById('scrTitle'), document.getElementById('btnPlay')); }); }
     // ---- Launch with A, and play ----
     await K.press(K.B.a); s = await waitFor(x => x.state === 'cut'); check(s.cut === 'launch', 'A on Launch launches');
     s = await waitFor(x => x.state === 'play');

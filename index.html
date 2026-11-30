@@ -123,8 +123,31 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:auto;overflow-y:auto;touch-action:pan-y;
   padding-block:24px;padding-left:var(--gut-l);padding-right:var(--gut-r);
   background:rgba(8,11,31,.88);box-shadow:0 0 0 100vmax rgba(8,11,31,.88)}
-#scrTitle{background:linear-gradient(rgba(8,11,31,0) 16%,rgba(8,11,31,.8) 34%);box-shadow:none}
-#scrTitle .inner{margin-bottom:9vh}
+/* The title is the inside of the docking station (the docking bay): the 3D room is drawn behind it, placed from the
+   rects of #bayWin (the window band) and of the three stations, which are the screen's own buttons (bayLayout). */
+#scrTitle{background:none;box-shadow:none;padding-block:12px}
+#scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
+#scrTitle #logo{align-self:center;font-size:clamp(1.6rem,8.2vw,2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
+#bayWin{flex:1 1 auto;min-height:120px}
+#scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
+#scrTitle .quietrow{justify-content:space-between;align-items:center}
+#scrTitle .buildtag{height:auto;margin:0!important;padding-right:4px;text-shadow:0 1px 2px #04061a}
+#scrTitle.scrolls .dockbar{background:none}
+/* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
+   bottom and the state line under it comes from data-sub, so the button's own text stays its plain name. */
+#scrTitle .dockbar{gap:6px}
+.dockbar > .btn.bay{height:88px;min-height:88px;padding:0 3px 7px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;
+  background:linear-gradient(to top,rgba(6,9,28,.92),rgba(6,9,28,.7) 34%,rgba(6,9,28,0) 52%);clip-path:none;box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-size:.76rem;line-height:1.05;letter-spacing:.03em;white-space:normal;
+  text-shadow:0 1px 2px #04061a,0 0 6px #04061a}
+.btn.bay::after{content:attr(data-sub);font:600 .68rem/1.1 var(--body);letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--dim)}
+.btn.bay.primary{color:var(--arc);box-shadow:inset 0 0 0 2px rgba(95,232,255,.75)}
+.btn.bay.primary::after{color:var(--ink)}
+#btnConsole{flex:84 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:84 1 0}
+#btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
+.btn.bay:active{background:linear-gradient(to top,rgba(6,9,28,.85),rgba(95,232,255,.14) 52%);box-shadow:inset 0 0 0 2px var(--arc);filter:brightness(1.25)}
+#bayFade{position:fixed;inset:0;background:#05071a;opacity:0;pointer-events:none}
+#bayFade.go{animation:bayFade .4s ease-out both}
+@keyframes bayFade{from{opacity:1}to{opacity:0}}
 .inner{margin-block:auto;display:flex;flex-direction:column;gap:14px;min-width:0}
 h1,h2,p{margin:0}
 h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;text-wrap:balance}
@@ -220,8 +243,6 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .locked{margin-top:4px}
 .grp span{font:400 .85rem/1.2 var(--body);letter-spacing:0;text-transform:none;color:var(--dim);margin-left:6px}
 /* The Console: what this save has met, and question marks for the rest */
-#btnConsole{color:var(--arc)}   /* on the title, beside Start over: the bottom bar has no room for a third button on a narrow phone */
-#scrTitle .quietrow{justify-content:space-between}   /* Console at the far right, above Station, so the controller's ring goes from Launch right to Station, not up to it */
 .cx.locked{min-height:40px}
 .tabs{display:flex;gap:6px}
 .tabs>.chip{flex:1 1 0;min-height:44px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
@@ -272,6 +293,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 </head>
 <body>
 <canvas id="stage" aria-label="Swarmfall playfield"></canvas>
+<div id="bayFade"></div>
 <button id="gate" type="button"><b>SWARM<em>FALL</em></b><span>Tap to start</span></button>
 <div id="ui">
   <div id="intro" hidden>
@@ -319,19 +341,17 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
     <section id="scrTitle" class="screen">
       <div class="inner">
-        <p class="eyebrow">Roguelite swarm shooter</p>
         <h1 id="logo">SWARM<b>FALL</b></h1>
-        <p class="lede">One hit destroys a new ship. A booster shuttle arrives after swarm 1, then every few swarms. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
+        <div id="bayWin"></div>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
         <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
-        <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
-        <p class="buildtag" id="buildTag"></p>
-        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button><button id="btnConsole" class="btn quiet">Console</button></div>
+        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button><p class="buildtag" id="buildTag"></p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
-          <button id="btnPlay" class="btn primary">Launch</button>
-          <button id="btnStation" class="btn">Station</button>
+          <button id="btnConsole" class="btn bay">Console</button>
+          <button id="btnPlay" class="btn primary bay">Launch</button>
+          <button id="btnStation" class="btn bay">Upgrade bay</button>
         </div>
       </div>
     </section>
@@ -383,7 +403,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
     <section id="scrStation" class="screen" hidden>
       <div class="inner">
-        <p class="eyebrow" id="stEyebrow">Space station</p>
+        <p class="eyebrow" id="stEyebrow">Upgrade bay</p>
         <h2 id="stTitle">Upgrade your modules</h2>
         <p class="lede lines" id="stNote"></p>
         <p class="bank" id="bank">◆ 0</p>
@@ -477,7 +497,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.674d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.fa4f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1073,6 +1093,71 @@ const shLink = part(geo.plane, glowMat(0x5fe8ff, 0.5), 1, 1, 1); shLink.visible 
 const DOCK_TOP = 71, DOCK_BOTTOM = 75;   // how far the ship's centre sits from the station's when docked above / below it
 // the station always sits in the middle of the field; only its height moves
 const ST = { on: false, y: 0 }, SH = { on: false, x: 0, y: 0, rot: 0, pod: true, leave: false, side: 1, bank: 0, gift: -1, gx: 0, gy: 0 };   // gift: 0 to 1 while the chosen booster flies across to the ship (-1 when none is)
+// The docking bay: the inside of the same station, seen from within, which is the title screen (and the shop between
+// runs). An inner wall with a band of windows open to space, and three stations along the floor (Console, Launch,
+// Upgrade bay), which stand behind the title's three buttons. Same palette as ST_KIT, so it reads as the place the ship
+// docks at. Everything inside (bayIn) is placed from the page's rects by bayLayout() and follows the camera's sway, so
+// it stays on its buttons; outside (the station's ring and the fliers, bayOut) does not, which gives the parallax.
+// The wall is matte (M.bay): M.craft mirrors the environment and big flat panels in it read as white glare.
+M.bay = foeMat(0.3, 0.72, 0.1);
+const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Group(), BAY_KIT = (() => {
+  const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, LT = 0x9ff3ff, ARC = 0x5fe8ff;
+  const WA = 0x1b2252, WB = 0x222b62, WC = 0x161c46, R = Math.PI / 2, SPAN = 1800;   // wall shades: dark navy, so the words over it stay legible
+  const top = [], topA = [], topB = [], floor = [], deck = [], deckGlow = [], pillar = [], mull = [];
+  // the header beam over the windows: its bottom edge is the windows' top (y = 0), and it runs up past the top of any screen
+  top.push(['box', WA, SPAN, 420, 4, 0, 210, 0], ['box', HL, SPAN, 4, 7, 0, 2, 3], ['box', FR, SPAN, 3, 5, 0, 6.5, 2]);
+  for (let i = -11; i <= 11; i++) top.push(['box', i % 2 ? WB : WC, 78, 26, 3, i * 84, 26, 1.5]);
+  top.push(['cyl', MID, 3, SPAN, 3, 0, 48, 4, R]);
+  for (let i = -8; i <= 8; i++) top.push(['cyl', HL, 5, 4, 5, i * 110 + 55, 48, 4, R]);   // collars on the pipe, like the docking arms'
+  for (const x of [-150, -115, 115, 150]) { top.push(['box', FR, 9, 9, 3, x, 14, 4]); (Math.abs(x) > 130 ? topA : topB).push(['oct', LT, 2.6, 2.6, 2.6, x, 14, 6.5]); }   // four lights that blink in pairs, as the station's do
+  // the window frame: a pillar at each side and two mullions, made one unit high and stretched to the band's height
+  pillar.push(['box', WA, 28, 1, 8], ['box', MID, 3, 1, 10, -11, 0, 1], ['box', MID, 3, 1, 10, 11, 0, 1], ['box', WB, 12, 1, 9, 0, 0, 1]);
+  mull.push(['box', WA, 9, 1, 6], ['box', HL, 2, 1, 8]);
+  const glass = [];   // the windows' glass: two faint streaks a pane, light added to what is behind (the wall hides what runs past the band)
+  for (const x of [-130, 0, 130]) glass.push(['plane', 0x9ff3ff, 26, 1400, 1, x - 24, 0, 0, -0.55], ['plane', 0x9ff3ff, 8, 1400, 1, x + 14, 0, 0, -0.55]);
+  // the lower wall: the sill, two pipes on brackets and rows of panels. Its top edge is the windows' bottom (y = 0)
+  floor.push(['box', WA, SPAN, 900, 4, 0, -450, 0], ['box', HL, SPAN, 6, 10, 0, -3, 5], ['box', FR, SPAN, 4, 6, 0, -8, 3]);   // the words under the windows sit on the plain strip below the sill
+  for (let r = 0; r < 8; r++) for (let i = -10; i <= 10; i++) floor.push(['box', (i + r) % 2 ? 0x1e2759 : 0x19204c, 90, 42, 3, i * 96 + (r % 2) * 48, -64 - r * 48, 1.5]);
+  // the deck the stations stand on: its top edge is the stations' foot, with a band of hazard stripes (gold and blue, never red) and floor lights
+  deck.push(['box', 0x0f1436, SPAN, 400, 4, 0, -200, 2], ['box', MID, SPAN, 3, 6, 0, -1.5, 4]);
+  deck.push(['box', 0x0b0f2c, SPAN, 9, 1, 0, -8, 4.2]);
+  for (let i = -128; i <= 128; i++) deck.push(['box', i % 2 ? GOLD : PN, 3.6, 8, 1, i * 7, -8, 5, 0.6]);   // slanted bars, apart, so none overlaps the next
+  for (let i = -15; i <= 15; i++) deckGlow.push(['box', ARC, 7, 1.6, 1, i * 60 + 30, -15, 5]);
+  // The three stations, each made in a 100 by 100 box and stretched over its button. The bottom part of each is kept
+  // dark and plain: the button's words sit there.
+  const alcove = (back) => [['box', 0x10163c, 96, 96, 2, 0, 0, -6], ['box', back, 88, 50, 1, 0, 18, -4.5], ['box', MID, 100, 4, 6, 0, 48, 0], ['box', MID, 4, 100, 6, -48, 0, 0], ['box', MID, 4, 100, 6, 48, 0, 0], ['box', DK, 100, 5, 7, 0, -47.5, 0]];
+  const con = alcove(0x18225a), conGlow = [], gate = alcove(0x141d50), gateGlow = [], shop = alcove(0x18225a), shopGlow = [];
+  // the Console: a desk and a slanted terminal with a panel-blue screen
+  con.push(['box', DK, 66, 7, 16, 0, 3, -1], ['box', MID, 66, 2, 2, 0, 6.5, 7], ['box', FR, 7, 10, 4, 0, 11, -3],
+    ['box', MID, 58, 32, 3, 0, 28, -1, 0, -0.3], ['box', PN, 50, 24, 1, 0, 28.5, 1, 0, -0.3]);
+  for (let i = 0; i < 3; i++) con.push(['box', ARC, 32 - i * 8, 1.6, 1, -6 + i * 4, 34 - i * 5, 2.4, 0, -0.3]);
+  for (const x of [-24, -16, -8]) conGlow.push(['oct', ARC, 1.8, 1.8, 1.8, x, 5, 8]);
+  conGlow.push(['oct', LT, 1.6, 1.6, 1.6, 40, 41, 4]);
+  // the Launch bay: an open gate, a gold port pad (the docking port's) that the ship stands on, lights along the lintel
+  gate.push(['box', FR, 70, 54, 1, 0, 16, -3.8], ['box', DK, 10, 66, 10, -40, 12, 0], ['box', DK, 10, 66, 10, 40, 12, 0], ['box', HL, 13, 5, 12, -40, 44, 1], ['box', HL, 13, 5, 12, 40, 44, 1],
+    ['box', MID, 92, 7, 8, 0, 44, 2], ['box', GOLD, 40, 5, 16, 0, 0, 2], ['box', DK, 44, 2, 17, 0, -3.5, 2]);
+  for (const sd of [-1, 1]) gate.push(['box', PN2, 14, 3, 1, sd * 6, 34, -3, sd * -0.55], ['box', PN, 14, 3, 1, sd * 6, 27, -3, sd * -0.55]);   // chevrons on the back wall, pointing up and out
+  for (const x of [-30, -10, 10, 30]) gateGlow.push(['oct', LT, 1.8, 1.8, 1.8, x, 44, 7]);
+  for (const sd of [-1, 1]) gateGlow.push(['box', ARC, 2, 28, 1, sd * 34, 18, 5.5]);   // light strips down the pylons
+  // the Upgrade bay: a workbench with a module crate on it and a two-part arm over it, panel-blue racks behind
+  shop.push(['box', PN, 22, 10, 1, -26, 38, -4], ['box', PN2, 22, 10, 1, -2, 38, -4], ['box', MID, 66, 4, 18, -4, 4, 0], ['box', DK, 4, 7, 4, -32, -1, 0], ['box', DK, 4, 7, 4, 24, -1, 0],
+    ['box', GOLD, 18, 14, 14, -14, 13, 2], ['box', DK, 19.5, 3, 15, -14, 13, 2], ['box', PN, 12, 8, 10, 6, 10, 1],
+    ['box', DK, 8, 8, 8, 32, 8, 0], ['box', MID, 5, 32, 5, 32, 26, 0], ['box', MID, 28, 4, 5, 20, 41, 0, 0.32], ['box', HL, 7, 7, 7, 7, 34, 1]);
+  shopGlow.push(['oct', LT, 2, 2, 2, 7, 29.5, 5], ['oct', ARC, 1.6, 1.6, 1.6, -40, 43, 4]);
+  return { top, topA, topB, pillar, mull, glass, floor, deck, deckGlow, con, conGlow, gate, gateGlow, shop, shopGlow };
+})();
+const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, M.foeGlow), topB: kitMesh('bay-top-b', BAY_KIT.topB, M.foeGlow),
+  floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, M.foeGlow),
+  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.016, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })),
+  pillars: [0, 1].map(() => kitMesh('bay-pillar', BAY_KIT.pillar, M.bay)), mulls: [0, 1].map(() => kitMesh('bay-mull', BAY_KIT.mull, M.bay)),
+  st: ['con', 'gate', 'shop'].map(k => { const g = new THREE.Group(); g.add(kitMesh('bay-' + k, BAY_KIT[k], M.craft), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); return g; }) };
+const bayTop = new THREE.Group(); bayTop.add(BAYM.top, BAYM.topA, BAYM.topB);
+const bayDeck = new THREE.Group(); bayDeck.add(BAYM.deck, BAYM.deckGlow);
+bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mulls, ...BAYM.st);
+// outside: a second copy of the station's ring turning by, and the fliers (bayStep). Neither glows: the glow pass draws
+// glowing things alone, so a halo out there would shine through the wall.
+const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, M.craft); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
+bay.add(bayIn, bayRingG, bayOut); bay.visible = false; scene.add(bay);
 const droneMeshes = [0, 1, 2].map(() => { const m = part(geo.oct, M.drone, 5, 7, 5); m.visible = false; scene.add(m); return m; });
 // The Laser Drone: a small drone off the ship's wing, with its beam (thin and yellow with a pale core, never red: it is yours).
 const laserDrone = new THREE.Group(); laserDrone.add(part(geo.oct, M.drone, 5, 8, 5), part(geo.box, M.wing, 12, 2.5, 2.5, 0, -3));
@@ -1167,7 +1252,7 @@ function resize() {
   const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh, 1); nebula.tex.repeat.set(Math.max(1, asp * 2), 1);   // fill the view at its distance
   gridMat.uniforms.cell.value = 40 * nd / camDist;   // a square of the simulation's grid looks 40 units wide where the ships are
   document.documentElement.style.setProperty('--colw', Math.min(vw, W / unitsPerPx) + 'px');
-  const showWalls = visW > W + 10; wallL.visible = wallR.visible = showWalls;
+  BAYS.walls = visW > W + 10;   // syncScene shows them, but not in the docking bay
   wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH;
   drewPaused = false;   // resizing clears the canvas, so a paused frame must be drawn again
   fitScreens();
@@ -1510,6 +1595,17 @@ const SIM = { n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 
   ] };
 const SIM_KINDS = ['mite', 'wasp', 'weaver', 'splitter', 'beetle'];   // the shapes the holograms take, one kind to a line
 const HOLO_RGB = [0.44, 0.78, 1];
+// The docking bay (the title screen): what flies past outside its windows. Never real enemies (not in G.enemies) and
+// harmless. Mites always; any other kind only once this save has met it (meta.seen), so a shape is never a spoiler; no
+// bosses. most: fliers out at once (mostLow with the effects off, mostCalm for a player who asked for less motion, who
+// also gets only straight passes, no sway and a still ring). every: seconds between new flights. speed: units a
+// second at the windows (further ones look slower). z: the three depths they fly at. kinds: how often each flight is
+// picked: a pass straight across, an arc in over the top and out a side, a group (a met leader behind a V of three
+// mites, like the wedge). sway: how far the camera drifts from side to side, swayRate its pace (radians a second);
+// ring: the outside ring's turn (radians a second), its depth and size.
+const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
+  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7,
+  types: ['mite', 'wasp', 'weaver', 'splitter', 'beetle', 'latcher', 'triplet', 'lancer'] };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.05, max: 2.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
@@ -3903,13 +3999,18 @@ function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
   shakeAmt = Math.max(0, shakeAmt - 40 * realDt);   // real time: shake must not drag on while game time runs slow
-  camX = lerp(camX, (P.x - W / 2) * 0.035, Math.min(1, 4 * dt));
+  const room = G.state === 'title' || G.state === 'browse';   // the docking bay
+  camX = lerp(camX, (P.x - W / 2) * 0.035 + (room && !reduceMotion ? Math.sin(G.time * BAY.swayRate) * BAY.sway : 0), Math.min(1, 4 * dt));   // in the bay, a slow sway: the outside moves against the windows
   camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase);
+  if (room !== bay.visible) { bay.visible = room; const f = $('bayFade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }   // into or out of the bay: a quick fade from dark
+  wallL.visible = wallR.visible = BAYS.walls && !room;
+  bayIn.position.x = camX;   // the inside sways with the camera, so it stays on its buttons
   // ship
-  ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
+  if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
+  else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
   ship.rotation.y = clamp(P.vx / 420, -0.7, 0.7);
   if (P.alive) ship.visible = P.inv <= 0 || G.state === 'cut' || Math.floor(G.time * 14) % 2 === 0;   // no hit-blink during cutscenes
-  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0);   // a long flame while it bursts forward
+  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
   shieldMesh.visible = P.shieldUp; M.shield.uniforms.time.value = G.time;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
   // lights: a cool glow that travels with the ship, and the fading flash of the last explosion
@@ -4014,19 +4115,131 @@ function syncScene(dt) {
   for (const h of hulks) { h.position.y -= 14 * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = rand(-500, 500); } }
 }
 
+// ---------- docking bay ----------
+// The title screen is the inside of the docking station. The owner: "that whole homepage needs to be reworked now. It
+// should be like being inside the docking section. The enemies flying around outside the windows and there is a station
+// for the console and one for the launch bay and one for the upgrade bay", and then "i said docking section and meant
+// docking station." The room is drawn by the stage (bay, BAY_KIT); bayLayout() places it from the page (the window
+// band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
+// there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
+const BAYS = { f: [], models: {}, met: ['mite'], next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut };
+for (let i = 0; i < 8; i++) BAYS.f.push({ on: false, i, type: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, lead: null, ox: 0, oy: 0 });
+const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
+// Reads the page and places the room. Called on resize, whenever the title is shown or its height may change, and as it
+// scrolls; never every frame. Under the shop, the Console or the bench the title is hidden: the last layout stays.
+function bayLayout() {
+  const scr = $('scrTitle'); if (scr.hidden) return;
+  const win = $('bayWin').getBoundingClientRect(); if (!win.width || !win.height) return;
+  const vw = innerWidth, vh = innerHeight, u = unitsPerPx, sx = px => (px - vw / 2) * u, sy = py => (vh / 2 - py) * u, k = bayK(10), ks = bayK(14);
+  const vis = vw * u; BAYS.visW = vis; BAYS.top = sy(win.top); BAYS.bot = sy(win.bottom); BAYS.layouts++;
+  bayTop.position.set(0, BAYS.top * k, 10); BAYM.floor.position.set(0, BAYS.bot * k, 10);
+  const hh = (BAYS.top - BAYS.bot) * k + 6, my = (BAYS.top + BAYS.bot) / 2 * k;
+  BAYM.pillars.forEach((m, i) => { m.position.set((i ? 1 : -1) * (vis / 2 - 8) * k, my, 10); m.scale.y = hh; });
+  BAYM.mulls.forEach((m, i) => { m.position.set((i ? 1 : -1) * vis / 6 * k, my, 10); m.scale.y = hh; });
+  BAYM.glass.position.set(0, my, 6); BAYM.glass.scale.x = vis / 390;
+  let foot = 0;
+  ['btnConsole', 'btnPlay', 'btnStation'].forEach((id, i) => {
+    const r = $(id).getBoundingClientRect(), g = BAYM.st[i];
+    g.position.set(sx(r.left + r.width / 2) * ks, sy(r.top + r.height / 2) * ks, 14); g.scale.set(r.width * u / 100 * ks, r.height * u / 100 * ks, 1);
+    foot = Math.max(foot, r.bottom);
+    if (i === 1) BAYS.ship = { x: W / 2 + sx(r.left + r.width / 2), y: H / 2 - sy(r.top + r.height * 0.29) };   // the ship stands on the Launch bay's pad, in the upper part of its button
+  });
+  bayDeck.position.set(0, sy(foot) * k, 10);
+  const kr = bayK(BAY.ringZ); bayRingG.position.set(-vis * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
+}
+// The ship in the room: on the Launch bay's pad.
+function bayPose() { ST.on = false; const s = BAYS.ship; P.x = s ? s.x : W / 2; P.y = s ? s.y : H * 0.8; P.vx = 0; }
+// The kinds that may fly past: mites, and what this save has met.
+function bayTypes() { const m = BAYS.met; m.length = 0; for (const t of BAY.types) if (t === 'mite' || meta.seen[t]) m.push(t); return m; }
+// The title's labels and the room's fliers, brought up to date with the save (Start over, the bench, a run just ended).
+function bayRefresh() {
+  let met = 0, all = 0; for (const t of ['e', 'u']) for (const [, list] of cxLists(t)) for (const x of list) { all++; if (x.seen) met++; }
+  const sub = (id, s, what) => { const b = $(id); b.dataset.sub = s; b.setAttribute('aria-label', what + ': ' + s); };
+  sub('btnConsole', met + ' / ' + all + ' met', 'Console');
+  sub('btnPlay', meta.best ? 'Deepest: swarm ' + meta.best : 'First flight', 'Launch');
+  sub('btnStation', '◆ ' + meta.scrap, 'Upgrade bay');
+  bayTypes(); for (const f of BAYS.f) if (f.on && !BAYS.met.includes(f.type)) bayFree(f);   // "Start over" forgets what was met
+}
+function bayModel(type) {   // a model from that kind's spares, or a new one (built once, kept)
+  const list = BAYS.models[type] || (BAYS.models[type] = []);
+  let g = list.pop();
+  if (!g) { g = buildEnemy(type); g.traverse(o => o.layers.disable(GLOW)); g.scale.setScalar(BAY.scale); bayOut.add(g); }
+  g.visible = true; g.rotation.set(0, 0, 0); return g;
+}
+function bayFree(f) {
+  if (!f.on) return;
+  f.on = false; if (f.g) { f.g.visible = false; BAYS.models[f.type].push(f.g); } f.g = null;
+  for (const o of BAYS.f) if (o.on && o.lead === f) bayFree(o);   // a group's mites go with their leader
+  f.lead = null;
+}
+function bayClear() { for (const f of BAYS.f) bayFree(f); }
+const bayMost = () => reduceMotion ? BAY.mostCalm : GFX.q === 0 ? BAY.mostLow : BAY.most;
+function bayCount() { let n = 0; for (const f of BAYS.f) if (f.on) n++; return n; }
+function bayTake(type, kind, z) {
+  for (const f of BAYS.f) if (!f.on) { f.on = true; f.type = type; f.g = bayModel(type); f.kind = kind; f.z = z; f.t = 0; f.ph = rand(TAU); f.lead = null; return f; }
+  return null;
+}
+// A new flight: 'pass', 'arc' or 'group' (the tests and the pictures ask for one), else one picked by BAY.kinds.
+function bayFlight(kind) {
+  const free = bayMost() - bayCount(), met = BAYS.met; if (free <= 0) return false;
+  if (!kind) { const r = Math.random(), K = BAY.kinds; kind = reduceMotion ? 'pass' : r < K.pass ? 'pass' : r < K.pass + K.arc ? 'arc' : 'group'; }
+  if (kind !== 'pass' && reduceMotion) kind = 'pass';
+  if (kind === 'group' && (met.length < 2 || free < 4)) kind = 'pass';
+  const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), sp = rand(BAY.speed[0], BAY.speed[1]) / k, d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
+  const type = kind === 'group' ? met[1 + Math.floor(Math.random() * (met.length - 1))] : met.length > 1 && Math.random() < 0.5 ? met[1 + Math.floor(Math.random() * (met.length - 1))] : 'mite';
+  const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z), m = 30;
+  if (kind === 'arc') {   // in over the top, curving out a side
+    f.x0 = rand(-0.3, 0.3) * BAYS.visW; f.y0 = BAYS.top + 60; f.x1 = d * edge; f.y1 = rand(BAYS.bot + m, (BAYS.top + BAYS.bot) / 2); f.cx = f.x0 + d * 30; f.cy = f.y1;
+    f.dur = (Math.abs(f.x1 - f.x0) + Math.abs(f.y0 - f.y1)) / sp;
+  } else { f.x = -d * edge; f.y0 = rand(BAYS.bot + m, BAYS.top - m); f.vx = d * sp; }
+  if (kind === 'group') {   // a V of three mites ahead, the leader in its mouth
+    const off = [[42, 0], [22, 17], [22, -17]];
+    for (const [ox, oy] of off) { const o = bayTake('mite', 'follow', z); o.lead = f; o.ox = d * ox; o.oy = oy; }
+  }
+  BAYS.flights++; return true;
+}
+// One frame of the outside, in the room only.
+function bayStep(dt) {
+  if (!reduceMotion) bayRing.rotation.z += BAY.ring * dt;
+  const half = BAYS.visW / 2 + 70;
+  for (const f of BAYS.f) {
+    if (!f.on || f.kind === 'follow') continue;
+    f.t += dt;
+    if (f.kind === 'arc') {
+      const s = f.t / f.dur, a = 1 - s;
+      if (s >= 1) { bayFree(f); continue; }
+      const x = a * a * f.x0 + 2 * a * s * f.cx + s * s * f.x1, y = a * a * f.y0 + 2 * a * s * f.cy + s * s * f.y1;
+      f.vx = 2 * a * (f.cx - f.x0) + 2 * s * (f.x1 - f.cx); f.vy = 2 * a * (f.cy - f.y0) + 2 * s * (f.y1 - f.cy); f.x = x; f.y = y;
+    } else {
+      f.x += f.vx * dt; f.y = f.y0 + Math.sin(f.t * 1.3 + f.ph) * BAY.bob; f.vy = Math.cos(f.t * 1.3 + f.ph) * 1.3 * BAY.bob;
+      if (Math.abs(f.x) > half && f.x * f.vx > 0) { bayFree(f); continue; }
+    }
+  }
+  for (const f of BAYS.f) {
+    if (!f.on) continue;
+    if (f.kind === 'follow') { const l = f.lead; f.x = l.x + f.ox; f.y = l.y + f.oy; f.vx = l.vx; f.vy = l.vy; f.t += dt; }
+    const k = bayK(f.z), g = f.g, t = f.t + f.ph;
+    g.position.set(f.x * k, f.y * k, f.z);
+    if (f.type === 'weaver') { g.rotation.x = t * 1.7; g.rotation.y = t * 2.3; }
+    else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
+  }
+  if ((BAYS.next -= dt) <= 0) { BAYS.next = rand(BAY.every[0], BAY.every[1]); bayFlight(); }
+}
+
 // ---------- UI ----------
-const screens = ['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
+const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
 // A screen taller than the phone keeps its main buttons in view and says there is more to scroll to (see .dockbar).
 // fitScreens() decides whether the screen on show is taller than the phone; call it whenever what a screen holds
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
 function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 40; } }
 function fitScreens() {
   for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // measured as a plain row, so the answer cannot flip back and forth
-  moreHint();
+  moreHint(); bayLayout();
 }
 function show(id, focus) {
   for (const s of screens) $(s).hidden = s !== id;
   if (id) $(id).scrollTop = 0;
+  if (id === 'scrTitle') bayRefresh();   // the stations' state lines and the fliers follow the save
   fitScreens();
   if (focus) $(focus).focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   padShown(id);   // a controller's ring starts on the screen's main control
@@ -4071,15 +4284,13 @@ function resetField() {
   G.enemies = []; G.picks = []; G.pb = []; G.eb = []; G.em = []; G.queue = []; G.blastQ = []; G.flights = 0; clearBoss();
   G.cut = null; ST.on = false; SH.on = false; SH.leave = false; SH.gift = -1;
 }
-function titleScene() {
+function titleScene() {   // the docking bay: no enemies on the field (what flies past its windows is bayStep's)
   resetField(); G.wave = 0; G.up = {}; recalc(); G.form = { cols: 6, top: 62 };
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) spawnEnemy(r === 0 ? 'wasp' : c % 3 === 1 ? 'weaver' : 'mite', c, r);
-  P.x = W / 2; P.vx = 0; P.alive = true; P.inv = 0; P.shieldUp = false; P.target = null; ship.visible = true; dockPose();
+  P.x = W / 2; P.vx = 0; P.alive = true; P.inv = 0; P.shieldUp = false; P.target = null; ship.visible = true; bayPose();
 }
 function showTitle() {
   testMods = null; G.state = 'title'; titleScene(); $('hud').hidden = true;
-  $('btnStation').textContent = 'Station ◆ ' + meta.scrap;   // short, to stay on one line beside Launch
-  $('bestLine').textContent = meta.best ? 'Deepest run: swarm ' + meta.best + '. Runs flown: ' + meta.runs + '.' : '';
+  $('bestLine').textContent = meta.runs ? 'Runs flown: ' + meta.runs + '.' : '';   // the deepest swarm is on the Launch bay's label
   show('scrTitle', 'btnPlay');
 }
 // test: a run set up on the test bench. It starts on the wave and with the boosters chosen there, and nothing it
@@ -4172,7 +4383,7 @@ function endRun() {
 }
 function drawShop() {
   const docked = G.state === 'station', next = nextMod(), nm = G.newMod && SHOPBY[G.newMod];
-  $('stEyebrow').textContent = docked ? 'Docked · ' + bossFor(G.wave).name + ' down' : 'Space station';   // short enough to clear the feedback button at phone width
+  $('stEyebrow').textContent = docked ? 'Docked · ' + bossFor(G.wave).name + ' down' : 'Upgrade bay';   // short enough to clear the feedback button at phone width
   const test = docked && G.test;
   $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? 'New module installed' : 'All modules installed') : 'Upgrade your modules';
   $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? nm.n + ' is fitted and ready to upgrade.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Spend scrap on the modules your ship carries.\nEach boss you destroy earns a new module.';
@@ -4259,10 +4470,11 @@ $('btnGfx').onclick = () => {
 };
 $('btnPause').onclick = $('btnResume').onclick = togglePause;
 for (const id of screens) {
-  const el = $(id); el.addEventListener('scroll', moreHint, { passive: true });
+  const el = $(id); el.addEventListener('scroll', id === 'scrTitle' ? () => { moreHint(); bayLayout(); } : moreHint, { passive: true });
   el.querySelector('.more').onclick = () => el.scrollBy({ top: el.clientHeight * 0.6, behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitScreens);   // the real fonts change how tall the text is
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => bayLayout()); ro.observe($('bayWin')); ro.observe($('scrTitle').querySelector('.dockbar')); }   // the bay follows any change in the title's layout (a longer label, the controller's line)
 $('btnUndock').onclick = () => { if (G.state === 'station') { $('hud').hidden = false; drawHud(); dockPose(); openDraft('boss'); } };
 $('btnQuit').onclick = () => { if (G.state === 'pause') { show(null); endRun(); } };
 // Restart: the run ends as usual (its scrap is banked) and a new one launches straight away.
@@ -5026,7 +5238,8 @@ function frame(now) {
   if (!frozen) G.time += dt;
   if (inPlay() || G.state === 'dying') updateGame(dt);
   else if (G.state === 'cut') updateCut(dt);
-  else if (!frozen) { if (G.state === 'title' || G.state === 'browse') dockPose(); else P.y = shipY(); updateEnemies(dt); sweepDead(G.enemies); }
+  else if (G.state === 'title' || G.state === 'browse') { bayPose(); bayStep(dt); }   // the docking bay: nothing on the field, fliers outside the windows
+  else if (!frozen) { P.y = shipY(); updateEnemies(dt); sweepDead(G.enemies); }
   syncScene(paused ? 0 : dt);
   draw(dt);
   if (G.state === 'play') gfxWatch(ms);
@@ -5045,7 +5258,7 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW };
 requestAnimationFrame(frame);
 })();
 </script>
