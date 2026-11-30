@@ -916,6 +916,26 @@ const GROUPS = {
     check(sg.tookLeaper === true && sg.letGo === true, 'Laser Drone: it takes a latcher on its way in, and lets go of one that has clamped onto the ship', JSON.stringify({ tookLeaper: sg.tookLeaper, letGo: sg.letGo, timeout: sg.latcherTimeout }));
     check(sg.tookMissile === true && sg.missileGone === true && sg.missileIn < 1.5, 'Laser Drone: it locks onto a missile and burns it out of the air', JSON.stringify({ took: sg.tookMissile, gone: sg.missileGone, seconds: sg.missileIn }));
     check(sg.bossWatched === true && !sg.tookBoss, 'Laser Drone: it never locks onto a boss', JSON.stringify({ watched: sg.bossWatched, tookBoss: !!sg.tookBoss, tookHelper: !!sg.tookHelper, timeout: sg.bossTimeout }));
+    // ---- Wing Drone: its shots leave straight up and bend gently toward an enemy just ahead (DRONE; the owner asked for "slightly homing shots") ----
+    const wing = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, D = s.DRONE, out = {};
+      G.queue.length = 0; for (const e of G.enemies) e.dead = true; s.S.drones = 1; P.x = P.target = 180;
+      const keep = s.spawnEnemy('mite', null, null, { x: 20, y: -300 }); keep.state = 'dive'; keep.c = null; keep.pin = { total: 99 }; keep.pinAt = 999; keep.t = 0; keep.z = -400;   /* far off and still flying in, so the wave is not cleared */
+      const hold = (x, y) => { const e = s.spawnEnemy('mite', null, null, { x, y }); e.state = 'dive'; e.c = null; e.pin = { total: 99 }; e.pinAt = 999; e.t = 0; e.hp = e.maxHp = 1e6; return e; };
+      const cases = [{ name: 'ahead', dx: 60, dy: -260 }, { name: 'outside', dx: 190, dy: -150 }, { name: 'none' }, { name: 'steep', dx: 95, dy: -150 }];
+      let k = -1, b = null, e = null, t0 = 0, maxLean = 0, maxVx = 0;
+      const next = () => { if (e) e.dead = true; if (++k >= cases.length) { keep.dead = true; s.S.drones = 0; return res(out); } const c = cases[k];
+        for (const o of G.enemies) if (o !== keep && !o.dead) o.dead = true;
+        e = c.dx != null ? hold(180 + c.dx, P.y - 20 + c.dy) : null; G.pb.length = 0; maxLean = 0; maxVx = 0; t0 = G.time;
+        b = { x: 180, y: P.y - 20, vx: 0, vy: -s.S.shotSpeed, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 2, hit: null, life: 0, dead: false }; G.pb.push(b); };
+      setTimeout(next, 300);
+      (function f() { P.inv = 9; G.revive = 1; P.fireT = 99; P.droneT = 99; P.missT = 99; keep.z = -400;
+        if (b) { maxLean = Math.max(maxLean, Math.abs(Math.atan2(b.vx, -b.vy))); maxVx = Math.max(maxVx, Math.abs(b.vx));
+          if (b.dead || G.time - t0 > 1.5) { out[cases[k].name] = { hit: !!e && e.hp < 1e6, lean: +maxLean.toFixed(3), vx: +maxVx.toFixed(1), speed: Math.round(Math.hypot(b.vx, b.vy)) }; b = null; next(); } }
+        requestAnimationFrame(f); })(); }));
+    const D = await page.evaluate(() => window.__swarmfall.DRONE);
+    check(wing.ahead && wing.ahead.hit && wing.ahead.lean > 0.05, 'Wing Drone: a shot passing an enemy just ahead and to the side bends toward it and hits it', JSON.stringify(wing));
+    check(wing.outside && !wing.outside.hit && wing.outside.vx === 0 && wing.none && wing.none.vx === 0, 'Wing Drone: one well off to the side (outside its cone) is left alone, and with no enemy about the shot goes straight up', JSON.stringify({ outside: wing.outside, none: wing.none }));
+    check(Object.values(wing).every(c => c.lean <= D.max + 1e-6 && Math.abs(c.speed - wing.none.speed) <= 1) && wing.steep.lean > 0.3, 'Wing Drone: a shot never leans past its limit (' + D.max + ' radians from straight up), and keeps its speed', JSON.stringify(wing));
     await page.context().close();
   },
   // The simulation: the holographic drill the station runs once the ship has docked after a boss.
