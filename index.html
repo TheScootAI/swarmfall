@@ -128,7 +128,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle{background:none;box-shadow:none;padding-block:12px}
 #scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
 #scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
-#bayWin{flex:0 0 auto;height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
+#scrTitle{--baygap:clamp(10px,1.5vh,12px)}   /* the space between the window band, the stations and the stats panel (the owner: "add some space here") */
+#bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px);height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
 /* The bottom bar is the three stations with the stats panel and then Start over and the build stamp under them (the
    owner: "Start over and build number should be at the bottom"). It takes every pixel under the window band. The
@@ -139,10 +140,10 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-start;gap:0;margin-top:auto;--stripe:24px}
 #scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(37.5vh - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
 #scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
-#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:8px 0 4px;padding:5px 8px;display:flex;flex-direction:column;
+#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:var(--baygap) 0 4px;padding:3px 8px 4px;display:flex;flex-direction:column;
   background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{margin:auto 0;display:flex;flex-direction:column;gap:clamp(4px,1.7vh - 6px,14px)}   /* centred by its auto margins, which never push it out of the top */
+#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(4px,1.7vh - 6px,14px)}   /* sits up at the top of the box */
 #bayStats .sr{display:flex;gap:6px}
 #bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
@@ -524,7 +525,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.2134';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.3ab8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
