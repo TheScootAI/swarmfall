@@ -2144,7 +2144,7 @@ const GROUPS = {
     for (const [name, dev] of [['320 px', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 px', { ...devices['iPhone 13'] }]]) {
       v = await serve(Q, html(page_(NEW)), { device: dev });
       const tagBox = await v.page.evaluate(() => { const t = document.getElementById('buildTag').getBoundingClientRect(), b = document.getElementById('btnPlay').getBoundingClientRect(); return { l: t.left, r: t.right, top: t.top, bot: t.bottom, w: innerWidth, playTop: b.top, playBot: b.bottom, h: innerHeight, sw: document.documentElement.scrollWidth }; });
-      check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.bot <= tagBox.playTop && tagBox.playBot <= tagBox.h && tagBox.sw <= tagBox.w, 'the build stamp on the title fits a ' + name + ' phone and leaves Launch on screen', JSON.stringify(tagBox));
+      check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.top >= tagBox.playBot && tagBox.bot <= tagBox.h && tagBox.sw <= tagBox.w, 'the build stamp on the title fits a ' + name + ' phone, on screen at the bottom under Launch', JSON.stringify(tagBox));
       if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-title-' + name.replace(/\W+/g, '') + '.png') });
       await click(v.game, 'btnPlay'); await v.until(x => x.card, 3000); await v.page.waitForTimeout(200);
       const bar = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew .dockbar .btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; }));
@@ -2162,14 +2162,16 @@ const GROUPS = {
       for (let i = 0; i < sec * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; out.kinds[f.kind] = true; if (s.ET[f.type] && s.ET[f.type].boss) out.boss = true; } out.most = Math.max(out.most, n); }
       return out; }, sec);
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
-      return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
-    for (const [name, dev] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['390 px', 'iPhone 13']]) {
+      return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
+    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 96], ['iPhone SE', 'iPhone SE', 120], ['390 px', 'iPhone 13', 120]]) {
       const { page, st, waitFor, shot } = await open(undefined, dev); let s;
       const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
-      check([R.con, R.play, R.shop].every(b => b.h >= 64 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each at least 64 px high', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
+      check([R.con, R.play, R.shop].every(b => b.h >= tall && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each at least ' + tall + ' px high', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
+      check(R.win.h >= 60 && R.win.h <= 215 && R.win.h < R.play.h && R.win.b <= R.play.t, name + ': the window band is low (the owner: about a third of what it was), above the stations and shorter than them', JSON.stringify({ win: Math.round(R.win.h), play: Math.round(R.play.h) }));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
-      check(!fbHit && R.logo.r <= R.fb.l + 2 && R.tag.b <= R.play.t, name + ': the logo clears the feedback button, and the build stamp sits above Launch', JSON.stringify({ logo: R.logo, fb: R.fb, tag: R.tag.b, play: R.play.t }));
+      check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
       await shot('bay-' + name.replace(/\W+/g, ''));
+      if (name === 'iPhone SE') { await page.context().close(); continue; }
       if (name !== '390 px') {   // the narrow phone: the five taps on the logo still open the bench
         for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
         check(await page.isVisible('#scrDebug'), name + ': five taps on the logo open the test bench');
@@ -2179,7 +2181,7 @@ const GROUPS = {
       // nothing on the field; the room shown, the station outside hidden; the ship on the Launch bay's pad
       const room = await page.evaluate(() => { const s = window.__swarmfall, v = new THREE.Vector3(); s.ship.getWorldPosition(v); v.project(s.camera);
         const r = document.getElementById('btnPlay').getBoundingClientRect(), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
-        return { enemies: s.G.enemies.length, bay: s.BAYS.group.visible, st: s.ST.on, x, y, inside: x > r.left && x < r.right && y > r.top && y < r.top + r.height * 0.6 }; });
+        return { enemies: s.G.enemies.length, bay: s.BAYS.group.visible, st: s.ST.on, x, y, inside: x > r.left && x < r.right && y > r.top + r.height * 0.3 && y < r.bottom - 40 }; });
       check(room.enemies === 0 && room.bay && !room.st && room.inside, 'the title is the bay: no enemies on the field, the room shown, the ship standing in the Launch bay', JSON.stringify(room));
       // what flies outside: a fresh save only ever shows mites, never more than the cap, never a boss
       let f = await fly(page, 40);
@@ -2223,6 +2225,18 @@ const GROUPS = {
       await K.press(K.B.right); await K.press(K.B.right); const fr = await K.focus();
       await K.press(K.B.b); await K.frames(4); const stay = (await st()).state === 'title' && await page.isVisible('#scrTitle');
       check(f0 === '#btnPlay' && fl === '#btnConsole' && con && f1 === '#btnConsole' && title && fr === '#btnStation' && stay, 'a controller: the ring starts on Launch, left is the Console (A opens it, B comes back to it), right is the Upgrade bay, B in the bay does nothing', JSON.stringify({ f0, fl, con, f1, title, fr, stay }));
+      await page.context().close();
+    }
+    // a phone on its side: the title scrolls, the stations, Start over and the stamp stay on screen in the bottom bar, and "More below" shows until the end
+    {
+      const { page } = await open(undefined, { ...devices['iPhone SE'], viewport: { width: 667, height: 375 } });
+      const look = () => page.evaluate(() => { const el = document.getElementById('scrTitle'), bar = el.querySelector('.dockbar'), b = bar.getBoundingClientRect();
+        return { scrolls: el.classList.contains('scrolls'), more: !el.querySelector('.more').hidden, bar: Math.round(b.height), vh: innerHeight,
+          inView: [...bar.querySelectorAll('.btn')].every(x => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }; });
+      const a = await look();
+      await page.evaluate(() => { const el = document.getElementById('scrTitle'); el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(300);
+      const z = await look();
+      check(a.inView && z.inView && a.more === a.scrolls && !z.more && a.bar <= a.vh * 0.8, 'a phone on its side: the stations, Start over and the stamp stay in the bottom bar on screen, and "More below" shows only until the end', JSON.stringify({ a, z }));
       await page.context().close();
     }
     // reduced motion: no more than three fliers, straight passes only
@@ -2372,9 +2386,9 @@ const GROUPS = {
     const shown = await page.evaluate(() => [...document.querySelectorAll('.padonly')].some(el => el.offsetParent));
     check(t1 === '#btnPlay' && ringCss === '3px' && shown, 'the title: the ring starts on Launch and shows, with the controller\'s line', t1 + ' · ' + ringCss);
     await shot('pad-01-title');
-    await K.press(K.B.left); const left = await K.focus(); await K.press(K.B.right); const back = await K.focus(); await K.press(K.B.right); const right = await K.focus(); await K.press(K.B.left); await K.press(K.B.up); const up = await K.focus(); await K.press(K.B.down); const down = await K.focus();
-    check(left === '#btnConsole' && back === '#btnPlay' && right === '#btnStation' && up === '#btnReset' && down !== '#btnReset', 'the title (the docking bay): the D-pad moves the ring to the nearest station that way, and up to Start over', [left, back, right, up, down].join(' → '));
-    if (down !== '#btnPlay') { await page.evaluate(() => { const s = window.__swarmfall; s.padSet(document.getElementById('scrTitle'), document.getElementById('btnPlay')); }); }
+    await K.press(K.B.left); const left = await K.focus(); await K.press(K.B.right); const back = await K.focus(); await K.press(K.B.right); const right = await K.focus(); await K.press(K.B.left); await K.press(K.B.down); const down = await K.focus(); await K.press(K.B.up); const up = await K.focus();
+    check(left === '#btnConsole' && back === '#btnPlay' && right === '#btnStation' && down === '#btnReset' && up === '#btnPlay', 'the title (the docking bay): the D-pad moves the ring to the nearest station that way, down to Start over (at the bottom) and back up to Launch', [left, back, right, down, up].join(' → '));
+    if (up !== '#btnPlay') { await page.evaluate(() => { const s = window.__swarmfall; s.padSet(document.getElementById('scrTitle'), document.getElementById('btnPlay')); }); }
     // ---- Launch with A, and play ----
     await K.press(K.B.a); s = await waitFor(x => x.state === 'cut'); check(s.cut === 'launch', 'A on Launch launches');
     s = await waitFor(x => x.state === 'play');

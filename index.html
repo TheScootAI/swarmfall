@@ -128,21 +128,26 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle{background:none;box-shadow:none;padding-block:12px}
 #scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
 #scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
-#bayWin{flex:1 1 auto;min-height:120px}
+#bayWin{flex:0 0 auto;height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
-#scrTitle .quietrow{justify-content:center;margin-top:-8px}   /* Start over over the middle, above Launch: a controller's ring going sideways between the stations must not land on it */
+/* The bottom bar is the three stations with Start over and the build stamp under them (the owner: "Start over and build
+   number should be at the bottom"). It takes every pixel the window band and the lines above leave, so the stations are big. */
+#scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-end;gap:2px;margin-top:auto}
+#scrTitle .bayrow{flex:1 1 auto;display:flex;gap:6px;min-height:96px;max-height:min(330px,calc(var(--colw) * .86))}
+#scrTitle .quietrow{justify-content:center;margin-top:2px}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
+#scrTitle .quietrow>.btn{min-height:44px}
 #scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
 #scrTitle.scrolls .dockbar{background:linear-gradient(rgba(8,11,31,0),rgba(8,11,31,.92) 30px,rgba(8,11,31,.92) 44px,rgba(8,11,31,0) 44px)}   /* only the strip with "More below": the stations stay see-through, so their alcoves show */
 /* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
    bottom and the state line under it comes from data-sub, so the button's own text stays its plain name. */
-#scrTitle .dockbar{gap:6px}
-.dockbar > .btn.bay{height:88px;min-height:88px;padding:0 3px 7px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;
-  background:linear-gradient(to top,rgba(6,9,28,.92),rgba(6,9,28,.7) 34%,rgba(6,9,28,0) 52%);clip-path:none;box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-size:.76rem;line-height:1.05;letter-spacing:.03em;white-space:normal;
+.bayrow > .btn.bay{flex:1 1 0;min-width:0;height:auto;min-height:0;padding:0 2px 9px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;
+  background:linear-gradient(to top,rgba(6,9,28,.92),rgba(6,9,28,.7) 40px,rgba(6,9,28,0) 66px);clip-path:none;box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);
+  font-size:clamp(.8rem,calc(var(--colw) * .041),1.2rem);line-height:1.05;letter-spacing:.02em;white-space:normal;
   text-shadow:0 1px 2px #04061a,0 0 6px #04061a}
-.btn.bay::after{content:attr(data-sub);font:600 .68rem/1.1 var(--body);letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--dim)}
+.btn.bay::after{content:attr(data-sub);font:600 clamp(.62rem,calc(var(--colw) * .033),.95rem)/1.1 var(--body);letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--dim)}
 .btn.bay.primary{color:var(--arc);box-shadow:inset 0 0 0 2px rgba(95,232,255,.75)}
 .btn.bay.primary::after{color:var(--ink)}
-#btnConsole{flex:84 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:84 1 0}
+#btnConsole{flex:90 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:94 1 0}
 #btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
 .btn.bay:active{background:linear-gradient(to top,rgba(6,9,28,.85),rgba(95,232,255,.14) 52%);box-shadow:inset 0 0 0 2px var(--arc);filter:brightness(1.25)}
 #bayFade{position:fixed;inset:0;background:#05071a;opacity:0;pointer-events:none}
@@ -346,13 +351,15 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
         <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
         <p class="fine" id="bestLine"></p>
-        <p class="buildtag" id="buildTag"></p>
-        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
-          <button id="btnConsole" class="btn bay">Console</button>
-          <button id="btnPlay" class="btn primary bay">Launch</button>
-          <button id="btnStation" class="btn bay">Upgrade bay</button>
+          <div class="bayrow">
+            <button id="btnConsole" class="btn bay">Console</button>
+            <button id="btnPlay" class="btn primary bay">Launch</button>
+            <button id="btnStation" class="btn bay">Upgrade bay</button>
+          </div>
+          <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
+          <p class="buildtag" id="buildTag"></p>
         </div>
       </div>
     </section>
@@ -498,7 +505,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.b5d0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.290f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1124,37 +1131,49 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
   deck.push(['box', 0x0b0f2c, SPAN, 9, 1, 0, -8, 4.2]);
   for (let i = -128; i <= 128; i++) deck.push(['box', i % 2 ? GOLD : PN, 3.6, 8, 1, i * 7, -8, 5, 0.6]);   // slanted bars, apart, so none overlaps the next
   for (let i = -15; i <= 15; i++) deckGlow.push(['box', ARC, 7, 1.6, 1, i * 60 + 30, -15, 5]);
-  // The three stations, each made in a 100 by 100 box and stretched over its button. The bottom part of each is kept
-  // dark and plain: the button's words sit there.
-  const alcove = (back) => [['box', 0x10163c, 96, 96, 2, 0, 0, -6], ['box', back, 88, 50, 1, 0, 18, -4.5], ['box', MID, 100, 4, 6, 0, 48, 0], ['box', MID, 4, 100, 6, -48, 0, 0], ['box', MID, 4, 100, 6, 48, 0, 0], ['box', DK, 100, 5, 7, 0, -47.5, 0]];
-  const con = alcove(0x18225a), conGlow = [], gate = alcove(0x141d50), gateGlow = [], shop = alcove(0x18225a), shopGlow = [];
-  // the Console: a desk and a slanted terminal with a panel-blue screen
-  con.push(['box', DK, 66, 7, 16, 0, 3, -1], ['box', MID, 66, 2, 2, 0, 6.5, 7], ['box', FR, 7, 10, 4, 0, 11, -3],
-    ['box', MID, 58, 32, 3, 0, 28, -1, 0, -0.3], ['box', PN, 50, 24, 1, 0, 28.5, 1, 0, -0.3]);
-  for (let i = 0; i < 3; i++) con.push(['box', ARC, 32 - i * 8, 1.6, 1, -6 + i * 4, 34 - i * 5, 2.4, 0, -0.3]);
-  for (const x of [-24, -16, -8]) conGlow.push(['oct', ARC, 1.8, 1.8, 1.8, x, 5, 8]);
-  conGlow.push(['oct', LT, 1.6, 1.6, 1.6, 40, 41, 4]);
-  // the Launch bay: an open gate, a gold port pad (the docking port's) that the ship stands on, lights along the lintel
-  gate.push(['box', FR, 70, 54, 1, 0, 16, -3.8], ['box', DK, 10, 66, 10, -40, 12, 0], ['box', DK, 10, 66, 10, 40, 12, 0], ['box', HL, 13, 5, 12, -40, 44, 1], ['box', HL, 13, 5, 12, 40, 44, 1],
-    ['box', MID, 92, 7, 8, 0, 44, 2], ['box', GOLD, 40, 5, 16, 0, 0, 2], ['box', DK, 44, 2, 17, 0, -3.5, 2]);
-  for (const sd of [-1, 1]) gate.push(['box', PN2, 14, 3, 1, sd * 6, 34, -3, sd * -0.55], ['box', PN, 14, 3, 1, sd * 6, 27, -3, sd * -0.55]);   // chevrons on the back wall, pointing up and out
-  for (const x of [-30, -10, 10, 30]) gateGlow.push(['oct', LT, 1.8, 1.8, 1.8, x, 44, 7]);
-  for (const sd of [-1, 1]) gateGlow.push(['box', ARC, 2, 28, 1, sd * 34, 18, 5.5]);   // light strips down the pylons
-  // the Upgrade bay: a workbench with a module crate on it and a two-part arm over it, panel-blue racks behind
-  shop.push(['box', PN, 22, 10, 1, -26, 38, -4], ['box', PN2, 22, 10, 1, -2, 38, -4], ['box', MID, 66, 4, 18, -4, 4, 0], ['box', DK, 4, 7, 4, -32, -1, 0], ['box', DK, 4, 7, 4, 24, -1, 0],
-    ['box', GOLD, 18, 14, 14, -14, 13, 2], ['box', DK, 19.5, 3, 15, -14, 13, 2], ['box', PN, 12, 8, 10, 6, 10, 1],
-    ['box', DK, 8, 8, 8, 32, 8, 0], ['box', MID, 5, 32, 5, 32, 26, 0], ['box', MID, 28, 4, 5, 20, 41, 0, 0.32], ['box', HL, 7, 7, 7, 7, 34, 1]);
-  shopGlow.push(['oct', LT, 2, 2, 2, 7, 29.5, 5], ['oct', ARC, 1.6, 1.6, 1.6, -40, 43, 4]);
-  return { top, topA, topB, pillar, mull, glass, floor, deck, deckGlow, con, conGlow, gate, gateGlow, shop, shopGlow };
+  // The three stations. Each is three kits: its frame (`box`, made in a 100 by 100 box and stretched over the whole button),
+  // its wall (`…Up`, a 100 by 100 box stretched over the part of the button above its words: panels, pylons, racks, which
+  // read the same however tall) and its furniture (`…`, kept to its own shape, scaled by the button's width and standing
+  // on the line just above the words; its floor is y = 0). The buttons are tall and the furniture is not, so the wall
+  // fills the height. The bottom of each button is kept dark and plain: the words sit there.
+  const box = [['box', 0x10163c, 96, 96, 2, 0, 0, -2.5], ['box', MID, 100, 4, 6, 0, 48, 0], ['box', MID, 4, 100, 6, -48, 0, 0], ['box', MID, 4, 100, 6, 48, 0, 0], ['box', DK, 100, 5, 7, 0, -47.5, 0]];
+  const con = [], conGlow = [], conUp = [['box', 0x18225a, 88, 92, 1, 0, 0, -1]], conUpGlow = [], gate = [], gateGlow = [], gateUp = [['box', 0x141d50, 88, 92, 1, 0, 0, -1]], gateUpGlow = [], shop = [], shopGlow = [], shopUp = [['box', 0x18225a, 88, 92, 1, 0, 0, -1]], shopUpGlow = [];
+  // the Console: a wall screen up high, and a desk with a slanted terminal on it
+  conUp.push(['box', MID, 74, 34, 2, 0, 26, 0.5], ['box', PN, 66, 27, 1, 0, 26, 1.6]);
+  for (let i = 0; i < 4; i++) conUpGlow.push(['box', ARC, 44 - i * 9, 1.4, 1, -10 + i * 4.5, 35 - i * 6, 2.4]);
+  conUpGlow.push(['oct', LT, 1.6, 1.6, 1.6, 40, 44, 4]);
+  con.push(['box', DK, 66, 7, 16, 0, 4, -1], ['box', MID, 66, 2, 2, 0, 7.5, 7], ['box', FR, 7, 10, 4, 0, 12, -3],
+    ['box', MID, 58, 32, 3, 0, 29, -1, 0, -0.3], ['box', PN, 50, 24, 1, 0, 29.5, 1, 0, -0.3]);
+  for (let i = 0; i < 3; i++) con.push(['box', ARC, 32 - i * 8, 1.6, 1, -6 + i * 4, 35 - i * 5, 2.4, 0, -0.3]);
+  for (const x of [-24, -16, -8]) conGlow.push(['oct', ARC, 1.8, 1.8, 1.8, x, 6, 8]);
+  // the Launch bay: an open gate (pylons up the sides, a lintel with lights across the top) and a gold port pad (the
+  // docking port's) that the ship stands on, with chevrons on the back wall pointing up and out
+  gateUp.push(['box', FR, 70, 92, 1, 0, -2, -0.2], ['box', DK, 10, 96, 10, -40, -2, 0], ['box', DK, 10, 96, 10, 40, -2, 0], ['box', HL, 13, 5, 12, -40, 44, 1], ['box', HL, 13, 5, 12, 40, 44, 1],
+    ['box', MID, 92, 7, 8, 0, 44, 2]);
+  for (const x of [-30, -10, 10, 30]) gateUpGlow.push(['oct', LT, 1.8, 1.8, 1.8, x, 44, 7]);
+  for (const sd of [-1, 1]) gateUpGlow.push(['box', ARC, 2, 76, 1, sd * 34, -4, 5.5]);   // light strips down the pylons
+  gate.push(['box', GOLD, 40, 5, 16, 0, 4.5, 2], ['box', DK, 44, 2, 17, 0, 1, 2]);
+  for (const sd of [-1, 1]) gate.push(['box', PN2, 14, 3, 1, sd * 6, 38, -3, sd * -0.55], ['box', PN, 14, 3, 1, sd * 6, 31, -3, sd * -0.55]);
+  // the Upgrade bay: racks of panels up the back wall, a workbench with a module crate on it and a two-part arm over it
+  for (let r = 0; r < 3; r++) shopUp.push(['box', PN, 22, 10, 1, -26, 38 - r * 16, 0], ['box', PN2, 22, 10, 1, -2, 38 - r * 16, 0], ['box', MID, 54, 2, 3, -14, 32 - r * 16, 0.5]);
+  shopUpGlow.push(['oct', ARC, 1.6, 1.6, 1.6, -40, 43, 4]);
+  shop.push(['box', MID, 66, 4, 18, -4, 8.5, 0], ['box', DK, 4, 7, 4, -32, 3.5, 0], ['box', DK, 4, 7, 4, 24, 3.5, 0],
+    ['box', GOLD, 18, 14, 14, -14, 17.5, 2], ['box', DK, 19.5, 3, 15, -14, 17.5, 2], ['box', PN, 12, 8, 10, 6, 14.5, 1],
+    ['box', DK, 8, 8, 8, 32, 12.5, 0], ['box', MID, 5, 32, 5, 32, 30.5, 0], ['box', MID, 28, 4, 5, 20, 45.5, 0, 0.32], ['box', HL, 7, 7, 7, 7, 38.5, 1]);
+  shopGlow.push(['oct', LT, 2, 2, 2, 7, 34, 5]);
+  return { top, topA, topB, pillar, mull, glass, floor, deck, deckGlow, box, con, conGlow, conUp, conUpGlow, gate, gateGlow, gateUp, gateUpGlow, shop, shopGlow, shopUp, shopUpGlow };
 })();
 const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, M.foeGlow), topB: kitMesh('bay-top-b', BAY_KIT.topB, M.foeGlow),
   floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, M.foeGlow),
   glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.009, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })),
   pillars: [0, 1].map(() => kitMesh('bay-pillar', BAY_KIT.pillar, M.bay)), mulls: [0, 1].map(() => kitMesh('bay-mull', BAY_KIT.mull, M.bay)),
-  st: ['con', 'gate', 'shop'].map(k => { const g = new THREE.Group(); g.add(kitMesh('bay-' + k, BAY_KIT[k], M.craft), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); return g; }) };
+  // each station: box (stretched over the button), up (stretched over the part above its words) and kit (its furniture, kept to shape)
+  st: ['con', 'gate', 'shop'].map(k => { const box = kitMesh('bay-box', BAY_KIT.box, M.bay), up = new THREE.Group(), kt = new THREE.Group();
+    up.add(kitMesh('bay-' + k + '-up', BAY_KIT[k + 'Up'], M.bay), kitMesh('bay-' + k + '-up-glow', BAY_KIT[k + 'UpGlow'], M.foeGlow));
+    kt.add(kitMesh('bay-' + k, BAY_KIT[k], M.craft), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); return { box, up, kit: kt }; }) };
 const bayTop = new THREE.Group(); bayTop.add(BAYM.top, BAYM.topA, BAYM.topB);
 const bayDeck = new THREE.Group(); bayDeck.add(BAYM.deck, BAYM.deckGlow);
-bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mulls, ...BAYM.st);
+bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mulls, ...BAYM.st.flatMap(s => [s.box, s.up, s.kit]));
 // outside: a second copy of the station's ring turning by, and the fliers (bayStep). Neither glows: the glow pass draws
 // glowing things alone, so a halo out there would shine through the wall.
 const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, M.craft); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
@@ -1605,7 +1624,7 @@ const HOLO_RGB = [0.44, 0.78, 1];
 // mites, like the wedge). sway: how far the camera drifts from side to side, swayRate its pace (radians a second);
 // ring: the outside ring's turn (radians a second), its depth and size.
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
-  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7,
+  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16,
   types: ['mite', 'wasp', 'weaver', 'splitter', 'beetle', 'latcher', 'triplet', 'lancer'] };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.05, max: 2.5 };
@@ -4138,12 +4157,17 @@ function bayLayout() {
   BAYM.pillars.forEach((m, i) => { m.position.set((i ? 1 : -1) * (vis / 2 - 8) * k, my, 10); m.scale.y = hh; });
   BAYM.mulls.forEach((m, i) => { m.position.set((i ? 1 : -1) * vis / 6 * k, my, 10); m.scale.y = hh; });
   BAYM.glass.position.set(0, my, 6);
-  let foot = 0;
-  ['btnConsole', 'btnPlay', 'btnStation'].forEach((id, i) => {
-    const r = $(id).getBoundingClientRect(), g = BAYM.st[i];
-    g.position.set(sx(r.left + r.width / 2) * ks, sy(r.top + r.height / 2) * ks, 14); g.scale.set(r.width * u / 100 * ks, r.height * u / 100 * ks, 1);
-    foot = Math.max(foot, r.bottom);
-    if (i === 1) BAYS.ship = { x: W / 2 + sx(r.left + r.width / 2), y: H / 2 - sy(r.top + r.height * 0.29) };   // the ship stands on the Launch bay's pad, in the upper part of its button
+  // the stations: the floor they stand on is level, just above the highest of their words (a Range finds the words' top)
+  const ids = ['btnConsole', 'btnPlay', 'btnStation'], rs = ids.map(id => $(id).getBoundingClientRect());
+  let floor = 1e9, foot = 0;
+  ids.forEach((id, i) => { const t = $(id).firstChild, q = document.createRange(); if (t) { q.selectNodeContents(t); const w = q.getBoundingClientRect(); if (w.height) floor = Math.min(floor, w.top - 4); } foot = Math.max(foot, rs[i].bottom); });
+  ids.forEach((id, i) => {
+    const r = rs[i], s = BAYM.st[i], cx = sx(r.left + r.width / 2) * ks, fl = Math.min(Math.max(floor < 1e9 ? floor : r.bottom - r.height * 0.4, r.top + r.height * 0.3), r.bottom - 20);
+    s.box.position.set(cx, sy(r.top + r.height / 2) * ks, 14); s.box.scale.set(r.width * u / 100 * ks, r.height * u / 100 * ks, 1);
+    s.up.position.set(cx, sy((r.top + fl) / 2) * ks, 14); s.up.scale.set(r.width * u / 100 * ks, (fl - r.top) * u / 100 * ks, 1);
+    const c = Math.min(r.width * 0.9, (fl - r.top) * 0.95 * 100 / BAY.kitH) * u / 100;   // the furniture: as wide as the button lets it be, never taller than the wall
+    s.kit.position.set(cx, sy(fl) * ks, 14); s.kit.scale.setScalar(c * ks);
+    if (i === 1) BAYS.ship = { x: W / 2 + sx(r.left + r.width / 2), y: H / 2 - (sy(fl) + c * BAY.padTop + BAY.shipUp) };   // the ship stands on the Launch bay's pad
   });
   bayDeck.position.set(0, sy(foot) * k, 10);
   const kr = bayK(BAY.ringZ); bayRingG.position.set(-vis * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
