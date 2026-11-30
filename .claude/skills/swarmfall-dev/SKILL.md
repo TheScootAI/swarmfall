@@ -54,6 +54,7 @@ node smoke.js /tmp/shots                      # every group, about 14 minutes
 node smoke.js --list
 ```
 
+- **Stamp first:** `node tools/stamp.js` after your last edit to `index.html` and before the tests, since every run ends by checking the build stamp.
 - **Always `core`** (40 seconds). Add the groups for what you touched. The table and the rules for choosing are under "Testing" in `CLAUDE.md`.
 - **Every group** after a change to shared code (the loop, enemy updates, damage and kills, saving, the screens, input), whenever you are unsure what a change can reach, and before a branch is merged.
 - Say in your report which groups you ran.
@@ -79,7 +80,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 
 ## 6. Ship
 
-1. Run `node tools/stamp.js` (the build stamp, `const BUILD`, at the top of the script: the game compares it with the live page's and asks a player on an old copy to refresh). It does nothing if the page has not changed. Do it as the last edit before every commit that goes to `main`, and again after merging a branch into `main`; `node tools/stamp.js --check` (and the `version` test group) fails if it was forgotten.
+1. Run `node tools/stamp.js` (the build stamp, `const BUILD`, at the top of the script: the game compares it with the live page's and asks a player on an old copy to refresh). It does nothing if the page has not changed. Do it as the last edit before every commit that goes to `main`, and again after merging a branch into `main`; `node tools/stamp.js --check` fails if it was forgotten, and so does every smoke run.
 2. Commit on `main` with a message that says what changed for the player and why, then push. That is the deploy to https://thescootai.github.io/swarmfall/.
 3. Run `node tools/artifact.js <scratchpad>/swarmfall.html`, then publish that file to https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4 with `root` set to its folder and `files` mapping `vendor/three.min.js`.
    - **A trial for the owner** goes on a branch and a separate artifact, never the live one: build to a different file with a title (`node tools/artifact.js <scratchpad>/staging/index.html "Swarmfall Staging"`) and publish it as its own artifact.

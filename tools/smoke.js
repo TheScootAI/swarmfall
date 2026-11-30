@@ -2009,8 +2009,7 @@ const GROUPS = {
   version: async () => {
     const ROOT = path.join(__dirname, '..'), ORIGIN = 'http://swarmfall.test', REAL = fs.readFileSync(GAME, 'utf8'), STAMP = /^const BUILD = '([^']*)';/m, BUILD = (REAL.match(STAMP) || [])[1];
     const NEW = '2099-01-01.beef', OLD = '2000-01-01.0000', Q = '?gfx=low&intro=off&sim=off&music=off';
-    let stampOk = true, stampMsg = ''; try { stampMsg = require('child_process').execFileSync('node', [path.join(__dirname, 'stamp.js'), '--check'], { encoding: 'utf8' }); } catch (e) { stampOk = false; stampMsg = String(e.stderr || e.message); }
-    check(stampOk && !!BUILD, 'the build stamp matches the page (if not: run node tools/stamp.js)', stampMsg.trim());
+    check(!!BUILD, 'the page has a build stamp', BUILD);   // whether it is current is checked at the end of every run
     const page_ = stamp => REAL.replace(STAMP, "const BUILD = '" + stamp + "';");
     const html = body => r => r.fulfill({ body, contentType: 'text/html' });
     // A page served from the repository over http; its own fresh fetch of itself (?_=) is answered by `answer`.
@@ -2023,12 +2022,12 @@ const GROUPS = {
       await page.route(ORIGIN + '/**', async r => {
         const u = new URL(r.request().url());
         if (u.pathname === '/frame.html') return r.fulfill({ body: '<!doctype html><body style="margin:0"><iframe src="/index.html' + query + '" style="width:390px;height:700px;border:0"></iframe>', contentType: 'text/html' });
-        if (u.pathname === '/index.html' && u.searchParams.has('_')) { log.asks++; return answer(r); }
+        if ((u.pathname === '/index.html' || u.pathname === '/') && u.searchParams.has('_')) { log.asks++; return answer(r); }
         const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
         if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
         r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' });
       });
-      await page.goto(ORIGIN + (opts.frame ? '/frame.html' : '/index.html' + query)); await page.waitForTimeout(800);
+      await page.goto(ORIGIN + (opts.frame ? '/frame.html' : (opts.dir ? '/' : '/index.html') + query)); await page.waitForTimeout(800);
       const game = opts.frame ? page.frames().find(f => f.url().includes('/index.html')) : page;
       const st = () => game.evaluate(() => { const s = window.__swarmfall; return { state: s.G.state, card: !document.getElementById('scrNew').hidden, title: !document.getElementById('scrTitle').hidden, asks: s.VER.asks }; });
       const until = async (pred, ms) => { const t0 = Date.now(); let s; while (Date.now() - t0 < ms) { s = await st(); if (pred(s)) return { ...s, ms: Date.now() - t0 }; await page.waitForTimeout(40); } return { ...(await st()), ms: Date.now() - t0, late: true }; };
@@ -2078,6 +2077,14 @@ const GROUPS = {
     await Promise.all([v.page.waitForURL(/[?&]v=2099/, { timeout: 5000 }).catch(() => {}), click(v.game, 'btnNewGo').catch(() => {})]);
     const url = new URL(v.page.url());
     check(url.pathname === '/index.html' && url.searchParams.get('v') === NEW && url.searchParams.getAll('v').length === 1 && url.search.includes('debug') && url.searchParams.get('gfx') === 'low' && !url.searchParams.has('_'), 'Refresh now loads the page afresh with v=<latest>, keeping debug and the other settings', url.href);
+    await v.ctx.close();
+
+    // the live site is a folder address (/swarmfall/): the page there looks at the folder and refreshes to it
+    v = await serve(Q, html(page_(NEW)), { dir: true });
+    await click(v.game, 'btnPlay'); s = await v.until(x => x.card, 3000);
+    await Promise.all([v.page.waitForURL(/[?&]v=2099/, { timeout: 5000 }).catch(() => {}), click(v.game, 'btnNewGo').catch(() => {})]);
+    const dirUrl = new URL(v.page.url());
+    check(s.card && v.log.asks === 1 && dirUrl.pathname === '/' && dirUrl.searchParams.get('v') === NEW, 'at a folder address: it looks at the folder, asks, and Refresh now stays on the folder with v=<latest>', JSON.stringify({ card: s.card, fetches: v.log.asks, url: dirUrl.href }));
     await v.ctx.close();
 
     // (d) no answer: a 404, a dropped connection, a page with no stamp, or one that takes too long: the run starts anyway
@@ -2507,7 +2514,7 @@ const ABOUT = {
   gfx: 'every effect on; the automatic step-down',
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
-  version: 'the version check: a newer build stops Launch with a card (Refresh now, Play anyway), the same build or no answer launches at once, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title; tools/stamp.js --check',
+  version: 'the version check: a newer build stops Launch with a card (Refresh now, Play anyway), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
@@ -2528,6 +2535,9 @@ const ABOUT = {
     console.log('    (' + n + ': ' + Math.round((Date.now() - g0) / 1000) + ' s' + (failures > f0 ? ', ' + (failures - f0) + ' failed' : '') + ')');
   }
   check(errors.length === 0, 'no page errors', errors.slice(0, 5).join(' | '));
+  // every run, whatever groups: the build stamp must match the page, or a push would leave old phones unasked (the version check)
+  let stampOk = true, stampMsg = ''; try { stampMsg = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'stamp.js'), '--check'], { encoding: 'utf8' }); } catch (e) { stampOk = false; stampMsg = String(e.stderr || e.message); }
+  check(stampOk, 'the build stamp in index.html matches the page (if not: run node tools/stamp.js)', stampMsg.trim());
   await browser.close();
   console.log((failures ? failures + ' check(s) failed' : 'all checks passed') + ' · ' + (ONLY ? 'groups: ' + want.join(', ') : 'every group') + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s');
   process.exit(failures ? 1 : 0);
