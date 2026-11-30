@@ -120,14 +120,16 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await phase('idle', 9); await phase('charge', 9); await phase('fire', 0.9); await snap(page, '14-warden-second-fan');
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss, l = b && b.lnc; return l && !l.dead && l.state === 'form' && l.laser.phase === 'charge' && l.laser.t < 0.4; }, null, { timeout: 180000 }); await snap(page, '14b-warden-lancer');
 
-  // the Siege Beetle: shell shut with missiles out, its lane marked, mid-charge, and open at the top
+  // the Siege Beetle: shell shut with missiles out, mad (shaking and smoking) before a charge, mid-charge, just after the slam, and open at the top with its core lit
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
-  const mode = (m, extra) => page.waitForFunction(([m, extra]) => { const b = window.__swarmfall.G.boss; return b && b.mode === m && (!extra || extra === 'missiles' && window.__swarmfall.G.em.length >= 2 || extra === 'low' && b.y > 380 || extra === 'late' && b.pt < 0.45 || extra === 'wide' && b.open > 0.95 && b.pt < 1.8); }, [m, extra], { timeout: 180000 });
+  const mode = (m, extra) => page.waitForFunction(([m, extra]) => { const b = window.__swarmfall.G.boss; return b && b.mode === m && (!extra || extra === 'missiles' && window.__swarmfall.G.em.length >= 2 || extra === 'low' && b.y > 380 || extra === 'late' && b.pt < 0.45 || extra === 'wide' && b.open > 0.95 && b.pt < 1.8 || extra === 'slam' && b.y > window.__swarmfall.shipY() - 60); }, [m, extra], { timeout: 180000 });
   await mode('guard', 'missiles'); await snap(page, '15-siege-missiles');
-  await mode('aim', 'late'); await snap(page, '16-siege-lane');
+  await mode('aim', 'late'); await snap(page, '16-siege-mad');
   await mode('charge', 'low'); await snap(page, '17-siege-charge');
+  await mode('back', 'slam'); await snap(page, '17b-siege-slam');
   await mode('open', 'wide'); await snap(page, '18-siege-open');
+  await mode('open', 'late'); await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; for (let i = 0; i < 4; i++) s.damageEnemy(e, 1); }); await page.waitForTimeout(40); await snap(page, '18b-siege-core-hit');
 
   // the Triad: its pinwheel of shots, then with one core left
   page = await open(); await start(page); await safe(page);

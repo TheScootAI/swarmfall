@@ -2491,8 +2491,8 @@ function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the s
   e.hp -= d;
   // a boss is under constant fire, so it only blinks now and then instead of staying white
   if (!quiet) {
-    if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; }
-    if (weak) siegeWeak(e); else SFX.hit();
+    if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
+    else { if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; } SFX.hit(); }
   }
   if (e.hp <= 0) killEnemy(e);
 }
