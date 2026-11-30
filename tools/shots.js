@@ -32,13 +32,13 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const snap = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 
   let page;
-  if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['390', devices['iPhone 13']], ['wide', { viewport: { width: 1280, height: 720 } }]]) {
+  if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['390', devices['iPhone 13']], ['375x667', { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } }], ['390x844', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 720 } }]]) {
     if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await page.goto(GAME); await page.waitForTimeout(700);
     const fly = sec => page.evaluate(sec => new Promise(r => { const s = window.__swarmfall; for (let i = 0; i < sec * 30; i++) s.bayStep(1 / 30); requestAnimationFrame(() => requestAnimationFrame(r)); }), sec);
     await fly(8); await snap(page, 'bay-' + tag + '-0-fresh');
-    await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.save(); s.bayRefresh(); s.bayClear();
+    await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.meta.runs = 37; Object.assign(s.meta.stats, { kills: 4821, bosses: 5, shots: 61234, hits: 38720, bestKills: 612, bestScrap: 318, scrapTotal: 5410, kinds: { mite: 2410, wasp: 801, weaver: 402, splitter: 333, triplet: 290, beetle: 120, lancer: 88, latcher: 61 } }); s.save(); s.bayRefresh(); s.bayClear();
       // a varied still, placed by hand across the windows: a beetle behind its wall, a latcher, a lancer, a splitter, a weaver
       const B = s.BAYS, w = B.visW, mid = (B.top + B.bot) / 2, hh = (B.top - B.bot) / 2;
       for (const [k, t, x, y] of [['wall', 'beetle', -0.3, 0], ['streak', 'latcher', 0.36, 0.45], ['pass', 'lancer', 0.05, -0.35], ['pass', 'splitter', 0.3, -0.3], ['pass', 'weaver', -0.02, 0.5]]) {

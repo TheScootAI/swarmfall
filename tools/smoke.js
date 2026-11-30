@@ -2169,6 +2169,62 @@ const GROUPS = {
       await v.ctx.close();
     }
   },
+  // Lifetime stats on the title's stats panel (meta.stats): zeros on a fresh save, the kinds met only, accuracy, an old
+  // save, a real run's kills, shots, hits, bosses and scrap added in at its end and saved; a test run and the bare ship of
+  // the simulation add nothing; Start over clears them.
+  stats: async () => {
+    const { page, st, waitFor } = await open(); let s;
+    const panel = () => page.evaluate(() => document.getElementById('bayStats').innerText.replace(/\s+/g, ' '));
+    const stats = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__swarmfall.meta.stats)));
+    let p = await panel(), t = await stats();
+    check(t.kills === 0 && t.shots === 0 && t.hits === 0 && t.bosses === 0 && t.bestKills === 0 && t.scrapTotal === 0 && !Object.keys(t.kinds).length && /Nothing destroyed yet/.test(p) && /ACCURACY –/i.test(p),
+      'a fresh save: every stat is zero, accuracy shows a dash and the panel says nothing has been destroyed yet', p);
+    await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = { mite: true, wasp: true, boss: true }; Object.assign(s.meta.stats, { kills: 151, bosses: 2, shots: 1000, hits: 250, bestKills: 90, bestScrap: 44, scrapTotal: 321, kinds: { mite: 120, wasp: 31, weaver: 7 } }); s.meta.runs = 6; s.meta.best = 13; s.save(); s.bayRefresh(); });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+    p = await panel();
+    check(/DESTROYED 151/i.test(p) && /ACCURACY 25%/i.test(p) && /BOSSES 2/i.test(p) && /BEST RUN 90/i.test(p) && /BEST HAUL ◆ 44/i.test(p) && /SCRAP EARNED ◆ 321/i.test(p) && /RUNS FLOWN 6/i.test(p) && /DEEPEST Swarm 13/i.test(p) && /SHOTS FIRED 1,000/i.test(p) && /Mites 120/.test(p) && /Wasps 31/.test(p) && !/Weaver/i.test(p),
+      'the panel shows the lifetime stats (accuracy 250 of 1000 is 25%), and kills by kind only for the kinds met (a weaver not met is not named)', p);
+    await page.reload(); await page.waitForTimeout(600); t = await stats();
+    check(t.kills === 151 && t.kinds.mite === 120 && t.hits === 250, 'the stats are saved and load again', JSON.stringify(t));
+    await page.evaluate(() => localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 5, best: 3, runs: 2, seen: { mite: true } }))); await page.reload(); await page.waitForTimeout(600); t = await stats();
+    check(t.kills === 0 && t.shots === 0 && t.bestKills === 0 && typeof t.kinds === 'object' && /Nothing destroyed yet/.test(await panel()), 'an older save without stats loads with every stat at zero', JSON.stringify(t));
+    // a real run: what it destroys, fires and hits, its boss and its scrap are added in when it ends, and saved
+    await page.evaluate(() => { const s = window.__swarmfall; Object.assign(s.meta.stats, { bestKills: 9999, bestScrap: 0 }); s.save(); });
+    await page.tap('#btnPlay'); s = await waitFor(x => x.state === 'play', 60000);
+    await page.waitForFunction(() => window.__swarmfall.G.enemies.some(e => !e.dead && e.def && !e.def.boss && e.z > -60), null, { timeout: 20000 });
+    await page.waitForTimeout(2500);
+    const run = await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9;
+      let k = 0; for (const e of s.G.enemies) if (!e.dead && k < 3) { s.damageEnemy(e, 1e6); k++; }
+      s.G.run.bosses++;   // as the last body of a boss fight does (G.bossDown)
+      for (let i = 0; i < 3; i++) s.spawnPick('scrap', s.P.x, s.P.y);
+      return 1; });
+    await page.waitForTimeout(600);
+    // the bare ship of the simulation counts no shots
+    const sim = await page.evaluate(() => new Promise(r => { const s = window.__swarmfall, n0 = s.G.run.shots; s.G.sim = true; setTimeout(() => { const n1 = s.G.run.shots; s.G.sim = false; r({ n0, n1 }); }, 800); }));
+    check(sim.n0 > 0 && sim.n1 === sim.n0, 'shots are counted in play, and none while the simulation\'s bare ship fires', JSON.stringify(sim));
+    const r0 = await page.evaluate(() => { const s = window.__swarmfall; return JSON.parse(JSON.stringify(s.G.run)); });
+    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200); await page.tap('#btnQuit'); s = await waitFor(x => x.state === 'dead', 10000);
+    t = await stats(); const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('swarmfall.v1')).stats);
+    const kindSum = Object.values(t.kinds).reduce((a, b) => a + b, 0);
+    check(r0.kills >= 3 && t.kills === r0.kills && kindSum === Object.values(r0.kinds).reduce((a, b) => a + b, 0) && kindSum >= 3 && t.shots === r0.shots && t.hits === r0.hits && t.hits > 0 && t.hits <= t.shots && t.bosses === 1,
+      'a real run\'s kills (by kind), shots, hits and boss are added in at its end', JSON.stringify({ run: r0, t }));
+    check(t.bestKills === 9999 && t.bestScrap === Math.floor(r0.got) && t.bestScrap >= 3 && t.scrapTotal === Math.floor(r0.got) && JSON.stringify(saved) === JSON.stringify(t), 'best run keeps the higher record, best haul and scrap earned take the run\'s rings, and it is all saved', JSON.stringify({ got: r0.got, t, saved }));
+    // a test run from the bench adds nothing
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(700);
+    const before = await stats();
+    await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(2500);
+    await page.evaluate(() => { const s = window.__swarmfall; let k = 0; for (const e of s.G.enemies) if (!e.dead && k < 2) { s.damageEnemy(e, 1e6); k++; } });
+    const tr = await page.evaluate(() => ({ test: window.__swarmfall.G.test, kills: window.__swarmfall.G.run.kills, shots: window.__swarmfall.G.run.shots }));
+    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 10000);
+    const after = await stats();
+    check(tr.test && tr.kills >= 2 && tr.shots > 0 && JSON.stringify(before) === JSON.stringify(after), 'a test run from the bench adds nothing to the stats', JSON.stringify({ tr, before, after }));
+    // Start over clears them
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off'); await page.waitForTimeout(700);
+    await page.tap('#btnReset'); await page.tap('#btnReset'); await page.waitForTimeout(300);
+    t = await stats(); p = await panel();
+    check(t.kills === 0 && t.shots === 0 && t.bosses === 0 && t.bestKills === 0 && !Object.keys(t.kinds).length && /Nothing destroyed yet/.test(p) && /RUNS FLOWN 0/i.test(p), 'Start over clears the stats', JSON.stringify(t) + ' ' + p);
+    await page.context().close();
+  },
   // The docking bay: the title is the inside of the station, with three stations (the title's three buttons), harmless
   // fliers outside its windows (every ordinary kind, met or not; never a boss), and nothing on the field.
   bay: async () => {
@@ -2178,17 +2234,21 @@ const GROUPS = {
       for (let i = 0; i < sec * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; out.kinds[f.kind] = true; if (s.ET[f.type] && s.ET[f.type].boss) out.boss = true; } out.most = Math.max(out.most, n); }
       return out; }, sec);
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
-      return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
+      return { stats: r('bayStats'), con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
-    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 px', 'iPhone 13', 150]]) {
+    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['390 px', 'iPhone 13', 150]]) {
       const { page, st, waitFor, shot } = await open(undefined, dev); let s;
       const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
       check([R.con, R.play, R.shop].every(b => b.h >= tall && b.h <= 166 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each ' + tall + ' to 166 px high (the owner: half what they were)', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
-      // the deck's line (its edge and hazard stripe) lies above Start over, clear of its words, and the stations sit centred between the windows and that line
+      // the deck's line (its edge and hazard stripe) lies above Start over, clear of its words; the stations sit right under the windows and the stats panel fills the space down to the line
       const line = await page.evaluate(() => { const s = window.__swarmfall, d = s.BAYS.deck, y = ly => { const v = new THREE.Vector3(0, ly, 0); d.localToWorld(v); v.project(s.camera); return (1 - v.y) / 2 * innerHeight; }; return { top: y(0), bottom: y(-s.BAY.stripe) }; });
-      const up = R.play.t - R.win.b, down = line.top - R.play.b;
+      const up = R.play.t - R.win.b;
       check(line.bottom <= R.reset.t - 4 && line.top > R.play.b, name + ': the hazard stripe sits between the stations and Start over, its bottom above Start over\'s top', JSON.stringify({ line, reset: R.reset.t, play: R.play.b }));
-      check(Math.abs(up - down) <= 4, name + ': the stations are centred between the window band and the line (gaps within 4 px)', JSON.stringify({ up: Math.round(up), down: Math.round(down) }));
+      check(up >= 0 && up <= 12, name + ': the stations sit right under the window band (the owner: "move the stations up to under the window"), a small gap between', JSON.stringify({ up: Math.round(up) }));
+      const panel = await page.evaluate(() => { const el = document.getElementById('bayStats'), b = el.getBoundingClientRect(), rows = [...el.firstChild.children].filter(r => getComputedStyle(r).display !== 'none').map(r => { const q = r.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)]; });
+        return { t: b.top, b: b.bottom, h: b.height, rows, text: el.innerText, vis: getComputedStyle(el).visibility }; });
+      check(panel.t >= R.play.b && panel.b <= line.top + 1 && panel.h >= 90 && panel.vis === 'visible' && panel.rows.length >= 3 && panel.rows.every(([t, b]) => t >= panel.t && b <= panel.b) && /DESTROYED[\s\S]*ACCURACY[\s\S]*BOSSES/i.test(panel.text),
+        name + ': the stats panel sits between the stations and the line, on screen, with at least its first row (destroyed, accuracy, bosses) and nothing cut off', JSON.stringify({ t: Math.round(panel.t), b: Math.round(panel.b), h: Math.round(panel.h), rows: panel.rows, play: Math.round(R.play.b), line: Math.round(line.top) }));
       check(R.win.h >= 60 && R.win.h <= 215 && R.win.b <= R.play.t, name + ': the window band is low (the owner: about a third of what it was) and above the stations', JSON.stringify({ win: Math.round(R.win.h), play: Math.round(R.play.h) }));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
       check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
@@ -2224,8 +2284,8 @@ const GROUPS = {
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
       check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
-      const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: (document.getElementById('catchLine') || {}).textContent, steer: /drag anywhere|fires on its own/i.test(t) }; });
-      check(catchLine.line === 'Hold the line. The swarm is coming.' && !catchLine.steer, 'the title carries the catch line, not the steering help (the owner)', JSON.stringify(catchLine));
+      const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
+      check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));
       // each station opens its screen, and Back comes back to the bay
       await page.tap('#btnConsole'); await page.waitForTimeout(200); const cx = await page.isVisible('#scrConsole');
       await page.tap('#cxBack'); await page.waitForTimeout(200); const cxBack = await page.isVisible('#scrTitle');
@@ -2647,7 +2707,8 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
-  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, the catch line, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
+  stats: 'lifetime stats on the title: zeros on a fresh save, the panel\'s numbers and accuracy, only met kinds named, saved and loaded, an older save, a real run added in at its end, none from the simulation\'s bare ship or a test run, Start over clears them',
+  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, no tag line, the stations right under the windows and the stats panel below them, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',

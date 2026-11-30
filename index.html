@@ -130,16 +130,31 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
 #bayWin{flex:0 0 auto;height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
-/* The bottom bar is the three stations with Start over and the build stamp under them (the owner: "Start over and build
-   number should be at the bottom"). It takes every pixel under the window band. The stations are a fixed height (the
-   owner: "make these areas half the size and center between the window and the line at the bottom"), centred between
-   the window band's foot and the deck's hazard stripe ("the line"), which bayLayout draws in the strip kept clear just
-   above Start over (--stripe), so the stripe never runs through its words. Centring: .baytop (the lines under the
-   windows) and .bayspace grow alike from nothing, and .bayspace also carries the 8 px the inner gap puts above .baytop. */
-#scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-end;gap:0;margin-top:auto;--stripe:24px}
-#scrTitle .baytop{flex:1 1 0;display:flex;flex-direction:column;gap:8px}
-#scrTitle .bayspace{flex:1 1 0;padding-top:8px}
+/* The bottom bar is the three stations with the stats panel and then Start over and the build stamp under them (the
+   owner: "Start over and build number should be at the bottom"). It takes every pixel under the window band. The
+   stations are a fixed height (half what they were) and sit right under the windows (the owner: "move the stations up to
+   under the window (remove tag line) and use the space for the stats"); the stats panel (#bayStats) takes what is left,
+   down to the strip kept clear above Start over (--stripe), where bayLayout draws the deck's hazard stripe. The panel
+   never makes the bar taller: rows that do not fit are hidden, the last first (bayFitStats). */
+#scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-start;gap:0;margin-top:auto;--stripe:24px}
 #scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(37.5vh - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
+#scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
+#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:8px 0 4px;padding:6px 8px;display:flex;flex-direction:column;
+  background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
+#bayStats.none{visibility:hidden}
+#bayStats .in{margin:auto 0;display:flex;flex-direction:column;gap:clamp(6px,1.7vh - 2px,16px)}   /* centred by its auto margins, which never push it out of the top */
+#bayStats .sr{display:flex;gap:6px}
+#bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
+#bayStats .sr>div:nth-child(2){flex-grow:1.15}
+#bayStats small{font-size:clamp(.56rem,calc(var(--colw) * .029),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats b{font:700 clamp(.9rem,calc(var(--colw) * .05),1.35rem)/1.1 var(--display,inherit);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats b i{font-style:normal;font-size:.62em;font-weight:600;color:var(--dim);margin-left:4px}
+#bayStats .kinds{font-size:clamp(.66rem,calc(var(--colw) * .034),.9rem);line-height:1.35;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
+#bayStats .kinds{display:flex;flex-wrap:wrap;column-gap:12px;margin:0}
+#bayStats .kinds span{white-space:nowrap}
+#bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
+#bayStats .hd{margin:0;text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
+#bayStats .hid{display:none}
 #scrTitle .quietrow{justify-content:center;margin-top:var(--stripe)}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
 #scrTitle .quietrow>.btn{min-height:44px}
 #scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
@@ -355,17 +370,13 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div id="bayWin"></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
-          <div class="baytop">
-            <p class="fine" id="catchLine">Hold the line. The swarm is coming.</p>
-            <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
-            <p class="fine" id="bestLine"></p>
-          </div>
           <div class="bayrow">
             <button id="btnConsole" class="btn bay">Console</button>
             <button id="btnPlay" class="btn primary bay">Launch</button>
             <button id="btnStation" class="btn bay">Upgrade bay</button>
           </div>
-          <i class="bayspace" aria-hidden="true"></i>
+          <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
+          <div id="bayStats" aria-label="Service record"></div>
           <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
           <p class="buildtag" id="buildTag"></p>
         </div>
@@ -513,7 +524,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.57d7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.b9ac';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -528,7 +539,13 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- save ----------
 const SAVE_KEY = 'swarmfall.v1';
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true };   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+// Lifetime stats, on the title's stats panel. Counted in G.run during a real run and added in at its end (endRun); a test
+// run and the training simulation add nothing. kills: every kill (G.run.kills), kinds: those of the ordinary kinds by kind,
+// bosses: boss fights won, shots: the ship's shots (gun, Wing Drones, seeker rockets, satellites), hits: those that damaged
+// an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
+const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
+const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null };   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -537,10 +554,12 @@ try {
     if (s.gfx === 'high' || s.gfx === 'low') meta.gfx = s.gfx; if (s.autoQ === 0 || s.autoQ === 1) meta.autoQ = s.autoQ;
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
+    if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
   }
 } catch (e) { /* storage unavailable: play without saving */ }
+if (!meta.stats) meta.stats = freshStats();
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
 let testMods = null;   // on a test run: the station module levels chosen on the test bench, used in place of the save's
 const mlv = id => testMods ? testMods[id] | 0 : meta.up[id] || 0, modLevel = mlv;
@@ -1930,7 +1949,7 @@ const codexHits = (hp, n) => Math.ceil(hp * (1 + 0.05 * (n - 1)) * Math.pow(1.3,
 const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the swarm an enemy is first met on
 
 // ---------- game state ----------
-const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0 },
+const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 },
   form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null };
 const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height, and the station's when the ship sits on it
 const P = { x: W / 2, y: shipY(), dy: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
@@ -3015,6 +3034,7 @@ function killEnemy(e) {
   if (e.holo) { despawn(e); SIMS.hits++; simTally(); SFX.holo(); burst(e.x, e.y, HOLO_RGB, 12, 170, 0.4); ringFx(e.x, e.y, 4, 26, 0x6fc8ff, 0.22); if (++SIMS.lineHits[e.line] === SIM.n) simLine(e.x, e.y); return; }   // a hologram: it counts toward the drill and nothing else
   despawn(e); G.run.kills++;
   const boss = !!e.def.boss;
+  if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, e.def.col, boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
   if (boss) {
@@ -3023,7 +3043,7 @@ function killEnemy(e) {
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss) { more = true; G.boss = o; }
     if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
-    G.bossDown = true; clearBoss();   // its balls and darts already in flight finish their course
+    G.bossDown = true; G.run.bosses++; clearBoss();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
@@ -3106,8 +3126,9 @@ function hitPlayer() {
 }
 function shot(x, y, ang, kind, dmgMul) {
   if (G.pb.length >= PB_MAX) return;
+  if (!G.sim) G.run.shots++;   // the stats panel's shots fired (the bare ship in the simulation does not count)
   const sp = kind === 1 ? 300 : kind === 2 ? S.shotSpeed * DRONE.speed : S.shotSpeed, crit = kind !== 1 && Math.random() < S.crit;
-  G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? 2.5 : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false });
+  G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? 2.5 : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false, scored: false });
 }
 // Burst Thrusters: the ship lunges forward (dir -1) or drops back (dir 1) and then drifts home by itself. One burst at
 // a time: the next is allowed once it is home again. Not during an introduction, and never in the training simulation
@@ -3472,7 +3493,7 @@ function updateClusters(dt) {
     ringFx(b.x, b.y, 4, C.letR, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 10, 150, 0.35); flash(b.x, b.y, 90000); shake(1.5); SFX.pop(rand(0.75, 1.3));
     const n = C.shards[b.lv - 1], a0 = rand(TAU);   // its shrapnel
     for (let k = 0; k < n && G.pb.length < PB_MAX; k++) { const a = a0 + k * TAU / n;
-      G.pb.push({ x: b.x, y: b.y, vx: Math.cos(a) * C.shardSpeed, vy: Math.sin(a) * C.shardSpeed, dmg: S.dmg * C.shardDmg, pierce: 0, rico: 0, crit: false, kind: 4, hit: null, life: C.shardLife, dead: false }); }
+      G.pb.push({ x: b.x, y: b.y, vx: Math.cos(a) * C.shardSpeed, vy: Math.sin(a) * C.shardSpeed, dmg: S.dmg * C.shardDmg, pierce: 0, rico: 0, crit: false, kind: 4, hit: null, life: C.shardLife, dead: false, scored: false }); }
   }
 }
 // ---- Ball Lightning (numbers in ORB) ----
@@ -3589,6 +3610,7 @@ function updateRam(e, dt) {
   }
 }
 function onHit(b, e) {
+  if (!b.scored && b.kind !== 4 && !e.holo && !G.sim) { b.scored = true; G.run.hits++; }   // the stats panel's accuracy: a shot counts once, however many it hits (shrapnel is a bomb's, not a shot)
   if (b.kind === 2) DRONES.hits++;
   damageEnemy(e, b.dmg); if (b.kind === 4) { CLUS.shardHits++; if (e.dead) CLUS.kills++; }
   burst(b.x, b.y, b.crit ? CRIT_RGB : HIT_RGB, b.crit ? 6 : 2, 110, 0.25);
@@ -3712,7 +3734,7 @@ function updatePicks(dt) {
     if (P.alive && d < 20) {
       gone = true;
       if (p.kind === 'heart') { repair(1); SFX.heal(); rumble('heal'); }
-      else { G.run.scrap += S.scrapMul * p.worth; SFX.pick(); rumble('pick'); gotScrap = true; }
+      else { G.run.scrap += S.scrapMul * p.worth; if (!G.sim) G.run.got += S.scrapMul * p.worth; SFX.pick(); rumble('pick'); gotScrap = true; }
       burst(p.x, p.y, p.kind === 'heart' ? [0.5, 1, 0.7] : [1, 0.85, 0.35], 6, 90, 0.3);
       got = true;
     }
@@ -4210,6 +4232,7 @@ const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed thi
 // scrolls; never every frame. Under the shop, the Console or the bench the title is hidden: the last layout stays.
 function bayLayout() {
   const scr = $('scrTitle'); if (scr.hidden) return;
+  bayFitStats();
   const win = $('bayWin').getBoundingClientRect(); if (!win.width || !win.height) return;
   const vw = innerWidth, vh = innerHeight, u = unitsPerPx, sx = px => (px - vw / 2) * u, sy = py => (vh / 2 - py) * u, k = bayK(10), ks = bayK(14);
   const vis = vw * u; BAYS.visW = vis; BAYS.top = sy(win.top); BAYS.bot = sy(win.bottom); BAYS.layouts++;
@@ -4249,6 +4272,32 @@ function bayRefresh() {
   sub('btnConsole', met + ' / ' + all + ' met', 'Console');
   sub('btnPlay', meta.best ? 'Deepest: swarm ' + meta.best : 'First flight', 'Launch');
   sub('btnStation', '◆ ' + meta.scrap, 'Upgrade bay');
+  bayStats();
+}
+// The stats panel under the stations: lifetime stats (meta.stats), most important first, since rows that do not fit
+// are hidden from the last (bayFitStats). Kills by kind list only the kinds this save has met (meta.seen), so nothing
+// is spoiled; the total counts everything (bosses and what goes with them too), so the kinds need not add up to it.
+const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
+function bayStats() {
+  const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b>' + val + '</b></div>';
+  const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
+  const kinds = STAT_KINDS.filter(([k]) => meta.seen[k]).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
+  $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' +
+    '<div class="sr">' + cell('Destroyed', n(t.kills)) + cell('Accuracy', acc) + cell('Bosses', n(t.bosses)) + '</div>' +
+    '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Scrap earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
+    '<div class="sr">' + cell('Runs flown', n(meta.runs)) + cell('Deepest', meta.best ? 'Swarm ' + meta.best : '–') + cell('Shots fired', n(t.shots)) + '</div>' +
+    '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p></div>';
+  bayFitStats();
+}
+// Hides the rows that do not fit in the panel, the last first; with none left the panel itself is hidden.
+function bayFitStats() {
+  const el = $('bayStats'), rows = el.firstChild ? el.firstChild.children : []; if (!rows.length || $('scrTitle').hidden) return;
+  for (const r of rows) r.classList.remove('hid');
+  const bot = el.getBoundingClientRect().bottom - 4, fits = () => { for (const r of rows) if (!r.classList.contains('hid') && r.getBoundingClientRect().bottom > bot + 0.5) return false; return true; };
+  if (!fits()) rows[0].classList.add('hid');   // the heading goes first
+  for (let i = rows.length - 1; i > 0 && !fits(); i--) rows[i].classList.add('hid');
+  let shown = 0; for (let i = 1; i < rows.length; i++) if (!rows[i].classList.contains('hid')) shown++;
+  el.classList.toggle('none', !shown);
 }
 function bayModel(key) {   // a model from that kind's spares, or a new one (built once, kept); a key ending in '!' wears the elite ring
   const list = BAYS.models[key] || (BAYS.models[key] = []);
@@ -4397,7 +4446,6 @@ function titleScene() {   // the docking bay: no enemies on the field (what flie
 }
 function showTitle() {
   testMods = null; G.state = 'title'; titleScene(); $('hud').hidden = true;
-  $('bestLine').textContent = meta.runs ? 'Runs flown: ' + meta.runs + '.' : '';   // the deepest swarm is on the Launch bay's label
   show('scrTitle', 'btnPlay');
 }
 // test: a run set up on the test bench. It starts on the wave and with the boosters chosen there, and nothing it
@@ -4407,7 +4455,8 @@ function startRun(test, drill) {   // drill: a test run that goes straight into 
   audioInit(); resetField();
   G.test = test; G.god = test && DBG.god; testMods = test ? DBG.mod : null; G.seen = {}; IN.cool = 0.4;
   G.up = {}; if (test) for (const u of UP) { const lv = Math.min(u.max, DBG.up[u.id] | 0); if (lv > 0 && u.id !== 'patch') G.up[u.id] = lv; }
-  G.run = { scrap: 0, kills: 0, banked: 0 }; G.wave = test ? DBG.wave - 1 : 0; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
+  // G.run's kinds..got: this run's share of the lifetime stats (meta.stats), added in at its end (addStats)
+  G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 }; G.wave = test ? DBG.wave - 1 : 0; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
   recalc();
   Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
@@ -4475,11 +4524,18 @@ function togglePause() {
     hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
+// A real run's counts go into the lifetime stats (meta.stats); endRun saves them.
+function addStats() {
+  const t = meta.stats, r = G.run, got = Math.floor(r.got);
+  t.kills += r.kills; t.bosses += r.bosses; t.shots += r.shots; t.hits += r.hits; t.scrapTotal += got;
+  for (const k in r.kinds) t.kinds[k] = (t.kinds[k] || 0) + r.kinds[k];
+  t.bestKills = Math.max(t.bestKills, r.kills); t.bestScrap = Math.max(t.bestScrap, got);
+}
 function endRun() {
   testMods = null;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
-  if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; save(); }   // a test run leaves the save alone
+  if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
   G.state = 'dead';
   $('deadEyebrow').textContent = test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost';
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
@@ -4581,7 +4637,7 @@ for (const id of screens) {
   el.querySelector('.more').onclick = () => el.scrollBy({ top: el.clientHeight * 0.6, behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitScreens);   // the real fonts change how tall the text is
-if (window.ResizeObserver) { const ro = new ResizeObserver(() => bayLayout()); ro.observe($('bayWin')); ro.observe($('scrTitle').querySelector('.dockbar')); }   // the bay follows any change in the title's layout (a longer label, the controller's line)
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => bayLayout()); ro.observe($('bayWin')); ro.observe($('scrTitle').querySelector('.dockbar')); ro.observe($('bayStats')); }   // the bay follows any change in the title's layout (a longer label, the controller's line)
 $('btnUndock').onclick = () => { if (G.state === 'station') { $('hud').hidden = false; drawHud(); dockPose(); openDraft('boss'); } };
 $('btnQuit').onclick = () => { if (G.state === 'pause') { show(null); endRun(); } };
 // Restart: the run ends as usual (its scrap is banked) and a new one launches straight away.
@@ -4592,7 +4648,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; save();
+  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
