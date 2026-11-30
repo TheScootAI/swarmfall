@@ -1159,7 +1159,7 @@ const BOSSES = [
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Three cores. The fewer are left, the faster they spin.' },
 ];
-const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
+const bossFor = n => BOSSES[(Math.max(1, Math.ceil(n / BOSS_EVERY)) - 1) % BOSSES.length];
 // Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
 // 4 quarters: 0.4 + 2 × 0.15 + 4 × 0.075 = 1). size and r: model scale and hit radius. speed: how fast halves
 // and quarters drift. floor: how far down the screen they may come, as a share of its height, so they stay out
