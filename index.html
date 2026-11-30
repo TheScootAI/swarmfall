@@ -1141,7 +1141,7 @@ const BOSSES = [
   { type: 'boss', name: 'Hive Core', short: 'Core', down: 'CORE DESTROYED', tip: '' },
   { type: 'cube', name: 'Fracture Cube', short: 'Cube', down: 'CUBE DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
   { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
-  { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down. Shoot the glow when it opens.' },
+  { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Three cores. The fewer are left, the faster they spin.' },
 ];
 const bossFor = n => BOSSES[(Math.round(n / BOSS_EVERY) - 1) % BOSSES.length];
@@ -1201,20 +1201,29 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // first beam once there (each beam has a lancer's usual thin red line first); room: none of its minions is let loose past this many enemies on the field.
 const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.3, rest: 2.4, mites: 3, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
   lancer: { every: 12, afterKill: 8, most: [2, 3], mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, room: 18 } };
-// Siege Beetle. armour: the share of a hit that gets through while its shell is shut. salvo: missiles in a
-// salvo the first time it is met, salvoGap seconds apart, and afterSalvo: seconds it waits afterwards so they can
-// be shot down. fan: balls in its fan. aim: seconds it gets 'mad' before a charge, shaking and smoking more and
+// Siege Beetle: a tank. It fires nothing (the owner: "he shouldn't shoot the red dots, that is not his thing. He is a
+// tank to take down!"); it charges, and lets beetles loose. armour: the share of a hit that gets through while its shell
+// is shut. rest: seconds it sways at the top between one charge and the next (restLess less each later visit, never
+// under restMin; badly hurt, the wait runs 1.4 times as fast). aim: seconds it gets 'mad' before a charge, shaking and smoking more and
 // more (it slides over the ship for the first `follow` share of that, then holds still over its lane so the ship
 // can leave it; again: the share of aim before a second charge when badly hurt). speed and back: how fast it charges
 // down and climbs back; backFast is the climb while it is still level with the ship's rows, so a shield hit there
-// cannot be followed by a second hit. open: seconds it hangs open at the top after a charge. gap: seconds between its attacks.
+// cannot be followed by a second hit. open: seconds it hangs open at the top after a charge.
 // mad: how far its model trembles (jit, units, from the start of the aim to its end), how many puffs of smoke a
 // second, and how far its wing cases part to let the core's glow show through the seams (peek, 0 to 1).
 // slam: the screen's shake as it hits, how long the ground goes on trembling, and the puffs of dust thrown out low and wide.
 // weak: its open core. Every hit there sparks (sparks, at most every gap seconds) and the core flashes for flash seconds.
-const SIEGE = { armour: 0.4, salvo: 4, salvoGap: 0.4, afterSalvo: 2.3, fan: 7, aim: 1.3, follow: 0.5, again: 0.85, speed: 640, back: 210, backFast: 430, open: 2.6, gap: 1.3,
+// kids: the beetles it lets loose as it slams (the owner: "when he crashed down two beetles come out and they go off the
+// bottom of the screen and back to the top"). n of them side by side (more: added from its second visit), out: how far
+// either side of the slam they come out, inside the lane it slammed down; gap: how far apart their lanes are on every
+// later pass (wide enough for the ship and its shield between them); speed: how fast they fly down, the same for the
+// whole group so they stay side by side (a new pace, within jit, each pass); sway: how far each wavers off its lane;
+// hp: their health as a share of an ordinary beetle's; room: none come out past this many enemies on the field.
+// They fire nothing and hurt only by touch. A new group comes out only once the last one is gone.
+const SIEGE = { armour: 0.4, rest: 2, restLess: 0.25, restMin: 1.2, aim: 1.3, follow: 0.5, again: 0.85, speed: 640, back: 210, backFast: 430, open: 2.6,
+  kids: { n: 2, more: 1, out: 22, gap: 110, speed: 150, jit: 0.15, sway: 8, hp: 0.5, room: 18 },
   mad: { jit: [0.6, 3.6], smoke: [10, 46], peek: 0.14 }, slam: { shake: 16, quake: 0.7, dust: 26 }, weak: { sparks: 9, gap: 0.07, flash: 0.12 } };
-const SIEGES = { smoke: 0, slams: 0, weak: 0 };   // counts, for the tests: puffs of smoke while mad, slams, hits on the open core
+const SIEGES = { smoke: 0, slams: 0, weak: 0, kids: 0, wraps: 0 };   // counts, for the tests: puffs of smoke while mad, slams, hits on the open core, beetles let loose, passes they came round for
 const WEAK_RGB = [1, 0.94, 0.72], CORE_C = new THREE.Color(0xfff1c0);   // the core: white-hot with a warm tint. Not red, gold, green, a blue halo, or the beetle's teal
 // Triad. orbit: how far its cores circle from the centre. spin: how fast, in radians a second, and spinMore: how
 // much faster for each core destroyed. gap: seconds between attacks. volleys and fan: aimed fans fired by the
@@ -1932,6 +1941,7 @@ function updateDive(e, dt) {
     else if (t > e.pin.total) e.pin = null;   // the end of the line: an ordinary dive from here
     else { const A = ATTACK.pincer, q = pincerAt(e.pin, t); e.vx = q.vx + clamp((q.x - e.x) * A.spring, -A.pull, A.pull); e.vy = q.vy + clamp((q.y - e.y) * A.spring, -A.pull, A.pull); diveFire(e, dt); }
   }
+  else if (e.pack) kidFly(e, dt);   // a beetle the Siege Beetle let loose
   else if (e.type === 'beetle') {
     if (e.shots > 0 && e.y >= H * 0.38) {
       e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt); e.shootT -= dt;
@@ -1984,6 +1994,7 @@ function updateDive(e, dt) {
   if (e.x < 12) { e.x = 12; e.vx = Math.abs(e.vx); } else if (e.x > W - 12) { e.x = W - 12; e.vx = -Math.abs(e.vx); }
   if (e.y > H + 34) {
     if (e.c != null) startReturn(e);
+    else if (e.pack) kidWrap(e);
     else { e.y = -34; e.x = rand(40, W - 40); e.lane = null; e.vx = rand(-70, 70); e.vy = 30; e.t = 0; looseFlight(e); }   // slotless enemies keep diving: each pass from a new place, at a new pace, on a new line
   }
 }
@@ -2053,7 +2064,7 @@ function spawnBoss(tier) {
     for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
   }
   if (B.type === 'siege') {
-    e.mode = 'guard'; e.pt = 0; e.aimT = 1; e.mad = 0; e.puff = 0; e.quake = 0; e.open = 0; e.openT = 0; e.weakAt = -9; e.weakFx = -9; e.salvo = 0; e.salvoT = 0; e.again = false;
+    e.mode = 'guard'; e.pt = 0; e.aimT = 1; e.mad = 0; e.puff = 0; e.quake = 0; e.open = 0; e.openT = 0; e.weakAt = -9; e.weakFx = -9; e.kids = null; e.again = false;
   }
   G.boss = e;
 }
@@ -2076,8 +2087,7 @@ function updateBoss(e, dt) {
 }
 
 // ---- Siege Beetle ----
-// Shell shut (guard), it sways across the top firing missile salvos and fans of balls, and most damage bounces
-// off. Then it slides over the ship and gets 'mad' (aim): it shakes harder and harder and pours out smoke, and for
+// Shell shut (guard), it sways across the top and most damage bounces off. It fires nothing. Then it slides over the ship and gets 'mad' (aim): it shakes harder and harder and pours out smoke, and for
 // the last part holds still over its lane. It charges down it, slams into the bottom, climbs back (back) and hangs
 // open at the top for a while (open). Climbing and open, its shell is apart and its glowing core shows: shots hurt it
 // in full. The owner did not read two thin red lines as a warning ("I thought the red lines were lasers"), so there are none.
@@ -2087,14 +2097,8 @@ function updateSiege(e, dt) {
   e.open += ((e.mode === 'back' || e.mode === 'open' ? 1 : 0) - e.open) * Math.min(1, 8 * dt);
   if (e.mode === 'guard') {
     e.t += dt; e.x = bossSway(e, dt, 0.5, W / 2 - 70); e.y += (130 + Math.sin(e.t * 1.1) * 12 - e.y) * Math.min(1, 6 * dt);
-    if (e.salvo > 0) { e.salvoT -= dt; if (e.salvoT <= 0) { fireMissile(e.x + (e.salvo % 2 ? -30 : 30), e.y + 8); e.salvo--; e.salvoT = Q.salvoGap; } return; }
     e.atkT -= dt * (rage ? 1.4 : 1);
-    if (e.atkT > 0) return;
-    e.atkT = Q.gap - 0.1 * lv;
-    const k = e.atk++ % 3;
-    if (k === 0) { e.salvo = Math.min(Q.salvo + lv, EM_MAX - G.em.length); e.salvoT = 0; e.atkT = Q.afterSalvo; }
-    else if (k === 1) { const n = Q.fan + 2 * lv; for (let i = 0; i < n; i++) fireE(e.x, e.y + 22, Math.PI / 2 + (i - (n - 1) / 2) * 0.2, ebSpeed() * 0.85, 5); SFX.eshoot(); }
-    else siegeMad(e, Q.aim);
+    if (e.atkT <= 0) siegeMad(e, Q.aim);   // its one attack: the charge (and the beetles it lets loose as it slams)
   } else if (e.mode === 'aim') {
     e.pt -= dt; e.mad = clamp(1 - e.pt / e.aimT, 0, 1);
     if (e.pt > e.aimT * (1 - Q.follow)) e.x = clamp(e.x + clamp(P.x - e.x, -260 * dt, 260 * dt), e.rad, W - e.rad);   // follows the ship, then holds still so the lane can be left
@@ -2117,7 +2121,7 @@ function updateSiege(e, dt) {
     }
   } else {
     e.pt -= dt; e.openT += dt; e.x += (clamp(e.x, 70, W - 70) - e.x) * Math.min(1, 3 * dt);   // drifts back inside its sway while it hangs open
-    if (e.pt <= 0) { e.mode = 'guard'; e.atkT = 0.7; e.swR = e.swRTo = Math.max(e.swR, Math.abs(e.x - W / 2) / (W / 2 - 70)); e.sw = Math.asin(clamp((e.x - W / 2) / ((W / 2 - 70) * e.swR), -1, 1)); }   // the sway picks up from where it is
+    if (e.pt <= 0) { e.mode = 'guard'; e.atkT = Math.max(Q.restMin, Q.rest - Q.restLess * lv); e.swR = e.swRTo = Math.max(e.swR, Math.abs(e.x - W / 2) / (W / 2 - 70)); e.sw = Math.asin(clamp((e.x - W / 2) / ((W / 2 - 70) * e.swR), -1, 1)); }   // the sway picks up from where it is
   }
 }
 
@@ -2130,6 +2134,35 @@ function siegeSlam(e) {
   burst(e.x, e.y + 24, FLASH_RGB, 16, 180, 0.4); burst(e.x, e.y + 24, DUST_RGB, 18, 240, 0.6);
   for (let i = 0; i < Q.dust; i++) { const s = i % 2 ? 1 : -1; smoke(e.x + s * rand(4, 30), e.y + rand(14, 30), DUST_RGB, s * rand(70, 300), rand(-50, 8), rand(0.8, 1.4), rand(14, 24), 0.6); }
   SFX.slam();
+  siegeKids(e);
+}
+// The beetles it lets loose as it slams: side by side, coming out of it inside the lane it slammed down, so they cannot
+// land on a ship that has stepped out of it. They share one record (pack) for their pace and lanes.
+function siegeKids(e) {
+  const K = SIEGE.kids, lv = bossLv(e);
+  if (e.kids) for (const o of G.enemies) if (!o.dead && o.pack === e.kids) return;   // the last group is still flying: one group at a time
+  let on = 0; for (const o of G.enemies) if (!o.dead) on++;
+  const n = Math.min(K.n + (lv > 0 ? K.more : 0), K.room - on); if (n <= 0) return;
+  const pack = { n, pass: 0, cx: e.x, sp: K.speed }; e.kids = pack;
+  for (let i = 0; i < n; i++) {
+    const k = i - (n - 1) / 2, m = spawnEnemy('beetle', null, null, { x: clamp(e.x + k * 2 * K.out / Math.max(1, n - 1), 16, W - 16), y: e.y + 18, hpMul: K.hp });
+    startDive(m); m.shots = 0; m.diag = 0; m.pack = pack; m.slotK = k; m.pass = 0; m.lane = m.x; m.vx = 0; m.vy = K.speed; SIEGES.kids++;
+  }
+}
+// their flight: straight down their lanes at the group's pace, wavering a little. Off the bottom, they come back in at the
+// top in new lanes (wrapped in updateDive), the whole group at once, still side by side.
+function kidFly(e, dt) {
+  const K = SIEGE.kids, p = e.pack;
+  e.vy += (p.sp - e.vy) * Math.min(1, 3 * dt);
+  e.vx += (clamp((e.lane + Math.sin(e.t * 2.2 + e.ph) * K.sway - e.x) * 4, -120, 120) - e.vx) * Math.min(1, 6 * dt);
+}
+function kidWrap(e) {
+  const K = SIEGE.kids, p = e.pack;
+  if (e.pass >= p.pass) {   // the first of the group to come round picks the new lanes and pace for all of them
+    p.pass = e.pass + 1; p.sp = K.speed * rand(1 - K.jit, 1 + K.jit);
+    const half = (p.n - 1) / 2 * K.gap; p.cx = rand(30 + half, W - 30 - half); SIEGES.wraps++;
+  }
+  e.pass = p.pass; e.lane = p.cx + e.slotK * K.gap; e.x = e.lane; e.y = -34; e.vx = 0; e.vy = p.sp; e.t = 0;
 }
 // a shot lands on its open core: brighter sparks, a flash of the core and its own sound, so it is plain that this hurts
 function siegeWeak(e) {
@@ -3886,7 +3919,7 @@ const INTRO_TEXT = {
   boss: ['Sweeps across the top, firing fans and rings of shots, missiles and ships.', 'It attacks faster when it is badly hurt.'],
   cube: ['Fires squares of shots. Breaks in two, then four.', 'Step round the squares. The last piece glows: shoot it once that fades.'],
   warden: ['Two beams close in on you, while its ships come at you.', 'Stay clear of the thin red lines and shoot your way out.'],
-  siege: ['Its shell stops most shots. It shakes and smokes, then slams down on you.', 'Step aside, then shoot its glowing core while the shell is open.'],
+  siege: ['Its shell stops most shots. It shakes and smokes, then slams down and lets two beetles loose.', 'Step aside, then shoot its glowing core while the shell is open.'],
   triad: ['Three cores circling one centre.', 'Each one you destroy makes the others faster.'],
   // not enemies, but introduced the same way, at the owner's request: the first scrap ring, repair cross and missile
   scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
@@ -4241,7 +4274,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, puffs, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
 requestAnimationFrame(frame);
 })();
 </script>
