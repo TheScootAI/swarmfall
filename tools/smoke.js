@@ -2069,9 +2069,10 @@ const GROUPS = {
       s.openConsole();
       for (const tab of ['e', 'u']) { s.CX.tab = tab; s.CX.open = ''; s.drawConsole();
         const keys = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); shown.push(keys.length);
+        if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
-    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open, and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
