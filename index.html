@@ -4429,9 +4429,10 @@ function padRead(g) {
 // The controller has been picked up (on) or put down for touch (off): the ring and the controller's lines show only between.
 function padUse(on) {
   if (PADS.used === on) return;
-  PADS.used = on; document.body.classList.toggle('pad', on);
+  PADS.used = on; document.body.classList.toggle('pad', on); if (on) PADS.wantPause = false;   // picked up again: no pause still owed
   if (PADS.focus) { PADS.focus.classList.toggle('padfocus', on); if (!on && document.activeElement === PADS.focus) PADS.focus.blur(); }   // no browser focus ring left behind for a touch player
   for (const id of ['introGo', 'simHelloGo', 'simGo']) $(id).textContent = goWord();
+  fitScreens();   // the controller's lines change how tall a screen is: its bottom bar must still stay in view
 }
 function padTouch() { if (PADS.used) padUse(false); PADS.wantPause = false; }   // a touch (or the mouse): the page goes back to how a touch player sees it
 // The controller has gone. A run in progress pauses (now, or as soon as it may), rather than leave the ship drifting.
@@ -4441,7 +4442,6 @@ function padLost() {
   if (was && (inPlay() || G.state === 'cut' || G.state === 'dying')) PADS.wantPause = true;
 }
 addEventListener('gamepaddisconnected', e => { if (PADS.on && e.gamepad && e.gamepad.index === PADS.idx) padLost(); });
-addEventListener('gamepadconnected', () => { PADS.wantPause = false; });
 function padPoll(now) {
   const dt = PADS.t ? Math.min(0.1, Math.max(0, now - PADS.t) / 1000) : 0; PADS.t = now;
   if (PADS.wantPause) {   // the controller went in the middle of a run: pause once the game may be paused
@@ -4450,7 +4450,7 @@ function padPoll(now) {
   }
   const g = padGet();
   if (!g) { if (PADS.on) padLost(); padBench(now, null); return; }
-  if (!PADS.on) { PADS.on = true; PADS.wantPause = false; PADS.id = g.id; PADS.map = g.mapping || ''; PADS.btn.fill(0); }   // a browser shows a controller only once a button is pressed: that press counts as a fresh one
+  if (!PADS.on) { PADS.on = true; PADS.id = g.id; PADS.map = g.mapping || ''; PADS.btn.fill(0); }   // a browser shows a controller only once a button is pressed: that press counts as a fresh one
   padRead(g); padBench(now, g);
   let pressed = false; for (let i = 0; i < PADS.btn.length; i++) if (padFresh(i)) { pressed = true; break; }
   const leant = Math.abs(PADS.lx) > PAD.used || Math.abs(PADS.ly) > PAD.used || Math.abs(PADS.rx) > PAD.used || Math.abs(PADS.ry) > PAD.used;
@@ -4590,6 +4590,7 @@ function rumblePlay(kind, k, now, test) {
   const R = PAD.rumble[kind];
   let w = padRamp(R.weak, k), s = padRamp(R.strong, k), ms = R.ms;
   if (reduceMotion) { s *= PAD.softer; ms = Math.min(ms, PAD.longest); }
+  if (test && padTestAll(R, padRamp(R.weak, k), padRamp(R.strong, k), ms)) { RUM.at[kind] = now; RUM.count[kind]++; RUM.n++; RUM.last = kind; return true; }
   const g = PADS.used ? padGet() : null, a = g && g.vibrationActuator, h = g && g.hapticActuators && g.hapticActuators[0];
   if (a && a.playEffect || h && h.pulse) {
     const pow = Math.max(w, s);
@@ -4608,6 +4609,22 @@ function rumblePlay(kind, k, now, test) {
   }
   RUM.at[kind] = now; RUM.count[kind]++; RUM.n++; RUM.last = kind;
   return true;
+}
+// The bench's "Test rumble" is pressed with a finger as often as with A, and a touch puts the controller aside (padTouch):
+// so a test plays on every connected controller that has motors, in use or not. False if there is none.
+function padTestAll(R, w, s, ms) {
+  let list = null, any = false; try { list = PADS.ok && navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { return false; }
+  if (!list) return false;
+  for (let i = 0; i < list.length; i++) {
+    const g = list[i], a = g && g.connected && g.vibrationActuator, h = g && g.connected && g.hapticActuators && g.hapticActuators[0];
+    try {
+      let p = null;
+      if (a && a.playEffect) { const f = RUM.fx; f.duration = ms; f.weakMagnitude = clamp(w, 0, 1); f.strongMagnitude = clamp(s, 0, 1); p = a.playEffect('dual-rumble', f); }
+      else if (h && h.pulse) p = h.pulse(clamp(Math.max(w, s), 0, 1), ms);
+      if (p) { any = true; if (p.catch) p.catch(padNoop); }
+    } catch (e) {}
+  }
+  return any;
 }
 // Stops a rumble that is running: on pausing, when a card stops the game, and when the page is put away.
 function rumbleStop() {

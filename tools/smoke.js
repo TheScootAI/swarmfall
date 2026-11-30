@@ -2070,6 +2070,11 @@ const GROUPS = {
     // the right stick scrolls a long screen (the bench is one on any phone)
     const scr = await page.evaluate(async () => { const el = document.getElementById('scrDebug'); el.scrollTop = 0; await __frames(2); const t0 = el.scrollTop; __pad.axis(3, 1); await new Promise(r => setTimeout(r, 300)); __pad.axis(3, 0); await __frames(2); return { scrolls: el.classList.contains('scrolls'), moved: el.scrollTop - t0 }; });
     check(scr.scrolls && scr.moved > 40, 'the right stick scrolls a long screen', JSON.stringify(scr));
+    // "Test rumble" tapped with a finger (which puts the controller aside) still plays on the controller
+    const tr = await page.evaluate(async () => { const n0 = __pad.log().length; window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); const used = window.__swarmfall.PADS.used;
+      document.getElementById('dbgRumbleTest').click(); await new Promise(r => setTimeout(r, 900)); return { used, played: __pad.log().length - n0, label: document.getElementById('dbgRumbleTest').textContent }; });
+    check(!tr.used && tr.played >= 2 && /^Rumble \d+ of \d+: /.test(tr.label), 'the bench\'s Test rumble, tapped with a finger, plays each pattern in turn on the controller', JSON.stringify(tr));
+    await K.wake(K.B.y);
     await K.press(K.B.b); s = await st(); check(s.state === 'title', 'B on the test bench goes back to the title');
     await K.press(K.B.right); await page.touchscreen.tap(195, 120); await K.frames(2);
     const afterTouch = await page.evaluate(() => ({ ring: !!document.querySelector('body.pad .padfocus'), outline: [...document.querySelectorAll('#scrTitle button')].some(b => getComputedStyle(b).outlineStyle !== 'none' && b !== document.getElementById('btnPlay')) }));
