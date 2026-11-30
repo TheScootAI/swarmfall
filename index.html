@@ -1213,17 +1213,21 @@ const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 5
 // second, and how far its wing cases part to let the core's glow show through the seams (peek, 0 to 1).
 // slam: the screen's shake as it hits, how long the ground goes on trembling, and the puffs of dust thrown out low and wide.
 // weak: its open core. Every hit there sparks (sparks, at most every gap seconds) and the core flashes for flash seconds.
-// kids: the beetles it lets loose as it slams (the owner: "when he crashed down two beetles come out and they go off the
-// bottom of the screen and back to the top"). n of them side by side (more: added from its second visit), out: how far
-// either side of the slam they come out, inside the lane it slammed down; gap: how far apart their lanes are on every
-// later pass (wide enough for the ship and its shield between them); speed: how fast they fly down, the same for the
-// whole group so they stay side by side (a new pace, within jit, each pass); sway: how far each wavers off its lane;
-// hp: their health as a share of an ordinary beetle's; room: none come out past this many enemies on the field.
-// On their way out of the slam they fire nothing; on every pass after that each stops as an ordinary beetle does, once
-// it is `stop` of the way down the field, launches its missiles (the group `stagger` seconds apart), slides aside and goes
-// on down from there (the owner: "The beetles are not stopping to launch missles"). A new group comes out only once the last one is gone.
+// kids: the beetles it lets loose as it slams, and only then (the owner: "when he crashed down two beetles come out and
+// they go off the bottom of the screen and back to the top"; then "Have the beetles pop up out the back when slammed so we
+// see them and then they can go down. There should be up to 4 beetles out there. They only come out on slams though").
+// n come out at a slam (more: added from its second visit), but never so many that more than `most` are out at once, nor
+// past `room` enemies on the field. pop: they rise out of its back (top side) for t seconds, `rise` units, spread no
+// wider than `out` either side of the slam, so inside the lane it came down (a ship that has left that lane is never
+// under them), then fly down it and off the bottom. gap: how far a beetle's lane keeps from any other beetle's that is
+// within `band` of its height when it comes back in at the top (wide enough for the ship and its shield between them);
+// speed: how fast they fly down (a new pace, within jit, each pass); sway: how far each wavers off its lane; hp: their
+// health as a share of an ordinary beetle's. On their way out of the slam they fire nothing; on every pass after that each
+// stops as an ordinary beetle does once it is `stop` of the way down the field, launches its missiles, slides aside and goes
+// on down from there (the owner: "The beetles are not stopping to launch missles"). Only one launches at a time: one that
+// has to wait and gets past `late` of the way down launches nothing that pass.
 const SIEGE = { armour: 0.4, rest: 2, restLess: 0.25, restMin: 1.2, aim: 1.3, follow: 0.5, again: 0.85, speed: 640, back: 150, backFast: 220, open: 2.6,
-  kids: { n: 2, more: 1, out: 22, gap: 110, speed: 150, jit: 0.15, sway: 8, hp: 0.5, room: 18, stop: 0.38, stagger: 0.45 },
+  kids: { n: 2, more: 1, most: 4, out: 22, pop: { t: 0.65, rise: 120 }, gap: 110, band: 260, speed: 150, jit: 0.15, sway: 8, hp: 0.5, room: 18, stop: 0.38, late: 0.55 },
   mad: { jit: [0.6, 3.6], smoke: [10, 46], peek: 0.14 }, slam: { shake: 16, quake: 0.7, dust: 26 }, weak: { sparks: 9, gap: 0.07, flash: 0.12 } };
 const SIEGES = { smoke: 0, slams: 0, weak: 0, kids: 0, wraps: 0, kidMissiles: 0 };   // counts, for the tests: puffs of smoke while mad, slams, hits on the open core, beetles let loose, passes they came round for
 const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new THREE.Color(0xfff1c0);   // the core: white-hot with a warm tint. Not red, gold, green, a blue halo, or the beetle's teal
@@ -2066,7 +2070,7 @@ function spawnBoss(tier) {
     for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
   }
   if (B.type === 'siege') {
-    e.mode = 'guard'; e.pt = 0; e.aimT = 1; e.mad = 0; e.puff = 0; e.quake = 0; e.open = 0; e.openT = 0; e.weakAt = -9; e.weakFx = -9; e.kids = null; e.again = false;
+    e.mode = 'guard'; e.pt = 0; e.aimT = 1; e.mad = 0; e.puff = 0; e.quake = 0; e.open = 0; e.openT = 0; e.weakAt = -9; e.weakFx = -9; e.again = false;
   }
   G.boss = e;
 }
@@ -2138,44 +2142,54 @@ function siegeSlam(e) {
   SFX.slam();
   siegeKids(e);
 }
-// The beetles it lets loose as it slams: side by side, coming out of it inside the lane it slammed down, so they cannot
-// land on a ship that has stepped out of it. They share one record (pack) for their pace and lanes.
+// The beetles it lets loose as it slams: they pop up out of its back, inside the lane it came down, so that the player sees
+// them come out and a ship that has stepped out of that lane is never under them; then they fly down it (siegeKids, kidFly).
 function siegeKids(e) {
   const K = SIEGE.kids, lv = bossLv(e);
-  if (e.kids) for (const o of G.enemies) if (!o.dead && o.pack === e.kids) return;   // the last group is still flying: one group at a time
-  let on = 0; for (const o of G.enemies) if (!o.dead) on++;
-  const n = Math.min(K.n + (lv > 0 ? K.more : 0), K.room - on); if (n <= 0) return;
-  const pack = { n, pass: 0, cx: e.x, sp: K.speed }; e.kids = pack;
+  let on = 0, mine = 0; for (const o of G.enemies) if (!o.dead) { on++; if (o.pack === e) mine++; }
+  const n = Math.min(K.n + (lv > 0 ? K.more : 0), K.most - mine, K.room - on); if (n <= 0) return;
   for (let i = 0; i < n; i++) {
-    const k = i - (n - 1) / 2, m = spawnEnemy('beetle', null, null, { x: clamp(e.x + k * 2 * K.out / Math.max(1, n - 1), 16, W - 16), y: e.y + 18, hpMul: K.hp });
-    startDive(m); m.shots = 0; m.diag = 0; m.pack = pack; m.slotK = k; m.pass = 0; m.lane = m.x; m.vx = 0; m.vy = K.speed; SIEGES.kids++;
+    const k = n > 1 ? i / (n - 1) * 2 - 1 : 0, m = spawnEnemy('beetle', null, null, { x: clamp(e.x + k * K.out, 16, W - 16), y: e.y - 24, hpMul: K.hp });
+    startDive(m); m.shots = 0; m.diag = 0; m.pack = e; m.pass = 0; m.launch = false; m.lane = m.x; m.vx = m.vy = 0; m.z = -30;
+    m.popT = K.pop.t; m.px = m.x; m.py = m.y; m.pk = k; m.sp = K.speed * rand(1 - K.jit, 1 + K.jit); SIEGES.kids++;
   }
 }
-// their flight: straight down their lanes at the group's pace, wavering a little. Off the bottom, they come back in at the
-// top in new lanes (wrapped in updateDive), the whole group at once, still side by side.
+function kidBusy(e) { for (const o of G.enemies) if (!o.dead && o !== e && o.pack === e.pack && o.launch) return true; return false; }
+// their flight: up out of its back, then straight down their lanes, wavering a little. Off the bottom they come back in at the
+// top, each in a lane clear of the others near its height (kidWrap, called from updateDive).
 function kidFly(e, dt) {
-  const K = SIEGE.kids, p = e.pack, B = e.def;
-  if (e.shots > 0 && e.y >= H * K.stop) {   // as an ordinary beetle does: it stops, launches its missiles, then slides aside
-    e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt); e.shootT -= dt;
-    if (e.shootT <= 0) {
-      const n0 = G.em.length; fireMissile(e.x, e.y + 12); if (G.em.length > n0) SIEGES.kidMissiles++;
-      e.shots--; e.shootT = B.missileGap;
-      if (!e.shots) { e.asideDir = e.x < P.x ? -1 : 1; if (e.x + e.asideDir * (B.aside + 20) < 20 || e.x + e.asideDir * (B.aside + 20) > W - 20) e.asideDir = -e.asideDir; e.asideLeft = B.aside; }
-    }
+  const K = SIEGE.kids, B = e.def;
+  if (e.popT > 0) {   // rising out of its back: fast at first, then easing to a stop at the top of its rise; it cannot touch the ship yet
+    e.popT -= dt; const u = clamp(1 - e.popT / K.pop.t, 0, 1), r = 1 - (1 - u) * (1 - u);
+    e.x = e.px + e.pk * 6 * u * u; e.y = e.py - K.pop.rise * r; e.vx = 0; e.vy = 0; e.z = -30;
+    if (e.popT <= 0) { e.z = 0; e.lane = e.x; e.vy = 20; }
     return;
   }
+  if (e.shots > 0 && e.y >= H * K.stop) {
+    if (!e.launch) { if (e.y > H * K.late) e.shots = 0; else if (!kidBusy(e)) e.launch = true; }   // one at a time, so their missiles never all come at once
+    if (e.launch) {   // as an ordinary beetle does: it stops, launches its missiles, then slides aside
+      e.vy += (6 - e.vy) * Math.min(1, 4 * dt); e.vx += -e.vx * Math.min(1, 3 * dt); e.shootT -= dt;
+      if (e.shootT <= 0) {
+        const n0 = G.em.length; fireMissile(e.x, e.y + 12); if (G.em.length > n0) SIEGES.kidMissiles++;
+        e.shots--; e.shootT = B.missileGap;
+        if (!e.shots) { e.launch = false; e.asideDir = e.x < P.x ? -1 : 1; if (e.x + e.asideDir * (B.aside + 20) < 20 || e.x + e.asideDir * (B.aside + 20) > W - 20) e.asideDir = -e.asideDir; e.asideLeft = B.aside; }
+      }
+      return;
+    }
+  }
   if (e.asideLeft > 0) { e.vy += (8 - e.vy) * Math.min(1, 4 * dt); e.vx += (e.asideDir * B.asideSpeed - e.vx) * Math.min(1, 8 * dt); e.asideLeft -= Math.abs(e.vx) * dt; if (e.asideLeft <= 0) e.lane = clamp(e.x, 16, W - 16); return; }   // then on down from where it slid to
-  e.vy += (p.sp - e.vy) * Math.min(1, 3 * dt);
+  e.vy += (e.sp - e.vy) * Math.min(1, 3 * dt);
   e.vx += (clamp((e.lane + Math.sin(e.t * 2.2 + e.ph) * K.sway - e.x) * 4, -120, 120) - e.vx) * Math.min(1, 6 * dt);
 }
 function kidWrap(e) {
-  const K = SIEGE.kids, p = e.pack;
-  if (e.pass >= p.pass) {   // the first of the group to come round picks the new lanes and pace for all of them
-    p.pass = e.pass + 1; p.sp = K.speed * rand(1 - K.jit, 1 + K.jit);
-    const half = (p.n - 1) / 2 * K.gap; p.cx = rand(30 + half, W - 30 - half); SIEGES.wraps++;
+  const K = SIEGE.kids; let best = W / 2, bestD = -1;
+  for (let tries = 0; tries < 10; tries++) {   // a lane clear of every other beetle of its own near the top of the field
+    const x = rand(30, W - 30); let d = 1e9;
+    for (const o of G.enemies) if (!o.dead && o !== e && o.pack === e.pack && o.y < K.band) d = Math.min(d, Math.abs(o.x - x));
+    if (d > bestD) { bestD = d; best = x; } if (d >= K.gap) break;
   }
-  e.pass = p.pass; e.lane = p.cx + e.slotK * K.gap; e.x = e.lane; e.y = -34; e.vx = 0; e.vy = p.sp; e.t = 0;
-  e.shots = quietWave(G.wave) ? 0 : e.def.missiles; e.shootT = 0.3 + (e.slotK + (p.n - 1) / 2) * K.stagger; e.asideLeft = 0;   /* each pass it stops to launch its missiles, the group one after another */
+  e.pass++; SIEGES.wraps++; e.lane = e.x = best; e.y = -34; e.vx = 0; e.sp = K.speed * rand(1 - K.jit, 1 + K.jit); e.vy = e.sp; e.t = 0;
+  e.shots = quietWave(G.wave) ? 0 : e.def.missiles; e.shootT = 0.3; e.asideLeft = 0; e.launch = false;   /* each pass it stops to launch its missiles */
 }
 // a shot lands on its open core: brighter sparks, a flash of the core and its own sound, so it is plain that this hurts
 function siegeWeak(e) {
