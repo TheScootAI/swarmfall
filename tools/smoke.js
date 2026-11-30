@@ -2153,6 +2153,86 @@ const GROUPS = {
       await v.ctx.close();
     }
   },
+  // The docking bay: the title is the inside of the station, with three stations (the title's three buttons), harmless
+  // fliers outside its windows that only show kinds this save has met, and nothing on the field.
+  bay: async () => {
+    // what flies outside, after `sec` seconds of bayStep (driven here: software rendering runs game time slowly)
+    const fly = (page, sec) => page.evaluate(sec => { const s = window.__swarmfall, out = { types: {}, most: 0, kinds: {}, boss: false, cap: 0 };
+      out.cap = s.BAYS.f.length;
+      for (let i = 0; i < sec * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; out.kinds[f.kind] = true; if (s.ET[f.type] && s.ET[f.type].boss) out.boss = true; } out.most = Math.max(out.most, n); }
+      return out; }, sec);
+    const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
+      return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
+    for (const [name, dev] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['390 px', 'iPhone 13']]) {
+      const { page, st, waitFor, shot } = await open(undefined, dev); let s;
+      const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
+      check([R.con, R.play, R.shop].every(b => b.h >= 64 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each at least 64 px high', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
+      const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
+      check(!fbHit && R.logo.r <= R.fb.l + 2 && R.tag.b <= R.play.t, name + ': the logo clears the feedback button, and the build stamp sits above Launch', JSON.stringify({ logo: R.logo, fb: R.fb, tag: R.tag.b, play: R.play.t }));
+      await shot('bay-' + name.replace(/\W+/g, ''));
+      if (name !== '390 px') {   // the narrow phone: the five taps on the logo still open the bench
+        for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
+        check(await page.isVisible('#scrDebug'), name + ': five taps on the logo open the test bench');
+        await page.tap('#dbgBack'); await page.waitForTimeout(200);
+        await page.context().close(); continue;
+      }
+      // nothing on the field; the room shown, the station outside hidden; the ship on the Launch bay's pad
+      const room = await page.evaluate(() => { const s = window.__swarmfall, v = new THREE.Vector3(); s.ship.getWorldPosition(v); v.project(s.camera);
+        const r = document.getElementById('btnPlay').getBoundingClientRect(), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+        return { enemies: s.G.enemies.length, bay: s.BAYS.group.visible, st: s.ST.on, x, y, inside: x > r.left && x < r.right && y > r.top && y < r.top + r.height * 0.6 }; });
+      check(room.enemies === 0 && room.bay && !room.st && room.inside, 'the title is the bay: no enemies on the field, the room shown, the ship standing in the Launch bay', JSON.stringify(room));
+      // what flies outside: a fresh save only ever shows mites, never more than the cap, never a boss
+      let f = await fly(page, 40);
+      check(Object.keys(f.types).join() === 'mite' && f.most >= 2 && f.most <= 8 && !f.boss, 'a fresh save: only mites fly past outside, never more than 8 at once', JSON.stringify(f));
+      const glow = await page.evaluate(() => { const s = window.__swarmfall; let n = 0, all = 0; for (const g of [s.BAYS.outside, s.BAYS.ringG]) g.traverse(o => { if (o.isMesh) { all++; if (o.layers.isEnabled(s.GLOW)) n++; } }); return { n, all }; });
+      check(glow.all > 4 && glow.n === 0, 'nothing outside the windows glows (a halo would shine through the wall)', JSON.stringify(glow));
+      // a kind met is let out, and leads groups; the labels follow the save
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.boss = true; s.meta.scrap = 345; s.meta.best = 9; s.bayRefresh(); s.bayClear(); s.bayFlight('group'); });
+      const grp = await page.evaluate(() => window.__swarmfall.BAYS.f.filter(f => f.on).map(f => f.type + (f.lead ? '>' : '')).join(','));
+      f = await fly(page, 40);
+      check(grp.split(',').sort().join() === 'mite>,mite>,mite>,wasp' && f.types.wasp && f.types.mite && !f.boss && Object.keys(f.types).length === 2 && f.most <= 8, 'a wasp, once met, flies past too (and leads a V of three mites); bosses never', grp + ' · ' + JSON.stringify(f));
+      const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
+      check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
+        'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = {}; s.bayRefresh(); });
+      const forgot = await page.evaluate(() => window.__swarmfall.BAYS.f.filter(f => f.on && f.type !== 'mite').length);
+      check(forgot === 0, 'Start over (meta.seen emptied): only mites are left outside', String(forgot));
+      // each station opens its screen, and Back comes back to the bay
+      await page.tap('#btnConsole'); await page.waitForTimeout(200); const cx = await page.isVisible('#scrConsole');
+      await page.tap('#cxBack'); await page.waitForTimeout(200); const cxBack = await page.isVisible('#scrTitle');
+      await page.tap('#btnStation'); s = await waitFor(x => x.state === 'browse', 3000); const shop = s.state === 'browse' && await page.isVisible('#scrStation') && (await page.textContent('#stEyebrow')) === 'Upgrade bay';
+      const bayUnder = await page.evaluate(() => window.__swarmfall.BAYS.group.visible);
+      await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000); const shopBack = s.state === 'title' && await page.isVisible('#scrTitle');
+      check(cx && cxBack && shop && bayUnder && shopBack, 'Console and Upgrade bay open their screens (the bay stays behind the shop) and Back returns to the bay', JSON.stringify({ cx, cxBack, shop, bayUnder, shopBack }));
+      // Launch leaves the bay; it comes back after a lost ship and "Return to station"
+      await page.tap('#btnPlay'); s = await waitFor(x => x.state === 'play', 60000);
+      const inPlay = await page.evaluate(() => ({ bay: window.__swarmfall.BAYS.group.visible, st: window.__swarmfall.ST.on }));
+      await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+      s = await waitFor(x => x.state === 'dead', 30000); const deadBay = await page.evaluate(() => window.__swarmfall.BAYS.group.visible);
+      await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000); const back1 = await page.evaluate(() => window.__swarmfall.BAYS.group.visible);
+      await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000); const back2 = await page.evaluate(() => ({ bay: window.__swarmfall.BAYS.group.visible, n: window.__swarmfall.G.enemies.length }));
+      check(s.state === 'title' && !inPlay.bay && !deadBay && back1 && back2.bay && back2.n === 0, 'the bay is hidden in play and on the death screen, and back after Return to station and Back', JSON.stringify({ inPlay, deadBay, back1, back2 }));
+      await page.context().close();
+    }
+    // a controller: left to the Console, right to the Upgrade bay, A opens, B goes back; B in the bay itself does nothing
+    {
+      const { page, st } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); const K = padKit(page);
+      await K.wake(K.B.down); await K.frames(2); const f0 = await K.focus();
+      await K.press(K.B.left); const fl = await K.focus(); await K.press(K.B.a); await K.frames(4); const con = await page.isVisible('#scrConsole');
+      await K.press(K.B.b); await K.frames(4); const f1 = await K.focus(); const title = await page.isVisible('#scrTitle');
+      await K.press(K.B.right); await K.press(K.B.right); const fr = await K.focus();
+      await K.press(K.B.b); await K.frames(4); const stay = (await st()).state === 'title' && await page.isVisible('#scrTitle');
+      check(f0 === '#btnPlay' && fl === '#btnConsole' && con && f1 === '#btnConsole' && title && fr === '#btnStation' && stay, 'a controller: the ring starts on Launch, left is the Console (A opens it, B comes back to it), right is the Upgrade bay, B in the bay does nothing', JSON.stringify({ f0, fl, con, f1, title, fr, stay }));
+      await page.context().close();
+    }
+    // reduced motion: no more than three fliers, straight passes only
+    {
+      const { page } = await open(undefined, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
+      const f = await fly(page, 40);
+      check(f.most >= 1 && f.most <= 3 && Object.keys(f.kinds).join() === 'pass', 'reduce motion: at most 3 fliers outside, and only straight passes', JSON.stringify(f));
+      await page.context().close();
+    }
+  },
   small: async () => {
     // ---- a short phone: every screen keeps its main buttons on screen and says when there is more below ----
     const sm = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
@@ -2523,6 +2603,7 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
+  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, only met kinds outside and never a boss or more than the cap, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
