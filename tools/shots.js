@@ -9,7 +9,7 @@ const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the 
 const CONSOLE_ONLY = process.argv[4] === 'console';   // only the Console: a fresh save, a save that has met some things, an entry opened, on two phones
 const VERSION_ONLY = process.argv[4] === 'version';   // only the version check's card ("New version ready"), the build stamp on the title and on the pause screen, on three phones
 const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
-const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save, a save that has met everything, the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, iPhone 13 and a 1280 by 720 window
+const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save (every kind flies past), a varied still (a beetle's wall, a wasp's V, a latcher, a lancer), the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, iPhone 13 and a 1280 by 720 window
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
 (async () => {
@@ -38,8 +38,12 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.goto(GAME); await page.waitForTimeout(700);
     const fly = sec => page.evaluate(sec => new Promise(r => { const s = window.__swarmfall; for (let i = 0; i < sec * 30; i++) s.bayStep(1 / 30); requestAnimationFrame(() => requestAnimationFrame(r)); }), sec);
     await fly(8); await snap(page, 'bay-' + tag + '-0-fresh');
-    await page.evaluate(() => { const s = window.__swarmfall; for (const k of s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.save(); s.bayRefresh(); s.bayClear(); s.bayFlight('group'); s.bayFlight('arc'); });
-    await fly(2.5); await snap(page, 'bay-' + tag + '-1-met');
+    await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.save(); s.bayRefresh(); s.bayClear();
+      // a varied still, placed by hand across the windows: a beetle behind its wall, a latcher, a lancer, a splitter, a weaver
+      const B = s.BAYS, w = B.visW, mid = (B.top + B.bot) / 2, hh = (B.top - B.bot) / 2;
+      for (const [k, t, x, y] of [['wall', 'beetle', -0.3, 0], ['streak', 'latcher', 0.36, 0.45], ['pass', 'lancer', 0.05, -0.35], ['pass', 'splitter', 0.3, -0.3], ['pass', 'weaver', -0.02, 0.5]]) {
+        s.bayFlight(k, t); const f = B.f.filter(f => f.on && !f.lead).pop(); f.x = x * w; f.y0 = mid + y * hh * 0.7; f.ph = 0; } });
+    await fly(0.05); await snap(page, 'bay-' + tag + '-1-met');
     for (const id of ['btnConsole', 'btnPlay', 'btnStation']) { await page.evaluate(id => { document.body.classList.add('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById(id).classList.add('padfocus'); }, id); await page.waitForTimeout(150); await snap(page, 'bay-' + tag + '-2-pad-' + id); }
     await page.evaluate(() => { document.body.classList.remove('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById('btnStation').click(); }); await page.waitForTimeout(400); await snap(page, 'bay-' + tag + '-3-shop');
     await page.evaluate(() => document.getElementById('btnStationBack').click()); await page.waitForTimeout(300);

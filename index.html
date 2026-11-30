@@ -206,7 +206,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
    cards are cut at the corners. */
 .padonly{display:none}
 body.pad .padonly{display:block}
-body.pad #howto{display:none}   /* the controller's own line takes its place */
 body.pad .padfocus{outline:3px solid var(--gold);outline-offset:-5px}
 body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
@@ -357,7 +356,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <div class="baytop">
-            <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
+            <p class="fine" id="catchLine">Hold the line. The swarm is coming.</p>
             <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
             <p class="fine" id="bestLine"></p>
           </div>
@@ -514,7 +513,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.4f27';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.57d7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1625,16 +1624,22 @@ const SIM = { n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 
 const SIM_KINDS = ['mite', 'wasp', 'weaver', 'splitter', 'beetle'];   // the shapes the holograms take, one kind to a line
 const HOLO_RGB = [0.44, 0.78, 1];
 // The docking bay (the title screen): what flies past outside its windows. Never real enemies (not in G.enemies) and
-// harmless. Mites always; any other kind only once this save has met it (meta.seen), so a shape is never a spoiler; no
-// bosses. most: fliers out at once (mostLow with the effects off, mostCalm for a player who asked for less motion, who
+// harmless. Every ordinary kind, on every save (the owner's choice); no bosses. most: fliers out at once (mostLow with the effects off, mostCalm for a player who asked for less motion, who
 // also gets only straight passes, no sway and a still ring). every: seconds between new flights. speed: units a
-// second at the windows (further ones look slower). z: the three depths they fly at. kinds: how often each flight is
-// picked: a pass straight across, an arc in over the top and out a side, a group (a met leader behind a V of three
-// mites, like the wedge). sway: how far the camera drifts from side to side, swayRate its pace (radians a second);
-// ring: the outside ring's turn (radians a second), its depth and size.
+// second at the windows (further ones look slower). z: the three depths they fly at. The owner: "Add different types of enemies
+// outside the window", so every ordinary kind flies past on every save, met or not (the Console still hides what has
+// not been met); never a boss. types: how often each kind is picked to lead a flight (mites the commonest, and they
+// fly with most of the others besides). Each kind has its own flight: a mite a pass straight across or (arc) an arc in
+// over the top and out a side, sometimes three in a file (file); a wasp, weaver or splitter usually (wedge) leads a V
+// of three mites; a beetle lumbers across slowly (slow) behind a wall of three mites; a latcher streaks across
+// (streak times the pace, with no bob); a lancer drifts (slow); triplets come three in a file. size: a kind's scale
+// against `scale`, so the big ones fit the low window strip. elite: the chance a lone flier (not a mite) wears the
+// elite ring. sway: how far the camera drifts from side to side, swayRate its pace (radians a second); ring: the
+// outside ring's turn (radians a second), its depth and size.
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
-  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
-  types: ['mite', 'wasp', 'weaver', 'splitter', 'beetle', 'latcher', 'triplet', 'lancer'] };
+  arc: 0.3, file: 0.2, wedge: 0.6, slow: 0.5, streak: 2.6, elite: 0.15, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
+  types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
+  size: { beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.05, max: 2.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
@@ -4197,8 +4202,9 @@ function syncScene(dt) {
 // docking station." The room is drawn by the stage (bay, BAY_KIT); bayLayout() places it from the page (the window
 // band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
 // there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
-const BAYS = { f: [], models: {}, met: ['mite'], next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
-for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, lead: null, ox: 0, oy: 0 });
+const BAYS = { f: [], models: {}, kinds: Object.keys(BAY.types), weight: 0, next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
+for (const t of BAYS.kinds) BAYS.weight += BAY.types[t];
+for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', key: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, bob: 0, lead: null, ox: 0, oy: 0 });
 const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
 // Reads the page and places the room. Called on resize, whenever the title is shown or its height may change, and as it
 // scrolls; never every frame. Under the shop, the Console or the bench the title is hidden: the last layout stays.
@@ -4234,8 +4240,8 @@ function bayLayout() {
 }
 // The ship in the room: on the Launch bay's pad.
 function bayPose() { ST.on = false; const s = BAYS.ship; P.x = s ? s.x : W / 2; P.y = s ? s.y : H * 0.8; P.vx = 0; }
-// The kinds that may fly past: mites, and what this save has met.
-function bayTypes() { const m = BAYS.met; m.length = 0; for (const t of BAY.types) if (t === 'mite' || meta.seen[t]) m.push(t); return m; }
+// A kind to lead a flight, by BAY.types (every ordinary kind, met or not; never a boss).
+function bayPick() { let r = Math.random() * BAYS.weight; for (const t of BAYS.kinds) if ((r -= BAY.types[t]) < 0) return t; return 'mite'; }
 // The title's labels and the room's fliers, brought up to date with the save (Start over, the bench, a run just ended).
 function bayRefresh() {
   let met = 0, all = 0; for (const t of ['e', 'u']) for (const [, list] of cxLists(t)) for (const x of list) { all++; if (x.seen) met++; }
@@ -4243,44 +4249,59 @@ function bayRefresh() {
   sub('btnConsole', met + ' / ' + all + ' met', 'Console');
   sub('btnPlay', meta.best ? 'Deepest: swarm ' + meta.best : 'First flight', 'Launch');
   sub('btnStation', '◆ ' + meta.scrap, 'Upgrade bay');
-  bayTypes(); for (const f of BAYS.f) if (f.on && !BAYS.met.includes(f.type)) bayFree(f);   // "Start over" forgets what was met
 }
-function bayModel(type) {   // a model from that kind's spares, or a new one (built once, kept)
-  const list = BAYS.models[type] || (BAYS.models[type] = []);
+function bayModel(key) {   // a model from that kind's spares, or a new one (built once, kept); a key ending in '!' wears the elite ring
+  const list = BAYS.models[key] || (BAYS.models[key] = []);
   let g = list.pop();
-  if (!g) { g = buildEnemy(type); g.traverse(o => o.layers.disable(GLOW)); g.scale.setScalar(BAY.scale); bayOut.add(g); }
+  if (!g) {
+    const elite = key.endsWith('!'), type = elite ? key.slice(0, -1) : key, def = ET[type];
+    g = buildEnemy(type);
+    if (elite) { const hr = Math.min(def.r + 4, ELITE.ring), h = part(geo.hoop, M.elite, hr, hr, hr); g.add(h); g.userData.halo = h; }
+    g.traverse(o => o.layers.disable(GLOW)); g.scale.setScalar(BAY.scale * (BAY.size[type] || 1) * (elite && type !== 'lancer' ? ELITE.size : 1)); bayOut.add(g);
+  }
   g.visible = true; g.rotation.set(0, 0, 0); return g;
 }
 function bayFree(f) {
   if (!f.on) return;
-  f.on = false; if (f.g) { f.g.visible = false; BAYS.models[f.type].push(f.g); } f.g = null;
+  f.on = false; if (f.g) { f.g.visible = false; BAYS.models[f.key].push(f.g); } f.g = null;
   for (const o of BAYS.f) if (o.on && o.lead === f) bayFree(o);   // a group's mites go with their leader
   f.lead = null;
 }
 function bayClear() { for (const f of BAYS.f) bayFree(f); }
 const bayMost = () => reduceMotion ? BAY.mostCalm : GFX.q === 0 ? BAY.mostLow : BAY.most;
 function bayCount() { let n = 0; for (const f of BAYS.f) if (f.on) n++; return n; }
-function bayTake(type, kind, z) {
-  for (const f of BAYS.f) if (!f.on) { f.on = true; f.type = type; f.g = bayModel(type); f.kind = kind; f.z = z; f.t = 0; f.ph = rand(TAU); f.lead = null; return f; }
+function bayTake(type, kind, z, elite) {
+  for (const f of BAYS.f) if (!f.on) { f.on = true; f.type = type; f.key = elite ? type + '!' : type; f.g = bayModel(f.key); f.kind = kind; f.z = z; f.t = 0; f.ph = rand(TAU); f.bob = BAY.bob; f.lead = null; return f; }
   return null;
 }
-// A new flight: 'pass', 'arc' or 'group' (the tests and the pictures ask for one), else one picked by BAY.kinds.
-function bayFlight(kind) {
-  const free = bayMost() - bayCount(), met = BAYS.met; if (free <= 0) return false;
-  if (!kind) { const r = Math.random(), K = BAY.kinds; kind = reduceMotion ? 'pass' : r < K.pass ? 'pass' : r < K.pass + K.arc ? 'arc' : 'group'; }
-  if (kind !== 'pass' && reduceMotion) kind = 'pass';
-  if (kind === 'group' && (met.length < 2 || free < 4)) kind = 'pass';
-  const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), sp = rand(BAY.speed[0], BAY.speed[1]) / k, d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
-  const type = kind === 'group' ? met[1 + Math.floor(Math.random() * (met.length - 1))] : met.length > 1 && Math.random() < 0.5 ? met[1 + Math.floor(Math.random() * (met.length - 1))] : 'mite';
-  const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z), m = 30;
+// Where a flight's followers ride, against its leader and its way (d): a V of mites ahead (the wedge), a wall of three
+// mites ahead of a beetle, or two more of its kind ahead in a file. Kept, never made afresh.
+const BAY_FORM = { wedge: [[42, 0], [22, 17], [22, -17]], wall: [[36, -22], [36, 0], [36, 22]], file: [[34, 0], [68, 0]] };
+// A new flight. kind (the tests and the pictures ask for one): 'pass', 'arc', 'group' (a wedge: a wasp, weaver or
+// splitter behind a V of mites), 'wall' (a beetle behind three mites), 'file' (three of a kind), 'streak' (a latcher);
+// type: who leads it. Without them, a kind is picked by BAY.types and flies its own way.
+function bayFlight(kind, type) {
+  const free = bayMost() - bayCount(); if (free <= 0) return false;
+  type = type || (kind === 'group' ? pick(['wasp', 'weaver', 'splitter']) : kind === 'wall' ? 'beetle' : kind === 'streak' ? 'latcher' : kind ? 'mite' : bayPick());
+  if (!kind) kind = type === 'mite' ? (Math.random() < BAY.arc ? 'arc' : Math.random() < BAY.file ? 'file' : 'pass')
+    : type === 'beetle' ? 'wall' : type === 'latcher' ? 'streak' : type === 'triplet' ? 'file'
+    : type === 'lancer' ? 'pass' : Math.random() < BAY.wedge ? 'group' : Math.random() < BAY.arc ? 'arc' : 'pass';
+  if (reduceMotion) kind = 'pass';   // passes only, one at a time
+  const form = kind === 'group' ? BAY_FORM.wedge : kind === 'wall' ? BAY_FORM.wall : kind === 'file' ? BAY_FORM.file : null;
+  const solo = !form || free < form.length + 1;   // no room for the followers: it flies alone
+  const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
+  const pace = kind === 'streak' && !reduceMotion ? BAY.streak : type === 'beetle' || type === 'lancer' ? BAY.slow : 1, sp = rand(BAY.speed[0], BAY.speed[1]) * pace / k;
+  const elite = solo && type !== 'mite' && Math.random() < BAY.elite;
+  const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z, elite), m = 30, ext = solo ? 0 : form === BAY_FORM.wall ? 22 : form === BAY_FORM.wedge ? 17 : 0, ahead = solo ? 0 : form === BAY_FORM.file ? 68 : 42;
   if (kind === 'arc') {   // in over the top, curving out a side
     f.x0 = rand(-0.3, 0.3) * BAYS.visW; f.y0 = BAYS.top + 60; f.x1 = d * edge; f.y1 = rand(BAYS.bot + m, (BAYS.top + BAYS.bot) / 2); f.cx = f.x0 + d * 30; f.cy = f.y1;
     f.dur = (Math.abs(f.x1 - f.x0) + Math.abs(f.y0 - f.y1)) / sp;
-  } else { f.x = -d * edge; f.y0 = rand(BAYS.bot + m, BAYS.top - m); f.vx = d * sp; }
-  if (kind === 'group') {   // a V of three mites ahead, the leader in its mouth
-    const off = [[42, 0], [22, 17], [22, -17]];
-    for (const [ox, oy] of off) { const o = bayTake('mite', 'follow', z); o.lead = f; o.ox = d * ox; o.oy = oy; }
+  } else {
+    const lo = BAYS.bot + m + ext, hi = BAYS.top - m - ext;
+    f.x = -d * (edge + ahead); f.y0 = lo < hi ? rand(lo, hi) : (BAYS.top + BAYS.bot) / 2; f.vx = d * sp;
+    if (kind === 'streak' && !reduceMotion) f.bob = 1;   // a latcher streaks straight across
   }
+  if (!solo) for (const [ox, oy] of form) { const o = bayTake(form === BAY_FORM.file ? type : 'mite', 'follow', z, false); o.lead = f; o.ox = d * ox; o.oy = oy; }
   BAYS.flights++; return true;
 }
 // One frame of the outside, in the room only.
@@ -4296,7 +4317,7 @@ function bayStep(dt) {
       const x = a * a * f.x0 + 2 * a * s * f.cx + s * s * f.x1, y = a * a * f.y0 + 2 * a * s * f.cy + s * s * f.y1;
       f.vx = 2 * a * (f.cx - f.x0) + 2 * s * (f.x1 - f.cx); f.vy = 2 * a * (f.cy - f.y0) + 2 * s * (f.y1 - f.cy); f.x = x; f.y = y;
     } else {
-      f.x += f.vx * dt; f.y = f.y0 + Math.sin(f.t * 1.3 + f.ph) * BAY.bob; f.vy = Math.cos(f.t * 1.3 + f.ph) * 1.3 * BAY.bob;
+      f.x += f.vx * dt; f.y = f.y0 + Math.sin(f.t * 1.3 + f.ph) * f.bob; f.vy = Math.cos(f.t * 1.3 + f.ph) * 1.3 * f.bob;
       if (Math.abs(f.x) > half && f.x * f.vx > 0) { bayFree(f); continue; }
     }
   }
@@ -4307,6 +4328,7 @@ function bayStep(dt) {
     g.position.set(f.x * k, f.y * k, f.z);
     if (f.type === 'weaver') { g.rotation.x = t * 1.7; g.rotation.y = t * 2.3; }
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
+    const h = g.userData.halo; if (h) { h.rotation.x = t * 2; h.rotation.y = t * 1.3; }   // an elite's ring spins as in play
   }
   if ((BAYS.next -= dt) <= 0) { BAYS.next = rand(BAY.every[0], BAY.every[1]); bayFlight(); }
 }
@@ -5022,7 +5044,6 @@ function holdAudio(hold) {
 document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); if (document.hidden) rumbleStop(); holdAudio(document.hidden); });
 addEventListener('pageshow', e => { if (e.persisted) audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
-if (finePointer) $('howto').textContent = 'Steer with the mouse, or ← → / A D. Your ship fires on its own. P pauses, M mutes.';
 
 // ---------- controller ----------
 // A game controller, through the browser's Gamepad API (numbers in PAD). It is an addition: with none connected, or
