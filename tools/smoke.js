@@ -2233,6 +2233,118 @@ const GROUPS = {
       await page.context().close();
     }
   },
+  // The hangar: the other title (?title=hangar). A model of the station's deck with the Console's terminal, the launch
+  // pad with the ship on it and the hangar through the far wall; the three stations are hotspots over the models.
+  hangar: async () => {
+    const HQ = '?gfx=low&intro=off&sim=off&title=hangar';
+    const look = page => page.evaluate(() => { const s = window.__swarmfall, r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+      const v = new THREE.Vector3(), at = (x, y, z) => { v.set(x, y, z); s.hg.localToWorld(v); v.project(s.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+      s.ship.getWorldPosition(v); v.project(s.camera); const ship = [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+      return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), logo: r('logo'), fb: r('fbBtn'), reset: r('btnReset'), tag: r('buildTag'), vw: innerWidth, vh: innerHeight,
+        models: [at(-85, -195, 40), at(0, 10, 10), at(102, 360, 60)], ship,
+        scrolls: document.getElementById('scrTitle').classList.contains('scrolls'), sw: document.documentElement.scrollWidth }; });
+    const over = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0.5, inside = (p, b) => p[0] >= b.l && p[0] <= b.r && p[1] >= b.t && p[1] <= b.b;
+    for (const [name, dev] of [['390 by 844', 'iPhone 13'], ['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['844 by 390', { ...devices['iPhone 13'], viewport: { width: 844, height: 390 } }]]) {
+      const { page, shot } = await open(HQ, dev); await page.waitForTimeout(300);
+      const R = await look(page), hs = [R.con, R.play, R.shop], onS = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
+      const fbClear = !hs.some(b => over(b, R.fb)), clear = !hs.some(b => over(b, R.logo) || over(b, R.reset));
+      check(hs.every(b => b.w >= 64 && b.h >= 64 && onS(b)) && fbClear && clear && !over(R.con, R.play) && !over(R.play, R.shop) && !over(R.con, R.shop) && !R.scrolls && R.sw <= R.vw,
+        name + ': the three hotspots are on screen, at least 64 px each way, apart, clear of the logo, the feedback button and Start over; the title never scrolls', JSON.stringify({ hs: hs.map(b => [b.l, b.t, b.w, b.h].map(Math.round)), scrolls: R.scrolls }));
+      check(R.models.every((p, i) => inside(p, hs[i])) && inside(R.ship, R.play) && R.reset.t > Math.max(R.con.b, R.play.b, R.shop.b) - 2 && R.tag.t < R.reset.t,
+        name + ': each station\'s model sits inside its hotspot, the ship inside Launch; the build stamp and Start over at the bottom', JSON.stringify({ m: R.models.map(p => p.map(Math.round)), ship: R.ship.map(Math.round) }));
+      await shot('hangar-' + name.replace(/\W+/g, ''));
+      if (name === '320 by 480') {
+        const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2; for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
+        check(await page.isVisible('#scrDebug'), name + ': five taps on the logo open the test bench');
+      }
+      await page.context().close();
+    }
+    // the room, the labels, the screens, the fliers, the launch
+    {
+      const { page, st, waitFor } = await open(HQ); let s;
+      const room = await page.evaluate(() => { const s = window.__swarmfall, b = document.getElementById('btnPlay'); return { n: s.G.enemies.length, hg: s.hg.visible, bay: s.BAYS.group.visible, bayIn: s.BAYS.group.children[0].visible, st: s.ST.on, on: s.HGS.on, body: document.body.classList.contains('hangar'), hot: s.HGS.hot, launchHot: b.classList.contains('hot') }; });
+      check(room.n === 0 && room.hg && room.bay && !room.bayIn && !room.st && room.on && room.body && room.hot === -1 && !room.launchHot, 'the hangar: nothing on the field, the model shown and the docking bay\'s room hidden, no station outside; Launch is not hot on load', JSON.stringify(room));
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.scrap = 345; s.meta.best = 9; s.showTitle(); });
+      const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub]; }));
+      check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345', 'the hotspots\' plain names and state lines', JSON.stringify(labels));
+      await page.tap('#btnConsole'); await page.waitForTimeout(200); const cx = await page.isVisible('#scrConsole'); await page.tap('#cxBack'); await page.waitForTimeout(200); const cxBack = await page.isVisible('#scrTitle');
+      await page.tap('#btnStation'); s = await waitFor(x => x.state === 'browse', 3000); const shop = s.state === 'browse' && await page.isVisible('#scrStation');
+      await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000);
+      check(cx && cxBack && shop && s.state === 'title', 'a tap on the Console and on the Upgrade bay opens its screen, and Back returns', JSON.stringify({ cx, cxBack, shop }));
+      // the fliers: only met kinds, never a boss, never more than the cap, none glowing, all behind the far wall
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.boss = true; s.bayRefresh(); s.bayClear(); s.bayFlight('group'); });
+      const f = await page.evaluate(() => { const s = window.__swarmfall, v = new THREE.Vector3(0, 330, 215); s.hg.localToWorld(v); const out = { types: {}, most: 0, behind: true, glow: 0, wall: v.z };
+        for (let i = 0; i < 40 * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; if (f.z >= v.z) out.behind = false; f.g.traverse(o => { if (o.isMesh && o.layers.isEnabled(s.GLOW)) out.glow++; }); } out.most = Math.max(out.most, n); }
+        return out; });
+      check(Object.keys(f.types).sort().join() === 'mite,wasp' && f.most >= 2 && f.most <= 8 && f.behind && f.glow === 0, 'outside the windows: only met kinds, no boss, never more than 8, none glowing, all behind the far wall', JSON.stringify(f));
+      // the launch, its clock driven by hand (in one go, so no frame runs between)
+      const L = await page.evaluate(() => { const s = window.__swarmfall, out = {}; document.getElementById('btnPlay').click(); out.busy = s.HGS.busy;
+        for (let i = 0; i < 8; i++) s.hangarStep(0.1); out.at08 = s.G.state; out.lift = s.HGS.lift; out.push = s.HGS.push; out.flame = s.HGS.flame;
+        document.getElementById('btnPlay').click(); out.t = s.HGS.t;   // a second press changes nothing
+        s.hangarStep(0.15); out.at09 = s.G.state; return out; });
+      check(L.busy && L.at08 === 'title' && L.lift > 40 && L.push > 20 && L.flame && Math.abs(L.t - 0.8) < 1e-6 && L.at09 === 'cut', 'Launch: the ritual plays (lift, push, flame) and the run starts at 0.9 s, not before; a second press changes nothing', JSON.stringify(L));
+      s = await waitFor(x => x.state === 'play', 60000);
+      const play = await page.evaluate(() => { const s = window.__swarmfall; return { rx: s.ship.rotation.x, sc: s.ship.scale.x, near: s.scene.fog.near - s.camera.position.z, bay: s.BAYS.group.visible }; });
+      check(s.state === 'play' && play.rx === 0 && play.sc === 1 && Math.abs(play.near - 80) < 2 && !play.bay, 'in play the ship lies as usual (no tilt, scale 1), the fog is back and the room is hidden', JSON.stringify(play));
+      await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+      s = await waitFor(x => x.state === 'dead', 30000); await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000); await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000);
+      const M = await page.evaluate(() => { const s = window.__swarmfall, out = {}; document.getElementById('btnPlay').click(); s.hangarStep(0.4); document.getElementById('btnConsole').click(); out.busy = s.HGS.busy; out.lift = s.HGS.lift;
+        for (let i = 0; i < 10; i++) s.hangarStep(0.1); out.state = s.G.state; out.console = !document.getElementById('scrConsole').hidden; return out; });
+      check(!M.busy && M.lift === 0 && M.state === 'title' && M.console, 'opening the Console mid-launch drops the launch and resets the pad', JSON.stringify(M));
+      await page.context().close();
+    }
+    // a newer build is out: the card shows and the pad is reset (served over http, as in the version group)
+    {
+      const ROOT = path.join(__dirname, '..'), ORIGIN = 'http://swarmfall.test', REAL = fs.readFileSync(GAME, 'utf8').replace(/^const BUILD = '([^']*)';/m, "const BUILD = '2099-01-01.beef';");
+      const ctx = await browser.newContext({ ...devices['iPhone 13'] }), page = await ctx.newPage();
+      page.on('pageerror', e => errors.push('[hangar] ' + e.message));
+      await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+      await page.route(ORIGIN + '/**', r => { const u = new URL(r.request().url());
+        if (u.pathname === '/index.html' && u.searchParams.has('_')) return r.fulfill({ body: REAL, contentType: 'text/html' });
+        const fp = path.join(ROOT, decodeURIComponent(u.pathname)); if (!fp.startsWith(ROOT) || !fs.existsSync(fp)) return r.fulfill({ status: 404, body: '' });
+        r.fulfill({ body: fs.readFileSync(fp), contentType: fp.endsWith('.html') ? 'text/html' : fp.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); });
+      await page.goto(ORIGIN + '/index.html' + HQ + '&music=off'); await page.waitForTimeout(800);
+      await page.evaluate(() => document.getElementById('btnPlay').click()); const busy = await page.evaluate(() => window.__swarmfall.HGS.busy);
+      await page.waitForFunction(() => !document.getElementById('scrNew').hidden, null, { timeout: 5000 }).catch(() => {});
+      const v = await page.evaluate(() => { const s = window.__swarmfall; return { card: !document.getElementById('scrNew').hidden, busy: s.HGS.busy, lift: s.HGS.lift, state: s.G.state }; });
+      check(busy && v.card && !v.busy && v.lift === 0 && v.state === 'title', 'a newer build: the launch starts, the card shows, the pad is reset and no run starts', JSON.stringify({ busy, ...v }));
+      await ctx.close();
+    }
+    // a controller: the ring starts on Launch; left or down is the Console, right or up the Upgrade bay; down from the Console is Start over; A opens; B does nothing
+    {
+      const { page, st } = await open(HQ, 'iPhone 13', FAKE_PAD); const K = padKit(page);
+      await K.wake(K.B.down); await K.frames(2); const f0 = await K.focus();
+      await K.press(K.B.left); const fl = await K.focus(); await K.press(K.B.right); const back = await K.focus();
+      await K.press(K.B.down); const fd = await K.focus(); await K.press(K.B.down); const fr = await K.focus(); await K.press(K.B.up); await K.press(K.B.up); const fu = await K.focus();
+      await K.press(K.B.up); const fs2 = await K.focus(); const hot = await page.evaluate(() => window.__swarmfall.HGS.hot);
+      await K.press(K.B.b); await K.frames(4); const stay = (await st()).state === 'title' && await page.isVisible('#scrTitle');
+      await K.press(K.B.a); await K.frames(4); const shop = (await st()).state === 'browse';
+      check(f0 === '#btnPlay' && fl === '#btnConsole' && back === '#btnPlay' && fd === '#btnConsole' && fr === '#btnReset' && fu === '#btnPlay' && fs2 === '#btnStation' && hot === 2 && stay && shop,
+        'a controller in the hangar: the ring starts on Launch; left and down reach the Console, down again Start over, up and right the Upgrade bay (which is then hot); B does nothing; A opens', JSON.stringify({ f0, fl, back, fd, fr, fu, fs2, hot, stay, shop }));
+      await page.context().close();
+    }
+    // reduced motion: the launch is the lights only, a quarter of a second; three fliers at most, passes only
+    {
+      const { page } = await open(HQ, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
+      const r = await page.evaluate(() => { const s = window.__swarmfall, out = { kinds: {}, most: 0 }; for (let i = 0; i < 40 * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.kinds[f.kind] = true; } out.most = Math.max(out.most, n); }
+        document.getElementById('btnPlay').click(); s.hangarStep(0.2); out.at02 = s.G.state; out.lift = s.HGS.lift; out.push = s.HGS.push; s.hangarStep(0.06); out.at026 = s.G.state; return out; });
+      check(r.at02 === 'title' && r.lift === 0 && r.push === 0 && r.at026 === 'cut' && r.most <= 3 && Object.keys(r.kinds).join() === 'pass', 'reduce motion: the launch is a quarter second of light with no lift or push; at most 3 fliers, passes only', JSON.stringify(r));
+      await page.context().close();
+    }
+    // the bench's Title switch: both ways, remembered (on a page with no ?title=)
+    {
+      const ctx = await browser.newContext({ ...devices['iPhone 13'] }), page = await ctx.newPage(); page.on('pageerror', e => errors.push('[hangar] ' + e.message));
+      await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+      const url = 'file://' + GAME + '?gfx=low&intro=off&sim=off', on = () => page.evaluate(() => [window.__swarmfall.HGS.on, document.body.classList.contains('hangar'), window.__swarmfall.hg.visible]);
+      await page.goto(url); await page.waitForTimeout(500); const a = await on();
+      await page.evaluate(() => { window.__swarmfall.G.state = 'title'; document.getElementById('logo'); }); await page.goto(url + '&debug'); await page.waitForTimeout(500);
+      const label0 = await page.textContent('#dbgTitle'); await page.tap('#dbgTitle'); const label1 = await page.textContent('#dbgTitle'); const b = await on();
+      await page.goto(url); await page.waitForTimeout(500); const c = await on();
+      await page.goto(url + '&debug'); await page.waitForTimeout(500); await page.tap('#dbgTitle'); await page.goto(url); await page.waitForTimeout(500); const d = await on();
+      check(!a[0] && label0 === 'Title: docking bay' && label1 === 'Title: hangar' && b.every(Boolean) && c.every(Boolean) && !d[0] && !d[1] && !d[2], 'the bench\'s Title switch: the docking bay by default, the hangar at a tap, remembered after a reload, and back again', JSON.stringify({ a, label0, label1, b, c, d }));
+      await ctx.close();
+    }
+  },
   small: async () => {
     // ---- a short phone: every screen keeps its main buttons on screen and says when there is more below ----
     const sm = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
@@ -2603,6 +2715,7 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
+  hangar: 'the hangar (the other title, ?title=hangar): hotspots over the models on three screens, the room, the labels, the screens, the fliers, the launch ritual (and dropping it), a newer build, a controller, reduced motion, the bench\'s switch',
   bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, only met kinds outside and never a boss or more than the cap, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
