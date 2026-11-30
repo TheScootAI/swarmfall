@@ -450,12 +450,11 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
       <div class="inner">
         <p class="eyebrow">Update</p>
         <h2>New version ready</h2>
-        <p class="lede">A newer build is out. Refresh to get it.</p>
+        <p class="lede">A newer build is out. Refresh to play.</p>
         <p class="fine" id="newBuilds"></p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnNewGo" class="btn primary">Refresh now</button>
-          <button id="btnNewPlay" class="btn">Play anyway</button>
         </div>
       </div>
     </section>
@@ -478,7 +477,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.500c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.674d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4199,13 +4198,13 @@ function openStation() { if (G.state !== 'title') { titleScene(); $('hud').hidde
 // not up to date, then refresh the page or alert the user to refresh the page". A phone, above all one that opens the
 // game from its home screen, can keep an old copy of the page. So a new run from the title, from the station between
 // runs or from the death screen first fetches the page afresh and compares its stamp with BUILD (latestBuild). Only a
-// newer build stops the launch, with a card (scrNew: "Refresh now" or "Play anyway"). The same build, no answer within
+// newer build stops the launch, with a card (scrNew: "Refresh now", the only button: the owner, "Do not allow a Play Anyway. just make them refresh"). The same build, no answer within
 // VER.wait, an error, a page opened as a file, a copy inside another page (the claude.ai artifact cannot see its own
 // source) or ?version=off: the run starts at once, with nothing in between. Test runs, "Restart run" (the run has
-// already ended and banked) and the controller's or bench's own launches are never checked. "Play anyway" is
-// remembered until the page is loaded again.
+// already ended and banked) and the controller's or bench's own launches are never checked. Not being able to tell
+// never blocks a run; only a build known to be newer does, and nothing but Refresh now leaves the card.
 const BUILD_RE = /^const BUILD = '([^']*)';/m;   // the same pattern as tools/stamp.js
-const VER = { wait: 2500, busy: false, declined: false, latest: '', asks: 0,
+const VER = { wait: 2500, busy: false, latest: '', asks: 0,
   skip: location.protocol === 'file:' || embedded || /[?&]version=off\b/.test(location.search) };
 // The stamp in a fresh copy of this page, or '' for no answer. It stops reading as soon as the stamp has gone by
 // (it is near the top), so a launch does not wait for the whole page to download.
@@ -4234,7 +4233,7 @@ function askRefresh(latest) {
 // A new run, from a screen (from: its id). The check's answer counts only if the player is still on that screen.
 function newRun(from) {
   if (VER.busy) return;   // a second press while the check is out
-  if (VER.skip || VER.declined) { startRun(); return; }
+  if (VER.skip) { startRun(); return; }
   audioInit(); VER.busy = true; const state = G.state;
   latestBuild().then(latest => {
     VER.busy = false;
@@ -4248,7 +4247,6 @@ function refreshTo(latest) {
   location.replace(location.pathname + '?' + q.join('&') + location.hash);
 }
 $('btnNewGo').onclick = () => { if (!$('scrNew').hidden) refreshTo(VER.latest); };
-$('btnNewPlay').onclick = () => { if (!$('scrNew').hidden) { VER.declined = true; startRun(); } };
 $('buildTag').textContent = $('buildTagPause').textContent = 'build ' + (BUILD || 'unstamped');
 
 $('btnPlay').onclick = () => newRun('scrTitle'); $('btnAgain').onclick = () => G.test ? startRun(true) : newRun('scrDead'); $('btnStationLaunch').onclick = () => newRun('scrStation');
@@ -4917,7 +4915,7 @@ function padMenu(scr, dt, woke) {
   const ry = padStick(P2.ry); if (ry) scr.scrollTop += ry * PAD.scroll * dt;   // the right stick scrolls a long screen
   if (padFresh(PAD_B.a) && f) { rumble('confirm'); f.click(); return; }
   if (padFresh(PAD_B.b)) {   // back, where the screen has a way back
-    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrNew' ? $('btnNewPlay') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
+    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
     if (back && padOk(back)) { rumble('confirm'); back.click(); }
   }
 }

@@ -53,7 +53,8 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     if (dev) page = await open(dev); else { if (ctx) await ctx.close(); ctx = await browser.newContext({ ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }); page = await ctx.newPage(); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' })); await page.goto(GAME); await page.waitForTimeout(700); }
     await snap(page, 'version-' + tag + '-0-title');
     await page.evaluate(() => window.__swarmfall.askRefresh('2099-01-01.beef')); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-1-card');
-    await page.evaluate(() => document.getElementById('btnNewPlay').click()); await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
+    await page.evaluate(() => { document.getElementById('scrNew').hidden = true; window.__swarmfall.G.state = 'title'; document.getElementById('btnPlay').click(); }); await page.waitForFunction(() => window.__swarmfall.G.state === 'play' || window.__swarmfall.G.state === 'cut', null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
     await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.togglePause(); }); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-2-pause');
   }
   if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {

@@ -2044,20 +2044,27 @@ const GROUPS = {
     check(tag === 'build ' + BUILD, 'the title shows the build stamp', tag);
     await v.ctx.close();
 
-    // (b) a newer build is out: the card, no run; Play anyway starts it, and a second launch in this page load does not ask again
+    // (b) a newer build is out: the card with Refresh now as its only button, no run, and nothing dismisses it
     v = await serve(Q, html(page_(NEW)));
     await click(v.game, 'btnPlay'); s = await v.until(x => x.card, 3000); await v.page.waitForTimeout(300); const s1 = await v.st();
     const words = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew h2, #scrNew .lede, #newBuilds, #scrNew .dockbar .btn')].map(e => e.textContent).join(' | '));
     check(s1.card && s1.state === 'title' && !s1.title && s1.asks === 1, 'a newer build: the card shows and the run has not started', JSON.stringify(s1));
-    check(/New version ready/.test(words) && /Refresh to get it/.test(words) && words.includes(NEW) && words.includes(BUILD) && /Refresh now/.test(words) && /Play anyway/.test(words), 'the card names both builds and offers Refresh now and Play anyway', words);
+    check(/New version ready/.test(words) && /Refresh to play/.test(words) && words.includes(NEW) && words.includes(BUILD) && /Refresh now/.test(words) && !/Play anyway/i.test(words), 'the card names both builds and offers Refresh now only', words);
+    const btns = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew .dockbar .btn')].map(b => b.textContent.trim()));
+    check(btns.length === 1 && btns[0] === 'Refresh now' && !(await v.page.evaluate(() => !!document.getElementById('btnNewPlay'))), 'the card has exactly one button, Refresh now', JSON.stringify(btns));
     if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await v.page.screenshot({ path: path.join(OUT, 'version-card.png') }); }
-    await click(v.game, 'btnNewPlay'); s = await v.until(started, 3000);
-    check(started(s) && !s.card, 'Play anyway starts the run', JSON.stringify(s));
-    await v.until(x => x.state === 'play', 15000);
-    await v.page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); document.getElementById('btnQuit').click(); });
-    await v.until(x => x.state === 'dead', 3000);
-    await click(v.game, 'btnAgain'); s = await v.until(started, 3000);
-    check(started(s) && !s.card && v.log.asks === 1, 'after Play anyway, Fly again starts at once and does not ask again', JSON.stringify({ ...s, fetches: v.log.asks }));
+    // nothing dismisses it: Escape, P, tapping the card's background, a second press of Launch, the feedback button
+    await v.page.keyboard.press('Escape'); await v.page.keyboard.press('p');
+    await v.page.mouse.click(195, 30); await v.page.mouse.click(195, 330);
+    await v.page.evaluate(() => document.getElementById('fbBtn').click()); await v.page.waitForTimeout(300); await v.page.evaluate(() => document.getElementById('fbBtn').click());
+    await v.page.waitForTimeout(500); s = await v.st();
+    check(s.card && !started(s) && s.state === 'title', 'Escape, P, taps on the card and the feedback button leave the card up and start nothing', JSON.stringify(s));
+    await click(v.game, 'btnPlay'); await v.page.waitForTimeout(800); s = await v.st();
+    check(s.card && !started(s) && s.state === 'title', 'a second Launch press (not reachable by hand: the title is hidden): the card still shows and no run starts', JSON.stringify(s));
+    // Fly again after a run ends on a stale page shows the card too
+    await v.page.evaluate(() => { const g = window.__swarmfall; g.G.state = 'dead'; document.getElementById('scrNew').hidden = true; document.getElementById('scrDead').hidden = false; });
+    await click(v.game, 'btnAgain'); s = await v.until(x => x.card && x.asks === 2, 3000);
+    check(s.card && !started(s), 'Fly again on a stale page shows the card and starts nothing', JSON.stringify(s));
     await v.ctx.close();
 
     // the station between runs asks too; an older build (a cache handing out the one before) does not stop the run
@@ -2122,26 +2129,26 @@ const GROUPS = {
     check(!s.card && s.state === 'browse', 'gone to the station while the check was out: no card, no run', JSON.stringify(s));
     await v.ctx.close();
 
-    // (f) a controller: the ring starts on Refresh now, B is Play anyway, A on Refresh now refreshes
+    // (f) a controller: the ring starts on Refresh now, B does nothing, A on Refresh now refreshes
     for (const which of ['b', 'a']) {
       v = await serve(Q, html(page_(NEW)), { init: FAKE_PAD }); const pk = padKit(v.page);
       await pk.wake(pk.B.down); const onPlay = await pk.focus();
       await pk.press(pk.B.a); s = await v.until(x => x.card, 3000); await pk.frames(4); const ring = await pk.focus();
       check(onPlay === '#btnPlay' && s.card && ring === '#btnNewGo', 'controller (' + which + '): A on Launch brings the card, its ring on Refresh now', JSON.stringify({ onPlay, ring, card: s.card }));
-      if (which === 'b') { await pk.press(pk.B.b); s = await v.until(started, 3000); check(started(s) && !s.card, 'controller: B on the card is Play anyway', JSON.stringify(s)); }
+      if (which === 'b') { await pk.press(pk.B.b); await pk.frames(10); await v.page.waitForTimeout(500); s = await v.st(); const ring2 = await pk.focus(); check(s.card && !started(s) && ring2 === '#btnNewGo', 'controller: B on the card does nothing (no run, card stays)', JSON.stringify({ ...s, ring2 })); }
       else { await Promise.all([v.page.waitForURL(/[?&]v=2099/, { timeout: 5000 }).catch(() => {}), pk.press(pk.B.a).catch(() => {})]); check(new URL(v.page.url()).searchParams.get('v') === NEW, 'controller: A on Refresh now refreshes', v.page.url()); }
       await v.ctx.close();
     }
 
     // (g) the card and the build stamp on narrow and short phones
-    for (const [name, dev] of [['iPhone SE', { ...devices['iPhone SE'] }], ['390 px', { ...devices['iPhone 13'] }]]) {
+    for (const [name, dev] of [['320 px', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 px', { ...devices['iPhone 13'] }]]) {
       v = await serve(Q, html(page_(NEW)), { device: dev });
       const tagBox = await v.page.evaluate(() => { const t = document.getElementById('buildTag').getBoundingClientRect(), b = document.getElementById('btnPlay').getBoundingClientRect(); return { l: t.left, r: t.right, top: t.top, bot: t.bottom, w: innerWidth, playTop: b.top, playBot: b.bottom, h: innerHeight, sw: document.documentElement.scrollWidth }; });
       check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.bot <= tagBox.playTop && tagBox.playBot <= tagBox.h && tagBox.sw <= tagBox.w, 'the build stamp on the title fits a ' + name + ' phone and leaves Launch on screen', JSON.stringify(tagBox));
       if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-title-' + name.replace(/\W+/g, '') + '.png') });
       await click(v.game, 'btnPlay'); await v.until(x => x.card, 3000); await v.page.waitForTimeout(200);
       const bar = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew .dockbar .btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; }));
-      check(bar, 'the card\'s two buttons are on screen and their words fit, on a ' + name + ' phone', '');
+      check(bar, 'the card\'s one button is on screen and its words fit, on a ' + name + ' phone', '');
       if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-card-' + name.replace(/\W+/g, '') + '.png') });
       await v.ctx.close();
     }
@@ -2514,7 +2521,7 @@ const ABOUT = {
   gfx: 'every effect on; the automatic step-down',
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
-  version: 'the version check: a newer build stops Launch with a card (Refresh now, Play anyway), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
+  version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
