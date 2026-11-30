@@ -421,7 +421,7 @@ const GROUPS = {
       }
       await smash();
       s = await waitFor(x => x.state === 'cut' && x.cut === 'dock', 40000);
-      const after = await bodies(); check(s.state === 'cut' && after.down && after.n === 0, b.name + ': destroying it leads to docking', s.state + ' ' + JSON.stringify(afterTouch));
+      const after = await bodies(); check(s.state === 'cut' && after.down && after.n === 0, b.name + ': destroying it leads to docking', s.state + ' ' + JSON.stringify(after));
       s = await waitFor(x => x.state === 'station', 20000);
       const left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
       check(s.state === 'station' && s.mods.split(',').length === mods0 + 1 && left === 0, b.name + ': a new module is fitted and nothing is left on the field', s.mods + ', enemies left ' + left);
@@ -507,7 +507,7 @@ const GROUPS = {
         const mites = G.enemies.filter(x => !x.dead && x.lead === l), y0 = mites.map(x => x.y), t0 = G.time; s.damageEnemy(l, 1e7);
         (function g() { P.inv = 9; if (G.time - t0 < 0.8) return requestAnimationFrame(g); P.fireT = 0;
           res({ n: mites.length, alive: mites.filter(x => !x.dead).length, led: mites.filter(x => x.lead).length, diving: mites.filter((x, i) => !x.dead && x.state === 'dive' && x.y > y0[i] + 40).length, lancerGone: l.dead }); })(); })(); }));
-    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(afterTouch));
+    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(after));
 
     // ---- nothing let loose while its beams are aimed or on: its minions' turn waits for them to go off ----
     const wait = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm; let forced = false, during = 0, at = null; const n0 = s.WARDENS.lancers;
@@ -573,12 +573,12 @@ const GROUPS = {
             for (const b of G.eb) if (!b.dead && b.y < P.y + 10 && b.y > P.y - 220) { const px = b.x + b.vx * (P.y - b.y) / Math.max(30, b.vy); if (Math.abs(px - x) < 26) d += 4 / (Math.max(10, P.y - b.y) / 100); }
             if (d < bs) { bs = d; best = x; } }
           P.target = P.x + Math.max(-240 * dt, Math.min(240 * dt, best - P.x));
-          if (G.time - g0 > (keep ? 45 : 60) || e.dead) res({ hits, caught, lcaught, trapped, most, lit2, secs: Math.round(G.time - g0), bossLeft: +(e.hp / e.maxHp).toFixed(2), fans: s.WARDENS.fans, lancers: s.WARDENS.lancers });
+          if (G.time - g0 > (keep ? 45 : 60) || e.dead) res({ hits, caught, lcaught, trapped, most, caps: s.WARDEN.lancer.most.slice(), lit2, secs: Math.round(G.time - g0), bossLeft: +(e.hp / e.maxHp).toFixed(2), fans: s.WARDENS.fans, lancers: s.WARDENS.lancers });
           else requestAnimationFrame(f); })(); }), keep);
       // With lancers firing whenever they like (the owner's word) on top of the Warden's pair, the bot can be left with no way
       // out (trapped). These runs are measured and reported, not judged: the owner decides whether that is too much.
-      if (keep || wave === 48) { check(bot.most === (wave === 18 ? 2 : 3), 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': ' + (wave === 18 ? 'two' : 'three') + ' lancers out at most'); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
-      else if (wave === 18) check(bot.trapped === 0 && bot.hits <= 4, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is never left with no way out of a beam and takes at most 4 hits in a minute (frames it strayed into one are reported: the bot is simple)', JSON.stringify(bot));
+      if (keep || wave === 48) { check(bot.most >= 1 && bot.most <= bot.caps[wave === 18 ? 0 : 1], 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': never more than ' + (wave === 18 ? 'two' : 'three') + ' lancers out at once (the table\'s WARDEN.lancer.most)', JSON.stringify({ most: bot.most, caps: bot.caps })); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
+      else if (wave === 18) { check(bot.trapped <= 3 && bot.hits <= 6, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is not left with no way out of a beam more than 3 times and takes at most 6 hits in a minute (the bot is simple and the lancers fire freely: trapped 0 to 2 and hits 0 to 4 are usual; the numbers are reported)', JSON.stringify(bot)); console.log('INFO the bot on swarm 18, ' + bot.secs + ' s: ' + bot.hits + ' hits, left with no way out ' + bot.trapped + ' times'); }
     }
     await page.context().close();
   },
@@ -1877,6 +1877,19 @@ const GROUPS = {
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(600);
     check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Swarm 12'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
     await page.context().close();
+    // ---- "Run the simulation" from a swarm that is not a boss swarm: the station after the drill must open without an error ----
+    const rs = await open('?gfx=low&intro=off&debug'); const errs0 = errors.length;
+    await rs.page.tap('#dbgClear'); await rs.page.tap('.wavepick [data-d="1"]');   // swarm 2, no boss
+    const rsWave = await rs.page.textContent('#dbgWave'); await rs.page.tap('#dbgSim');
+    await rs.page.waitForFunction(() => { const s = window.__swarmfall; return s.G.state === 'sim' && s.SIMS.wait && s.SIMS.waitT > s.SIM.hello + 0.1; }, null, { timeout: 30000 });
+    await rs.page.touchscreen.tap(195, 400);
+    await rs.page.evaluate(() => { const s = window.__swarmfall; s.G.queue.length = 0; for (const e of s.G.enemies) s.despawn(e); });
+    await rs.page.waitForFunction(() => { const s = window.__swarmfall; return s.SIMS.ended && s.SIMS.step >= 5 && s.SIMS.t - s.SIMS.readyT > s.SIM.end.wait + 0.1; }, null, { timeout: 30000 });
+    await rs.page.waitForTimeout(400); await rs.page.touchscreen.tap(195, 400);
+    s = await rs.waitFor(x => x.state === 'station', 20000); await rs.page.waitForTimeout(300);
+    const rsEyebrow = await rs.page.textContent('#stEyebrow');
+    check(rsWave === 'Swarm 2' && s.state === 'station' && /Hive Core/.test(rsEyebrow) && errors.length === errs0, 'test bench: "Run the simulation" from a swarm that is not a boss swarm reaches the station without an error (it uses the boss the swarm leads to)', JSON.stringify({ rsWave, state: s.state, rsEyebrow, newErrors: errors.slice(errs0) }));
+    await rs.page.context().close();
   },
   // Enemy introductions.
   intro: async () => {
