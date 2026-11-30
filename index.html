@@ -170,6 +170,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
    cards are cut at the corners. */
 .padonly{display:none}
 body.pad .padonly{display:block}
+body.pad #howto{display:none}   /* the controller's own line takes its place */
 body.pad .padfocus{outline:3px solid var(--gold);outline-offset:-5px}
 body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
@@ -296,7 +297,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <h1 id="logo">SWARM<b>FALL</b></h1>
         <p class="lede">One hit destroys a new ship. A booster shuttle arrives after swarm 1, then every few swarms. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
-        <p class="fine padonly">Controller: left stick or D-pad steers, Start pauses, a flick of the right stick (or LB and RB) fires Burst Thrusters. In menus: A chooses, B goes back, the right stick scrolls.</p>
+        <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
         <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>

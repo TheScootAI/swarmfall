@@ -1,11 +1,12 @@
 // Takes a fixed set of screenshots for judging the game's look by eye: colours, glow, readability.
-//   cd tools && node shots.js <out-dir> [query] [bosses]      e.g.  node shots.js /tmp/look "gfx=high"
+//   cd tools && node shots.js <out-dir> [query] [bosses|pad]  e.g.  node shots.js /tmp/look "gfx=high"
 // The checks in smoke.js cannot see colour. Run this after any change to rendering and look at the pictures:
 // enemy fire must read red, pickup halos blue, scrap gold, and nothing good may look red.
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2] || path.join(__dirname, 'out', 'shots'), QUERY = '?intro=off&sim=off' + (process.argv[3] ? '&' + process.argv[3] : '');   // enemy introductions off: they would stop the game mid-picture
 const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the four bosses after the Hive Core, and of the clouds
+const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
 (async () => {
@@ -13,9 +14,9 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const errors = [];
   fs.mkdirSync(OUT, { recursive: true });
   let ctx = null;
-  const open = async () => {
+  const open = async (device = 'iPhone 13', init = null) => {
     if (ctx) await ctx.close();   // the last scene's page: left open it keeps drawing, and software rendering has no time to spare
-    ctx = await browser.newContext({ ...devices['iPhone 13'] }); const page = await ctx.newPage();
+    ctx = await browser.newContext({ ...devices[device] }); const page = await ctx.newPage(); if (init) await page.addInitScript(init);
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await page.goto(GAME); await page.waitForTimeout(700); return page;
@@ -28,7 +29,23 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const snap = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
 
   let page;
-  if (!BOSSES_ONLY) {
+  if (PAD_ONLY) {   // the start screen, title, pause, booster choice, station and death screen, with a controller's ring (pad) and as touch sees them (touch)
+    for (const dev of ['iPhone 13', 'iPhone SE']) for (const pad of [false, true]) {
+      const tag = (dev === 'iPhone SE' ? 'se-' : '390-') + (pad ? 'pad-' : 'touch-'), press = async i => { if (!pad) return; await page.evaluate(i => { __pad.set(i, true); __pad.connect(); }, i); await page.evaluate(() => __frames(3)); await page.evaluate(i => __pad.set(i, false), i); await page.evaluate(() => __frames(3)); };
+      page = await open(dev, require('./fakepad.js'));
+      await page.evaluate(() => { document.getElementById('gate').hidden = false; }); await page.waitForTimeout(300); await snap(page, tag + '0-gate');
+      await page.evaluate(() => { document.getElementById('gate').hidden = true; }); await press(9); await page.waitForTimeout(300); await snap(page, tag + '1-title');
+      await page.evaluate(() => { const m = window.__swarmfall.meta; m.scrap = 600; }); await page.evaluate(() => document.getElementById('btnStation').click()); await press(9); await page.waitForTimeout(300); await press(12); await page.waitForTimeout(300); await snap(page, tag + '2-station');
+      await page.evaluate(() => document.getElementById('btnStationLaunch').click()); await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
+      await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.G.up.rapid = 1; s.G.up.drone = 1; s.recalc(); s.togglePause(); }); await press(12); await page.waitForTimeout(300); await snap(page, tag + '3-pause');
+      await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); s.G.wave = 3; s.nextWave(); s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });
+      await page.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 }); await press(13); await page.waitForTimeout(300); await snap(page, tag + '4-draft');
+      await page.evaluate(() => document.querySelector('#scrDraft .card').click()); await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
+      await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+      await page.waitForFunction(() => window.__swarmfall.G.state === 'dead', null, { timeout: 30000 }); await press(15); await page.waitForTimeout(300); await snap(page, tag + '5-dead');
+    }
+  }
+  if (!BOSSES_ONLY && !PAD_ONLY) {
   page = await open();
   await snap(page, '1-title');
   await page.tap('#btnPlay'); await page.waitForTimeout(1300); await snap(page, '2-launch');
@@ -101,6 +118,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   }
 
+  if (!PAD_ONLY) {
   // the Fracture Cube: whole and firing, then broken into quarters
   const safe = page => page.evaluate(() => { const s = window.__swarmfall; (function k() { s.P.inv = 9; s.P.target = 150; s.G.revive = 9; requestAnimationFrame(k); })(); });
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
@@ -151,6 +169,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await gameWait(0.45); await snap(page, '21-clouds-flying');
   await gameWait(1.6); await snap(page, '22-clouds-hanging');
 
+  }
   console.log('wrote the screenshots to', OUT, '| page errors:', errors.length, errors.slice(0, 3).join(' | '));
   await browser.close();
 })();
