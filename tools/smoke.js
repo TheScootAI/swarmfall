@@ -2154,11 +2154,11 @@ const GROUPS = {
     }
   },
   // The docking bay: the title is the inside of the station, with three stations (the title's three buttons), harmless
-  // fliers outside its windows that only show kinds this save has met, and nothing on the field.
+  // fliers outside its windows (every ordinary kind, met or not; never a boss), and nothing on the field.
   bay: async () => {
     // what flies outside, after `sec` seconds of bayStep (driven here: software rendering runs game time slowly)
     const fly = (page, sec) => page.evaluate(sec => { const s = window.__swarmfall, out = { types: {}, most: 0, kinds: {}, boss: false, cap: 0 };
-      out.cap = s.BAYS.f.length;
+      out.cap = s.BAYS.f.length; out.allowed = {}; for (const k in s.ET) if (!s.ET[k].boss) out.allowed[k] = 1; out.enemies = s.G.enemies.length;
       for (let i = 0; i < sec * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; out.kinds[f.kind] = true; if (s.ET[f.type] && s.ET[f.type].boss) out.boss = true; } out.most = Math.max(out.most, n); }
       return out; }, sec);
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
@@ -2189,22 +2189,27 @@ const GROUPS = {
         const r = document.getElementById('btnPlay').getBoundingClientRect(), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
         return { enemies: s.G.enemies.length, bay: s.BAYS.group.visible, st: s.ST.on, x, y, inside: x > r.left && x < r.right && y > r.top + r.height * 0.3 && y < r.bottom - 40 }; });
       check(room.enemies === 0 && room.bay && !room.st && room.inside, 'the title is the bay: no enemies on the field, the room shown, the ship standing in the Launch bay', JSON.stringify(room));
-      // what flies outside: a fresh save only ever shows mites, never more than the cap, never a boss
+      // what flies outside: on a fresh save, several kinds (the owner: "Add different types of enemies outside the window"), only ordinary ones, never more than the cap, never a boss
       let f = await fly(page, 40);
-      check(Object.keys(f.types).join() === 'mite' && f.most >= 2 && f.most <= 8 && !f.boss, 'a fresh save: only mites fly past outside, never more than 8 at once', JSON.stringify(f));
+      const ordinary = Object.keys(f.types).every(t => t in f.allowed), kinds = Object.keys(f.types);
+      check(kinds.length >= 4 && f.types.mite && ordinary && f.most >= 2 && f.most <= 8 && !f.boss && f.enemies === 0, 'a fresh save: many kinds fly past outside (mites among them), only ordinary kinds, never more than 8 at once, nothing on the field', JSON.stringify(f));
+      const forms = await page.evaluate(() => { const s = window.__swarmfall, out = {};
+        for (const [k, lead, follow] of [['group', null, 'mite'], ['wall', 'beetle', 'mite'], ['file', 'triplet', 'triplet'], ['streak', 'latcher', null]]) {
+          s.bayClear(); s.bayFlight(k, lead || undefined); const on = s.BAYS.f.filter(f => f.on); out[k] = on.map(f => f.type + (f.lead ? '>' : '')).sort().join(','); }
+        s.bayClear(); return out; });
+      check(/^mite>,mite>,mite>,(wasp|weaver|splitter)$/.test(forms.group) && forms.wall === 'beetle,mite>,mite>,mite>' && forms.file === 'triplet,triplet>,triplet>' && forms.streak === 'latcher',
+        'its flights: a wasp, weaver or splitter behind a V of mites, a beetle behind a wall of three mites, triplets in a file, a latcher streaking alone', JSON.stringify(forms));
       const glow = await page.evaluate(() => { const s = window.__swarmfall; let n = 0, all = 0; for (const g of [s.BAYS.outside, s.BAYS.ringG]) g.traverse(o => { if (o.isMesh) { all++; if (o.layers.isEnabled(s.GLOW)) n++; } }); return { n, all }; });
       check(glow.all > 4 && glow.n === 0, 'nothing outside the windows glows (a halo would shine through the wall)', JSON.stringify(glow));
-      // a kind met is let out, and leads groups; the labels follow the save
-      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.boss = true; s.meta.scrap = 345; s.meta.best = 9; s.bayRefresh(); s.bayClear(); s.bayFlight('group'); });
-      const grp = await page.evaluate(() => window.__swarmfall.BAYS.f.filter(f => f.on).map(f => f.type + (f.lead ? '>' : '')).join(','));
+      // the labels follow the save; meeting a boss lets no boss outside
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.boss = true; s.meta.scrap = 345; s.meta.best = 9; s.bayRefresh(); });
       f = await fly(page, 40);
-      check(grp.split(',').sort().join() === 'mite>,mite>,mite>,wasp' && f.types.wasp && f.types.mite && !f.boss && Object.keys(f.types).length === 2 && f.most <= 8, 'a wasp, once met, flies past too (and leads a V of three mites); bosses never', grp + ' · ' + JSON.stringify(f));
+      check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
       check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
-      await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = {}; s.bayRefresh(); });
-      const forgot = await page.evaluate(() => window.__swarmfall.BAYS.f.filter(f => f.on && f.type !== 'mite').length);
-      check(forgot === 0, 'Start over (meta.seen emptied): only mites are left outside', String(forgot));
+      const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: (document.getElementById('catchLine') || {}).textContent, steer: /drag anywhere|fires on its own/i.test(t) }; });
+      check(catchLine.line === 'Hold the line. The swarm is coming.' && !catchLine.steer, 'the title carries the catch line, not the steering help (the owner)', JSON.stringify(catchLine));
       // each station opens its screen, and Back comes back to the bay
       await page.tap('#btnConsole'); await page.waitForTimeout(200); const cx = await page.isVisible('#scrConsole');
       await page.tap('#cxBack'); await page.waitForTimeout(200); const cxBack = await page.isVisible('#scrTitle');
@@ -2626,7 +2631,7 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
-  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, only met kinds outside and never a boss or more than the cap, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
+  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, the catch line, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
