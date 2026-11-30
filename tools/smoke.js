@@ -475,7 +475,7 @@ const GROUPS = {
     const shotAt = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
       (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
         P.fireT = 99;   /* the ship's gun held, so it does not thin the wall */
-        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc && e.bm.phase === 'idle') { e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
         P.fireT = 99; for (const x of G.enemies) if (!x.dead && !x.def.boss && x !== l && x.lead !== l) x.dead = true;   /* nothing else in the shot's way */
         const hp = l.hp, mites = G.enemies.filter(x => !x.dead && x.lead === l), t0 = G.time;
         G.pb.push({ x: l.x, y: l.y + 90, vx: 0, vy: -700, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
@@ -486,7 +486,7 @@ const GROUPS = {
     const after = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
       (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
         P.fireT = 99;
-        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc && e.bm.phase === 'idle') { e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
         const mites = G.enemies.filter(x => !x.dead && x.lead === l), y0 = mites.map(x => x.y), t0 = G.time; s.damageEnemy(l, 1e7);
         (function g() { P.inv = 9; if (G.time - t0 < 0.8) return requestAnimationFrame(g); P.fireT = 0;
           res({ n: mites.length, alive: mites.filter(x => !x.dead).length, led: mites.filter(x => x.lead).length, diving: mites.filter((x, i) => !x.dead && x.state === 'dive' && x.y > y0[i] + 40).length, lancerGone: l.dead }); })(); })(); }));
@@ -496,11 +496,24 @@ const GROUPS = {
     const wait = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm; let forced = false, during = 0, at = null; const n0 = s.WARDENS.lancers;
       (function f() { P.inv = 9; G.revive = 1;
         for (const o of G.enemies) if (!o.dead && !o.def.boss && !o.ward && !o.wall) o.dead = true;   /* room on the field */
-        if (!forced) { if (B.phase === 'charge') { forced = true; for (const x of G.enemies) if (x.ward === e) x.dead = true; e.lnc = null; e.lncN = 0; e.atk = 1; e.atkT = 0; } return requestAnimationFrame(f); }
+        if (!forced) { if (B.phase === 'charge') { forced = true; for (const x of G.enemies) if (x.ward === e) x.dead = true; e.lnc = null; e.lncN = 0; e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
         if (B.phase !== 'idle' && s.WARDENS.lancers > n0) during++;
         if (B.phase === 'idle' && at === null && s.WARDENS.lancers > n0) at = 'after';
         if (at || G.time > 9999) res({ during, at }); else requestAnimationFrame(f); })(); }));
     check(wait.during === 0 && wait.at === 'after', 'its lancer is never let loose while its beams are aimed or on, and comes once they are off', JSON.stringify(wait));
+
+    // ---- after a lancer is destroyed the next comes afterKill seconds later, but never sooner than every seconds after the last came ----
+    const timing = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, Q = s.WARDEN.lancer, out = {}; let step = 0, tk = 0, n0 = 0, tries = 0;
+      (function f() { P.inv = 9; G.revive = 1; P.fireT = 99;
+        const alive = G.enemies.filter(x => !x.dead && x.ward === e);
+        if (++tries > 6000) { out.timeout = step; return res(out); }
+        if (step === 0) { if (!alive.length) { e.lncAt = Math.min(e.lncAt, -1e6); return requestAnimationFrame(f); } for (const x of alive.slice(1)) x.dead = true; e.lncAt = G.time - 30; step = 1; return requestAnimationFrame(f); }
+        if (step === 1) { if (alive.length !== 1) return requestAnimationFrame(f); for (const x of alive) x.dead = true; tk = G.time; n0 = s.WARDENS.lancers; step = 2; return requestAnimationFrame(f); }   /* long since the last came: the next waits afterKill */
+        if (step === 2) { if (s.WARDENS.lancers === n0) return requestAnimationFrame(f); out.afterKill = +(G.time - tk).toFixed(2); step = 3; return requestAnimationFrame(f); }
+        if (step === 3) { if (alive.length !== 1) { for (const x of alive.slice(1)) x.dead = true; return requestAnimationFrame(f); } e.lncAt = G.time - 2; for (const x of alive) x.dead = true; tk = G.time; n0 = s.WARDENS.lancers; step = 4; return requestAnimationFrame(f); }   /* one came 2 seconds ago: the next waits for every */
+        if (step === 4) { if (s.WARDENS.lancers === n0) return requestAnimationFrame(f); out.afterRecent = +(G.time - tk).toFixed(2); out.every = Q.every; out.wait = Q.afterKill; return res(out); }
+      })(); }));
+    check(timing.afterKill >= 5.95 && timing.afterKill <= 6 + 3.5 && timing.afterRecent >= 9.95 && timing.afterRecent <= 10 + 3.5, 'a lancer destroyed: the next comes about 6 seconds later, but never sooner than 12 seconds after the last one came (a little later if the Warden\'s beams are on)', JSON.stringify(timing));
 
     // ---- destroyed with its lancer and the wall still out: the fight ends cleanly ----
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.G.revive = 1; return e && e.lnc && !e.lnc.dead && s.G.enemies.some(x => !x.dead && x.lead === e.lnc); }, null, { timeout: 30000 }).catch(() => {});

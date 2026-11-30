@@ -1148,9 +1148,9 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // apart. helpers: no more of those while this many of its mites and wasps are still flying. pack: mites it sends
 // at the ship in place of a lancer while it has one out (one more each visit).
 // lancer: the lancers it lets loose, each walled in by mites (the owner: "it should release a lancer that is protected by
-// three mites in front of it"). One at its minions' turn when none is out; then, the owner: "it would be better with
-// more than one if i don't kill it", so another every `every` seconds, up to most[visit] alive at once (2, then 3
-// from its second visit). They fire on their own clocks, as any lancer does, even with each other or with the
+// three mites in front of it"). The first at its minions' turn; then, the owner: "it would be better with
+// more than one if i don't kill it", so another every `every` seconds after the last came, up to most[visit] alive
+// at once (2, then 3 from its second visit), and never sooner than afterKill seconds after one is destroyed. They fire on their own clocks, as any lancer does, even with each other or with the
 // Warden's beams (the owner: "They are their own enemy and can do what they need to"). mites: its wall (the owner's
 // three), riding ESCORT.ahead below it; gap: how far apart the mites fly (20: their edges touch, so a shot straight
 // up at the lancer meets a mite first); y: its height as a share of the field, kept between lo and the ship's rows
@@ -1158,7 +1158,7 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // patrol: the pace of its patrol; out: seconds to fly from the Warden's body to its place; shot: seconds before its
 // first beam once there (each beam has a lancer's usual thin red line first); room: none of its minions is let loose past this many enemies on the field.
 const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.3, rest: 2.4, mites: 3, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
-  lancer: { every: 12, most: [2, 3], mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, room: 18 } };
+  lancer: { every: 12, afterKill: 6, most: [2, 3], mites: 3, gap: 20, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, out: 1.1, shot: 1.6, room: 18 } };
 // Siege Beetle. armour: the share of a hit that gets through while its shell is shut. salvo: missiles in a
 // salvo the first time it is met, salvoGap seconds apart, and afterSalvo: seconds it waits afterwards so they can
 // be shot down. fan: balls in its fan. aim: seconds it marks its lane before a charge (it slides over the ship
@@ -1992,7 +1992,7 @@ function spawnBoss(tier) {
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
-    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncT = 0; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, kind: 'pen', ang: [0, 0], tan: [0, 0], cos: [1, 1] };
+    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, kind: 'pen', ang: [0, 0], tan: [0, 0], cos: [1, 1] };
     e.beams = [];   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves the beams alone
     for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
   }
@@ -2253,7 +2253,7 @@ function wardenLancer(e) {
   l.ward = e; l.wy = clamp(H * Q.y, Q.lo, shipY() - Q.clear); l.pt = 0; l.ph = Math.asin(clamp((e.x - W / 2) / (W / 2 - Q.edge), -1, 1));   // its patrol starts right under the Warden
   l.laser.t = Q.shot; l.p0 = { x: e.x, y: e.y + 20 }; l.p1 = { x: e.x, y: e.y + 60 }; l.p2 = { x: e.x, y: l.wy - 20 }; l.state = 'enter'; l.u = 0; l.dur = Q.out; l.z0 = 0;
   for (let i = 0; i < Q.mites; i++) { const m = spawnEnemy('mite', null, null, { x: e.x + (i - (Q.mites - 1) / 2) * Q.gap, y: e.y + 26 }); startDive(m); m.vx = m.vy = 0; m.lead = l; m.off = (i - (Q.mites - 1) / 2) * Q.gap; m.wall = e; }
-  e.lnc = l; e.lncN++; e.lncT = WARDEN.lancer.every; WARDENS.lancers++; SFX.dive();
+  e.lnc = l; e.lncN++; e.lncAt = G.time; WARDENS.lancers++; SFX.dive();
 }
 const WARDENS = { lancers: 0, packs: 0, fans: 0 };   // counts for the tests
 const fieldCount = () => { let n = 0; for (const o of G.enemies) if (!o.dead) n++; return n; };
@@ -2261,9 +2261,12 @@ function updateWarden(e, dt) {
   const B = e.bm, lv = bossLv(e), rage = e.hp < e.maxHp * 0.35, Q = WARDEN.lancer;
   if (B.phase !== 'idle') B.busyAt = G.time;
   if (e.lnc && e.lnc.dead) e.lnc = null;
-  e.lncN = 0; for (const o of G.enemies) if (!o.dead && o.ward === e) e.lncN++;   // its lancers alive now
-  e.lncT -= dt;   // more join the longer the fight goes on: one every WARDEN.lancer.every seconds, up to most alive at once, never while its beams are aimed or on
-  if (e.lncT <= 0 && e.lncN && e.lncN < Q.most[Math.min(lv, Q.most.length - 1)] && B.phase === 'idle' && fieldCount() + 1 + Q.mites <= Q.room && G.state === 'play') wardenLancer(e);
+  const was = e.lncN; e.lncN = 0; for (const o of G.enemies) if (!o.dead && o.ward === e) e.lncN++;   // its lancers alive now
+  if (e.lncN < was) e.lncKill = G.time;   // one has been destroyed
+  // More join the longer the fight goes on, up to most alive at once, never while its beams are aimed or on: the next comes
+  // every seconds after the last one came, and never sooner than afterKill seconds after one was destroyed (the owner,
+  // of the time before a new lancer after a kill). The first comes at its minions' turn.
+  if (e.lncAt > -1e9 && e.lncN < Q.most[Math.min(lv, Q.most.length - 1)] && G.time >= Math.max(e.lncAt + Q.every, e.lncKill + Q.afterKill) && B.phase === 'idle' && fieldCount() + 1 + Q.mites <= Q.room && G.state === 'play') wardenLancer(e);
   e.pv = B.phase === 'idle' ? Math.min(1, e.pv + 2.5 * dt) : 0; e.t += dt * e.pv;
   e.x = bossSway(e, dt * e.pv, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.2) * 10;   // 130 is where the entrance ends, so it does not jump. It stops dead the moment a fan is set, so the beams stay exactly where their lines showed, and eases back into its sweep afterwards (e.pv)
   if (e.sum > 0) {   // mites leave one at a time, down the lane the fan hems the ship into and the lanes beside it
@@ -2291,7 +2294,7 @@ function updateWarden(e, dt) {
   if (k === 0) wardenPair(e, 'pen');
   else if (k === 2) wardenPair(e, 'side');
   else {   // its minions: the walled-in lancer if none is out, otherwise a pack of mites at the ship; wasps too from its second visit
-    if (!e.lncN && fieldCount() + 1 + Q.mites <= Q.room) wardenLancer(e);   // the first, or one to replace the last destroyed, comes at once
+    if (e.lncAt === -1e9 && fieldCount() + 1 + Q.mites <= Q.room) wardenLancer(e);   // the first
     else {
       const n = Math.max(0, Math.min(WARDEN.pack + lv, Q.room - fieldCount()));
       for (let j = 0; j < n; j++) diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), clamp(P.x + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * WARDEN.lane, 20, W - 20), -50);   // the first down the ship's own lane, the rest either side of it
