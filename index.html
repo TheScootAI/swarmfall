@@ -498,7 +498,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.4cab';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.5b61';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1115,7 +1115,7 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
   pillar.push(['box', WA, 28, 1, 8], ['box', MID, 3, 1, 10, -11, 0, 1], ['box', MID, 3, 1, 10, 11, 0, 1], ['box', WB, 12, 1, 9, 0, 0, 1]);
   mull.push(['box', WA, 9, 1, 6], ['box', HL, 2, 1, 8]);
   const glass = [];   // the windows' glass: two faint streaks a pane, light added to what is behind (the wall hides what runs past the band)
-  for (const x of [-130, 0, 130]) glass.push(['plane', 0x9ff3ff, 26, 1400, 1, x - 24, 0, 0, -0.55], ['plane', 0x9ff3ff, 8, 1400, 1, x + 14, 0, 0, -0.55]);
+  for (let x = -780; x <= 780; x += 130) glass.push(['plane', 0x9ff3ff, 26, 1400, 1, x - 24, 0, 0, -0.55], ['plane', 0x9ff3ff, 8, 1400, 1, x + 14, 0, 0, -0.55]);
   // the lower wall: the sill, two pipes on brackets and rows of panels. Its top edge is the windows' bottom (y = 0)
   floor.push(['box', WA, SPAN, 900, 4, 0, -450, 0], ['box', HL, SPAN, 6, 10, 0, -3, 5], ['box', FR, SPAN, 4, 6, 0, -8, 3]);   // the words under the windows sit on the plain strip below the sill
   for (let r = 0; r < 8; r++) for (let i = -10; i <= 10; i++) floor.push(['box', (i + r) % 2 ? 0x1e2759 : 0x19204c, 90, 42, 3, i * 96 + (r % 2) * 48, -64 - r * 48, 1.5]);
@@ -1149,7 +1149,7 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
 })();
 const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, M.foeGlow), topB: kitMesh('bay-top-b', BAY_KIT.topB, M.foeGlow),
   floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, M.foeGlow),
-  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.016, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })),
+  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.009, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })),
   pillars: [0, 1].map(() => kitMesh('bay-pillar', BAY_KIT.pillar, M.bay)), mulls: [0, 1].map(() => kitMesh('bay-mull', BAY_KIT.mull, M.bay)),
   st: ['con', 'gate', 'shop'].map(k => { const g = new THREE.Group(); g.add(kitMesh('bay-' + k, BAY_KIT[k], M.craft), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); return g; }) };
 const bayTop = new THREE.Group(); bayTop.add(BAYM.top, BAYM.topA, BAYM.topB);
@@ -4137,7 +4137,7 @@ function bayLayout() {
   const hh = (BAYS.top - BAYS.bot) * k + 6, my = (BAYS.top + BAYS.bot) / 2 * k;
   BAYM.pillars.forEach((m, i) => { m.position.set((i ? 1 : -1) * (vis / 2 - 8) * k, my, 10); m.scale.y = hh; });
   BAYM.mulls.forEach((m, i) => { m.position.set((i ? 1 : -1) * vis / 6 * k, my, 10); m.scale.y = hh; });
-  BAYM.glass.position.set(0, my, 6); BAYM.glass.scale.x = vis / 390;
+  BAYM.glass.position.set(0, my, 6);
   let foot = 0;
   ['btnConsole', 'btnPlay', 'btnStation'].forEach((id, i) => {
     const r = $(id).getBoundingClientRect(), g = BAYM.st[i];
