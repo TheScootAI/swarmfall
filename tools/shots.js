@@ -120,15 +120,17 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await phase('idle', 9); await phase('charge', 9); await phase('fire', 0.9); await snap(page, '14-warden-second-fan');
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss, l = b && b.lnc; return l && !l.dead && l.state === 'form' && l.laser.phase === 'charge' && l.laser.t < 0.4; }, null, { timeout: 180000 }); await snap(page, '14b-warden-lancer');
 
-  // the Siege Beetle: shell shut with missiles out, mad (shaking and smoking) before a charge, mid-charge, just after the slam, and open at the top with its core lit
+  // the Siege Beetle: shell shut, mad (shaking and smoking) before a charge, mid-charge, just after the slam, the beetles it let loose coming back down from the top, and open at the top with its core lit
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
-  const mode = (m, extra) => page.waitForFunction(([m, extra]) => { const b = window.__swarmfall.G.boss; return b && b.mode === m && (!extra || extra === 'missiles' && window.__swarmfall.G.em.length >= 2 || extra === 'low' && b.y > 380 || extra === 'late' && b.pt < 0.45 || extra === 'wide' && b.open > 0.95 && b.pt < 1.8 || extra === 'slam' && b.y > window.__swarmfall.shipY() - 60); }, [m, extra], { timeout: 180000 });
-  await mode('guard', 'missiles'); await snap(page, '15-siege-missiles');
+  const mode = (m, extra) => page.waitForFunction(([m, extra]) => { const b = window.__swarmfall.G.boss; return b && b.mode === m && (!extra || extra === 'settled' && b.intro <= 0 && b.t > 1 || extra === 'low' && b.y > 380 || extra === 'late' && b.pt < 0.45 || extra === 'wide' && b.open > 0.95 && b.pt < 1.8 || extra === 'slam' && b.y > window.__swarmfall.shipY() - 60); }, [m, extra], { timeout: 180000 });
+  await mode('guard', 'settled'); await snap(page, '15-siege-shut');
   await mode('aim', 'late'); await snap(page, '16-siege-mad');
   await mode('charge', 'low'); await snap(page, '17-siege-charge');
   await mode('back', 'slam'); await snap(page, '17b-siege-slam');
+  await page.waitForTimeout(400); await snap(page, '17c-siege-beetles-out');
   await mode('open', 'wide'); await snap(page, '18-siege-open');
+  await page.waitForFunction(() => { const s = window.__swarmfall; return s.SIEGES.wraps >= 1 && s.G.enemies.some(o => !o.dead && o.pack && o.pass > 0 && o.y > 120 && o.y < 320); }, null, { timeout: 180000 }); await snap(page, '18c-siege-beetles-wrapped');
   await mode('open', 'late'); await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; for (let i = 0; i < 4; i++) s.damageEnemy(e, 1); }); await page.waitForTimeout(40); await snap(page, '18b-siege-core-hit');
 
   // the Triad: its pinwheel of shots, then with one core left
