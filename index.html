@@ -127,12 +127,12 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    rects of #bayWin (the window band) and of the three stations, which are the screen's own buttons (bayLayout). */
 #scrTitle{background:none;box-shadow:none;padding-block:12px}
 #scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
-#scrTitle #logo{align-self:center;font-size:clamp(1.5rem,7.6vw,2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
+#scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
 #bayWin{flex:1 1 auto;min-height:120px}
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
 #scrTitle .quietrow{justify-content:center;margin-top:-8px}   /* Start over over the middle, above Launch: a controller's ring going sideways between the stations must not land on it */
 #scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
-#scrTitle.scrolls .dockbar{background:none}
+#scrTitle.scrolls .dockbar{background:linear-gradient(rgba(8,11,31,0),rgba(8,11,31,.92) 30px,rgba(8,11,31,.92) 44px,rgba(8,11,31,0) 44px)}   /* only the strip with "More below": the stations stay see-through, so their alcoves show */
 /* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
    bottom and the state line under it comes from data-sub, so the button's own text stays its plain name. */
 #scrTitle .dockbar{gap:6px}
@@ -498,7 +498,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.3196';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.b5d0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4124,7 +4124,7 @@ function syncScene(dt) {
 // band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
 // there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
 const BAYS = { f: [], models: {}, met: ['mite'], next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut };
-for (let i = 0; i < 8; i++) BAYS.f.push({ on: false, i, type: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, lead: null, ox: 0, oy: 0 });
+for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, lead: null, ox: 0, oy: 0 });
 const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
 // Reads the page and places the room. Called on resize, whenever the title is shown or its height may change, and as it
 // scrolls; never every frame. Under the shop, the Console or the bench the title is hidden: the last layout stays.

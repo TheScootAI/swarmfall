@@ -43,7 +43,9 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     for (const id of ['btnConsole', 'btnPlay', 'btnStation']) { await page.evaluate(id => { document.body.classList.add('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById(id).classList.add('padfocus'); }, id); await page.waitForTimeout(150); await snap(page, 'bay-' + tag + '-2-pad-' + id); }
     await page.evaluate(() => { document.body.classList.remove('pad'); for (const b of document.querySelectorAll('.padfocus')) b.classList.remove('padfocus'); document.getElementById('btnStation').click(); }); await page.waitForTimeout(400); await snap(page, 'bay-' + tag + '-3-shop');
     await page.evaluate(() => document.getElementById('btnStationBack').click()); await page.waitForTimeout(300);
-    await page.evaluate(() => document.getElementById('btnPlay').click()); await page.waitForTimeout(200); await snap(page, 'bay-' + tag + '-4-launch');
+    await page.evaluate(() => document.getElementById('btnPlay').click());   // the fade out of the bay, held a quarter of the way through (software rendering is too slow to catch it by the clock)
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'cut', null, { timeout: 10000 });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { for (const a of document.getElementById('bayFade').getAnimations()) { a.pause(); a.currentTime = 100; } r(); })))); await page.waitForTimeout(300); await snap(page, 'bay-' + tag + '-4-launch');
   }
   if (PAD_ONLY) {   // the start screen, title, pause, booster choice, station and death screen, with a controller's ring (pad) and as touch sees them (touch)
     for (const dev of ['iPhone 13', 'iPhone SE']) for (const pad of [false, true]) {
