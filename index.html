@@ -4387,7 +4387,7 @@ const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 
 const PAD_FIRST = { scrDraft: '#cards .card' };   // where the ring starts on a screen that opens without a control of its own to start on (else its main button)
 const PAD_CAND = 'button:not(.more), a[href]';   // what the ring can rest on: a screen's buttons, cards and chips ("More below" is the right stick's job)
 const PADS = { ok: true, on: false, idx: -1, id: '', map: '', used: false, woke: false, btn: new Uint8Array(18), was: new Uint8Array(18), lx: 0, ly: 0, rx: 0, ry: 0, steer: 0,
-  navDir: 0, navT: 0, restT: 0, flicked: false, focus: null, key: '', fx: 0, fy: 0, had: false, wantPause: false, t: 0, benchT: 0, benchText: '' };
+  navDir: 0, navT: 0, restT: 0, flicked: false, focus: null, key: '', fx: 0, fy: 0, had: false, bar: false, wantPause: false, t: 0, benchT: 0, benchText: '' };
 const RUM = { n: 0, last: '', end: 0, pow: 0, phone: 0, at: {}, count: {}, fx: { startDelay: 0, duration: 0, weakMagnitude: 0, strongMagnitude: 0 } };   // what has rumbled (for the tests and the bench); fx: the one effect description, reused
 for (const k in PAD.rumble) { RUM.at[k] = -1e9; RUM.count[k] = 0; }
 const padNoop = () => {}, padRamp = (v, t) => Array.isArray(v) ? lerp(v[0], v[1], clamp(t, 0, 1)) : v;
@@ -4455,7 +4455,7 @@ function padPoll(now) {
   if (IN.on) { if (padFace()) { const ph = IN.phase; introDone(); if (IN.phase !== ph) rumble('confirm'); } return; }   // an introduction: a fresh press carries on, and then the stick steers as usual
   if (G.state === 'sim' && SIMS.wait) { if (padFace()) { simBegin(); if (!SIMS.wait) rumble('confirm'); } }
   else if (G.state === 'sim' && SIMS.ended) { if (padFace()) { const l = SIMS.leaving; simTap(true); if (SIMS.leaving !== l) rumble('confirm'); } return; }
-  if (padFresh(PAD_B.start) || padFresh(PAD_B.back) || (G.state === 'pause' && padFresh(PAD_B.b))) { const s = G.state; togglePause(); if (G.state !== s) { rumble('confirm'); return; } }
+  if (padFresh(PAD_B.start) || padFresh(PAD_B.back) || (G.state === 'pause' && padFresh(PAD_B.b))) { const s = G.state; togglePause(); if (G.state !== s) return; }   // (no rumble: pausing stops it)
   if (play) {
     if (padFresh(PAD_B.rb)) burstGo(-1); else if (padFresh(PAD_B.lb)) burstGo(1);
     const F = PAD.flick, ary = Math.abs(PADS.ry);   // a flick of the right stick: from near the middle to far up or down, quickly, and much more up and down than sideways
@@ -4478,7 +4478,7 @@ function padKey(b) {
 // Puts the ring on a control, brings it into view clear of the bottom bar, and remembers where it was.
 function padSet(scr, b) {
   if (PADS.focus && PADS.focus !== b) PADS.focus.classList.remove('padfocus');
-  PADS.focus = b; PADS.key = padKey(b); PADS.had = true;
+  PADS.focus = b; PADS.key = padKey(b); PADS.had = true; PADS.bar = !!b.closest('.dockbar');
   if (PADS.used) b.classList.add('padfocus');
   try { b.focus({ preventScroll: true }); } catch (e) {}
   if (!b.closest('.dockbar')) {   // the bottom bar never scrolls away; anything else is scrolled into view above it
@@ -4494,7 +4494,10 @@ function padEnsure(scr) {
   if (f && f.isConnected && !f.disabled && !f.hidden && scr.contains(f)) return f;
   let pick = null;
   if (PADS.had && PADS.key) { pick = scr.querySelector(PADS.key); if (!padOk(pick)) pick = null; }
-  if (!pick && PADS.had) { let best = 1e9; for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b)) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } } }
+  if (!pick && PADS.had) {   // the nearest to where it was, keeping out of the bottom bar if it was not there (a bought-out module must not leave the ring on Launch)
+    let best = 1e9;
+    for (let pass = 0; pass < 2 && !pick; pass++) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b) && (pass || PADS.bar || !b.closest('.dockbar'))) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } }
+  }
   if (!pick) { const a = document.activeElement; if (a && a !== document.body && scr.contains(a) && padOk(a) && a.matches(PAD_CAND)) pick = a; }
   if (!pick && PAD_FIRST[scr.id]) { const b = scr.querySelector(PAD_FIRST[scr.id]); if (padOk(b)) pick = b; }
   if (!pick) for (const b of scr.querySelectorAll('.dockbar .btn.primary')) if (padOk(b)) { pick = b; break; }
@@ -4568,7 +4571,7 @@ function rumble(kind, k = 1) {
   if (!R || !meta.rumble) return false;
   if (!R.menu && (G.sim || !(inPlay() || G.state === 'dying') || (G.speed === 0 && !R.phone))) return false;
   const now = performance.now();
-  if (now - RUM.at[kind] < R.gap * 1000) return false;
+  if (PADS.used && now - RUM.at[kind] < R.gap * 1000) return false;   // (a phone without a controller buzzes for its few events exactly as it always did)
   return rumblePlay(kind, k, now, false);
 }
 function rumblePlay(kind, k, now, test) {
@@ -4654,7 +4657,7 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet };
 requestAnimationFrame(frame);
 })();
 </script>

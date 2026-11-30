@@ -16,6 +16,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const GAME = path.join(__dirname, '..', 'index.html');
+const FAKE_PAD = require('./fakepad.js');   // a pretend game controller (the pad and rumble groups)
 const ARGS = process.argv.slice(2), flag = name => { const i = ARGS.findIndex(a => a === name || a.startsWith(name + '=')); if (i < 0) return null; const a = ARGS[i]; return a.includes('=') ? a.split('=')[1] : ARGS[i + 1] || ''; };
 const ONLY = flag('--only'), OUT = ARGS.find((a, i) => !a.startsWith('--') && ARGS[i - 1] !== '--only');
 
@@ -25,8 +26,9 @@ const check = (ok, label, detail = '') => { console.log((ok ? 'PASS ' : 'FAIL ')
 
 // A fresh phone-sized browser with a new save, on the game with the effects and the enemy introductions off
 // (software rendering is slow, and an introduction would stop the game mid-test), and the helpers that drive it.
-async function open(query = '?gfx=low&intro=off&sim=off', device = 'iPhone 13') {   // device: a name Playwright knows, or a description of one
+async function open(query = '?gfx=low&intro=off&sim=off', device = 'iPhone 13', init = null) {   // device: a name Playwright knows, or a description of one. init: a script put in the page before the game's (the pretend controller, fakepad.js)
   const page = await (await browser.newContext(typeof device === 'string' ? { ...devices[device] } : device)).newPage();
+  if (init) await page.addInitScript(init);
   page.on('pageerror', e => errors.push(e.message + ' ' + ((e.stack || '').split('\n')[1] || '')));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
@@ -42,6 +44,21 @@ async function open(query = '?gfx=low&intro=off&sim=off', device = 'iPhone 13') 
     await page.waitForTimeout(120); } return st(); };
   await page.goto('file://' + GAME + query); await page.waitForTimeout(600);
   return { page, st, waitFor, clearWave, playTo, shot };
+}
+
+// Drives the pretend controller (fakepad.js) in a page. B: the standard layout's button numbers.
+function padKit(page) {
+  const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+  const frames = n => page.evaluate(n => __frames(n), n);
+  const set = (i, on) => page.evaluate(([i, on]) => __pad.set(i, on), [i, on]);
+  const press = async i => { await set(i, true); await frames(3); await set(i, false); await frames(3); };
+  const wake = async i => { await page.evaluate(i => { __pad.set(i, true); __pad.connect(); }, i); await frames(3); await set(i, false); await frames(3); };   // a real controller is not there until a button is pressed: that press wakes it
+  const focus = () => page.evaluate(() => { const f = window.__swarmfall.PADS.focus; return f ? (f.id ? '#' + f.id : window.__swarmfall.PADS.key || f.className) : null; });
+  const seek = async (want, moves) => { for (const m of moves) { if (await focus() === want) return true; await press(m); } return await focus() === want; };   // tries moves until the ring is on `want`
+  // keeps the field quiet while the controller is tried: nothing dives or fires (until window.__calmOff)
+  const calm = () => page.evaluate(() => { const s = window.__swarmfall; window.__calmOff = false; const guard = s.spawnEnemy('mite', 0, 0); guard.hp = guard.maxHp = 1e12; s.G.queue.length = 0; s.G.flights = 0;
+    (function f() { if (window.__calmOff) return; s.G.diveT = 99; s.G.shootT = 99; s.G.eb.length = 0; s.G.em.length = 0; guard.hp = 1e12; requestAnimationFrame(f); })(); });
+  return { B, frames, set, press, wake, focus, seek, calm };
 }
 
 const GROUPS = {
@@ -1944,6 +1961,205 @@ const GROUPS = {
     if (OUT) await sm.screenshot({ path: path.join(OUT, '15-short-phone-booster.png') });
     await sm.context().close();
   },
+  // A game controller (a pretend one: fakepad.js), from the start screen through a run, every screen, and its limits.
+  pad: async () => {
+    const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); let s;
+    const K = padKit(page);
+    // ---- with no controller, nothing changes ----
+    const none = await page.evaluate(() => { const s = window.__swarmfall; return { on: s.PADS.on, used: s.PADS.used, body: document.body.classList.contains('pad'), lines: [...document.querySelectorAll('.padonly')].every(el => getComputedStyle(el).display === 'none'), ring: !!document.querySelector('.padfocus') }; });
+    check(!none.on && !none.used && !none.body && none.lines && !none.ring, 'no controller: no ring, no controller lines, nothing taken over', JSON.stringify(none));
+    // the start screen (hidden on a file: page, where there is no music to start): any button on a controller lets the game in, and that first press counts
+    await page.evaluate(() => { document.getElementById('gate').hidden = false; });
+    await K.wake(K.B.a);
+    const gate = await page.evaluate(() => ({ gate: document.getElementById('gate').hidden, used: window.__swarmfall.PADS.used, body: document.body.classList.contains('pad'), state: window.__swarmfall.G.state }));
+    check(gate.gate && gate.used && gate.body && gate.state === 'title', 'the start screen goes at a controller\'s first press (the press that wakes it), and the title is not pressed through', JSON.stringify(gate));
+    await K.frames(2);
+    const t1 = await K.focus(); const ringCss = await page.evaluate(() => { const f = document.querySelector('.padfocus'); return f ? getComputedStyle(f).outlineWidth : ''; });
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.padonly')].some(el => el.offsetParent));
+    check(t1 === '#btnPlay' && ringCss === '3px' && shown, 'the title: the ring starts on Launch and shows, with the controller\'s line', t1 + ' · ' + ringCss);
+    await shot('pad-01-title');
+    await K.press(K.B.up); const up = await K.focus(); await K.press(K.B.down); const down = await K.focus(); await K.press(K.B.right); const right = await K.focus(); await K.press(K.B.left); const left = await K.focus();
+    check(up === '#btnReset' && down !== '#btnReset' && right === '#btnStation' && left === '#btnPlay', 'the title: the D-pad moves the ring to the nearest control that way', [up, down, right, left].join(' → '));
+    // ---- Launch with A, and play ----
+    await K.press(K.B.a); s = await waitFor(x => x.state === 'cut'); check(s.cut === 'launch', 'A on Launch launches');
+    s = await waitFor(x => x.state === 'play');
+    await K.calm();
+    const speed = async (fn, ms = 600) => page.evaluate(async ([fn, ms]) => { const s = window.__swarmfall; s.P.x = 60; s.P.target = null; await __frames(2); new Function('__pad', fn)(__pad); await __frames(2); const x0 = s.P.x, g0 = s.G.time;
+      await new Promise(r => setTimeout(r, ms)); const v = (s.P.x - x0) / (s.G.time - g0); __pad.axis(0, 0); for (let i = 0; i < 17; i++) __pad.set(i, false); await __frames(3); return { v: +v.toFixed(1), move: s.S.move }; }, [fn, ms]);
+    const full = await speed('__pad.axis(0, 1)'), half = await speed('__pad.axis(0, 0.6)'), dpad = await speed('__pad.set(15, true)'), rest = await speed('__pad.axis(0, 0.15)', 300);
+    check(full.v > full.move * 0.9 && full.v <= full.move * 1.01 && dpad.v > dpad.move * 0.9 && dpad.v <= dpad.move * 1.01, 'the left stick at full lean and the D-pad steer at the ship\'s own speed (as the arrow keys do), never faster; a finger may go 2.2 times that', 'stick ' + full.v + ', D-pad ' + dpad.v + ' units a second; ship\'s speed ' + full.move);
+    check(half.v > 30 && half.v < full.v * 0.6 && rest.v === 0, 'a part lean steers slower, and a stick resting just off centre does not steer at all', 'part lean ' + half.v + ', resting ' + rest.v);
+    await shot('pad-02-play');
+    // ---- Start pauses; the pause screen; B resumes ----
+    await K.press(K.B.start); s = await st(); const pf = await K.focus();
+    check(s.state === 'pause' && pf === '#btnResume', 'Start pauses, and the ring is on Resume', s.state + ' · ' + pf);
+    await shot('pad-03-pause');
+    await K.press(K.B.up); const pu = await K.focus(); await K.press(K.B.up); const pu2 = await K.focus();
+    const reached = await K.seek('#btnRumble', [K.B.right, K.B.right, K.B.down, K.B.right, K.B.right]);
+    check(['#btnRestart', '#btnQuit'].includes(pu) && ['#btnSound2', '#btnGfx', '#btnRumble'].includes(pu2) && reached, 'the pause screen: up from Resume reaches the run buttons, then the settings; the ring can be moved onto Rumble', [pu, pu2].join(' → ') + ' · Rumble reached ' + reached);
+    const r0 = await page.evaluate(() => window.__swarmfall.meta.rumble); await K.press(K.B.a); const r1 = await page.evaluate(() => ({ on: window.__swarmfall.meta.rumble, label: document.getElementById('btnRumble').textContent, saved: JSON.parse(localStorage.getItem('swarmfall.v1')).rumble })); await K.press(K.B.a); const r2 = await page.evaluate(() => window.__swarmfall.meta.rumble);
+    check(r0 === true && r1.on === false && r1.label === 'Rumble: off' && r1.saved === false && r2 === true, 'the Rumble switch on the pause screen: A switches it, it is saved, and it is on to begin with', JSON.stringify(r1));
+    await K.press(K.B.b); s = await st(); check(s.state === 'play', 'B on the pause screen resumes');
+    await K.press(K.B.start); await K.press(K.B.start); s = await st(); check(s.state === 'play', 'Start pauses and Start again resumes');
+    // ---- Burst Thrusters from a flick of the right stick, or a shoulder button ----
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.up.dash = 1; s.recalc(); });
+    const flick = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P, out = {}; const home = async () => { for (let i = 0; i < 400 && P.bPhase; i++) await __frames(1); };
+      __pad.axis(3, 0); await __frames(3); __pad.axis(3, -1); await __frames(4); out.up = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
+      __pad.axis(3, 1); await __frames(4); out.down = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
+      __pad.axis(3, -0.5); await new Promise(r => setTimeout(r, 350)); __pad.axis(3, -1); await __frames(4); out.slow = P.bPhase; __pad.axis(3, 0); await home();
+      __pad.axis(2, -1); __pad.axis(3, 0); await __frames(3); __pad.axis(2, 1); __pad.axis(3, -0.9); await __frames(4); out.slant = P.bPhase; __pad.axis(2, 0); __pad.axis(3, 0); await home();
+      __pad.set(5, true); await __frames(3); __pad.set(5, false); out.rb = { phase: P.bPhase, to: P.bTo }; await __frames(3); await home(); return out; });
+    check(flick.up.phase && flick.up.to < 0 && flick.down.phase && flick.down.to > 0 && flick.rb.phase && flick.rb.to < 0, 'Burst Thrusters: a flick of the right stick up lunges forward, down drops back; RB lunges too', JSON.stringify(flick));
+    check(!flick.slow && !flick.slant, 'a slow push of the right stick, or one mostly sideways, does not set it off', JSON.stringify({ slow: flick.slow, slant: flick.slant }));
+    // ---- a latcher thrown off by the stick ----
+    const shook = await page.evaluate(async () => { const s = window.__swarmfall, { G, P } = s, out = {};
+      const drop = async () => { P.x = 180; P.inv = 0; P.hp = 3; s.S.maxHp = 3; P.shieldUp = false; const e = s.spawnEnemy('latcher', null, null, { x: P.x + 6, y: P.y - 90 }); s.launchDive(e); e.x = P.x + 6; e.y = P.y - 90; e.vx = 0; e.vy = 220;
+        for (let i = 0; i < 200 && e.state !== 'latch' && !e.dead; i++) { P.fireT = 9; await __frames(1); } return e; };
+      for (let i = 0; i < 60; i++) await __frames(1);
+      let e = await drop(); out.clamped = e.state === 'latch'; let k0 = G.run.kills, hp0 = P.hp, g0 = G.time, dir = 1;
+      __pad.axis(0, dir); let flip = G.time;
+      while (!e.dead && G.time - g0 < 2) { P.fireT = 9; if (G.time - flip > 0.3) { dir = -dir; __pad.axis(0, dir); flip = G.time; } await __frames(1); }
+      __pad.axis(0, 0); out.shake = { off: e.dead && P.hp === hp0 && G.run.kills === k0 + 1, t: +(G.time - g0).toFixed(2) };
+      for (let i = 0; i < 120; i++) await __frames(1);
+      e = await drop(); out.clamped2 = e.state === 'latch'; k0 = G.run.kills; hp0 = P.hp; g0 = G.time; __pad.axis(0, -1);
+      while (!e.dead && G.time - g0 < 2) { P.fireT = 9; await __frames(1); }
+      __pad.axis(0, 0); out.slam = { off: e.dead && P.hp === hp0 && G.run.kills === k0 + 1, edge: P.x < 16, t: +(G.time - g0).toFixed(2) }; P.inv = 1; return out; });
+    check(shook.clamped && shook.clamped2 && shook.shake.off && shook.slam.off && shook.slam.edge, 'a clamped latcher is thrown off by flicking the stick from side to side, or by one run into the edge, inside its 1.5 seconds', JSON.stringify(shook));
+    // ---- touch still steers with a controller connected, and puts the ring away ----
+    const touch = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P; P.x = 180; await __frames(2);
+      const pe = (type, x) => window.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: 500, isPrimary: true }));
+      pe('pointerdown', 150); pe('pointermove', 210); await __frames(30); pe('pointerup', 210);
+      return { body: document.body.classList.contains('pad'), used: s.PADS.used, moved: +(P.x - 180).toFixed(1) }; });
+    check(!touch.body && !touch.used && touch.moved > 20, 'a touch puts the controller\'s ring and lines away, and steers as before with the controller still connected', JSON.stringify(touch));
+    // ---- the controller goes in the middle of a run: the game pauses ----
+    await K.wake(K.B.x); await page.evaluate(() => __pad.disconnect()); await K.frames(3); s = await st();
+    const lost = await page.evaluate(() => ({ steer: window.__swarmfall.PADS.steer, on: window.__swarmfall.PADS.on }));
+    check(s.state === 'pause' && lost.steer === 0 && !lost.on, 'a controller disconnected mid-run pauses the game', s.state + ' ' + JSON.stringify(lost));
+    await K.wake(K.B.start); s = await st(); check(s.state === 'play', 'connected again, Start resumes');
+    // ---- the death screen: Fly again ----
+    await page.evaluate(() => { window.__calmOff = true; const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.S.shield = 0; s.P.shieldT = 99; s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+    s = await waitFor(x => x.state === 'dead', 8000); const df = await K.focus(); await K.press(K.B.right); const dr = await K.focus();
+    await shot('pad-04-dead');
+    await K.press(K.B.a); s = await waitFor(x => x.state === 'cut', 4000);
+    check(df === '#btnDeadStation' && dr === '#btnAgain' && s.state === 'cut', 'the death screen: the ring starts on Return to station, right reaches Fly again, A flies again', [df, dr, s.state].join(' · '));
+    // disconnected during the launch scene: it plays out, then the game pauses
+    await page.evaluate(() => __pad.disconnect()); s = await waitFor(x => x.state !== 'cut', 6000); await K.frames(3); s = await st();
+    check(s.state === 'pause', 'a controller lost during a cutscene: the scene plays out, then the game pauses', s.state);
+    await K.wake(K.B.start); await K.calm();
+    // ---- End this run from the pause screen, then the station: buy with A twice in a row (the list is drawn afresh after each), B back ----
+    await page.evaluate(() => { window.__swarmfall.meta.scrap = 2000; });
+    await K.press(K.B.start); await K.press(K.B.up); const q = await K.seek('#btnQuit', [K.B.right, K.B.left]); await K.press(K.B.a); s = await waitFor(x => x.state === 'dead', 4000);
+    check(q && s.state === 'dead', 'End this run, reached and pressed from the pause screen', s.state);
+    await K.press(K.B.a); s = await waitFor(x => x.state === 'browse', 3000);
+    const sf = await K.focus(); await K.press(K.B.up); const buy0 = await page.evaluate(() => ({ scrap: window.__swarmfall.meta.scrap, f: window.__swarmfall.PADS.key }));
+    await K.press(K.B.a); const buy1 = await page.evaluate(() => { const s = window.__swarmfall, f = s.PADS.focus; return { scrap: s.meta.scrap, key: s.PADS.key, live: !!f && f.isConnected && f.classList.contains('padfocus') && !!f.closest('#shop') }; });
+    await K.press(K.B.a); const buy2 = await page.evaluate(() => { const s = window.__swarmfall, f = s.PADS.focus, sc = document.getElementById('scrStation'), bar = sc.querySelector('.dockbar').getBoundingClientRect(), r = f.getBoundingClientRect();
+      return { scrap: s.meta.scrap, key: s.PADS.key, live: f.isConnected && f.classList.contains('padfocus'), inView: !sc.classList.contains('scrolls') || r.bottom <= bar.top + 1 || !!f.closest('.dockbar'), top: r.top >= 0 }; });
+    check(sf === '#btnStationLaunch' && /#shop/.test(buy0.f) && buy1.scrap < buy0.scrap && buy1.live && buy2.scrap < buy1.scrap && buy2.live && buy2.inView && buy2.top, 'the station: the ring goes up into the modules, A buys, and buys again with the ring still on a live control in view', JSON.stringify({ sf, buy0, buy1, buy2 }));
+    await shot('pad-05-station');
+    await K.press(K.B.b); s = await st(); check(s.state === 'title', 'B on the station (between runs) goes back to the title');
+    // ---- the test bench ----
+    await page.keyboard.press('`'); await page.waitForTimeout(200); const b0 = await K.focus();
+    await page.evaluate(() => { const s = window.__swarmfall; s.padSet(document.getElementById('scrDebug'), document.querySelector('#dbgUps .chip')); });
+    const c0 = await K.focus(); await K.press(K.B.right); const c1 = await K.focus(); await K.press(K.B.a); await K.frames(2);
+    const chip = await page.evaluate(() => { const f = window.__swarmfall.PADS.focus; return { live: !!f && f.isConnected && f.classList.contains('padfocus'), on: !!f && f.classList.contains('on'), key: window.__swarmfall.PADS.key }; });
+    await K.press(K.B.down); const c2 = await K.focus();
+    const benchLine = await page.textContent('#dbgPad');
+    check(b0 === '#dbgGo' && c1 !== c0 && /#dbgUps/.test(c1) && chip.live && chip.on && chip.key === c1 && c2 !== c1 && /Test Controller/.test(benchLine) && /standard/.test(benchLine), 'the test bench: the ring starts on Launch test, moves along the chips, A raises one and the ring stays on it, down moves on; the bench names the controller', [b0, c0, c1, c2].join(' → ') + ' · ' + benchLine.slice(0, 90));
+    await shot('pad-06-bench');
+    // the right stick scrolls a long screen (the bench is one on any phone)
+    const scr = await page.evaluate(async () => { const el = document.getElementById('scrDebug'); el.scrollTop = 0; await __frames(2); const t0 = el.scrollTop; __pad.axis(3, 1); await new Promise(r => setTimeout(r, 300)); __pad.axis(3, 0); await __frames(2); return { scrolls: el.classList.contains('scrolls'), moved: el.scrollTop - t0 }; });
+    check(scr.scrolls && scr.moved > 40, 'the right stick scrolls a long screen', JSON.stringify(scr));
+    await K.press(K.B.b); s = await st(); check(s.state === 'title', 'B on the test bench goes back to the title');
+    await page.context().close();
+    // ---- an introduction's card: a fresh press carries on, and does nothing else ----
+    const ip = await open('?gfx=low&sim=off', 'iPhone 13', FAKE_PAD), IK = padKit(ip.page);
+    await ip.page.evaluate(() => { const m = window.__swarmfall.meta; m.seen.scrap = m.seen.heart = m.seen.missile = true; });
+    await IK.wake(IK.B.a); await ip.waitFor(x => x.state === 'play', 20000);
+    await IK.set(IK.B.a, true);   // held from before the card appears: that is not a fresh press
+    await ip.page.waitForFunction(() => { const I = window.__swarmfall.IN; return I.on && I.phase === 'hold' && I.t > 0.8; }, null, { timeout: 60000 });
+    const held = await ip.page.evaluate(() => ({ phase: window.__swarmfall.IN.phase, go: document.getElementById('introGo').textContent }));
+    await ip.shot('pad-08-intro');
+    await IK.set(IK.B.a, false); await IK.frames(3); await IK.press(IK.B.a);
+    const after = await ip.page.evaluate(() => { const s = window.__swarmfall; return { phase: s.IN.on ? s.IN.phase : 'gone', state: s.G.state, burst: s.P.bPhase }; });
+    check(held.phase === 'hold' && held.go === 'Press a button to continue' && after.phase !== 'hold' && after.state === 'play' && !after.burst, 'an introduction\'s card: a button held from before does not clear it, a fresh press does, and that press does nothing else', JSON.stringify({ held, after }));
+    await ip.page.context().close();
+    // ---- the training simulation's cards, the docked station and the rare booster ----
+    const sp = await open('?gfx=low&intro=off', 'iPhone 13', FAKE_PAD), SK = padKit(sp.page);
+    await SK.wake(SK.B.start); await sp.page.keyboard.press('`'); await sp.page.waitForTimeout(200);
+    await sp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="6"]').click(); document.getElementById('dbgSim').click(); });   // the drill after the Hive Core
+    await sp.page.waitForFunction(() => { const s = window.__swarmfall; return s.G.state === 'sim' && s.SIMS.wait && s.SIMS.waitT > s.SIM.hello + 0.1; }, null, { timeout: 30000 });
+    const hello = await sp.page.textContent('#simHelloGo'); await SK.press(SK.B.x);
+    const begun = await sp.page.evaluate(() => !window.__swarmfall.SIMS.wait);
+    await sp.page.evaluate(() => { const s = window.__swarmfall; s.G.queue.length = 0; for (const e of s.G.enemies) s.despawn(e); });
+    await sp.page.waitForFunction(() => { const s = window.__swarmfall; return s.SIMS.ended && s.SIMS.step >= 5 && s.SIMS.t - s.SIMS.readyT > s.SIM.end.wait + 0.1; }, null, { timeout: 30000 });
+    await SK.press(SK.B.a); const leaving = await sp.page.evaluate(() => window.__swarmfall.SIMS.leaving);
+    s = await sp.waitFor(x => x.state === 'station', 15000); await SK.frames(3); const uf = await SK.focus();
+    await SK.press(SK.B.a); s = await sp.waitFor(x => x.state === 'draft', 3000); await SK.frames(2); const cf = await SK.focus();
+    await sp.shot('pad-07-draft');
+    await SK.press(SK.B.down); const cf2 = await SK.focus();
+    await SK.press(SK.B.a); s = await sp.waitFor(x => x.state === 'cut', 3000);
+    check(hello === 'Press a button to continue' && begun && leaving && uf === '#btnUndock', 'the simulation: its opening card and its result carry on at a fresh press; then the docked station opens with the ring on Undock', JSON.stringify({ hello, begun, leaving, uf }));
+    check(/#cards/.test(cf) && cf2 !== cf && /#cards/.test(cf2) && s.state === 'cut', 'the booster choice: the ring starts on the first card, moves down the cards, and A takes one', [cf, cf2, s.state].join(' → '));
+    await sp.page.context().close();
+  },
+  // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
+  rumble: async () => {
+    const hurt = p => p.evaluate(async () => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); await __frames(4); });
+    // ---- no controller: a phone buzzes exactly as it did before there were controllers ----
+    const np = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD);
+    await np.page.tap('#btnPlay'); await np.waitFor(x => x.state === 'play');
+    await np.page.evaluate(() => { const s = window.__swarmfall; s.G.up.plate = 2; s.G.up.shield = 1; s.recalc(); s.P.hp = 2; s.P.shieldUp = true; s.P.shieldT = 99; s.G.revive = 0; __vib.length = 0; });
+    await hurt(np.page); await hurt(np.page); await hurt(np.page);
+    const vib = await np.page.evaluate(() => ({ vib: __vib.slice(), log: __pad.log().length, state: window.__swarmfall.G.state }));
+    check(JSON.stringify(vib.vib) === '[30,70,70,200]' && vib.log === 0, 'no controller: a touch phone buzzes as before, for the shield (30 ms), a hit (70) and losing the ship (200), and nothing else', JSON.stringify(vib));
+    await np.page.context().close();
+    // ---- with a controller ----
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); const K = padKit(page);
+    await K.wake(K.B.start); await K.press(K.B.a); await waitFor(x => x.state === 'play'); await K.calm();
+    const L = () => page.evaluate(() => __pad.log().slice());
+    await page.evaluate(() => { __pad.log().length = 0; }); await page.waitForTimeout(1500);
+    const quiet = await page.evaluate(() => ({ log: __pad.log().length, shots: window.__swarmfall.G.pb.length }));
+    check(quiet.log === 0 && quiet.shots > 0, 'firing never rumbles (it is silent, too)', JSON.stringify(quiet));
+    await page.evaluate(() => { const s = window.__swarmfall; s.S.maxHp = 3; s.P.hp = 3; s.P.shieldUp = false; __vib.length = 0; });
+    await hurt(page); let log = await L();
+    const hit = log.find(x => x.d === 240);
+    check(hit && hit.w === 0.7 && hit.s === 0.95 && (await page.evaluate(() => __vib.length)) === 0, 'a hit rumbles the controller (its pattern from PAD.rumble), and not the phone too', JSON.stringify(log));
+    await page.waitForTimeout(400);   // the hit's rumble has run its course (a light one never cuts a stronger one short)
+    const rate = await page.evaluate(async () => { const s = window.__swarmfall, n0 = __pad.log().length, got = []; for (let i = 0; i < 10; i++) got.push(s.rumble('pick')); const n1 = __pad.log().length; await new Promise(r => setTimeout(r, 90)); const later = s.rumble('pick'); return { first: got.filter(Boolean).length, played: n1 - n0, later }; });
+    check(rate.first === 1 && rate.played === 1 && rate.later, 'rate limited: ten scrap pickups at once rumble once; another a moment later does', JSON.stringify(rate));
+    // a latcher clamps on, its fuse pips grow, it goes off
+    const lat = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P; P.x = 180; P.inv = 0; P.hp = 3; await new Promise(r => setTimeout(r, 300)); __pad.log().length = 0; const c0 = { ...s.RUM.count };
+      const e = s.spawnEnemy('latcher', null, null, { x: P.x + 6, y: P.y - 90 }); s.launchDive(e); e.x = P.x + 6; e.y = P.y - 90; e.vx = 0; e.vy = 220;
+      for (let i = 0; i < 400 && !e.dead; i++) { P.fireT = 9; await __frames(1); }
+      const fuse = __pad.log().filter(x => x.d === 45).map(x => +x.w.toFixed(2));
+      return { latch: s.RUM.count.latch - c0.latch, fuse, grows: fuse.length >= 3 && fuse[fuse.length - 1] > fuse[0], hit: s.RUM.count.hit - c0.hit }; });
+    check(lat.latch === 1 && lat.grows && lat.hit === 1, 'a latcher: a rumble as it clamps on, fuse pips that grow stronger, and the hit when it goes off', JSON.stringify(lat));
+    // pausing stops a rumble that is running, and the switch silences everything
+    await K.press(K.B.start); log = await L(); const stopped = log.length > 0 && log[log.length - 1].type === 'reset';
+    const offSw = await page.evaluate(() => { document.getElementById('btnRumble').click(); return window.__swarmfall.meta.rumble; });
+    await K.press(K.B.start);
+    await page.evaluate(() => { __pad.log().length = 0; __vib.length = 0; const s = window.__swarmfall; s.P.hp = 3; s.P.inv = 0; });
+    await hurt(page); const silent = await page.evaluate(() => ({ log: __pad.log().length, vib: __vib.length, played: window.__swarmfall.rumble('hit') }));
+    check(stopped && offSw === false && silent.log === 0 && silent.vib === 0 && !silent.played, 'pausing stops a rumble; with Rumble off, a hit rumbles nothing at all', JSON.stringify({ stopped, silent }));
+    await page.evaluate(() => document.getElementById('btnRumble').click()); await page.waitForTimeout(150);
+    const sim = await page.evaluate(() => { const s = window.__swarmfall; s.G.sim = true; const a = s.rumble('slam'), b = s.rumble('confirm'); s.G.sim = false; return { a, b, on: s.meta.rumble }; });
+    check(sim.on && !sim.a && sim.b, 'in the training simulation only a menu confirm rumbles', JSON.stringify(sim));
+    await page.context().close();
+    // ---- bosses: the Siege Beetle's rage and slam, a boss's arrival and death ----
+    const bp = await open('?gfx=low&intro=off&sim=off&debug', 'iPhone 13', FAKE_PAD), BK = padKit(bp.page);
+    await BK.wake(BK.B.start);
+    await bp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="24"]').click(); if (document.getElementById('dbgGod').textContent.endsWith('off')) document.getElementById('dbgGod').click(); document.getElementById('dbgClear').click(); });
+    await bp.page.evaluate(() => document.getElementById('dbgGo').click()); await bp.waitFor(x => x.state === 'play', 15000);
+    await bp.page.waitForFunction(() => window.__swarmfall.SIEGES.slams > 0, null, { timeout: 40000 });
+    await bp.page.waitForTimeout(200);
+    const siege = await bp.page.evaluate(() => { const s = window.__swarmfall, mad = __pad.log().filter(x => x.d === 170).map(x => +x.w.toFixed(2)); return { boss: s.RUM.count.boss, slam: s.RUM.count.slam, mad, slamFx: __pad.log().some(x => x.d === 400 && x.s === 1) }; });
+    check(siege.boss === 1 && siege.slam >= 1 && siege.slamFx && siege.mad.length >= 4 && siege.mad[siege.mad.length - 1] > siege.mad[0], 'the Siege Beetle: a rumble as a boss arrives, one that grows while it gets mad, and a heavy one at the slam', JSON.stringify(siege));
+    for (let i = 0; i < 40 && !(await bp.page.evaluate(() => window.__swarmfall.RUM.count.bossDie)); i++) { await bp.page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await bp.page.waitForTimeout(500); }
+    const die = await bp.page.evaluate(() => ({ n: window.__swarmfall.RUM.count.bossDie, fx: __pad.log().some(x => x.d === 2500) }));
+    check(die.n === 1 && die.fx, 'a boss\'s death: one long deep rumble, as long as its slow-motion scene', JSON.stringify(die));
+    await bp.page.context().close();
+  },
 };
 const ABOUT = {
   core: 'a whole run: launch, shuttle, booster, Hive Core and its death scene, docking, station, death, reload',
@@ -1969,6 +2185,8 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   small: 'a short phone: bottom bars and "More below" on every screen',
+  pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
+  rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 
 (async () => {
