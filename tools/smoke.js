@@ -2163,15 +2163,21 @@ const GROUPS = {
       return out; }, sec);
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
       return { con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
-    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 96], ['iPhone SE', 'iPhone SE', 120], ['390 px', 'iPhone 13', 120]]) {
+    const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
+    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 px', 'iPhone 13', 150]]) {
       const { page, st, waitFor, shot } = await open(undefined, dev); let s;
       const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
-      check([R.con, R.play, R.shop].every(b => b.h >= tall && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each at least ' + tall + ' px high', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
-      check(R.win.h >= 60 && R.win.h <= 215 && R.win.h < R.play.h && R.win.b <= R.play.t, name + ': the window band is low (the owner: about a third of what it was), above the stations and shorter than them', JSON.stringify({ win: Math.round(R.win.h), play: Math.round(R.play.h) }));
+      check([R.con, R.play, R.shop].every(b => b.h >= tall && b.h <= 166 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each ' + tall + ' to 166 px high (the owner: half what they were)', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
+      // the deck's line (its edge and hazard stripe) lies above Start over, clear of its words, and the stations sit centred between the windows and that line
+      const line = await page.evaluate(() => { const s = window.__swarmfall, d = s.BAYS.deck, y = ly => { const v = new THREE.Vector3(0, ly, 0); d.localToWorld(v); v.project(s.camera); return (1 - v.y) / 2 * innerHeight; }; return { top: y(0), bottom: y(-s.BAY.stripe) }; });
+      const up = R.play.t - R.win.b, down = line.top - R.play.b;
+      check(line.bottom <= R.reset.t - 4 && line.top > R.play.b, name + ': the hazard stripe sits between the stations and Start over, its bottom above Start over\'s top', JSON.stringify({ line, reset: R.reset.t, play: R.play.b }));
+      check(Math.abs(up - down) <= 4, name + ': the stations are centred between the window band and the line (gaps within 4 px)', JSON.stringify({ up: Math.round(up), down: Math.round(down) }));
+      check(R.win.h >= 60 && R.win.h <= 215 && R.win.b <= R.play.t, name + ': the window band is low (the owner: about a third of what it was) and above the stations', JSON.stringify({ win: Math.round(R.win.h), play: Math.round(R.play.h) }));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
       check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
       await shot('bay-' + name.replace(/\W+/g, ''));
-      if (name === 'iPhone SE') { await page.context().close(); continue; }
+      if (name === 'iPhone SE' || name.includes(' by 6') || name.includes(' by 8')) { await page.context().close(); continue; }
       if (name !== '390 px') {   // the narrow phone: the five taps on the logo still open the bench
         for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
         check(await page.isVisible('#scrDebug'), name + ': five taps on the logo open the test bench');
@@ -2270,7 +2276,7 @@ const GROUPS = {
   },
   // The Console: the title's button, question marks for what this save has not met, the real words for what it has.
   console: async () => {
-    const { page, st, waitFor, shot } = await open(); let s;
+    const { page, st, waitFor, shot } = await open(undefined, undefined, () => { window.__sus = 0; const C = window.AudioContext || window.webkitAudioContext; if (C) { const o = C.prototype.suspend; C.prototype.suspend = function () { window.__sus++; return o.call(this); }; } }); let s;
     const cx = () => page.evaluate(() => { const el = document.getElementById('scrConsole'), s = window.__swarmfall;
       return { shown: !el.hidden, state: s.G.state, open: s.CX.open, tab: s.CX.tab, locked: el.querySelectorAll('#cxBody .cx.locked').length, entries: [...el.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id), html: el.innerHTML, text: el.textContent, note: document.getElementById('cxNote').textContent }; });
     // every name a locked slot could leak: enemies, bosses, pickups, boosters and modules (whole names, any case)
@@ -2281,6 +2287,9 @@ const GROUPS = {
     await page.tap('#btnConsole'); await page.waitForTimeout(200);
     let c = await cx();
     check(c.shown && c.state === 'title' && c.tab === 'e' && !c.open, 'Console opens from the title, on its Enemies tab', JSON.stringify({ shown: c.shown, state: c.state, tab: c.tab }));
+    // taps in the Console must not restart the audio (each restart was a gap in the music on an iPhone)
+    { const sus0 = await page.evaluate(() => window.__sus); for (const id of ['#cxTabU', '#cxTabE', '#cxTabU', '#cxTabE']) { await page.tap(id); await page.waitForTimeout(120); }
+      const sus = await page.evaluate(() => window.__sus) - sus0; check(sus === 0, 'taps in the Console do not suspend and resume the audio (no gap in the music)', 'suspends: ' + sus); }
     const hidE = leaks(c.html, names.foe);
     check(c.locked === 17 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 17/.test(c.note), 'fresh save: all 17 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
     await shot('console-01-fresh');

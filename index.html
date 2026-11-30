@@ -131,10 +131,16 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bayWin{flex:0 0 auto;height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
 /* The bottom bar is the three stations with Start over and the build stamp under them (the owner: "Start over and build
-   number should be at the bottom"). It takes every pixel the window band and the lines above leave, so the stations are big. */
-#scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-end;gap:2px;margin-top:auto}
-#scrTitle .bayrow{flex:1 1 auto;display:flex;gap:6px;min-height:96px;max-height:min(330px,calc(var(--colw) * .86))}
-#scrTitle .quietrow{justify-content:center;margin-top:2px}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
+   number should be at the bottom"). It takes every pixel under the window band. The stations are a fixed height (the
+   owner: "make these areas half the size and center between the window and the line at the bottom"), centred between
+   the window band's foot and the deck's hazard stripe ("the line"), which bayLayout draws in the strip kept clear just
+   above Start over (--stripe), so the stripe never runs through its words. Centring: .baytop (the lines under the
+   windows) and .bayspace grow alike from nothing, and .bayspace also carries the 8 px the inner gap puts above .baytop. */
+#scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-end;gap:0;margin-top:auto;--stripe:24px}
+#scrTitle .baytop{flex:1 1 0;display:flex;flex-direction:column;gap:8px}
+#scrTitle .bayspace{flex:1 1 0;padding-top:8px}
+#scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(37.5vh - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
+#scrTitle .quietrow{justify-content:center;margin-top:var(--stripe)}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
 #scrTitle .quietrow>.btn{min-height:44px}
 #scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
 #scrTitle.scrolls .dockbar{background:linear-gradient(rgba(8,11,31,0),rgba(8,11,31,.92) 30px,rgba(8,11,31,.92) 44px,rgba(8,11,31,0) 44px)}   /* only the strip with "More below": the stations stay see-through, so their alcoves show */
@@ -348,16 +354,19 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
       <div class="inner">
         <h1 id="logo">SWARM<b>FALL</b></h1>
         <div id="bayWin"></div>
-        <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
-        <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
-        <p class="fine" id="bestLine"></p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
+          <div class="baytop">
+            <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
+            <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
+            <p class="fine" id="bestLine"></p>
+          </div>
           <div class="bayrow">
             <button id="btnConsole" class="btn bay">Console</button>
             <button id="btnPlay" class="btn primary bay">Launch</button>
             <button id="btnStation" class="btn bay">Upgrade bay</button>
           </div>
+          <i class="bayspace" aria-hidden="true"></i>
           <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
           <p class="buildtag" id="buildTag"></p>
         </div>
@@ -505,7 +514,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.290f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.652b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -538,7 +547,7 @@ let testMods = null;   // on a test run: the station module levels chosen on the
 const mlv = id => testMods ? testMods[id] | 0 : meta.up[id] || 0, modLevel = mlv;
 
 // ---------- audio ----------
-let AC = null, master = null, noiseBuf = null, hush = null, audioStale = false;
+let AC = null, master = null, noiseBuf = null, hush = null, audioStale = false, audioSelf = false;   // audioSelf: our own suspend-and-resume is under way, so its 'suspended' is not a sign the audio went stale
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let embedded = true; try { embedded = window.top !== window.self; } catch (e) {}   // running inside another page, as an artifact does
 // A short silent clip. On iPhones and iPads the ring/silent switch mutes game audio unless the page counts as
@@ -557,7 +566,7 @@ function audioInit() {
   if (!AC) {
     try {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      AC = new C(); AC.onstatechange = () => { if (AC && AC.state !== 'running') audioStale = true; }; master = AC.createGain(); master.gain.value = 0.45; master.connect(AC.destination);
+      AC = new C(); AC.onstatechange = () => { if (AC && AC.state !== 'running' && !audioSelf) audioStale = true; }; master = AC.createGain(); master.gain.value = 0.45; master.connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);   // two seconds of hiss; noise() loops it for longer sounds
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; return; }
@@ -566,7 +575,7 @@ function audioInit() {
   // locks or a call comes in. audioStale is set when any of that may have happened; the next touch (this function
   // runs on every one) then stops and restarts the audio, which is what brings a stuck one back.
   if (AC.state === 'closed') { AC = null; return audioInit(); }
-  if (audioStale && AC.state === 'running') { audioStale = false; try { const p = AC.suspend(); if (p && p.then) p.then(() => AC.resume()).catch(() => {}); } catch (e) {} }
+  if (audioStale && AC.state === 'running') { audioStale = false; audioSelf = true; try { const p = AC.suspend(); if (p && p.then) p.then(() => AC.resume()).catch(() => {}).then(() => { audioSelf = false; }); else audioSelf = false; } catch (e) { audioSelf = false; } }   // once: the 'suspended' this causes must not arm it again, or every tap gaps the music
   else if (AC.state !== 'running') { audioStale = false; try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   if (hush && hush.paused && !meta.mute) { try { const r = hush.play(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }   // the silent clip that keeps an iPhone's sound on is stopped by the same things
   // Inside another page (an artifact in the Claude app is one) the audio session setting above may be there and yet do
@@ -1126,7 +1135,7 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
   // the lower wall: the sill, two pipes on brackets and rows of panels. Its top edge is the windows' bottom (y = 0)
   floor.push(['box', WA, SPAN, 900, 4, 0, -450, 0], ['box', HL, SPAN, 6, 10, 0, -3, 5], ['box', FR, SPAN, 4, 6, 0, -8, 3]);   // the words under the windows sit on the plain strip below the sill
   for (let r = 0; r < 8; r++) for (let i = -10; i <= 10; i++) floor.push(['box', (i + r) % 2 ? 0x1e2759 : 0x19204c, 90, 42, 3, i * 96 + (r % 2) * 48, -64 - r * 48, 1.5]);
-  // the deck the stations stand on: its top edge is the stations' foot, with a band of hazard stripes (gold and blue, never red) and floor lights
+  // the deck: its top edge is the line just above Start over (bayLayout), with a band of hazard stripes (gold and blue, never red) and floor lights
   deck.push(['box', 0x0f1436, SPAN, 400, 4, 0, -200, 2], ['box', MID, SPAN, 3, 6, 0, -1.5, 4]);
   deck.push(['box', 0x0b0f2c, SPAN, 9, 1, 0, -8, 4.2]);
   for (let i = -128; i <= 128; i++) deck.push(['box', i % 2 ? GOLD : PN, 3.6, 8, 1, i * 7, -8, 5, 0.6]);   // slanted bars, apart, so none overlaps the next
@@ -1624,7 +1633,7 @@ const HOLO_RGB = [0.44, 0.78, 1];
 // mites, like the wedge). sway: how far the camera drifts from side to side, swayRate its pace (radians a second);
 // ring: the outside ring's turn (radians a second), its depth and size.
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
-  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16,
+  kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
   types: ['mite', 'wasp', 'weaver', 'splitter', 'beetle', 'latcher', 'triplet', 'lancer'] };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.05, max: 2.5 };
@@ -4142,7 +4151,7 @@ function syncScene(dt) {
 // docking station." The room is drawn by the stage (bay, BAY_KIT); bayLayout() places it from the page (the window
 // band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
 // there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
-const BAYS = { f: [], models: {}, met: ['mite'], next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut };
+const BAYS = { f: [], models: {}, met: ['mite'], next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
 for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, lead: null, ox: 0, oy: 0 });
 const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
 // Reads the page and places the room. Called on resize, whenever the title is shown or its height may change, and as it
@@ -4159,8 +4168,8 @@ function bayLayout() {
   BAYM.glass.position.set(0, my, 6);
   // the stations: the floor they stand on is level, just above the highest of their words (a Range finds the words' top)
   const ids = ['btnConsole', 'btnPlay', 'btnStation'], rs = ids.map(id => $(id).getBoundingClientRect());
-  let floor = 1e9, foot = 0;
-  ids.forEach((id, i) => { const t = $(id).firstChild, q = document.createRange(); if (t) { q.selectNodeContents(t); const w = q.getBoundingClientRect(); if (w.height) floor = Math.min(floor, w.top - 4); } foot = Math.max(foot, rs[i].bottom); });
+  let floor = 1e9;
+  ids.forEach(id => { const t = $(id).firstChild, q = document.createRange(); if (t) { q.selectNodeContents(t); const w = q.getBoundingClientRect(); if (w.height) floor = Math.min(floor, w.top - 4); } });
   ids.forEach((id, i) => {
     const r = rs[i], s = BAYM.st[i], cx = sx(r.left + r.width / 2) * ks, fl = Math.min(Math.max(floor < 1e9 ? floor : r.bottom - r.height * 0.4, r.top + r.height * 0.3), r.bottom - 20);
     s.box.position.set(cx, sy(r.top + r.height / 2) * ks, 14); s.box.scale.set(r.width * u / 100 * ks, r.height * u / 100 * ks, 1);
@@ -4169,7 +4178,12 @@ function bayLayout() {
     s.kit.position.set(cx, sy(fl) * ks, 14); s.kit.scale.setScalar(c * ks);
     if (i === 1) BAYS.ship = { x: W / 2 + sx(r.left + r.width / 2), y: H / 2 - (sy(fl) + c * BAY.padTop + BAY.shipUp) };   // the ship stands on the Launch bay's pad
   });
-  bayDeck.position.set(0, sy(foot) * k, 10);
+  // the deck: its top edge ("the line": the edge and the hazard stripe under it, BAY.stripe units deep in all) sits in the
+  // strip kept clear above Start over (--stripe), its stripe scaled to BAY.stripePx and ending BAY.stripeGap px above the
+  // words, so Start over and the build stamp sit on the plain dark deck below it
+  const rr = $('btnReset').getBoundingClientRect(), ds = BAY.stripePx * u * k / BAY.stripe;
+  bayDeck.scale.setScalar(ds); bayDeck.position.set(0, sy(rr.top - BAY.stripeGap - BAY.stripePx) * k, 10);
+  BAYS.line = rr.top - BAY.stripeGap - BAY.stripePx;   // the deck's top edge on screen, in px (the tests read it)
   const kr = bayK(BAY.ringZ); bayRingG.position.set(-vis * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
 }
 // The ship in the room: on the Launch bay's pad.
@@ -4960,7 +4974,7 @@ function holdAudio(hold) {
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); if (document.hidden) rumbleStop(); holdAudio(document.hidden); });
-addEventListener('pageshow', () => { audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
+addEventListener('pageshow', e => { if (e.persisted) audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 if (finePointer) $('howto').textContent = 'Steer with the mouse, or ← → / A D. Your ship fires on its own. P pauses, M mutes.';
 
