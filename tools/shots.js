@@ -1,5 +1,5 @@
 // Takes a fixed set of screenshots for judging the game's look by eye: colours, glow, readability.
-//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console]  e.g.  node shots.js /tmp/look "gfx=high"
+//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console|version]  e.g.  node shots.js /tmp/look "gfx=high"
 // The checks in smoke.js cannot see colour. Run this after any change to rendering and look at the pictures:
 // enemy fire must read red, pickup halos blue, scrap gold, and nothing good may look red.
 const { chromium, devices } = require('playwright');
@@ -7,6 +7,7 @@ const fs = require('fs'), path = require('path');
 const OUT = process.argv[2] || path.join(__dirname, 'out', 'shots'), QUERY = '?intro=off&sim=off' + (process.argv[3] ? '&' + process.argv[3] : '');   // enemy introductions off: they would stop the game mid-picture
 const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the four bosses after the Hive Core, and of the clouds
 const CONSOLE_ONLY = process.argv[4] === 'console';   // only the Console: a fresh save, a save that has met some things, an entry opened, on two phones
+const VERSION_ONLY = process.argv[4] === 'version';   // only the version check's card ("New version ready"), the build stamp on the title and on the pause screen, on three phones
 const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
@@ -48,7 +49,14 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   }
   // the Console (the title's button): a fresh save shows question marks; a save that has met some enemies, a boss,
   // boosters and a bought module shows them; then an enemy, a boss, a booster and a module opened
-  if (!BOSSES_ONLY && !PAD_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
+  if (VERSION_ONLY) for (const [tag, dev] of [['390', 'iPhone 13'], ['se', 'iPhone SE'], ['320', null]]) {   // the card is shown by hand: a page opened as a file never checks
+    if (dev) page = await open(dev); else { if (ctx) await ctx.close(); ctx = await browser.newContext({ ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }); page = await ctx.newPage(); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' })); await page.goto(GAME); await page.waitForTimeout(700); }
+    await snap(page, 'version-' + tag + '-0-title');
+    await page.evaluate(() => window.__swarmfall.askRefresh('2099-01-01.beef')); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-1-card');
+    await page.evaluate(() => document.getElementById('btnNewPlay').click()); await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.togglePause(); }); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-2-pause');
+  }
+  if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
     const tag = 'console-' + (dev === 'iPhone SE' ? 'se-' : '');
     page = await open(dev);
     await page.evaluate(() => { window.__swarmfall.meta.scrap = 1234; document.getElementById('btnStation').textContent = 'Station ◆ 1234'; }); await snap(page, tag + '0-title');
@@ -64,7 +72,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => document.querySelector('#cxBody [data-id="b:twin"]').click()); await page.waitForTimeout(300); await snap(page, tag + '7-twin');
     await page.tap('#cxBack'); await page.evaluate(() => document.querySelector('#cxBody [data-id="m:dmg"]').click()); await page.waitForTimeout(300); await snap(page, tag + '8-module');
   }
-  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY) {
+  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY) {
   page = await open();
   await snap(page, '1-title');
   await page.tap('#btnPlay'); await page.waitForTimeout(1300); await snap(page, '2-launch');
@@ -137,7 +145,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   }
 
-  if (!PAD_ONLY && !CONSOLE_ONLY) {
+  if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY) {
   // the Fracture Cube: whole and firing, then broken into quarters
   const safe = page => page.evaluate(() => { const s = window.__swarmfall; (function k() { s.P.inv = 9; s.P.target = 150; s.G.revive = 9; requestAnimationFrame(k); })(); });
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });

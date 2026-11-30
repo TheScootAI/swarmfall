@@ -79,11 +79,12 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 
 ## 6. Ship
 
-1. Commit on `main` with a message that says what changed for the player and why, then push. That is the deploy to https://thescootai.github.io/swarmfall/.
-2. Run `node tools/artifact.js <scratchpad>/swarmfall.html`, then publish that file to https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4 with `root` set to its folder and `files` mapping `vendor/three.min.js`.
+1. Run `node tools/stamp.js` (the build stamp, `const BUILD`, at the top of the script: the game compares it with the live page's and asks a player on an old copy to refresh). It does nothing if the page has not changed. Do it as the last edit before every commit that goes to `main`, and again after merging a branch into `main`; `node tools/stamp.js --check` (and the `version` test group) fails if it was forgotten.
+2. Commit on `main` with a message that says what changed for the player and why, then push. That is the deploy to https://thescootai.github.io/swarmfall/.
+3. Run `node tools/artifact.js <scratchpad>/swarmfall.html`, then publish that file to https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4 with `root` set to its folder and `files` mapping `vendor/three.min.js`.
    - **A trial for the owner** goes on a branch and a separate artifact, never the live one: build to a different file with a title (`node tools/artifact.js <scratchpad>/staging/index.html "Swarmfall Staging"`) and publish it as its own artifact.
-3. If a booster or module changed, run `node tools/upgrade-guide.js`, copy `artifacts/upgrade-guide/index.html` to the scratchpad and publish it to https://claude.ai/artifact/EALugShxKLeMhoE6pxT3TC.
-4. If the enemy guide changed, copy `artifacts/enemy-guide/` to the scratchpad and publish its `index.html` to https://claude.ai/artifact/18YkQbSpHhSxGimJ2GmKNq. Pass `root` set to that folder and `files` mapping each `img/*.png`. Publishing reads only from the working directory or the scratchpad.
+4. If a booster or module changed, run `node tools/upgrade-guide.js`, copy `artifacts/upgrade-guide/index.html` to the scratchpad and publish it to https://claude.ai/artifact/EALugShxKLeMhoE6pxT3TC.
+5. If the enemy guide changed, copy `artifacts/enemy-guide/` to the scratchpad and publish its `index.html` to https://claude.ai/artifact/18YkQbSpHhSxGimJ2GmKNq. Pass `root` set to that folder and `files` mapping each `img/*.png`. Publishing reads only from the working directory or the scratchpad.
 
 ## 7. Owner comments on an artifact
 

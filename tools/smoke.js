@@ -2003,6 +2003,142 @@ const GROUPS = {
     await ip.context().close();
   },
   // A short phone: every screen keeps its main buttons on screen and says when there is more.
+  // The version check (checkBuild in index.html): a new run from the title asks a fresh copy of the page for its build
+  // stamp, and only a newer one stops the launch with a card. The other groups open the page as a file, where the
+  // check is skipped; here the repository is served over http from a made-up address, so the check runs for real.
+  version: async () => {
+    const ROOT = path.join(__dirname, '..'), ORIGIN = 'http://swarmfall.test', REAL = fs.readFileSync(GAME, 'utf8'), STAMP = /^const BUILD = '([^']*)';/m, BUILD = (REAL.match(STAMP) || [])[1];
+    const NEW = '2099-01-01.beef', OLD = '2000-01-01.0000', Q = '?gfx=low&intro=off&sim=off&music=off';
+    let stampOk = true, stampMsg = ''; try { stampMsg = require('child_process').execFileSync('node', [path.join(__dirname, 'stamp.js'), '--check'], { encoding: 'utf8' }); } catch (e) { stampOk = false; stampMsg = String(e.stderr || e.message); }
+    check(stampOk && !!BUILD, 'the build stamp matches the page (if not: run node tools/stamp.js)', stampMsg.trim());
+    const page_ = stamp => REAL.replace(STAMP, "const BUILD = '" + stamp + "';");
+    const html = body => r => r.fulfill({ body, contentType: 'text/html' });
+    // A page served from the repository over http; its own fresh fetch of itself (?_=) is answered by `answer`.
+    const serve = async (query, answer, opts = {}) => {
+      const ctx = await browser.newContext(opts.device || { ...devices['iPhone 13'] }), page = await ctx.newPage(), log = { asks: 0, errs: [] };
+      if (opts.init) await page.addInitScript(opts.init);
+      page.on('pageerror', e => errors.push('[version] ' + e.message));
+      page.on('console', m => { if (m.type() === 'error') log.errs.push(m.text()); });   // a 404 or a dropped fetch logs one on purpose here
+      await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+      await page.route(ORIGIN + '/**', async r => {
+        const u = new URL(r.request().url());
+        if (u.pathname === '/frame.html') return r.fulfill({ body: '<!doctype html><body style="margin:0"><iframe src="/index.html' + query + '" style="width:390px;height:700px;border:0"></iframe>', contentType: 'text/html' });
+        if (u.pathname === '/index.html' && u.searchParams.has('_')) { log.asks++; return answer(r); }
+        const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
+        if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+        r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' });
+      });
+      await page.goto(ORIGIN + (opts.frame ? '/frame.html' : '/index.html' + query)); await page.waitForTimeout(800);
+      const game = opts.frame ? page.frames().find(f => f.url().includes('/index.html')) : page;
+      const st = () => game.evaluate(() => { const s = window.__swarmfall; return { state: s.G.state, card: !document.getElementById('scrNew').hidden, title: !document.getElementById('scrTitle').hidden, asks: s.VER.asks }; });
+      const until = async (pred, ms) => { const t0 = Date.now(); let s; while (Date.now() - t0 < ms) { s = await st(); if (pred(s)) return { ...s, ms: Date.now() - t0 }; await page.waitForTimeout(40); } return { ...(await st()), ms: Date.now() - t0, late: true }; };
+      return { ctx, page, game, log, st, until };
+    };
+    const started = s => s.state === 'cut' || s.state === 'play';
+    const click = (g, id) => g.evaluate(id => document.getElementById(id).click(), id);
+
+    // (a) the same build: the run starts at once, after one look at the page
+    let v = await serve(Q, html(REAL));
+    await click(v.game, 'btnPlay'); let s = await v.until(started, 3000);
+    check(started(s) && !s.card && v.log.asks === 1 && s.ms < 1500, 'the same build: Launch looks once and starts the run at once, no card', JSON.stringify({ ...s, fetches: v.log.asks }));
+    const tag = await v.page.evaluate(() => document.getElementById('buildTag').textContent);
+    check(tag === 'build ' + BUILD, 'the title shows the build stamp', tag);
+    await v.ctx.close();
+
+    // (b) a newer build is out: the card, no run; Play anyway starts it, and a second launch in this page load does not ask again
+    v = await serve(Q, html(page_(NEW)));
+    await click(v.game, 'btnPlay'); s = await v.until(x => x.card, 3000); await v.page.waitForTimeout(300); const s1 = await v.st();
+    const words = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew h2, #scrNew .lede, #newBuilds, #scrNew .dockbar .btn')].map(e => e.textContent).join(' | '));
+    check(s1.card && s1.state === 'title' && !s1.title && s1.asks === 1, 'a newer build: the card shows and the run has not started', JSON.stringify(s1));
+    check(/New version ready/.test(words) && /Refresh to get it/.test(words) && words.includes(NEW) && words.includes(BUILD) && /Refresh now/.test(words) && /Play anyway/.test(words), 'the card names both builds and offers Refresh now and Play anyway', words);
+    if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await v.page.screenshot({ path: path.join(OUT, 'version-card.png') }); }
+    await click(v.game, 'btnNewPlay'); s = await v.until(started, 3000);
+    check(started(s) && !s.card, 'Play anyway starts the run', JSON.stringify(s));
+    await v.until(x => x.state === 'play', 15000);
+    await v.page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); document.getElementById('btnQuit').click(); });
+    await v.until(x => x.state === 'dead', 3000);
+    await click(v.game, 'btnAgain'); s = await v.until(started, 3000);
+    check(started(s) && !s.card && v.log.asks === 1, 'after Play anyway, Fly again starts at once and does not ask again', JSON.stringify({ ...s, fetches: v.log.asks }));
+    await v.ctx.close();
+
+    // the station between runs asks too; an older build (a cache handing out the one before) does not stop the run
+    v = await serve(Q, html(page_(NEW)));
+    await click(v.game, 'btnStation'); await click(v.game, 'btnStationLaunch'); s = await v.until(x => x.card, 3000);
+    check(s.card && s.state === 'browse', 'Launch from the station between runs asks too', JSON.stringify(s));
+    await v.ctx.close();
+    v = await serve(Q, html(page_(OLD)));
+    await click(v.game, 'btnPlay'); s = await v.until(started, 3000);
+    check(started(s) && !s.card && v.log.asks === 1, 'an older stamp than this page\'s: no card, the run starts', JSON.stringify(s));
+    await v.ctx.close();
+
+    // (c) Refresh now goes to the same page with v=<latest>, keeping the rest of the address (an old v= is dropped)
+    v = await serve(Q + '&v=old&debug', html(page_(NEW)));
+    await click(v.game, 'dbgBack'); await v.page.waitForTimeout(200);
+    await click(v.game, 'btnPlay'); await v.until(x => x.card, 3000);
+    await Promise.all([v.page.waitForURL(/[?&]v=2099/, { timeout: 5000 }).catch(() => {}), click(v.game, 'btnNewGo').catch(() => {})]);
+    const url = new URL(v.page.url());
+    check(url.pathname === '/index.html' && url.searchParams.get('v') === NEW && url.searchParams.getAll('v').length === 1 && url.search.includes('debug') && url.searchParams.get('gfx') === 'low' && !url.searchParams.has('_'), 'Refresh now loads the page afresh with v=<latest>, keeping debug and the other settings', url.href);
+    await v.ctx.close();
+
+    // (d) no answer: a 404, a dropped connection, a page with no stamp, or one that takes too long: the run starts anyway
+    for (const [name, answer, ms] of [['a 404', r => r.fulfill({ status: 404, body: 'no' }), 1500], ['a dropped connection', r => r.abort(), 1500], ['a page with no stamp', html('<!doctype html><p>hello'), 1500],
+      ['an answer that never comes in time', async r => { await new Promise(ok => setTimeout(ok, 5000)); try { await r.fulfill({ body: page_(NEW), contentType: 'text/html' }); } catch (e) {} }, 3600]]) {
+      v = await serve(Q, answer);
+      await click(v.game, 'btnPlay'); s = await v.until(started, 4500);
+      check(started(s) && !s.card && s.ms < ms && v.log.asks === 1, 'no answer (' + name + '): the run starts' + (ms > 2000 ? ' once the wait is up' : ' at once') + ', no card', JSON.stringify(s));
+      await v.page.waitForTimeout(ms > 2000 ? 2600 : 100); s = await v.st();
+      check(!s.card, 'and no card turns up later (' + name + ')', JSON.stringify(s));
+      await v.ctx.close();
+    }
+
+    // (e) never asked: ?version=off, a copy inside another page, a test run from the bench
+    v = await serve(Q + '&version=off', html(page_(NEW)));
+    await click(v.game, 'btnPlay'); s = await v.until(started, 1500);
+    check(started(s) && !s.card && v.log.asks === 0, '?version=off: no look at the page, the run starts', JSON.stringify({ ...s, fetches: v.log.asks }));
+    await v.ctx.close();
+    v = await serve(Q, html(page_(NEW)), { frame: true });
+    await click(v.game, 'btnPlay'); s = await v.until(started, 1500);
+    check(started(s) && !s.card && v.log.asks === 0, 'inside another page (as the claude.ai artifact): no look, the run starts', JSON.stringify({ ...s, fetches: v.log.asks }));
+    await v.ctx.close();
+    v = await serve(Q + '&debug', html(page_(NEW)));
+    await click(v.game, 'dbgGo'); s = await v.until(started, 1500);
+    check(started(s) && !s.card && v.log.asks === 0, 'a test run from the bench: no look, no card', JSON.stringify({ ...s, fetches: v.log.asks }));
+    await v.ctx.close();
+    // a second press while the look is out starts nothing twice
+    v = await serve(Q, async r => { await new Promise(ok => setTimeout(ok, 600)); try { await r.fulfill({ body: REAL, contentType: 'text/html' }); } catch (e) {} });
+    await click(v.game, 'btnPlay'); await click(v.game, 'btnPlay'); s = await v.until(started, 3000);
+    check(started(s) && v.log.asks === 1, 'a second press while the check is out: one look, one run', JSON.stringify({ ...s, fetches: v.log.asks }));
+    // the player goes elsewhere while the look is out: its answer is dropped
+    await v.ctx.close();
+    v = await serve(Q, async r => { await new Promise(ok => setTimeout(ok, 600)); try { await r.fulfill({ body: page_(NEW), contentType: 'text/html' }); } catch (e) {} });
+    await click(v.game, 'btnPlay'); await click(v.game, 'btnStation'); await v.page.waitForTimeout(1200); s = await v.st();
+    check(!s.card && s.state === 'browse', 'gone to the station while the check was out: no card, no run', JSON.stringify(s));
+    await v.ctx.close();
+
+    // (f) a controller: the ring starts on Refresh now, B is Play anyway, A on Refresh now refreshes
+    for (const which of ['b', 'a']) {
+      v = await serve(Q, html(page_(NEW)), { init: FAKE_PAD }); const pk = padKit(v.page);
+      await pk.wake(pk.B.down); const onPlay = await pk.focus();
+      await pk.press(pk.B.a); s = await v.until(x => x.card, 3000); await pk.frames(4); const ring = await pk.focus();
+      check(onPlay === '#btnPlay' && s.card && ring === '#btnNewGo', 'controller (' + which + '): A on Launch brings the card, its ring on Refresh now', JSON.stringify({ onPlay, ring, card: s.card }));
+      if (which === 'b') { await pk.press(pk.B.b); s = await v.until(started, 3000); check(started(s) && !s.card, 'controller: B on the card is Play anyway', JSON.stringify(s)); }
+      else { await Promise.all([v.page.waitForURL(/[?&]v=2099/, { timeout: 5000 }).catch(() => {}), pk.press(pk.B.a).catch(() => {})]); check(new URL(v.page.url()).searchParams.get('v') === NEW, 'controller: A on Refresh now refreshes', v.page.url()); }
+      await v.ctx.close();
+    }
+
+    // (g) the card and the build stamp on narrow and short phones
+    for (const [name, dev] of [['iPhone SE', { ...devices['iPhone SE'] }], ['390 px', { ...devices['iPhone 13'] }]]) {
+      v = await serve(Q, html(page_(NEW)), { device: dev });
+      const tagBox = await v.page.evaluate(() => { const t = document.getElementById('buildTag').getBoundingClientRect(), b = document.getElementById('btnPlay').getBoundingClientRect(); return { l: t.left, r: t.right, top: t.top, bot: t.bottom, w: innerWidth, playTop: b.top, playBot: b.bottom, h: innerHeight, sw: document.documentElement.scrollWidth }; });
+      check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.bot <= tagBox.playTop && tagBox.playBot <= tagBox.h && tagBox.sw <= tagBox.w, 'the build stamp on the title fits a ' + name + ' phone and leaves Launch on screen', JSON.stringify(tagBox));
+      if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-title-' + name.replace(/\W+/g, '') + '.png') });
+      await click(v.game, 'btnPlay'); await v.until(x => x.card, 3000); await v.page.waitForTimeout(200);
+      const bar = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew .dockbar .btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; }));
+      check(bar, 'the card\'s two buttons are on screen and their words fit, on a ' + name + ' phone', '');
+      if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-card-' + name.replace(/\W+/g, '') + '.png') });
+      await v.ctx.close();
+    }
+  },
   small: async () => {
     // ---- a short phone: every screen keeps its main buttons on screen and says when there is more below ----
     const sm = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
@@ -2371,6 +2507,7 @@ const ABOUT = {
   gfx: 'every effect on; the automatic step-down',
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
+  version: 'the version check: a newer build stops Launch with a card (Refresh now, Play anyway), the same build or no answer launches at once, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title; tools/stamp.js --check',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',

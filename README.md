@@ -14,6 +14,8 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
 - **Controller** (an Xbox, PlayStation, MFi or other standard game controller, wherever the browser offers the Gamepad API): left stick or D-pad to steer (at the arrow keys' speed), Start to pause, a quick flick of the right stick up or down (or RB forward, LB back) for Burst Thrusters. On every screen a gold ring shows the control A will press: D-pad or left stick to move it, A to choose, B to go back (or resume from the pause screen), right stick to scroll. Any of A, B, X or Y carries on from an enemy's introduction card and the training simulation's cards. Touching the screen puts the ring away. If the controller disconnects mid-run the game pauses. It rumbles for hits, latchers, missiles, bosses and more (`PAD.rumble`), where the browser lets a page reach the motors: Chrome and Edge on a computer and Chrome on Android are expected to; on an iPhone it is unknown until tried (the test bench's Controller section says whether the motors can be reached, and "Test rumble" plays every pattern). The pause screen and the test bench have a **Rumble** switch, which also stops a phone's own buzz. Without a controller nothing changes.
 - **Graphics:** the pause screen has a Graphics button: auto (turns effects down by itself on a slow device), high or low.
 
+**Updates:** Launch checks whether a newer build is live (the small "build …" stamp on the title and pause screens names the one you have) and, if so, offers "Refresh now" or "Play anyway".
+
 "Restart run" on the pause screen ends the current run and launches a new one. "Start over" on the title screen erases all saved progress after a second tap.
 
 ## Test bench
@@ -96,6 +98,7 @@ node artifact.js [out.html]      # the copy of the game published as a claude.ai
 node portraits.js                # re-renders the enemy pictures for the guide
 node build-three.js              # rebuilds vendor/three.min.js (after changing three-entry.js or the three.js version)
 node upgrade-guide.js            # rewrites the booster and station module guide from the game's tables
+node stamp.js [--check]          # writes the build stamp (const BUILD) in index.html; run it before every push to main
 ```
 
 The picture is drawn with glow on chosen objects (bloom), glossy materials that mirror a small environment, a nebula backdrop, an energy-bubble shield and two moving lights, then tone-mapped. `CLAUDE.md` explains the drawing steps and the rules for adding to them.
