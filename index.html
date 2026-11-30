@@ -165,6 +165,13 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 .btn:disabled{opacity:.45;cursor:default}
 button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:-5px}
 @media (hover:hover){.btn:not(:disabled):hover{filter:brightness(1.15)}.card:hover{background:var(--panel-hi)}}
+/* A game controller: once one has been used (body.pad) a ring shows which control A will press, and the lines meant for
+   it appear. Touch puts the page back as it was (the controller section). Drawn inside the control, since buttons and
+   cards are cut at the corners. */
+.padonly{display:none}
+body.pad .padonly{display:block}
+body.pad .padfocus{outline:3px solid var(--gold);outline-offset:-5px}
+body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
 /* Upgrade cards */
 .cards{display:flex;flex-direction:column;gap:10px}
@@ -289,6 +296,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <h1 id="logo">SWARM<b>FALL</b></h1>
         <p class="lede">One hit destroys a new ship. A booster shuttle arrives after swarm 1, then every few swarms. Destroy a boss to dock at the station for a new module, upgraded with the scrap you salvage.</p>
         <p class="fine" id="howto">Drag anywhere to steer. Your ship fires on its own.</p>
+        <p class="fine padonly">Controller: left stick or D-pad steers, Start pauses, a flick of the right stick (or LB and RB) fires Burst Thrusters. In menus: A chooses, B goes back, the right stick scrolls.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
         <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
@@ -320,8 +328,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <h2 id="pauseWave">Swarm 1</h2>
         <div class="loadout" id="pauseLoadout"></div>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
-        <div class="row quietrow"><button id="btnSound2" class="btn quiet">Turn sound off</button><button id="btnGfx" class="btn quiet">Graphics: auto</button></div>
+        <div class="row quietrow"><button id="btnSound2" class="btn quiet">Turn sound off</button><button id="btnGfx" class="btn quiet">Graphics: auto</button><button id="btnRumble" class="btn quiet">Rumble: on</button></div>
         <div class="row quietrow"><button id="btnRestart" class="btn quiet">Restart run</button><button id="btnQuit" class="btn quiet">End this run</button></div>
+        <p class="fine padonly">A chooses, B or Start resumes.</p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnResume" class="btn primary">Resume</button>
@@ -381,6 +390,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
         <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgAttack" class="btn quiet">Attack groups: usual</button></div>
+        <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
+        <p class="fine" id="dbgPad">No controller detected</p>
+        <div class="row quietrow"><button id="dbgRumbleTest" class="btn quiet">Test rumble</button><button id="dbgRumble" class="btn quiet">Rumble: on</button></div>
         <h3 class="grp">Your save <span>These do change your real save</span></h3>
         <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div>
         <div class="row dockbar">
@@ -423,12 +435,12 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- save ----------
 const SAVE_KEY = 'swarmfall.v1';
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {} };   // seen: the enemies that have been introduced
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, rumble: true };   // seen: the enemies that have been introduced. rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
     meta.scrap = +s.scrap || 0; meta.best = +s.best || 0; meta.runs = +s.runs || 0;
-    meta.mute = !!s.mute; meta.up = Object.assign({}, s.up); if (Array.isArray(s.mods)) meta.mods = s.mods.filter(m => typeof m === 'string');
+    meta.mute = !!s.mute; if (s.rumble === false) meta.rumble = false; meta.up = Object.assign({}, s.up); if (Array.isArray(s.mods)) meta.mods = s.mods.filter(m => typeof m === 'string');
     if (s.gfx === 'high' || s.gfx === 'low') meta.gfx = s.gfx; if (s.autoQ === 0 || s.autoQ === 1) meta.autoQ = s.autoQ;
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
@@ -1300,6 +1312,50 @@ const SPLIT = [null, { every: 3, add: 1 }, { every: 1, add: 1 }, { every: 1, add
 // movement that sets one off: at least `px` up or down within `ms`, and no more than `slant` times that sideways, so
 // that steering on a slant, and the wide side-to-side shake that throws a latcher off, never do.
 const BURST = { fwd: 110, back: 48, out: 0.16, hold: 0.2, home: 2.4, near: 1.5, flick: { px: 34, ms: 160, slant: 0.6 } };
+// A game controller (the controller section). The owner: "Make sure you can use a controller from the opening menu all
+// the way through the game with haptic feedback." Every number here is my choice, not the owner's.
+// dead: how far a stick must lean before it counts (sticks rest a little off centre); curve: the response past that
+// (1 is straight, more is gentler near the middle); used: how far a stick must lean to count as the controller being
+// picked up (higher than dead, so a drifting stick never takes over from touch). A stick at full lean steers at the
+// ship's own speed (S.move, as the arrow keys do), never faster. nav: a stick leaning this far moves the menu focus;
+// repeat: seconds before a held direction repeats, then between repeats. flick: the right stick from under `rest` to
+// past `v` within `ms` sets off Burst Thrusters, if it is no more than `slant` times as far sideways. scroll: pixels a
+// second the right stick scrolls a long screen at full lean. rumble: each event's pattern for rumble motors, `weak`
+// (the small, buzzy motor) and `strong` (the big, deep one) from 0 to 1, and `ms` long; a pair [a, b] grows from a to
+// b as the event builds (a latcher's fuse, a Siege Beetle getting mad). gap: the least seconds between two of the same
+// event, so nothing buzzes constantly. phone: milliseconds of a touch phone's own buzz (navigator.vibrate), only for
+// the events that already buzzed a phone before there was a controller, so a phone without one feels exactly what it
+// did. menu: allowed in menus and in the training simulation; every other event is for play only. Firing has none, as
+// it has no sound: "Firing is silent on purpose".
+const PAD = { dead: 0.2, curve: 1.5, used: 0.5, nav: 0.55, repeat: [0.4, 0.14], flick: { v: 0.8, rest: 0.35, ms: 170, slant: 0.7 }, scroll: 1100,
+  softer: 0.55,   // with "reduce motion" asked for, the big motor runs at this share, and nothing runs longer than `longest`
+  longest: 600,
+  rumble: {
+    tick:       { weak: 0.14, strong: 0,    ms: 18,  gap: 0.03, menu: true },   // the menu focus moves
+    confirm:    { weak: 0.3,  strong: 0.1,  ms: 40,  gap: 0.05, menu: true },   // a menu choice, or a card carried on from
+    card:       { weak: 0.35, strong: 0.3,  ms: 110, gap: 0.2, menu: true },    // a booster picked
+    hit:        { weak: 0.7,  strong: 0.95, ms: 240, gap: 0.2, phone: 70 },     // the ship is hit
+    shield:     { weak: 0.55, strong: 0.25, ms: 120, gap: 0.2, phone: 30 },     // the shield takes a hit and pops
+    death:      { weak: 1,    strong: 1,    ms: 650, gap: 0.5, phone: 200 },    // the ship is lost
+    leap:       { weak: 0.22, strong: 0,    ms: 60,  gap: 0.3 },                // a latcher leaps out of the formation
+    latch:      { weak: 0.55, strong: 0.75, ms: 150, gap: 0.2, phone: 40 },     // it clamps on
+    fuse:       { weak: [0.18, 0.65], strong: [0, 0.35], ms: 45, gap: 0.08 },  // its fuse pips, stronger as time runs out
+    shook:      { weak: 0.45, strong: 0.45, ms: 110, gap: 0.2 },                // thrown off
+    alarm:      { weak: 0.16, strong: 0,    ms: 40,  gap: 0.45 },               // a missile homing in
+    pick:       { weak: 0.12, strong: 0,    ms: 22,  gap: 0.06 },               // a scrap ring collected
+    heal:       { weak: 0.25, strong: 0.05, ms: 60,  gap: 0.1 },                // a repair cross collected
+    burst:      { weak: 0.35, strong: 0.35, ms: 90,  gap: 0.2 },                // Burst Thrusters
+    launch:     { weak: 0.15, strong: 0.04, ms: 45,  gap: 0.3 },                // an EMP Bomb, Cluster Bomb or Ball Lightning sent out
+    boss:       { weak: 0.3,  strong: 0.7,  ms: 900, gap: 2 },                  // a boss arrives
+    mad:        { weak: [0.08, 0.5], strong: [0, 0.65], ms: 170, gap: 0.15 },  // a Siege Beetle getting mad, growing through the shake
+    slam:       { weak: 0.9,  strong: 1,    ms: 400, gap: 0.5 },                // and its slam
+    beamCharge: { weak: 0.15, strong: 0.05, ms: 250, gap: 0.8 },                // the Beam Warden's lines appear
+    beam:       { weak: 0.3,  strong: 0.45, ms: 380, gap: 0.8 },                // and its beams come on
+    stand:      { weak: [0.12, 0.55], strong: [0, 0.5], ms: 170, gap: 0.15 },  // the Fracture Cube's last piece shaking
+    crack:      { weak: 0.6,  strong: 0.8,  ms: 300, gap: 0.3, phone: 80 },     // a boss body breaks (the Fracture Cube splitting)
+    standBlast: { weak: 0.8,  strong: 0.9,  ms: 350, gap: 0.5, phone: 90 },     // the last piece fractures into splitters
+    bossDie:    { weak: 0.8,  strong: 1,    ms: 2500, gap: 2, phone: 200 },     // a boss's death, as long as its slow-motion scene
+  } };
 // A boss's sweep across the top (bossSway): its pace and its reach are each a share of the boss's own, drawn afresh
 // every `every` seconds; `turn` is the chance it also turns back; `ease` is how quickly it takes up the new ones.
 const SWAY = { pace: [0.6, 1.4], reach: [0.55, 1], every: [1.6, 3.6], turn: 0.3, ease: 1.2 };
@@ -1906,7 +1962,7 @@ function popMissile(m, big) { m.dead = true; burst(m.x, m.y, ENEMY_RED_RGB, big 
 function updateMissiles(dt) {
   // warning beeps while a missile is still homing in: the closer the nearest one, the faster they come
   let near = 1e9; for (const m of G.em) if (!m.dead && m.y < P.y) near = Math.min(near, Math.hypot(m.x - P.x, m.y - P.y));
-  if (near < 1e9 && P.alive && inPlay()) { G.alarmT -= dt; if (G.alarmT <= 0) { SFX.alarm(); G.alarmT = clamp(near / 700, 0.14, 0.55); } } else G.alarmT = 0;
+  if (near < 1e9 && P.alive && inPlay()) { G.alarmT -= dt; if (G.alarmT <= 0) { SFX.alarm(); rumble('alarm'); G.alarmT = clamp(near / 700, 0.14, 0.55); } } else G.alarmT = 0;
   for (const m of G.em) {
     if (m.dead) continue;
     m.t += dt;
@@ -2034,15 +2090,15 @@ function latchOn(e) {
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
   e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
   if (sting('latch')) tone('sawtooth', 880, 620, 0.12, 0.16, 0.1); else SFX.latch();   // the recorded clamp, then the synth's falling warning note
-  vibrate(40); toast('SHAKE IT OFF', finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
+  rumble('latch'); toast('SHAKE IT OFF', PADS.used ? 'Flick the stick left and right, or hit the edge' : finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
 }
 function updateLatch(e, dt) {
   e.x = P.x + e.side * LATCH.off; e.y = P.y + 2; e.z = 0; e.vx = P.vx;
   if (!P.alive) { despawn(e); burst(e.x, e.y, e.def.col, 10, 150, 0.4); return; }   // the ship is gone: it goes with it
-  if (SHK.off) { SFX.shook(); ringFx(e.x, e.y, 5, 30, 0xffffff, 0.25); killEnemy(e); return; }   // thrown off: destroyed, and it counts
+  if (SHK.off) { SFX.shook(); rumble('shook'); ringFx(e.x, e.y, 5, 30, 0xffffff, 0.25); killEnemy(e); return; }   // thrown off: destroyed, and it counts
   e.fuse -= dt; e.tick -= dt;
-  if (e.tick <= 0) { const left = Math.max(0, e.fuse) / LATCH.fuse; SFX.fuse(1 - left); ringFx(e.x, e.y, 5, 26, 0xff4a5e, 0.22); e.tick = 0.11 + 0.3 * left; }   // two pips and a red pulse, closer together and higher as the time runs out
+  if (e.tick <= 0) { const left = Math.max(0, e.fuse) / LATCH.fuse; SFX.fuse(1 - left); rumble('fuse', 1 - left); ringFx(e.x, e.y, 5, 26, 0xff4a5e, 0.22); e.tick = 0.11 + 0.3 * left; }   // two pips and a red pulse, closer together and higher as the time runs out
   if (e.fuse <= 0) {   // it goes off: no scrap and no credit, and the ship takes a hit, or its shield does (not with the bench's "cannot be hit": then it only pops)
     despawn(e); SFX.boom(); shake(6); flash(e.x, e.y, 120000); ringFx(e.x, e.y, 6, 46, 0xff4a5e, 0.3); burst(e.x, e.y, ENEMY_RED_RGB, 18, 200, 0.45);
     hitPlayer();
@@ -2065,7 +2121,7 @@ function bossSway(o, dt, rate, reach) {
 }
 function spawnBoss(tier) {
   const B = bossFor(G.wave), mul = (1 + 0.55 * (tier - 1)) * Math.pow(1.2, tier - 1), cube = B.type === 'cube';
-  G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn(); sting('boss');   // the warning, and under it a deep rumble as it arrives
+  G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn(); sting('boss'); rumble('boss');   // the warning, and under it a deep rumble as it arrives
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = cube ? 0 : 1.2;   /* the cube shoots the moment its entrance is over (the owner: "I can hit it too many times at the start") */ e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
@@ -2113,7 +2169,7 @@ function updateSiege(e, dt) {
     e.atkT -= dt * (rage ? 1.4 : 1);
     if (e.atkT <= 0) siegeMad(e, Q.aim);   // its one attack: the charge (and the beetles it lets loose as it slams)
   } else if (e.mode === 'aim') {
-    e.pt -= dt; e.mad = clamp(1 - e.pt / e.aimT, 0, 1);
+    e.pt -= dt; e.mad = clamp(1 - e.pt / e.aimT, 0, 1); if (dt > 0) rumble('mad', e.mad);   // a rumble that grows with its rage
     if (e.pt > e.aimT * (1 - Q.follow)) e.x = clamp(e.x + clamp(P.x - e.x, -260 * dt, 260 * dt), e.rad, W - e.rad);   // follows the ship, then holds still so the lane can be left
     e.puff += lerp(Q.mad.smoke[0], Q.mad.smoke[1], e.mad) * dt;
     while (e.puff >= 1) {   // smoke pours off it, thicker as its rage builds
@@ -2147,7 +2203,7 @@ function siegeSlam(e) {
   shake(Q.shake); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, 0xffffff, 0.5);
   burst(e.x, e.y + 24, FLASH_RGB, 16, 180, 0.4); burst(e.x, e.y + 24, DUST_RGB, 18, 240, 0.6);
   for (let i = 0; i < Q.dust; i++) { const s = i % 2 ? 1 : -1; smoke(e.x + s * rand(4, 30), e.y + rand(14, 30), DUST_RGB, s * rand(70, 300), rand(-50, 8), rand(0.8, 1.4), rand(14, 24), 0.6); }
-  SFX.slam();
+  SFX.slam(); rumble('slam');
   siegeKids(e);
 }
 // The beetles it lets loose as it slams: they pop up out of its back and above it, so that the player sees them come out,
@@ -2340,10 +2396,11 @@ function cubeStandStep(e, dt) {
   const F = CUBE.fin;
   e.finT -= dt;
   if (e.fin === 1) {
+    if (dt > 0) rumble('stand', 1 - e.finT / F.shake);
     if (Math.random() < 16 * dt * (1 - e.finT / F.shake)) burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 1, 60, 0.35);
     if (e.finT > 0) return;
     e.fin = 2; e.finT = F.shield;   // it fractures
-    flash(e.x, e.y, 320000); shake(10); vibrate(90); SFX.big();
+    flash(e.x, e.y, 320000); shake(10); rumble('standBlast'); SFX.big();
     ringFx(e.x, e.y, 10, 150, STAND_HEX, 0.55); burst(e.x, e.y, e.def.col, 50, 280, 0.8); burst(e.x, e.y, STAND_RGB, 30, 200, 0.6);
     cubeRelease(e); e.finGT = F.groupGap;
     return;
@@ -2417,7 +2474,7 @@ function wardenPair(e, kind) {
   for (let i = 0; i < 2; i++) { const a = clamp(Math.atan2(xs[i] - e.x, dy), -WARDEN.tilt, WARDEN.tilt); B.ang[i] = a; B.tan[i] = Math.tan(a); B.cos[i] = Math.cos(a); }
   let flying = 0; for (const o of G.enemies) if (!o.dead && !o.def.boss && !o.ward && !o.wall) flying++;   // its lancers and their mites do not count
   e.sumN = e.sum = Math.max(0, Math.min(WARDEN.mites + WARDEN.mitesMore * lv, WARDEN.helpers + 2 * lv - flying)); e.sumT = 0;   // mites leave as the lines appear, so they reach the ship while it is hemmed in
-  SFX.charge();
+  SFX.charge(); rumble('beamCharge');
 }
 // It lets a lancer loose (WARDEN.lancer): it flies out of the Warden's body to a patrol lower down, with a wall of
 // mites riding side by side just below it, between it and the ship (an escort: e.lead, held in updateDive). If the
@@ -2450,7 +2507,7 @@ function updateWarden(e, dt) {
   }
   if (B.phase !== 'idle') {   // nothing else of its own while beams are aimed or on
     B.t -= dt;
-    if (B.phase === 'charge') { if (B.t <= 0) { B.phase = 'fire'; B.t = WARDEN.fire; WARDENS.fans++; SFX.beam(); shake(4); } }
+    if (B.phase === 'charge') { if (B.t <= 0) { B.phase = 'fire'; B.t = WARDEN.fire; WARDENS.fans++; SFX.beam(); rumble('beam'); shake(4); } }
     else {
       const ey = e.y + WARDEN_EYE, reach = BEAM_HALF + (P.shieldUp ? SHIELD_R : 16);
       if (P.alive && P.y > ey) for (let i = 0; i < B.n; i++) if (Math.abs(P.x - e.x - B.tan[i] * (P.y - ey)) * B.cos[i] < reach) { hitPlayer(); break; }
@@ -2619,8 +2676,8 @@ function killEnemy(e) {
     // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss) { more = true; G.boss = o; }
-    if (more) { SFX.big(); shake(9); vibrate(80); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
-    SFX.core(); shake(16); vibrate(200); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
+    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
+    SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
     G.bossDown = true; clearBoss();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
@@ -2692,13 +2749,13 @@ function hitPlayer() {
   if (P.inv > 0 || !P.alive || FIN.on) return;   // nothing can hit the ship during a boss's death scene: time is slow, so the ship is too slow to dodge
   if (P.shieldUp) {   // the shield takes the hit and is gone until it recharges
     P.shieldUp = false; P.shieldT = S.shieldCD; P.inv = 0.7; ringFx(P.x, P.y, SHIELD_R, 70, 0xc79bff); burst(P.x, P.y, [0.78, 0.6, 1], 26, 190, 0.5);
-    SFX.shield(); vibrate(30); clearShotsNear(P.x, P.y, 70); drawHud(); return;
+    SFX.shield(); rumble('shield'); clearShotsNear(P.x, P.y, 70); drawHud(); return;
   }
-  P.hp--; P.inv = 1.5; shake(10); SFX.hurt(); vibrate(70); burst(P.x, P.y, [1, 0.4, 0.5], 26, 230); clearShotsNear(P.x, P.y, 90);
+  P.hp--; P.inv = 1.5; shake(10); SFX.hurt(); rumble('hit'); burst(P.x, P.y, [1, 0.4, 0.5], 26, 230); clearShotsNear(P.x, P.y, 90);
   if (S.nova > 0) nova(45 * S.nova);
   if (P.hp <= 0) {
     if (G.revive > 0) { G.revive--; P.hp = 1; P.inv = 2.5; nova(80); toast('REBOOTED', 'Emergency Reboot kept you alive'); }
-    else { P.alive = false; ship.visible = false; flash(P.x, P.y, 500000); burst(P.x, P.y, [0.4, 0.9, 1], 90, 330, 1.1); ringFx(P.x, P.y, 10, 160, 0x5fe8ff, 0.6); SFX.big(); vibrate(200); shake(18); G.state = 'dying'; G.dieT = 1.5; }
+    else { P.alive = false; ship.visible = false; flash(P.x, P.y, 500000); burst(P.x, P.y, [0.4, 0.9, 1], 90, 330, 1.1); ringFx(P.x, P.y, 10, 160, 0x5fe8ff, 0.6); SFX.big(); rumble('death'); shake(18); G.state = 'dying'; G.dieT = 1.5; }
   }
   drawHud();
 }
@@ -2713,7 +2770,7 @@ function shot(x, y, ang, kind, dmgMul) {
 // and then it will float back to its home position."
 function burstGo(dir) {
   if (!S.burst || P.bPhase || !P.alive || IN.on || (G.state !== 'play' && G.state !== 'clear')) return false;
-  P.bPhase = 1; P.bT = 0; P.bTo = dir < 0 ? -BURST.fwd : BURST.back; SFX.dash(dir < 0);
+  P.bPhase = 1; P.bT = 0; P.bTo = dir < 0 ? -BURST.fwd : BURST.back; SFX.dash(dir < 0); rumble('burst');
   burst(P.x, P.y + (dir < 0 ? 20 : -16), THRUST_RGB, 12, 150, 0.35); return true;
 }
 function burstStep(dt) {
@@ -2724,7 +2781,7 @@ function burstStep(dt) {
 function updatePlayer(dt) {
   burstStep(dt); P.y = shipY() + P.dy;
   if (!P.alive) return;
-  const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
+  const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0) || PADS.steer;   // the keys, or a controller (a share of full speed: never faster than the keys)
   const x0 = P.x;
   if (SIMS.ended) P.x += clamp(W / 2 - P.x, -S.move * dt, S.move * dt);   // the simulation is over: the ship goes back to the middle by itself
   else if (dir) { P.x += dir * S.move * dt; P.target = null; }
@@ -2910,7 +2967,7 @@ function launchEmp(tx, ty, lv) {
   let c = null; for (const o of emps) if (!o.on) { c = o; break; }
   if (!c) return false;
   c.on = true; c.burst = false; c.lv = Math.min(3, lv); c.id = ++empSerial; c.x = P.x; c.y = P.y - 18; c.tx = tx; c.ty = ty; c.t = 0; c.r = 0; c.crT = 0;
-  c.mesh.visible = true; c.ring.visible = c.fill.visible = false; SFX.puff();
+  c.mesh.visible = true; c.ring.visible = c.fill.visible = false; SFX.puff(); rumble('launch');
   return true;
 }
 // Where the next bomb goes: wherever its ring will catch the most, as things stand when it leaves. Each enemy is tried
@@ -3034,7 +3091,7 @@ const clusterOk = e => !e.dead && !e.holo && e.state !== 'latch' && e.z > -60;
 function launchCluster(tx, ty, lv) {
   let c = null; for (const o of clusters) if (!o.on) { c = o; break; }
   if (!c) return false;
-  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y - 18; c.tx = tx; c.ty = ty; c.t = 0; c.mesh.visible = true; CLUS.bombs++; SFX.puff();
+  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y - 18; c.tx = tx; c.ty = ty; c.t = 0; c.mesh.visible = true; CLUS.bombs++; SFX.puff(); rumble('launch');
   return true;
 }
 function clearClusters() { for (const c of clusters) { c.on = false; c.mesh.visible = false; } for (const b of lets) { b.on = false; b.mesh.visible = false; } }
@@ -3087,7 +3144,7 @@ for (let i = 0; i < 3; i++) {
 function launchOrb(lv) {
   let c = null; for (const o of orbs) if (!o.on) { c = o; break; }
   if (!c) return false;
-  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y - 20; c.zapT = 0.15; c.crT = 0; c.mesh.visible = true; SFX.orb();
+  c.on = true; c.lv = Math.min(3, lv); c.x = P.x; c.y = P.y - 20; c.zapT = 0.15; c.crT = 0; c.mesh.visible = true; SFX.orb(); rumble('launch');
   return true;
 }
 function clearOrbs() { for (const c of orbs) { c.on = false; c.mesh.visible = false; } }
@@ -3267,8 +3324,8 @@ function updatePicks(dt) {
     let gone = p.y > H + 20;
     if (P.alive && d < 20) {
       gone = true;
-      if (p.kind === 'heart') { repair(1); SFX.heal(); }
-      else { G.run.scrap += S.scrapMul * p.worth; SFX.pick(); gotScrap = true; }
+      if (p.kind === 'heart') { repair(1); SFX.heal(); rumble('heal'); }
+      else { G.run.scrap += S.scrapMul * p.worth; SFX.pick(); rumble('pick'); gotScrap = true; }
       burst(p.x, p.y, p.kind === 'heart' ? [0.5, 1, 0.7] : [1, 0.85, 0.35], 6, 90, 0.3);
       got = true;
     }
@@ -3301,7 +3358,7 @@ function updateEnemies(dt) {
     } else if (e.state === 'form') { const s = slotPos(e); e.vx = e.ward ? (s.x - e.x) / Math.max(dt, 0.001) : 0; if (e.ward) e.vy = 0; e.x = s.x; e.y = s.y; e.z = 0;   /* a Beam Warden's lancer keeps a true pace on its patrol, so its wall of mites keeps up */
       if (e.emp > 0) { if (e.laser) { e.laser.phase = 'idle'; e.laser.t = Math.max(e.laser.t, 1); } }   // knocked out in its place: it is not picked to fire or to dive, a lancer's beam goes out, a latcher does not leap
       else { if (e.laser) updateLancer(e, dt); else formed.push(e);
-        if (e.def.latch && G.state === 'play' && P.alive && (e.leap -= dt) <= 0) { launchDive(e); SFX.leap(); } } }   // a latcher does not wait to be picked: it leaps on its own
+        if (e.def.latch && G.state === 'play' && P.alive && (e.leap -= dt) <= 0) { launchDive(e); SFX.leap(); rumble('leap'); } } }   // a latcher does not wait to be picked: it leaps on its own
     else if (e.state === 'dive') { updateDive(e, dt); diving++; }
     else if (e.state === 'ram') { if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 12, W - 12); e.y += e.vy * dt; } else updateRam(e, dt); if (e.dead) continue; }
     else if (e.state === 'latch') { updateLatch(e, dt); if (e.dead) continue; latched++; }
@@ -3524,7 +3581,7 @@ function startSim() {
   // Nothing starts yet. The player has just come off a boss and may catch their breath: a card says what this is and
   // waits for a fresh touch, as an introduction's card does (the owner asked for "press fire to continue" here).
   $('simHelloB').textContent = 'Only your ship\'s own gun fires. A whole line pays ◆ ' + SIM.line + '. All forty pay ◆ ' + SIM.perfect + ' more.';
-  $('simHelloGo').textContent = finePointer ? 'Click to continue' : 'Tap to continue'; $('simHelloGo').classList.remove('on');
+  $('simHelloGo').textContent = goWord(); $('simHelloGo').classList.remove('on');
   $('simHello').hidden = false; $('simHello').offsetWidth; $('simHello').classList.add('on');
 }
 // The fresh touch (or click, or key) that starts the round: the card goes and the lines of holograms are set going.
@@ -3589,7 +3646,7 @@ function simStep(dt) {
     $('simPerf').hidden = !SIMS.perfect; $('simMiss').hidden = SIMS.perfect; $('simMiss').textContent = 'Hit every one for ◆ ' + SIM.perfect + ' more';
     $('simLineN').textContent = SIMS.lines === 1 ? '1 whole line' : SIMS.lines + ' whole lines'; $('simLineScrap').textContent = '◆ +' + SIMS.lines * SIM.line;
     for (const id of ['simLines', 'simPay', 'simPerf', 'simMiss', 'simGo']) $(id).classList.remove('on');
-    $('simGo').textContent = finePointer ? 'Click to continue' : 'Tap to continue';
+    $('simGo').textContent = goWord();
     $('simEnd').hidden = false; $('simEnd').offsetWidth; $('simEnd').classList.add('on');   // reading its width makes the fade-in start from clear
   }
   if (SIMS.step >= 1) {
@@ -3761,6 +3818,7 @@ function show(id, focus) {
   if (id) $(id).scrollTop = 0;
   fitScreens();
   if (focus) $(focus).focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  padShown(id);   // a controller's ring starts on the screen's main control
 }
 function toast(big, small, slow) {   // slow: it stays up twice as long
   const t = $('toast'); t.textContent = big; t.classList.toggle('slow', !!slow);
@@ -3833,7 +3891,7 @@ function startRun(test, drill) {   // drill: a test run that goes straight into 
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
-  if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
+  if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : [55, 35, 8 + Math.min(10, G.wave)];
@@ -3879,12 +3937,12 @@ function applyUpgrade(u) {
 function choose(i) {
   if (G.state !== 'draft') return;
   const u = G.cards[i]; if (!u) return;
-  applyUpgrade(u); SFX.card(); afterDraft(true);
+  applyUpgrade(u); SFX.card(); rumble('card'); afterDraft(true);
 }
 function togglePause() {
   if (IN.on || SIMS.ended || SIMS.wait) return;   // the game is already stopped for an introduction, or one of the simulation's cards is up
   if (inPlay()) {
-    hushRage(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
+    hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
 function endRun() {
@@ -4040,7 +4098,7 @@ function introShow() {
   seen[key] = true; if (!G.test) save();
   const boss = BOSSES.find(b => b.type === key), text = INTRO_TEXT[key];
   $('introKind').textContent = boss ? 'New boss' : INTRO_KIND[key] || 'New enemy'; $('introName').textContent = boss ? boss.name : INTRO_NAME[key]; $('introA').textContent = text[0]; $('introB').textContent = text[1];
-  $('introGo').textContent = finePointer ? 'Click to continue' : 'Tap to continue';
+  $('introGo').textContent = goWord(); rumbleStop();   // the game stands still: so does any rumble
   $('intro').hidden = false; introPlace(); $('intro').offsetWidth; $('intro').classList.add('on');   // reading its width makes the fade-in start from clear
   if (IN.e.def) { restoreMats(IN.e); IN.e.flash = 0; }   // an enemy is not caught white in the middle of a hit-blink
   IN.phase = 'hold'; IN.t = 0; SFX.card();
@@ -4250,7 +4308,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let drag = null;
 const worldX = cx => clamp((cx - window.innerWidth / 2) * unitsPerPx + W / 2, 14, W - 14);
 addEventListener('pointerdown', e => {
-  audioInit();
+  audioInit(); padTouch();   // touch (or the mouse) puts away a controller's ring
   if (IN.on && !(e.target.closest && e.target.closest('#fb'))) introDone();   // a fresh touch carries on from an introduction, and then steers as usual
   if (SIMS.wait && G.state === 'sim' && !(e.target.closest && e.target.closest('button, #fb'))) simBegin();   // a fresh touch starts the simulation's round, and goes on to steer
   if (SIMS.ended && G.state === 'sim') { if (!(e.target.closest && e.target.closest('button, #fb'))) simTap(false); return; }   // the simulation's result: a fresh touch carries on, and steers nothing
@@ -4304,16 +4362,268 @@ function holdAudio(hold) {
     else if (!meta.mute) { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); if (hush && hush.paused) { const q = hush.play(); if (q && q.catch) q.catch(() => {}); } }
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); holdAudio(document.hidden); });
+document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); if (document.hidden) rumbleStop(); holdAudio(document.hidden); });
 addEventListener('pageshow', () => { audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 if (finePointer) $('howto').textContent = 'Steer with the mouse, or ← → / A D. Your ship fires on its own. P pauses, M mutes.';
+
+// ---------- controller ----------
+// A game controller, through the browser's Gamepad API (numbers in PAD). It is an addition: with none connected, or
+// one that has not been touched, nothing changes. It is read once a frame (padPoll, at the top of frame(), before a
+// paused frame returns, so the pause screen can be worked too). In play the left stick or the D-pad steers, at the
+// ship's own speed at full lean, as the arrow keys do; the ship fires on its own as always. A flick of the right stick
+// up or down, or RB (forward) and LB (back), fires Burst Thrusters. Start pauses and resumes. On a screen a ring shows
+// which control A will press: the D-pad or left stick moves it to the nearest control that way, A presses it, B goes
+// back where a screen has a way back, and the right stick scrolls a long screen. An introduction's card and the
+// training simulation's cards carry on at a fresh press of A, B, X or Y, as at a fresh touch. Touch hides the ring and
+// the controller's lines again (padTouch). If the controller goes away in the middle of a run the game pauses, as soon
+// as it may (not during a cutscene, or while a card has stopped the game anyway).
+// Haptics: rumble(kind) plays an event's pattern from PAD.rumble on the controller's motors where the browser lets a
+// page reach them (vibrationActuator, else hapticActuators); with no controller in use, the events that always buzzed a
+// touch phone (PAD.rumble[...].phone) still do, exactly as before. Everything here is wrapped: a browser or a page
+// around this one that does not allow controllers (getGamepads throws) only switches the controller part off.
+const PAD_B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right', 'Home', 'Extra'];
+const PAD_FIRST = { scrDraft: '#cards .card' };   // where the ring starts on a screen that opens without a control of its own to start on (else its main button)
+const PAD_CAND = 'button:not(.more), a[href]';   // what the ring can rest on: a screen's buttons, cards and chips ("More below" is the right stick's job)
+const PADS = { ok: true, on: false, idx: -1, id: '', map: '', used: false, woke: false, btn: new Uint8Array(18), was: new Uint8Array(18), lx: 0, ly: 0, rx: 0, ry: 0, steer: 0,
+  navDir: 0, navT: 0, restT: 0, flicked: false, focus: null, key: '', fx: 0, fy: 0, had: false, wantPause: false, t: 0, benchT: 0, benchText: '' };
+const RUM = { n: 0, last: '', end: 0, pow: 0, phone: 0, at: {}, count: {}, fx: { startDelay: 0, duration: 0, weakMagnitude: 0, strongMagnitude: 0 } };   // what has rumbled (for the tests and the bench); fx: the one effect description, reused
+for (const k in PAD.rumble) { RUM.at[k] = -1e9; RUM.count[k] = 0; }
+const padNoop = () => {}, padRamp = (v, t) => Array.isArray(v) ? lerp(v[0], v[1], clamp(t, 0, 1)) : v;
+const scrEls = screens.map(id => $(id));
+const padStick = v => { const a = Math.abs(v); return a <= PAD.dead ? 0 : Math.sign(v) * Math.pow(Math.min(1, (a - PAD.dead) / (1 - PAD.dead)), PAD.curve); };
+const padFresh = i => PADS.btn[i] === 1 && PADS.was[i] === 0;
+const padFace = () => padFresh(PAD_B.a) || padFresh(PAD_B.b) || padFresh(PAD_B.x) || padFresh(PAD_B.y);
+const goWord = () => PADS.used ? 'Press a button to continue' : finePointer ? 'Click to continue' : 'Tap to continue';   // the line under an introduction's card and the simulation's cards
+// The controller in use, or null. A page inside another page may be refused controllers altogether: then never ask again.
+function padGet() {
+  if (!PADS.ok) return null;
+  let list = null; try { list = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { PADS.ok = false; return null; }
+  if (!list) return null;
+  if (PADS.idx >= 0 && PADS.idx < list.length) { const g = list[PADS.idx]; if (g && g.connected) return g; }
+  for (let i = 0; i < list.length; i++) { const g = list[i]; if (g && g.connected) { PADS.idx = i; return g; } }
+  return null;
+}
+// Copies the controller's buttons and sticks. The standard layout is read as it is; any other is read by the same
+// numbers as a best guess, with a hat switch on axes 6 and 7 taken for the D-pad when there are too few buttons.
+function padRead(g) {
+  PADS.was.set(PADS.btn);
+  const bs = g.buttons, ax = g.axes, n = Math.min(bs.length, PADS.btn.length);
+  for (let i = 0; i < PADS.btn.length; i++) { const b = i < n ? bs[i] : null; PADS.btn[i] = b && (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5) ? 1 : 0; }
+  PADS.lx = ax.length > 0 ? ax[0] || 0 : 0; PADS.ly = ax.length > 1 ? ax[1] || 0 : 0; PADS.rx = ax.length > 2 ? ax[2] || 0 : 0; PADS.ry = ax.length > 3 ? ax[3] || 0 : 0;
+  if (g.mapping !== 'standard' && bs.length < 16 && ax.length >= 8) { PADS.btn[PAD_B.left] = ax[6] < -0.5 ? 1 : 0; PADS.btn[PAD_B.right] = ax[6] > 0.5 ? 1 : 0; PADS.btn[PAD_B.up] = ax[7] < -0.5 ? 1 : 0; PADS.btn[PAD_B.down] = ax[7] > 0.5 ? 1 : 0; }
+}
+// The controller has been picked up (on) or put down for touch (off): the ring and the controller's lines show only between.
+function padUse(on) {
+  if (PADS.used === on) return;
+  PADS.used = on; document.body.classList.toggle('pad', on);
+  if (PADS.focus) PADS.focus.classList.toggle('padfocus', on);
+  for (const id of ['introGo', 'simHelloGo', 'simGo']) $(id).textContent = goWord();
+}
+function padTouch() { if (PADS.used) padUse(false); PADS.wantPause = false; }   // a touch (or the mouse): the page goes back to how a touch player sees it
+// The controller has gone. A run in progress pauses (now, or as soon as it may), rather than leave the ship drifting.
+function padLost() {
+  const was = PADS.used;
+  PADS.on = false; PADS.idx = -1; PADS.steer = 0; PADS.btn.fill(0); PADS.was.fill(0); PADS.navDir = 0; padUse(false); rumbleStop();
+  if (was && (inPlay() || G.state === 'cut' || G.state === 'dying')) PADS.wantPause = true;
+}
+addEventListener('gamepaddisconnected', e => { if (PADS.on && e.gamepad && e.gamepad.index === PADS.idx) padLost(); });
+addEventListener('gamepadconnected', () => { PADS.wantPause = false; });
+function padPoll(now) {
+  const dt = PADS.t ? Math.min(0.1, Math.max(0, now - PADS.t) / 1000) : 0; PADS.t = now;
+  if (PADS.wantPause) {   // the controller went in the middle of a run: pause once the game may be paused
+    if (!(inPlay() || G.state === 'cut' || G.state === 'dying' || G.state === 'clear')) PADS.wantPause = false;
+    else if (inPlay() && !IN.on && !SIMS.wait && !SIMS.ended) { PADS.wantPause = false; togglePause(); }
+  }
+  const g = padGet();
+  if (!g) { if (PADS.on) padLost(); padBench(now, null); return; }
+  if (!PADS.on) { PADS.on = true; PADS.wantPause = false; PADS.id = g.id; PADS.map = g.mapping || ''; PADS.btn.fill(0); }   // a browser shows a controller only once a button is pressed: that press counts as a fresh one
+  padRead(g); padBench(now, g);
+  let pressed = false; for (let i = 0; i < PADS.btn.length; i++) if (padFresh(i)) { pressed = true; break; }
+  const leant = Math.abs(PADS.lx) > PAD.used || Math.abs(PADS.ly) > PAD.used || Math.abs(PADS.rx) > PAD.used || Math.abs(PADS.ry) > PAD.used;
+  let woke = false;
+  if (!PADS.used) { if (!pressed && !leant) { PADS.steer = 0; return; } padUse(true); woke = true; }   // a controller merely connected (or a drifting stick) does nothing
+  if (pressed) audioInit();   // a browser may count a button press as the player's go-ahead for sound (many do not: the first tap always does)
+  if (fbShown) { if (padFresh(PAD_B.b) || padFresh(PAD_B.start)) fbShow(false); PADS.steer = 0; return; }   // the feedback box is for typing: B closes it
+  const gate = $('gate');
+  if (!gate.hidden) { if (pressed) { gateGo(); rumble('confirm'); } PADS.steer = 0; return; }   // the start screen: any button
+  // steering, in play only
+  const play = inPlay();
+  PADS.steer = !play ? 0 : PADS.btn[PAD_B.left] || PADS.btn[PAD_B.right] ? PADS.btn[PAD_B.right] - PADS.btn[PAD_B.left] : padStick(PADS.lx);
+  if (G.state === 'cut' || G.state === 'dying') return;   // a cutscene always plays out
+  if (IN.on) { if (padFace()) { const ph = IN.phase; introDone(); if (IN.phase !== ph) rumble('confirm'); } return; }   // an introduction: a fresh press carries on, and then the stick steers as usual
+  if (G.state === 'sim' && SIMS.wait) { if (padFace()) { simBegin(); if (!SIMS.wait) rumble('confirm'); } }
+  else if (G.state === 'sim' && SIMS.ended) { if (padFace()) { const l = SIMS.leaving; simTap(true); if (SIMS.leaving !== l) rumble('confirm'); } return; }
+  if (padFresh(PAD_B.start) || padFresh(PAD_B.back) || (G.state === 'pause' && padFresh(PAD_B.b))) { const s = G.state; togglePause(); if (G.state !== s) { rumble('confirm'); return; } }
+  if (play) {
+    if (padFresh(PAD_B.rb)) burstGo(-1); else if (padFresh(PAD_B.lb)) burstGo(1);
+    const F = PAD.flick, ary = Math.abs(PADS.ry);   // a flick of the right stick: from near the middle to far up or down, quickly, and much more up and down than sideways
+    if (ary < F.rest) { PADS.restT = now; PADS.flicked = false; }
+    else if (!PADS.flicked && ary >= F.v && now - PADS.restT <= F.ms && Math.abs(PADS.rx) <= ary * F.slant) { PADS.flicked = true; burstGo(PADS.ry < 0 ? -1 : 1); }
+    return;
+  }
+  let scr = null; for (const s of scrEls) if (!s.hidden) { scr = s; break; }
+  if (scr) padMenu(scr, dt, woke);
+}
+// ---- a screen worked by the controller ----
+const padOk = b => !!b && b.isConnected && !b.disabled && !b.hidden && b.getClientRects().length > 0;
+// how to find the same control again after its list has been drawn afresh (a bought module, a reroll, a bench chip)
+function padKey(b) {
+  if (b.id) return '#' + b.id;
+  const box = b.parentElement && b.parentElement.closest('[id]'), d = b.dataset;
+  const attr = d.i != null ? '[data-i="' + d.i + '"]' : d.id != null ? '[data-id="' + d.id + '"]' : d.w != null ? '[data-w="' + d.w + '"]' : d.d != null ? '[data-d="' + d.d + '"]' : '';
+  return box && attr ? '#' + box.id + ' ' + attr : '';
+}
+// Puts the ring on a control, brings it into view clear of the bottom bar, and remembers where it was.
+function padSet(scr, b) {
+  if (PADS.focus && PADS.focus !== b) PADS.focus.classList.remove('padfocus');
+  PADS.focus = b; PADS.key = padKey(b); PADS.had = true;
+  if (PADS.used) b.classList.add('padfocus');
+  try { b.focus({ preventScroll: true }); } catch (e) {}
+  if (!b.closest('.dockbar')) {   // the bottom bar never scrolls away; anything else is scrolled into view above it
+    const sr = scr.getBoundingClientRect(), r = b.getBoundingClientRect(), bar = scr.querySelector('.dockbar');
+    const bottom = scr.classList.contains('scrolls') && bar ? bar.getBoundingClientRect().top : sr.bottom - 8, top = sr.top + 12;
+    if (r.bottom > bottom) scr.scrollTop += r.bottom - bottom + 8; else if (r.top < top) scr.scrollTop -= top - r.top;
+  }
+  const q = b.getBoundingClientRect(); PADS.fx = q.left + q.width / 2; PADS.fy = q.top + q.height / 2;
+}
+// The control the ring is on, finding it again (or the nearest to where it was, or the screen's first) if it has gone.
+function padEnsure(scr) {
+  const f = PADS.focus;
+  if (f && f.isConnected && !f.disabled && !f.hidden && scr.contains(f)) return f;
+  let pick = null;
+  if (PADS.had && PADS.key) { pick = scr.querySelector(PADS.key); if (!padOk(pick)) pick = null; }
+  if (!pick && PADS.had) { let best = 1e9; for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b)) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } } }
+  if (!pick) { const a = document.activeElement; if (a && a !== document.body && scr.contains(a) && padOk(a) && a.matches(PAD_CAND)) pick = a; }
+  if (!pick && PAD_FIRST[scr.id]) { const b = scr.querySelector(PAD_FIRST[scr.id]); if (padOk(b)) pick = b; }
+  if (!pick) for (const b of scr.querySelectorAll('.dockbar .btn.primary')) if (padOk(b)) { pick = b; break; }
+  if (!pick) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b)) { pick = b; break; }
+  if (pick) padSet(scr, pick); else { if (f) f.classList.remove('padfocus'); PADS.focus = null; }
+  return pick;
+}
+// A new screen: the ring starts on its main control (show() passes the one a screen opens on).
+function padShown(id) {
+  if (PADS.focus) PADS.focus.classList.remove('padfocus');
+  PADS.focus = null; PADS.key = ''; PADS.had = false; PADS.navDir = 0;
+  if (PADS.used && id) padEnsure($(id));
+}
+// Moves the ring one step: to the nearest control whose middle lies that way, keeping to the same row or column where
+// it can. Going down from the screen's content, what is left of the content comes before the bottom bar.
+function padMove(scr, dir) {   // 1 up, 2 down, 3 left, 4 right
+  const f = padEnsure(scr); if (!f) return;
+  const r = f.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, inBar = !!f.closest('.dockbar');
+  let best = null, bestS = 1e9, body = null, bodyS = 1e9;
+  for (const b of scr.querySelectorAll(PAD_CAND)) {
+    if (b === f || !padOk(b)) continue;
+    const q = b.getBoundingClientRect(), bx = q.left + q.width / 2, by = q.top + q.height / 2;
+    let along, across;
+    if (dir <= 2) { along = dir === 1 ? cy - by : by - cy; across = Math.max(0, q.left - r.right, r.left - q.right) * 2 + Math.abs(bx - cx) * 0.1; }
+    else { along = dir === 3 ? cx - bx : bx - cx; across = Math.max(0, q.top - r.bottom, r.top - q.bottom) * 4 + Math.abs(by - cy) * 0.1; }
+    if (along < 4) continue;
+    const s = along + across;
+    if (s < bestS) { bestS = s; best = b; }
+    if (dir === 2 && !inBar && !b.closest('.dockbar') && s < bodyS) { bodyS = s; body = b; }
+  }
+  const to = body || best;
+  if (to) { padSet(scr, to); rumble('tick'); }
+  else if (dir <= 2 && scr.classList.contains('scrolls')) scr.scrollTop += (dir === 1 ? -1 : 1) * scr.clientHeight * 0.4;   // nothing further that way: show the rest of the screen
+}
+function padMenu(scr, dt, woke) {
+  const P2 = PADS, lx = P2.lx, ly = P2.ly, n = PAD.nav;
+  const h = P2.btn[PAD_B.left] ? 3 : P2.btn[PAD_B.right] ? 4 : 0, v = P2.btn[PAD_B.up] ? 1 : P2.btn[PAD_B.down] ? 2 : 0;
+  let dir = v || h;
+  if (!dir && (Math.abs(lx) > n || Math.abs(ly) > n)) dir = Math.abs(ly) >= Math.abs(lx) ? (ly < 0 ? 1 : 2) : (lx < 0 ? 3 : 4);
+  const f = padEnsure(scr);
+  if (woke) { P2.navDir = dir; P2.navT = PAD.repeat[0]; }   // the press that picks the controller up only shows the ring (unless it is A)
+  else if (dir !== P2.navDir) { P2.navDir = dir; P2.navT = PAD.repeat[0]; if (dir) padMove(scr, dir); }
+  else if (dir && (P2.navT -= dt) <= 0) { P2.navT = PAD.repeat[1]; padMove(scr, dir); }
+  const ry = padStick(P2.ry); if (ry) scr.scrollTop += ry * PAD.scroll * dt;   // the right stick scrolls a long screen
+  if (padFresh(PAD_B.a) && f) { rumble('confirm'); f.click(); return; }
+  if (padFresh(PAD_B.b)) {   // back, where the screen has a way back
+    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;
+    if (back && padOk(back)) { rumble('confirm'); back.click(); }
+  }
+}
+// The test bench's live line about the controller, a few times a second while the bench is open.
+function padBench(now, g) {
+  if (scrEls[5].hidden || now - PADS.benchT < 250) return;
+  PADS.benchT = now;
+  let t;
+  if (!PADS.ok) t = 'Controllers are not available here: this browser, or the page this game is shown inside, does not allow them.';
+  else if (!g) t = 'No controller detected. Connect one, then press a button on it.';
+  else {
+    let held = ''; for (let i = 0; i < PADS.btn.length; i++) if (PADS.btn[i]) held += (held ? ' ' : '') + PAD_NAMES[i];
+    const act = g.vibrationActuator && g.vibrationActuator.playEffect ? 'rumble motors' : g.hapticActuators && g.hapticActuators.length ? 'haptics (pulse)' : 'no rumble this browser can reach';
+    t = g.id + ' · layout: ' + (g.mapping || 'not standard') + ' · ' + g.buttons.length + ' buttons, ' + g.axes.length + ' axes · ' + act + ' · left stick ' + PADS.lx.toFixed(2) + ', ' + PADS.ly.toFixed(2) + ' · right ' + PADS.rx.toFixed(2) + ', ' + PADS.ry.toFixed(2) + ' · held: ' + (held || 'none');
+  }
+  if (t !== PADS.benchText) { PADS.benchText = t; $('dbgPad').textContent = t; }
+}
+// ---- haptics ----
+// Plays an event's pattern (PAD.rumble). k: how far a growing event has got, 0 to 1. Not when switched off; play events
+// only in play (and never in the simulation, or while the game stands still for a card), each no more often than its
+// gap; and a light one never cuts short a stronger one still running.
+function rumble(kind, k = 1) {
+  const R = PAD.rumble[kind];
+  if (!R || !meta.rumble) return false;
+  if (!R.menu && (G.sim || !(inPlay() || G.state === 'dying') || (G.speed === 0 && !R.phone))) return false;
+  const now = performance.now();
+  if (now - RUM.at[kind] < R.gap * 1000) return false;
+  return rumblePlay(kind, k, now, false);
+}
+function rumblePlay(kind, k, now, test) {
+  const R = PAD.rumble[kind];
+  let w = padRamp(R.weak, k), s = padRamp(R.strong, k), ms = R.ms;
+  if (reduceMotion) { s *= PAD.softer; ms = Math.min(ms, PAD.longest); }
+  const g = PADS.used ? padGet() : null, a = g && g.vibrationActuator, h = g && g.hapticActuators && g.hapticActuators[0];
+  if (a && a.playEffect || h && h.pulse) {
+    const pow = Math.max(w, s);
+    if (!test && !R.menu && now < RUM.end && pow < RUM.pow) return false;   // a stronger rumble is still going
+    try {
+      let p;
+      if (a && a.playEffect) { const f = RUM.fx; f.duration = ms; f.weakMagnitude = clamp(w, 0, 1); f.strongMagnitude = clamp(s, 0, 1); p = a.playEffect('dual-rumble', f); }
+      else p = h.pulse(clamp(pow, 0, 1), ms);
+      if (p && p.catch) p.catch(padNoop);
+    } catch (e) { return false; }
+    RUM.end = now + ms; RUM.pow = pow;
+  } else {
+    const ph = test ? ms : R.phone;   // no controller to rumble: a phone buzzes for the events it always did
+    if (!ph) return false;
+    vibrate(ph); RUM.phone++;
+  }
+  RUM.at[kind] = now; RUM.count[kind]++; RUM.n++; RUM.last = kind;
+  return true;
+}
+// Stops a rumble that is running: on pausing, when a card stops the game, and when the page is put away.
+function rumbleStop() {
+  RUM.end = 0; RUM.pow = 0;
+  const g = PADS.on ? padGet() : null, a = g && g.vibrationActuator;
+  if (!a) return;
+  try { let p; if (a.reset) p = a.reset(); else if (a.playEffect) { const f = RUM.fx; f.duration = 0; f.weakMagnitude = f.strongMagnitude = 0; p = a.playEffect('dual-rumble', f); } if (p && p.catch) p.catch(padNoop); } catch (e) {}
+}
+function rumbleLabels() { $('btnRumble').textContent = $('dbgRumble').textContent = 'Rumble: ' + (meta.rumble ? 'on' : 'off'); }
+function toggleRumble() { meta.rumble = !meta.rumble; save(); rumbleLabels(); if (meta.rumble) rumble('confirm'); else rumbleStop(); }
+$('btnRumble').onclick = toggleRumble; $('dbgRumble').onclick = toggleRumble;
+// The bench's "Test rumble": every pattern in turn, named as it plays, so the owner can feel each on their own controller.
+let rumbleTestT = 0;
+$('dbgRumbleTest').onclick = () => {
+  clearTimeout(rumbleTestT); const btn = $('dbgRumbleTest');
+  if (!meta.rumble) { btn.textContent = 'Rumble is off: switch it on'; return; }
+  const kinds = Object.keys(PAD.rumble); let i = 0;
+  const next = () => {
+    if (scrEls[5].hidden || i >= kinds.length) { btn.textContent = 'Test rumble'; return; }
+    const k = kinds[i++], R = PAD.rumble[k]; btn.textContent = 'Rumble ' + i + ' of ' + kinds.length + ': ' + k;
+    rumblePlay(k, 1, performance.now(), true); rumbleTestT = setTimeout(next, Math.min(R.ms, 1200) + 450);
+  };
+  next();
+};
 
 // ---------- loop ----------
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   musicStep();   // before the paused frame returns: the station theme must still fade out
+  padPoll(now);  // and a controller can still work the pause screen
   const ms = now - last, real = Math.min(0.034, ms / 1000 || 0); last = now;
   const paused = G.state === 'pause';
   if (paused && drewPaused) return;   // a paused frame never changes: draw it once
@@ -4330,12 +4640,13 @@ function frame(now) {
   draw(dt);
   if (G.state === 'play') gfxWatch(ms);
 }
-resize(); soundLabels(); gfxLabels(); showTitle();
+resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
 // The start screen. No phone lets a page start sound before a tap, and on the owner's iPhone the title theme waited for
 // one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
 // (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
-{ const gate = $('gate'); if (musicOff) gate.hidden = true; else gate.onclick = () => { audioInit(); gate.hidden = true; }; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
+function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a controller's button: padPoll)
+{ const gate = $('gate'); gate.onclick = gateGo; if (musicOff) gate.hidden = true; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
@@ -4343,7 +4654,7 @@ resize(); soundLabels(); gfxLabels(); showTitle();
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause };
 requestAnimationFrame(frame);
 })();
 </script>
