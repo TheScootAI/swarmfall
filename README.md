@@ -11,6 +11,7 @@ Open `index.html` in a browser, or serve the folder with any static host (GitHub
 - **Touch:** drag anywhere to steer. The ship fires on its own.
 - **Mouse:** the ship follows the cursor.
 - **Keyboard:** ← → or A D to steer, 1 2 3 to pick a booster, P to pause, M to mute.
+- **Controller** (an Xbox, PlayStation, MFi or other standard game controller, wherever the browser offers the Gamepad API): left stick or D-pad to steer (at the arrow keys' speed), Start to pause, a quick flick of the right stick up or down (or RB forward, LB back) for Burst Thrusters. On every screen a gold ring shows the control A will press: D-pad or left stick to move it, A to choose, B to go back (or resume from the pause screen), right stick to scroll. Any of A, B, X or Y carries on from an enemy's introduction card and the training simulation's cards. Touching the screen puts the ring away. If the controller disconnects mid-run the game pauses. It rumbles for hits, latchers, missiles, bosses and more (`PAD.rumble`), where the browser lets a page reach the motors: desktop Chrome and Edge and Chrome on Android do; iPhone Safari, as far as is known, does not. The pause screen and the test bench have a **Rumble** switch, which also stops a phone's own buzz. Without a controller nothing changes.
 - **Graphics:** the pause screen has a Graphics button: auto (turns effects down by itself on a slow device), high or low.
 
 "Restart run" on the pause screen ends the current run and launches a new one. "Start over" on the title screen erases all saved progress after a second tap.
@@ -58,6 +59,7 @@ All the numbers live in the "game data" section of the script in `index.html`:
 - `ELITE`: how many enemies are elites as the waves go (all of them by wave 40), and what an elite pays.
 - `SCRAP_RATE`: one number that scales every enemy's scrap chance (bosses pay in full).
 - `BLAST`: Volatile Payload's reach and strength by level.
+- `PAD`: the game controller: stick dead zone and response, menu repeat, the right-stick flick for Burst Thrusters, scrolling, and every rumble pattern (`PAD.rumble`).
 - `SPLIT`: Split Barrel by level: how many extra shots, and on which volleys.
 - `TOOT`: the Toxic Toot by level: the wait after one cloud has gone before the next, how wide it grows, how fast it floats down the screen (and round again from the top), and how hard and how long its poison works.
 - `CLUSTER`: the Cluster Bomb by level: how often, its blast, how many small bombs it throws and how far, their blast, and their shrapnel.
