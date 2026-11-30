@@ -145,6 +145,33 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #btnConsole{flex:84 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:84 1 0}
 #btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
 .btn.bay:active{background:linear-gradient(to top,rgba(6,9,28,.85),rgba(95,232,255,.14) 52%);box-shadow:inset 0 0 0 2px var(--arc);filter:brightness(1.25)}
+/* The hangar (body.hangar, the other title): the model fills the screen between the logo and the strip at the bottom
+   (Runs flown, the build stamp, Start over), and the three stations are hotspots over their models (hangarLayout
+   places them): no fill, pale corner brackets, the name and state line on a dark plate at the bottom edge. */
+body.hangar #scrTitle{overflow:hidden}
+body.hangar #scrTitle .inner,body.hangar #scrTitle .dockbar{position:static}
+body.hangar #bayWin{visibility:hidden;min-height:0}
+body.hangar #howto,body.hangar #scrTitle .padonly{display:none!important}
+body.hangar #scrTitle .dockbar{height:0;min-height:0;margin:0;padding:0}
+body.hangar #scrTitle .quietrow{margin-top:-6px}
+body.hangar .dockbar > .btn.bay{position:absolute;flex:none;min-height:0;height:auto;padding:0 0 6px;isolation:isolate;overflow:visible;white-space:nowrap;--bk:rgba(159,243,255,.45);
+  background:linear-gradient(var(--bk),var(--bk)) 0 0/14px 1.5px no-repeat,linear-gradient(var(--bk),var(--bk)) 0 0/1.5px 14px no-repeat,
+    linear-gradient(var(--bk),var(--bk)) 100% 0/14px 1.5px no-repeat,linear-gradient(var(--bk),var(--bk)) 100% 0/1.5px 14px no-repeat,
+    linear-gradient(var(--bk),var(--bk)) 0 100%/14px 1.5px no-repeat,linear-gradient(var(--bk),var(--bk)) 0 100%/1.5px 14px no-repeat,
+    linear-gradient(var(--bk),var(--bk)) 100% 100%/14px 1.5px no-repeat,linear-gradient(var(--bk),var(--bk)) 100% 100%/1.5px 14px no-repeat;
+  box-shadow:none;filter:none}
+body.hangar .btn.bay::before{content:attr(data-plate);white-space:pre;color:transparent;text-shadow:none;position:absolute;z-index:-1;left:50%;bottom:2px;transform:translateX(-50%);padding:4px 9px;font:inherit;line-height:1.3;background:rgba(6,9,28,.82);box-shadow:inset 0 0 0 1px rgba(159,243,255,.2)}
+body.hangar #btnPlay{justify-content:flex-start;padding:6px 0 0}   /* Launch's words sit above the pad, on the open deck, so the ship shows */
+body.hangar #btnPlay::before{bottom:auto;top:2px}
+/* a phone on its side: the room spans the whole screen and the strip moves to the bottom left corner, out of its way */
+@media (max-height:520px) and (min-aspect-ratio:4/3){body.hangar #scrTitle{left:calc(50% - 50vw);right:calc(50% - 50vw)}
+  body.hangar #bestLine,body.hangar #buildTag,body.hangar #scrTitle .quietrow{position:absolute;left:calc(var(--gut-l) + 4px);margin:0!important;text-align:left}
+  body.hangar #bestLine{bottom:70px}body.hangar #buildTag{bottom:54px}body.hangar #scrTitle .quietrow{bottom:8px}body.hangar #scrTitle .quietrow .btn{padding-inline:6px}}
+@media (max-height:520px){body.hangar .dockbar > .btn.bay{font-size:.64rem}body.hangar .btn.bay::after{font-size:.58rem}body.hangar #scrTitle .fine{font-size:.78rem}body.hangar #scrTitle .quietrow .btn{min-height:36px}}
+body.hangar .btn.bay.primary{--bk:rgba(95,232,255,.75)}
+body.hangar .btn.bay.hot,body.hangar .btn.bay:focus-visible{--bk:rgba(200,250,255,1);color:var(--ink)}
+body.hangar .btn.bay.primary.hot{color:var(--arc)}
+body.hangar .btn.bay:active{filter:brightness(1.2)}
 #bayFade{position:fixed;inset:0;background:#05071a;opacity:0;pointer-events:none}
 #bayFade.go{animation:bayFade .4s ease-out both}
 @keyframes bayFade{from{opacity:1}to{opacity:0}}
@@ -440,6 +467,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
         <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgAttack" class="btn quiet">Attack groups: usual</button></div>
+        <div class="row quietrow"><button id="dbgTitle" class="btn quiet">Title: docking bay</button></div>
         <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
         <p class="fine" id="dbgPad">No controller detected</p>
         <div class="row quietrow"><button id="dbgRumbleTest" class="btn quiet">Test rumble</button><button id="dbgRumble" class="btn quiet">Rumble: on</button></div>
@@ -1159,6 +1187,75 @@ bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mull
 // glowing things alone, so a halo out there would shine through the wall.
 const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, M.craft); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
 bay.add(bayIn, bayRingG, bayOut); bay.visible = false; scene.add(bay);
+// The hangar: the other title (see the docking bay section). A cutaway model of the station's deck, built in one group
+// (hg) that hangarLayout() tilts back, scales and places. In hg, x is right, y runs away up the deck and z rises off it.
+// The deck's front edge is y = -250 and the far wall stands at y = 330, with the hangar seen through an opening in it
+// (x -10 to 215, z 0 to 170) and a band of windows above (x -200 to 200, z 215 to 335). Its lights glow, so each sits
+// where nothing covers it (the glow pass draws glowing things alone); nothing deep in the hangar is lit.
+const hg = new THREE.Group(), HG_KIT = (() => {
+  const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, LT = 0x9ff3ff, ARC = 0x5fe8ff;
+  const WA = 0x1b2252, WB = 0x222b62, WC = 0x161c46, R = Math.PI / 2;
+  const deck = [], wall = [], bay = [], term = [], glow = [], blinkA = [], blinkB = [], termA = [], termB = [], studA = [], studB = [];
+  // the deck: a plate, tiles, the launch pad's base and its hazard bars (gold and blue, never red), rails up to the wall, a blast deflector
+  deck.push(['box', 0x0f1436, 2800, 930, 6, 0, -135, -3]);
+  for (let r = 0; r <= 6; r++) for (let i = -6; i <= 6; i++) deck.push(['box', (i + r) % 2 ? 0x141a44 : 0x10163c, 92, 78, 1, i * 96 + (r % 2) * 48, -210 + r * 84, 0.5]);
+  deck.push(['box', DK, 150, 170, 5, 0, 10, 2.5], ['box', 0x0b0f2c, 132, 152, 1, 0, 10, 5.3]);
+  for (let i = -9; i <= 9; i++) { const c = i % 2 ? GOLD : PN; deck.push(['box', c, 3.2, 9, 1, i * 7.5, -78, 5.5, 0.6], ['box', c, 3.2, 9, 1, i * 7.5, 98, 5.5, 0.6]); }
+  for (let i = -11; i <= 11; i++) { const c = i % 2 ? GOLD : PN; deck.push(['box', c, 9, 3.2, 1, -78, 10 + i * 7.5, 5.5, 0.6], ['box', c, 9, 3.2, 1, 78, 10 + i * 7.5, 5.5, 0.6]); }
+  deck.push(['box', MID, 4, 200, 3, -52, 200, 1.5], ['box', MID, 4, 200, 3, 52, 200, 1.5], ['box', DK, 120, 6, 26, 0, -84, 13, 0, 0.35]);
+  // the far wall, in pieces round the hangar's opening and the window band
+  wall.push(['box', WA, 1390, 10, 215, -705, 335, 107.5], ['box', WA, 1185, 10, 215, 807.5, 335, 107.5], ['box', WA, 225, 10, 45, 102.5, 335, 192.5],
+    ['box', WA, 1200, 10, 120, -800, 335, 275], ['box', WA, 1200, 10, 120, 800, 335, 275], ['box', WA, 2800, 10, 500, 0, 335, 585]);
+  for (let i = -6; i <= 6; i++) if (i < -2 || i > 3) wall.push(['box', i % 2 ? WB : WC, 88, 4, 60, i * 96, 329, 40]);   // panels low on the wall, either side
+  wall.push(['box', HL, 4, 6, 174, -12, 327, 85], ['box', HL, 4, 6, 174, 217, 327, 85], ['box', HL, 233, 6, 4, 102.5, 327, 172],   // frames round the opening
+    ['box', HL, 408, 6, 4, 0, 327, 213], ['box', HL, 408, 6, 4, 0, 327, 337], ['box', HL, 4, 6, 124, -202, 327, 275], ['box', HL, 4, 6, 124, 202, 327, 275]);   // and round the windows
+  for (const x of [-100, 0, 100]) wall.push(['box', HL, 4, 6, 120, x, 328, 275]);
+  for (const x of [-180, -140, -100]) wall.push(['box', WB, 34, 6, 110, x, 327, 75], ['box', MID, 2, 7, 18, x + 12, 326, 80]);   // lockers, with handles
+  wall.push(['box', FR, 44, 4, 130, -52, 327, 65], ['box', MID, 48, 5, 4, -52, 326, 132], ['cyl', MID, 3, 400, 3, -230, 326, 200, R]);   // a door, its lintel, a pipe
+  for (const x of [-410, -330, -250, -170, -90]) wall.push(['cyl', HL, 5, 4, 5, x, 326, 200, R]);
+  wall.push(['box', DK, 14, 16, 170, -10, 324, 85], ['box', DK, 14, 16, 170, 215, 324, 85]);   // pylons either side of the opening
+  wall.push(['box', FR, 9, 4, 9, 30, 326, 192], ['box', FR, 9, 4, 9, 175, 326, 192], ['box', FR, 9, 4, 9, -150, 326, 352], ['box', FR, 9, 4, 9, 150, 326, 352]);   // the blinking lamps' housings
+  // the hangar behind the opening: a floor, a low back wall and a roof that slopes down to the back (so it stays out of
+  // the windows), racks, crates, a cart, the spare fighter's lift, a hose and a guide line
+  bay.push(['box', 0x141d50, 330, 204, 4, 102, 432, -2], ['box', WC, 330, 8, 30, 102, 534, 13], ['box', WA, 330, 250, 8, 102, 432, 98, 0, -0.634]);
+  bay.push(['box', PN, 20, 46, 30, 200, 380, 15], ['box', PN2, 20, 46, 30, 200, 440, 15], ['box', FR, 22, 2, 30, 200, 410, 15]);
+  bay.push(['box', GOLD, 18, 18, 16, 20, 480, 8], ['box', DK, 19, 4, 17, 20, 480, 8], ['box', MID, 18, 18, 16, 44, 486, 8], ['box', PN, 18, 18, 16, 30, 462, 8]);
+  bay.push(['box', MID, 26, 16, 12, -2, 372, 8], ['box', DK, 40, 40, 10, 48, 410, 5], ['cyl', DK, 2, 60, 2, 110, 360, 2, 1.2], ['box', GOLD, 2, 150, 1, 96, 420, 0.6]);
+  bay.push(['box', DK, 14, 14, 40, 150, 372, 20]);   // the arm's post
+  // the Console: a desk, keys, a stem and a slanted terminal with a matte screen; a stool
+  term.push(['box', DK, 120, 34, 30, -85, -200, 15], ['box', MID, 124, 38, 3, -85, -200, 31], ['box', FR, 70, 12, 2, -85, -208, 33.5], ['box', FR, 10, 8, 26, -85, -184, 44],
+    ['box', MID, 104, 5, 56, -85, -178, 66, 0, -0.45], ['box', PN, 92, 2, 44, -85, -181, 66, 0, -0.45], ['cyl', DK, 9, 14, 9, -85, -238, 7, 0, R]);
+  // lights (all glow): the pad's studs, the rail tips, strips in the deck, studs on the hangar's sill, lamps on the wall's face
+  for (const x of [-56, 56]) { studA.push(['oct', LT, 2.4, 2.4, 2.4, x, -46, 8], ['oct', LT, 2.4, 2.4, 2.4, x, 66, 8]); studB.push(['oct', LT, 2.4, 2.4, 2.4, x, 10, 8]); }
+  for (const x of [-52, 52]) glow.push(['oct', LT, 2, 2, 2, x, 300, 4], ['oct', LT, 2, 2, 2, x, 100, 4]);
+  for (const x of [60, 100, 140]) glow.push(['box', ARC, 30, 2, 1, x, -120, 1]);
+  for (let x = 10; x <= 200; x += 38) glow.push(['oct', ARC, 1.8, 1.8, 1.8, x, 338, 1]);
+  for (const x of [-330, -260, 290, 360]) glow.push(['box', LT, 16, 2, 3, x, 329, 150]);
+  blinkA.push(['oct', LT, 3, 3, 3, 30, 323, 192], ['oct', LT, 3, 3, 3, 175, 323, 192]); blinkB.push(['oct', LT, 3, 3, 3, -150, 323, 352], ['oct', LT, 3, 3, 3, 150, 323, 352]);
+  for (let i = 0; i < 4; i++) termA.push(['box', ARC, 60 - i * 12, 1, 2, -95 + i * 4, -183.5, 80 - i * 8, 0, -0.45]);   // the terminal's two screens of text, swapped
+  for (let i = 0; i < 4; i++) termB.push(['box', ARC, 30 + (i % 2) * 24, 1, 2, -103 + (i % 2) * 10, -183.5, 80 - i * 8, 0, -0.45]);
+  // parts that move: the pad's two clamps, the boarding ladder, the lift plate and its column, the hangar's arm
+  const clamp = [['box', MID, 10, 46, 14, 0, 0, 0], ['box', DK, 11, 30, 4, 0, 0, 7.5]];
+  const ladder = [['box', HL, 1.6, 30, 1.6, -3.5, 0, 10, 0, -0.6], ['box', HL, 1.6, 30, 1.6, 3.5, 0, 10, 0, -0.6]];
+  for (let i = 0; i < 4; i++) ladder.push(['box', MID, 8, 1.6, 1.2, 0, -10 + i * 6.5, 2 + i * 6]);
+  const lift = [['box', GOLD, 112, 112, 3, 0, 0, 0], ['box', FR, 96, 96, 1, 0, 0, 2], ['box', DK, 100, 4, 1.2, 0, 0, 2.6], ['box', DK, 4, 100, 1.2, 0, 0, 2.6]];
+  const arm = [['box', MID, 5, 70, 5, 0, 35, 0], ['box', HL, 8, 8, 8, 0, 0, 0], ['box', DK, 10, 5, 8, 0, 70, -4]];
+  return { deck, wall, bay, term, glow, blinkA, blinkB, termA, termB, studA, studB, clamp, ladder, lift, arm };
+})();
+const HGM = { deck: kitMesh('hg-deck', HG_KIT.deck, M.bay), wall: kitMesh('hg-wall', HG_KIT.wall, M.bay), bay: kitMesh('hg-bay', HG_KIT.bay, M.bay), term: kitMesh('hg-term', HG_KIT.term, M.craft),
+  glow: kitMesh('hg-glow', HG_KIT.glow, M.foeGlow), blinkA: kitMesh('hg-blink-a', HG_KIT.blinkA, M.foeGlow), blinkB: kitMesh('hg-blink-b', HG_KIT.blinkB, M.foeGlow),
+  termA: kitMesh('hg-term-a', HG_KIT.termA, M.foeGlow), termB: kitMesh('hg-term-b', HG_KIT.termB, M.foeGlow), studA: kitMesh('hg-stud-a', HG_KIT.studA, M.foeGlow), studB: kitMesh('hg-stud-b', HG_KIT.studB, M.foeGlow),
+  clamps: [-1, 1].map(() => kitMesh('hg-clamp', HG_KIT.clamp, M.craft)), ladder: kitMesh('hg-ladder', HG_KIT.ladder, M.craft), lift: kitMesh('hg-lift', HG_KIT.lift, M.craft),
+  column: new THREE.Mesh(geo.box, M.bay), arm: kitMesh('hg-arm', HG_KIT.arm, M.craft),
+  fighter: new THREE.Mesh(kit('ship', SHIP_KIT.body), M.craft), shuttle: new THREE.Mesh(kit('shuttle', SH_KIT.body), M.craft) };   // the parked ships: no lights, no flame
+HGM.column.geometry = new THREE.BoxGeometry(1, 1, 1); HGM.column.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(0.29), 3));   // M.bay takes its colour from the corners
+HGM.fighter.position.set(48, 410, 18); HGM.fighter.scale.setScalar(2.2); HGM.fighter.rotation.z = -0.35;
+HGM.shuttle.position.set(150, 440, 12); HGM.shuttle.scale.setScalar(2); HGM.shuttle.rotation.z = 0.5;
+HGM.arm.position.set(150, 372, 42);
+hg.add(HGM.deck, HGM.wall, HGM.bay, HGM.term, HGM.glow, HGM.blinkA, HGM.blinkB, HGM.termA, HGM.termB, HGM.studA, HGM.studB, ...HGM.clamps, HGM.ladder, HGM.lift, HGM.column, HGM.arm, HGM.fighter, HGM.shuttle);
+hg.visible = false; bay.add(hg);
+// a flash of light at a place in the world (flash() takes the field's coordinates)
+function flashAt(wx, wy, wz, power) { if (power > flashPower) { flashPower = power; flashLight.position.set(wx, wy, wz); } }
 const droneMeshes = [0, 1, 2].map(() => { const m = part(geo.oct, M.drone, 5, 7, 5); m.visible = false; scene.add(m); return m; });
 // The Laser Drone: a small drone off the ship's wing, with its beam (thin and yellow with a pale core, never red: it is yours).
 const laserDrone = new THREE.Group(); laserDrone.add(part(geo.oct, M.drone, 5, 8, 5), part(geo.box, M.wing, 12, 2.5, 2.5, 0, -3));
@@ -1607,6 +1704,15 @@ const HOLO_RGB = [0.44, 0.78, 1];
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
   kinds: { pass: 0.55, arc: 0.25, group: 0.2 }, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7,
   types: ['mite', 'wasp', 'weaver', 'splitter', 'beetle', 'latcher', 'triplet', 'lancer'] };
+// The hangar: the other title (?title=hangar, the bench's Title switch, TITLE_DEF). A model of the station's deck seen
+// from above and behind, tilted back by `tilt` (radians). fit: the model's width and height in units, for its scale,
+// held within s. ship: the player's ship's size on the pad. push: how far the camera moves in as it launches; lean: how
+// far it leans toward the station a finger or the controller is on. z: the fliers' depths (times the scale), all behind
+// the far wall, flyScale their size, ringZ the outside ring's depth. blink: the lamps' beat (seconds). launch: the
+// ritual before a run (seconds: its length, the lights, the lift, when the flame shows; rise: how far the pad lifts the
+// ship). light: the light over the pad (idle, launching) and the flash on a station (hot: held, press: tapped).
+const HANGAR = { tilt: 0.873, fit: [372, 575], s: [0.5, 1.45], ship: 3, push: 40, lean: 5, z: [-560, -680, -820], flyScale: 1.6, ringZ: -950, blink: 1.1,
+  launch: { dur: 0.9, calm: 0.25, lights: 0.25, lift: [0.3, 0.9], rise: 56, flame: 0.55 }, light: { idle: 3500, go: 9000, hot: 40000, press: 90000 } };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.05, max: 2.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
@@ -4001,21 +4107,26 @@ function syncScene(dt) {
   // It is placed afresh each frame from camBase, so a resize changes nothing.
   shakeAmt = Math.max(0, shakeAmt - 40 * realDt);   // real time: shake must not drag on while game time runs slow
   const room = G.state === 'title' || G.state === 'browse';   // the docking bay
-  camX = lerp(camX, (P.x - W / 2) * 0.035 + (room && !reduceMotion ? Math.sin(G.time * BAY.swayRate) * BAY.sway : 0), Math.min(1, 4 * dt));   // in the bay, a slow sway: the outside moves against the windows
-  camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase);
+  camX = lerp(camX, (P.x - W / 2) * 0.035 + (room && !reduceMotion ? Math.sin(G.time * BAY.swayRate) * BAY.sway + (HGS.on ? HGS.lean : 0) : 0), Math.min(1, 4 * dt));   // in the bay, a slow sway: the outside moves against the windows (in the hangar, a lean toward the station that is hot)
+  camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase - (room && HGS.on ? HGS.push : 0));   // the hangar's launch moves the camera in
   if (room !== bay.visible) { bay.visible = room; const f = $('bayFade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }   // into or out of the bay: a quick fade from dark
   wallL.visible = wallR.visible = BAYS.walls && !room;
-  bayIn.position.x = camX;   // the inside sways with the camera, so it stays on its buttons
+  bayIn.position.x = HGS.on ? 0 : camX;   // the inside sways with the camera, so it stays on its buttons (the hangar does not: its hotspots are large)
+  scene.fog.near = camBase + (room && HGS.on ? 1400 : 80); scene.fog.far = camBase + (room && HGS.on ? 3000 : 900);   // the hangar reaches far behind the field
   // ship
-  if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
-  else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
+  const hang = room && HGS.on;
+  if (hang) { hgV.set(0, 6, 14 + HGS.lift).applyMatrix4(hg.matrixWorld); ship.position.copy(hgV); ship.rotation.x = -HANGAR.tilt; ship.scale.setScalar(HGS.shipS * HGS.s); }   // on the hangar's pad, lying along the deck
+  else { ship.rotation.x = 0; ship.scale.setScalar(1);
+    if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
+    else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0); }
   ship.rotation.y = clamp(P.vx / 420, -0.7, 0.7);
   if (P.alive) ship.visible = P.inv <= 0 || G.state === 'cut' || Math.floor(G.time * 14) % 2 === 0;   // no hit-blink during cutscenes
-  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
+  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0); flame.visible = !room || (hang && HGS.flame);   // a long flame while it bursts forward; none while it stands in the bay (but for the hangar's launch)
   shieldMesh.visible = P.shieldUp; M.shield.uniforms.time.value = G.time;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
   // lights: a cool glow that travels with the ship, and the fading flash of the last explosion
   shipLight.position.set(TX(P.x), TY(P.y) + 6, 34); shipLight.intensity = P.alive && G.state !== 'title' && G.state !== 'browse' ? 9000 : 0;
+  if (hang) { hgV.set(0, 10, 70 + HGS.lift).applyMatrix4(hg.matrixWorld); shipLight.position.copy(hgV); shipLight.intensity = HGS.light; }   // the hangar: a light parked over the pad
   flashPower *= Math.max(0, 1 - 9 * realDt); flashLight.intensity = flashPower;   // real time, so a flash does not linger while game time runs slow
   if (P.alive && G.state === 'play' && Math.random() < 0.5) burst(P.x + rand(-2, 2), P.y + 22, THRUST_RGB, 1, 26, 0.28);   // engine exhaust
   for (let i = 0; i < 3; i++) {
@@ -4129,6 +4240,7 @@ const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed thi
 // Reads the page and places the room. Called on resize, whenever the title is shown or its height may change, and as it
 // scrolls; never every frame. Under the shop, the Console or the bench the title is hidden: the last layout stays.
 function bayLayout() {
+  if (HGS.on) return hangarLayout();
   const scr = $('scrTitle'); if (scr.hidden) return;
   const win = $('bayWin').getBoundingClientRect(); if (!win.width || !win.height) return;
   const vw = innerWidth, vh = innerHeight, u = unitsPerPx, sx = px => (px - vw / 2) * u, sy = py => (vh / 2 - py) * u, k = bayK(10), ks = bayK(14);
@@ -4148,14 +4260,114 @@ function bayLayout() {
   bayDeck.position.set(0, sy(foot) * k, 10);
   const kr = bayK(BAY.ringZ); bayRingG.position.set(-vis * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
 }
-// The ship in the room: on the Launch bay's pad.
-function bayPose() { ST.on = false; const s = BAYS.ship; P.x = s ? s.x : W / 2; P.y = s ? s.y : H * 0.8; P.vx = 0; }
+// The ship in the room: on the Launch bay's pad. In the hangar syncScene puts it on its pad; P.x stays in the middle,
+// since the camera's drift follows it.
+function bayPose() { ST.on = false; const s = !HGS.on && BAYS.ship; P.x = s ? s.x : W / 2; P.y = s ? s.y : H * 0.8; P.vx = 0; }
+
+// ---- the hangar: the other title ----
+// The owner: "I also want to try an alternative visual. I was thinking it would be an actual model of the inside of the
+// docking station and you would see an actual terminal you could touch, you could see into the hanger to see the ships
+// and upgrade equipment and then a launch bay with a ship ready to jump into and launch." So the title can instead be
+// a model of the station's deck (hg, HG_KIT), seen from above and behind: the Console's terminal nearest, the launch pad
+// with the player's own ship on it in the middle, and the hangar through an opening in the far wall, with a band of
+// windows above it where the swarm flies past (the same fliers as the docking bay's). The three stations are still
+// the title's three buttons, laid over the models as see-through hotspots (hangarLayout), so a tap, the controller, the
+// keyboard and sound's first tap work as before. Launch plays a short ritual first (hangarLaunch). Chosen by
+// ?title=hangar, the bench's Title switch or TITLE_DEF (tools/artifact.js can rewrite it for a staging copy).
+const TITLE_DEF = 'bay';
+const HGS = { on: false, s: 1, zs: HANGAR.z.slice(), hot: -1, press: -1, pressT: 0, busy: false, go: false, t: 0, clock: 0, lift: 0, shipS: HANGAR.ship, push: 0, flame: false, light: HANGAR.light.idle,
+  lean: 0, armA: 0, layouts: 0, keys: false, ids: ['btnConsole', 'btnPlay', 'btnStation'], at: [[-85, -195, 60], [0, 10, 30], [102, 360, 80]] };   // at: where each station's model is (a flash there when it is hot)
+const hgV = new THREE.Vector3();
+// Where a point of the model shows on the page (px), from a camera with no drift, shake or push.
+function hgProj(x, y, z) { hgV.set(x, y, z).applyMatrix4(hg.matrixWorld); const k = camBase / (camBase - hgV.z), u = unitsPerPx; return [innerWidth / 2 + hgV.x * k / u, innerHeight / 2 - hgV.y * k / u, hgV.x * k, hgV.y * k]; }
+function hgBox(x0, x1, y0, y1, z0, z1) {   // a box of the model, as the page rect it covers
+  const b = { l: 1e9, r: -1e9, t: 1e9, b: -1e9, L: 1e9, R: -1e9, T: -1e9, B: 1e9 };
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const p = hgProj(x, y, z); b.l = Math.min(b.l, p[0]); b.r = Math.max(b.r, p[0]); b.t = Math.min(b.t, p[1]); b.b = Math.max(b.b, p[1]); b.L = Math.min(b.L, p[2]); b.R = Math.max(b.R, p[2]); b.T = Math.max(b.T, p[3]); b.B = Math.min(b.B, p[3]); }
+  return b;
+}
+// Places the model in the room left between the logo and the strip at the bottom (Runs flown, the build stamp, Start
+// over), and the three stations' hotspots over their models. Not every frame: on resize and whenever the title shows.
+function hangarLayout() {
+  const scr = $('scrTitle'); if (scr.hidden) return;
+  const vh = innerHeight, u = unitsPerPx, a = HANGAR.tilt, sr = scr.getBoundingClientRect(); if (!sr.width) return;
+  const top = $('logo').getBoundingClientRect().bottom + 6;
+  let foot = vh; for (const id of ['bestLine', 'buildTag', 'btnReset']) { const r = $(id).getBoundingClientRect(); if (r.height > 0 && r.right > innerWidth / 2 - 140 && r.left < innerWidth / 2 + 140) foot = Math.min(foot, r.top); }   // the strip at the bottom (unless it has moved aside: a phone on its side)
+  const bot = vh - foot + 6;
+  const s = clamp(Math.min(Math.min(innerWidth, sr.width) * u / HANGAR.fit[0], (vh - top - bot) * u / HANGAR.fit[1]), HANGAR.s[0], HANGAR.s[1]);
+  const yb = (vh / 2 - (vh - bot)) * u;
+  HGS.s = s; for (let i = 0; i < HANGAR.z.length; i++) HGS.zs[i] = HANGAR.z[i] * s;
+  hg.rotation.x = -a; hg.scale.setScalar(s); hg.position.set(0, yb + s * 250 * Math.cos(a), -s * 250 * Math.sin(a)); bay.updateMatrixWorld(true);
+  const zones = [[-150, -20, -235, -150, 0, 75], [-75, 75, -70, 135, 0, 60], [-10, 215, 245, 330, 0, 170]];   // the terminal; the pad and the open deck behind it (Launch's words); the hangar and the deck in front of it (its words)
+  const rs = zones.map(z => { const b = hgBox(...z), w = Math.max(72, b.r - b.l), h = Math.max(64, b.b - b.t), x = (b.l + b.r) / 2 - w / 2, y = (b.t + b.b) / 2 - h / 2;   // grown to a fingertip's size about its middle
+    return { l: x, r: x + w, t: y, b: y + h }; });
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {   // two that overlap (a short screen) give way to each other, half each, along their shorter overlap
+    const A = rs[i], B = rs[j], ox = Math.min(A.r, B.r) - Math.max(A.l, B.l), oy = Math.min(A.b, B.b) - Math.max(A.t, B.t);
+    if (ox <= 0 || oy <= 0) continue;
+    if (oy <= ox) { const [u, d] = A.t < B.t ? [A, B] : [B, A], m = (Math.max(A.t, B.t) + Math.min(A.b, B.b)) / 2; u.b = m - 1; d.t = m + 1; }
+    else { const [l, r] = A.l < B.l ? [A, B] : [B, A], m = (Math.max(A.l, B.l) + Math.min(A.r, B.r)) / 2; l.r = m - 1; r.l = m + 1; }
+  }
+  HGS.ids.forEach((id, i) => {
+    const b = rs[i], el = $(id), w = b.r - b.l, h = b.b - b.t;
+    const x = clamp(b.l - sr.left, 0, Math.max(0, sr.width - w)), y = clamp(b.t - sr.top, 0, Math.max(0, sr.height - h));   // kept inside the screen, which cannot scroll here
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
+  });
+  const band = hgBox(-200, 200, 330, 330, 215, 335);   // the windows, in units where the ships are (z 0), for the fliers
+  BAYS.visW = band.R - band.L; BAYS.top = band.T; BAYS.bot = band.B; BAYS.layouts++; HGS.layouts++;
+  const kr = bayK(HANGAR.ringZ); bayRingG.position.set(-BAYS.visW * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, HANGAR.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
+}
+// The ship's pose, the lights and the moving parts, from the ritual's clock (HGS.t).
+function hangarPose() {
+  const L = HANGAR.launch, t = HGS.t, e1 = smooth(clamp(t / L.calm, 0, 1)), e2 = reduceMotion ? 0 : smooth(clamp((t - L.lift[0]) / (L.lift[1] - L.lift[0]), 0, 1)), go = HGS.busy;
+  HGS.light = go ? lerp(HANGAR.light.idle, HANGAR.light.go, smooth(clamp(t / L.lights, 0, 1))) : HANGAR.light.idle;
+  const m = reduceMotion ? 0 : go ? e1 : 0;
+  HGM.ladder.position.set(-62 - 40 * m, -16, 0); HGM.clamps[0].position.set(-58 - 14 * m, 10, 12); HGM.clamps[1].position.set(58 + 14 * m, 10, 12);
+  HGS.lift = go ? L.rise * e2 : 0; HGS.shipS = HANGAR.ship * (1 + (go ? 0.35 / 3 * e2 : 0)); HGS.push = go ? HANGAR.push * e2 : 0; HGS.flame = go && !reduceMotion && t >= L.flame;
+  HGM.lift.position.set(0, 10, 6 + HGS.lift); HGM.column.visible = HGS.lift > 0.5; HGM.column.position.set(0, 10, 4 + HGS.lift / 2); HGM.column.scale.set(60, 60, Math.max(0.01, HGS.lift));
+}
+// One frame of the hangar (real time): the ritual, the hot station, the lamps, the terminal's text, the arm.
+function hangarStep(real) {
+  if (!HGS.on) return;
+  HGS.clock += real;
+  if (HGS.busy) {
+    HGS.t += real; const dur = reduceMotion ? HANGAR.launch.lights : HANGAR.launch.dur;
+    if (HGS.go && HGS.t >= dur) { const ok = G.state === 'title' && !$('scrTitle').hidden; hangarReset(); if (ok) startRun(); return; }
+    if (HGS.t > dur) HGS.t = dur;   // the answer to the version check is not in yet: hold, ready
+  }
+  hangarPose();
+  // the station a finger is on, or the controller's ring, or the keyboard's focus
+  let hot = HGS.press;
+  if (hot < 0 && PADS.used && PADS.focus) hot = HGS.ids.indexOf(PADS.focus.id);
+  if (hot < 0 && HGS.keys) { const a = document.activeElement; if (a && !$('scrTitle').hidden) hot = HGS.ids.indexOf(a.id); }   // the keyboard's focus, once a key has moved it (show() focuses Launch on every load, which must not make it hot)
+  if (hot !== HGS.hot) { HGS.hot = hot; HGS.ids.forEach((id, i) => $(id).classList.toggle('hot', i === hot)); }
+  if (hot >= 0 && !$('scrTitle').hidden) { const [x, y, z] = HGS.at[hot]; hgV.set(x, y, z).applyMatrix4(hg.matrixWorld); flashAt(hgV.x, hgV.y, hgV.z, HGS.pressT > 0 ? HANGAR.light.press : HANGAR.light.hot); }
+  HGS.pressT = Math.max(0, HGS.pressT - real);
+  HGS.lean = reduceMotion || hot < 0 ? 0 : (hot - 1) * HANGAR.lean;
+  const c = HGS.clock, calm = reduceMotion, blink = calm || Math.floor(c / HANGAR.blink) % 2 === 0;
+  HGM.blinkA.visible = blink; HGM.blinkB.visible = calm || !blink;
+  const txt = calm || Math.floor(c / (hot === 0 ? 0.12 : 0.5)) % 2 === 0; HGM.termA.visible = txt; HGM.termB.visible = !txt;
+  const chase = hot === 1 && !calm ? Math.floor(c / 0.12) % 2 === 0 : true; HGM.studA.visible = chase; HGM.studB.visible = hot === 1 && !calm ? !chase : true;
+  if (!calm) HGS.armA += real * 1.6 * (hot === 2 ? 3 : 1);
+  HGM.arm.rotation.z = calm ? 0.2 : 0.2 + Math.sin(HGS.armA) * 0.25;
+}
+// Launch from the hangar: the ritual starts at once, while the version check (newRun) is out. launchGo() then lets it
+// finish into the run, or starts the run at once when there is no ritual.
+function hangarLaunch() { HGS.busy = true; HGS.t = 0; HGS.go = false; HGS.pressT = 0.25; rumble('confirm'); }
+function launchGo() { if (HGS.busy) HGS.go = true; else startRun(); }
+function hangarReset() { HGS.busy = false; HGS.go = false; HGS.t = 0; HGS.press = -1; hangarPose(); }
+// The title: the docking bay or the hangar. Only the room changes; the screen, its buttons and what they do stay.
+function setTitle(on) {
+  HGS.on = !!on; document.body.classList.toggle('hangar', HGS.on);
+  bayIn.visible = !HGS.on; hg.visible = HGS.on;
+  for (const id of HGS.ids) { const el = $(id); el.classList.remove('hot'); if (!HGS.on) el.style.left = el.style.top = el.style.width = el.style.height = ''; }
+  HGS.hot = -1; bayClear(); hangarReset(); fitScreens();
+}
+const titleWanted = () => (new URLSearchParams(location.search).get('title') || DBG.title || TITLE_DEF) === 'hangar';
 // The kinds that may fly past: mites, and what this save has met.
 function bayTypes() { const m = BAYS.met; m.length = 0; for (const t of BAY.types) if (t === 'mite' || meta.seen[t]) m.push(t); return m; }
 // The title's labels and the room's fliers, brought up to date with the save (Start over, the bench, a run just ended).
 function bayRefresh() {
   let met = 0, all = 0; for (const t of ['e', 'u']) for (const [, list] of cxLists(t)) for (const x of list) { all++; if (x.seen) met++; }
-  const sub = (id, s, what) => { const b = $(id); b.dataset.sub = s; b.setAttribute('aria-label', what + ': ' + s); };
+  const sub = (id, s, what) => { const b = $(id); b.dataset.sub = s; b.dataset.plate = b.textContent.trim() + '\n' + s; b.setAttribute('aria-label', what + ': ' + s); };   // plate: the hangar's dark plate under the words, sized by the same words drawn see-through
   sub('btnConsole', met + ' / ' + all + ' met', 'Console');
   sub('btnPlay', meta.best ? 'Deepest: swarm ' + meta.best : 'First flight', 'Launch');
   sub('btnStation', '◆ ' + meta.scrap, 'Upgrade bay');
@@ -4165,7 +4377,7 @@ function bayModel(type) {   // a model from that kind's spares, or a new one (bu
   const list = BAYS.models[type] || (BAYS.models[type] = []);
   let g = list.pop();
   if (!g) { g = buildEnemy(type); g.traverse(o => o.layers.disable(GLOW)); g.scale.setScalar(BAY.scale); bayOut.add(g); }
-  g.visible = true; g.rotation.set(0, 0, 0); return g;
+  g.visible = true; g.rotation.set(0, 0, 0); g.scale.setScalar(HGS.on ? HANGAR.flyScale * HGS.s : BAY.scale); return g;   // the scale on every take: the bench's Title switch changes it
 }
 function bayFree(f) {
   if (!f.on) return;
@@ -4186,7 +4398,7 @@ function bayFlight(kind) {
   if (!kind) { const r = Math.random(), K = BAY.kinds; kind = reduceMotion ? 'pass' : r < K.pass ? 'pass' : r < K.pass + K.arc ? 'arc' : 'group'; }
   if (kind !== 'pass' && reduceMotion) kind = 'pass';
   if (kind === 'group' && (met.length < 2 || free < 4)) kind = 'pass';
-  const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), sp = rand(BAY.speed[0], BAY.speed[1]) / k, d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
+  const Z = HGS.on ? HGS.zs : BAY.z, z = Z[Math.floor(Math.random() * Z.length)], k = bayK(z), sp = rand(BAY.speed[0], BAY.speed[1]) / k, d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
   const type = kind === 'group' ? met[1 + Math.floor(Math.random() * (met.length - 1))] : met.length > 1 && Math.random() < 0.5 ? met[1 + Math.floor(Math.random() * (met.length - 1))] : 'mite';
   const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z), m = 30;
   if (kind === 'arc') {   // in over the top, curving out a side
@@ -4234,12 +4446,13 @@ const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'sc
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
 function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 40; } }
 function fitScreens() {
-  for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // measured as a plain row, so the answer cannot flip back and forth
+  for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (!(HGS.on && id === 'scrTitle') && el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // the hangar's title never scrolls: its stations are placed over the model   // measured as a plain row, so the answer cannot flip back and forth
   moreHint(); bayLayout();
 }
 function show(id, focus) {
   for (const s of screens) $(s).hidden = s !== id;
   if (id) $(id).scrollTop = 0;
+  if (id !== 'scrTitle') hangarReset();   // leaving the title drops the hangar's launch
   if (id === 'scrTitle') bayRefresh();   // the stations' state lines and the fliers follow the save
   fitScreens();
   if (focus) $(focus).focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -4286,7 +4499,7 @@ function resetField() {
   G.cut = null; ST.on = false; SH.on = false; SH.leave = false; SH.gift = -1;
 }
 function titleScene() {   // the docking bay: no enemies on the field (what flies past its windows is bayStep's)
-  resetField(); G.wave = 0; G.up = {}; recalc(); G.form = { cols: 6, top: 62 };
+  resetField(); hangarReset(); G.wave = 0; G.up = {}; recalc(); G.form = { cols: 6, top: 62 };
   P.x = W / 2; P.vx = 0; P.alive = true; P.inv = 0; P.shieldUp = false; P.target = null; ship.visible = true; bayPose();
 }
 function showTitle() {
@@ -4444,13 +4657,14 @@ function askRefresh(latest) {
 }
 // A new run, from a screen (from: its id). The check's answer counts only if the player is still on that screen.
 function newRun(from) {
-  if (VER.busy) return;   // a second press while the check is out
-  if (VER.skip) { startRun(); return; }
+  if (VER.busy || HGS.busy) return;   // a second press while the check (or the hangar's launch) is out
+  if (HGS.on && from === 'scrTitle') hangarLaunch();   // the hangar's ritual plays while the check is out; launchGo() lets it finish into the run
+  if (VER.skip) { launchGo(); return; }
   audioInit(); VER.busy = true; const state = G.state;
   latestBuild().then(latest => {
     VER.busy = false;
-    if (G.state !== state || $(from).hidden) return;   // the player went elsewhere meanwhile
-    if (newerBuild(latest)) askRefresh(latest); else startRun();
+    if (G.state !== state || $(from).hidden) { hangarReset(); return; }   // the player went elsewhere meanwhile
+    if (newerBuild(latest)) { hangarReset(); askRefresh(latest); } else launchGo();
   });
 }
 // Refresh: the same address with ?v=<latest> (a new address cannot be answered from the old copy), keeping the rest.
@@ -4463,6 +4677,11 @@ $('buildTag').textContent = $('buildTagPause').textContent = 'build ' + (BUILD |
 
 $('btnPlay').onclick = () => newRun('scrTitle'); $('btnAgain').onclick = () => G.test ? startRun(true) : newRun('scrDead'); $('btnStationLaunch').onclick = () => newRun('scrStation');
 $('btnStation').onclick = openStation; $('btnDeadStation').onclick = openStation; $('btnStationBack').onclick = showTitle;
+addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) HGS.keys = true; }); addEventListener('pointerdown', () => { HGS.keys = false; }, true);
+// the hangar: a station is hot while a finger is on it, and flashes when it is pressed
+HGS.ids.forEach((id, i) => { const b = $(id), off = () => { if (HGS.press === i) HGS.press = -1; };
+  b.addEventListener('pointerdown', () => { if (HGS.on) HGS.press = i; }); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, off);
+  b.addEventListener('click', () => { if (HGS.on) HGS.pressT = 0.25; }); });
 $('btnSound2').onclick = toggleMute;
 // Graphics: auto (steps down by itself on a slow device), high (all effects, always) or low (no effects).
 $('btnGfx').onclick = () => {
@@ -4695,11 +4914,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null };   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, title: '' };   // title: '' (TITLE_DEF), 'bay' or 'hangar'   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.title = d.title === 'bay' || d.title === 'hangar' ? d.title : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -4713,6 +4932,7 @@ function drawDebug() {
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual');
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
+  $('dbgTitle').textContent = 'Title: ' + (HGS.on ? 'hangar' : 'docking bay');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
   $('dbgMods').textContent = meta.mods.length < SHOP.length ? 'Fit every module' : 'Every module is fitted'; $('dbgMods').disabled = meta.mods.length >= SHOP.length;
@@ -4737,7 +4957,8 @@ $('dbgAll').onclick = () => { for (const u of UP) if (u.id !== 'patch' && !DBG.u
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
-$('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
+$('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };
+$('dbgTitle').onclick = () => { DBG.title = HGS.on ? 'bay' : 'hangar'; setTitle(DBG.title === 'hangar'); drawDebug(); };   // the docking bay or the hangar, remembered (an address's ?title= still wins)   // on: a test run introduces each kind of enemy the first time it appears in that run
 $('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; save(); SFX.buy(); drawDebug(); };
 $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug(); };
 $('dbgMods').onclick = () => { for (const m of SHOP) if (!meta.mods.includes(m.id)) meta.mods.push(m.id); save(); SFX.buy(); drawDebug(); };
@@ -5097,8 +5318,13 @@ function padShown(id) {
 }
 // Moves the ring one step: to the nearest control whose middle lies that way, keeping to the same row or column where
 // it can. Going down from the screen's content, what is left of the content comes before the bottom bar.
+// The hangar's stations stand in depth: from Launch, left or down is the Console and right or up the Upgrade bay;
+// down from the Console is Start over.
+const HG_PAD = { btnPlay: { 1: 'btnStation', 2: 'btnConsole', 3: 'btnConsole', 4: 'btnStation' }, btnConsole: { 1: 'btnPlay', 2: 'btnReset', 4: 'btnPlay' },
+  btnStation: { 2: 'btnPlay', 3: 'btnPlay' }, btnReset: { 1: 'btnConsole', 4: 'btnPlay' } };
 function padMove(scr, dir) {   // 1 up, 2 down, 3 left, 4 right
   const f = padEnsure(scr); if (!f) return;
+  if (HGS.on && scr.id === 'scrTitle' && HG_PAD[f.id]) { const to = HG_PAD[f.id][dir] && $(HG_PAD[f.id][dir]); if (to && padOk(to)) { padSet(scr, to); rumble('tick'); } return; }
   const r = f.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, inBar = !!f.closest('.dockbar');
   let best = null, bestS = 1e9, body = null, bodyS = 1e9;
   for (const b of scr.querySelectorAll(PAD_CAND)) {
@@ -5239,13 +5465,13 @@ function frame(now) {
   if (!frozen) G.time += dt;
   if (inPlay() || G.state === 'dying') updateGame(dt);
   else if (G.state === 'cut') updateCut(dt);
-  else if (G.state === 'title' || G.state === 'browse') { bayPose(); bayStep(dt); }   // the docking bay: nothing on the field, fliers outside the windows
+  else if (G.state === 'title' || G.state === 'browse') { bayPose(); bayStep(dt); hangarStep(real); }   // the docking bay: nothing on the field, fliers outside the windows
   else if (!frozen) { P.y = shipY(); updateEnemies(dt); sweepDead(G.enemies); }
   syncScene(paused ? 0 : dt);
   draw(dt);
   if (G.state === 'play') gfxWatch(ms);
 }
-resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
+resize(); soundLabels(); gfxLabels(); rumbleLabels(); setTitle(titleWanted()); showTitle();
 // The start screen. No phone lets a page start sound before a tap, and on the owner's iPhone the title theme waited for
 // one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
@@ -5259,7 +5485,7 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, HANGAR, HGS, HGM, hg, hangarLayout, hangarStep, hangarLaunch, hangarReset, setTitle, showTitle, DBG, GLOW, ship };
 requestAnimationFrame(frame);
 })();
 </script>
