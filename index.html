@@ -217,6 +217,30 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .item .nm em{font:700 .68rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-left:6px}
 .locked{margin-top:4px}
 .grp span{font:400 .85rem/1.2 var(--body);letter-spacing:0;text-transform:none;color:var(--dim);margin-left:6px}
+/* The Console: what this save has met, and question marks for the rest */
+#btnConsole{color:var(--arc)}   /* on the title, beside Start over: the bottom bar has no room for a third button on a narrow phone */
+#scrTitle .quietrow{justify-content:space-between}   /* Console at the far right, above Station, so the controller's ring goes from Launch right to Station, not up to it */
+.cx.locked{min-height:40px}
+.tabs{display:flex;gap:6px}
+.tabs>.chip{flex:1 1 0;min-height:44px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+#cxBody{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cx{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;min-height:50px;padding:8px 14px;border:0;
+  background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cx .dot{width:14px;height:14px;border-radius:50%;background:var(--c,var(--dim))}
+.cx .dot.sq{border-radius:0;transform:rotate(45deg) scale(.85)}
+.cx .nm{font:700 1rem/1.2 var(--display);letter-spacing:.04em;min-width:0}
+.cx .tg{font:500 .7rem/1.1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:right}
+.cx.locked{cursor:default;background:rgba(18,24,68,.45)}
+.cx.locked .nm{color:var(--dim);letter-spacing:.3em}
+.cx.locked .dot{display:grid;place-items:center;width:18px;height:18px;background:none;box-shadow:0 0 0 1.5px var(--line) inset;font:700 .7rem/1 var(--display);color:var(--dim)}
+.cxd{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cxd p{line-height:1.45}
+.cxd .lede{max-width:none}
+.cxd ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
+.cxd .why{color:var(--dim);font-size:.95rem}
+.cxd .lvls{display:flex;flex-direction:column;gap:4px;color:var(--ink);font-size:.95rem}
+.cxd .lvls b{color:var(--arc);font:700 .8rem/1 var(--display);letter-spacing:.08em;margin-right:6px}
+.loadout span.gold,.loadout span.gold b{color:var(--gold)}
 /* Feedback: a button in the top-right corner and the box it opens */
 #fb{position:absolute;top:4px;right:var(--gut-r);left:var(--gut-l);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;
   max-height:calc(100% - 12px);pointer-events:none}
@@ -300,7 +324,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
         <p class="fine">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <p class="fine" id="bestLine"></p>
-        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
+        <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button><button id="btnConsole" class="btn quiet">Console</button></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnPlay" class="btn primary">Launch</button>
@@ -404,6 +428,20 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
       </div>
     </section>
 
+    <section id="scrConsole" class="screen" hidden>
+      <div class="inner">
+        <p class="eyebrow" id="cxEyebrow">Ship's console</p>
+        <h2 id="cxTitle">Console</h2>
+        <p class="fine" id="cxNote"></p>
+        <div class="tabs" id="cxTabs"><button id="cxTabE" class="chip on" type="button">Enemies</button><button id="cxTabU" class="chip" type="button">Upgrades</button></div>
+        <div id="cxBody"></div>
+        <div class="row dockbar">
+          <button class="more" type="button" hidden>More below</button>
+          <button id="cxBack" class="btn primary">Back</button>
+        </div>
+      </div>
+    </section>
+
     <div id="fb">
       <button id="fbBtn" type="button" title="Send feedback" aria-label="Send feedback" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.2L8 21.5v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <div id="fbCard" role="dialog" aria-label="Send feedback" hidden>
@@ -436,7 +474,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- save ----------
 const SAVE_KEY = 'swarmfall.v1';
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, rumble: true };   // seen: the enemies that have been introduced. rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true };   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -444,6 +482,7 @@ try {
     meta.mute = !!s.mute; if (s.rumble === false) meta.rumble = false; meta.up = Object.assign({}, s.up); if (Array.isArray(s.mods)) meta.mods = s.mods.filter(m => typeof m === 'string');
     if (s.gfx === 'high' || s.gfx === 'low') meta.gfx = s.gfx; if (s.autoQ === 0 || s.autoQ === 1) meta.autoQ = s.autoQ;
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
+    if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
   }
@@ -1624,6 +1663,118 @@ if (meta.mods.includes('sentry') || meta.up.sentry) {
 }
 const SHOPBY = {}; SHOP.forEach(m => SHOPBY[m.id] = m);
 const nextMod = () => UNLOCK_ORDER.find(id => !meta.mods.includes(id));
+// The Console (the title screen's button): the same information as the two guide artifacts (artifacts/enemy-guide and
+// artifacts/upgrade-guide), but only for what this save has met; the rest shows as question marks. Names, the two
+// short lines, arrival swarms, health, scrap, levels and costs come from the tables above and INTRO_TEXT; what the
+// tables do not hold is written here, copied from the guides in the game's words (swarm, never wave). When an enemy's,
+// a boss's or an upgrade's numbers change, change its words here as well as in the guides.
+// foe: an ordinary enemy (or the elite ring), in the order they are met. where: where it sits; threat and beat: what
+// it does and what to do; scrap: words in place of the scrap chance; more: extra facts beside its health and scrap.
+// boss: hits and scrap as the guide gives them, threat as one line an attack, later: what changes on later visits.
+// up: what each booster (by id) and station module ('m:' + id) does in numbers: the upgrade guide's notes.
+const CODEX = {
+  foe: {
+    mite: { where: 'The pawns. Always the biggest group, and they hold the front two rows to screen the stronger enemies behind them.',
+      threat: 'Dives at you and rams, wobbling side to side on the way down. Does not shoot until swarm 7. From swarm 2, two or three usually leave with a stronger enemy and fly just ahead of it as an escort, so your shots hit them first.',
+      beat: 'One shot. Clear the bottom row first so divers have less room.' },
+    wasp: { where: 'Holds the middle of the top row from swarm 2, the whole top row from swarm 5, and a second row from swarm 9.',
+      threat: 'Fires fast red darts aimed at you: two per dive, three after swarm 8. It also fires darts from its place in the formation, and until swarm 7 it is the only enemy that fires from there.',
+      beat: 'Darts turn only a little. Sidestep once they leave the wasp, then shoot it on its way down.' },
+    weaver: { where: 'Mixed into any row from swarm 5 on.',
+      threat: 'Zigzags side to side as it dives, so it is hard to line up with or dodge. From swarm 7 it fires one slow ball at you on the way down.',
+      beat: 'Shoot it while it sits. Once it dives, wait where its weave crosses the middle.' },
+    splitter: { where: 'Mixed into any row from swarm 8 on.',
+      threat: 'Fast diver. When destroyed it breaks into two mites that dive out to either side. It fires one slow ball at you as it dives.',
+      beat: 'Kill it high up so its two mites have farther to fall.' },
+    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from swarm 40. Marked by a spinning red ring.',
+      stats: ['Health 3×', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 30%, at most two a swarm'],
+      threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
+      beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
+    beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 13.', scrap: 'One ring worth 2, half the time',
+      threat: 'Armoured and slow. It stops partway down the screen and launches two homing missiles less than a second apart. Then it slides to one side, clear of its missiles, and dives fast on a diagonal back across the field. More often than not it brings three mites, which hold a wall in front of it while it launches. You hear a beeping alarm while a missile is homing in.',
+      beat: 'Shoot the missiles down, or lead them sideways and let them overshoot. Missiles stop turning once they are level with you.' },
+    latcher: { where: 'A few sit in the back rows from swarm 11, slowly more as the swarms go.', more: () => ['Goes off after ' + LATCH.fuse + ' seconds'],
+      threat: 'It does not wait its turn: a few seconds after taking its place it leaps, faster than anything else in the swarm. It never comes down your line of fire: it drops down one side of you, then hooks in at your ship\'s own height. Touching your ship never hurts by itself: it clamps onto the side, ticks, and blows up a second and a half later for one hit. If a shield is up it clamps on all the same, and the shield takes the blast.',
+      beat: 'Shoot it while it sits, or keep moving away from it for a second and it gives up: it catches a ship that stands still. You hear a rising chirp as it leaves, and two quick pips, faster and higher, while it is on you. When it clamps on, shake it off: flick the ship left and right three times, in wide strokes (small wiggles do not shift it), or run it hard into the edge of the field. Either destroys it.' },
+    triplet: { where: 'Mixed into any row from swarm 13 on.', more: () => ['Each copy ' + codexHits(ET.triplet.hp * 0.45, UNLOCK.triplet) + ' hits'],
+      threat: 'When it leaves the formation it breaks into three smaller copies that fan out to the left, middle and right of the screen.',
+      beat: 'Shoot it while it sits. Destroyed in the formation, it never splits.' },
+    lancer: { where: 'Patrols a line above the top row, from one side of the screen to the other, with the swarm shielding it. Never dives. A second joins on swarm 20, a third on swarm 25.',
+      threat: 'Stops, charges for 1.3 seconds while a thin red line marks its lane, then fires a beam down the whole screen for 1.7 seconds. Cools down for 3 to 5 seconds and moves on.',
+      beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
+  },
+  boss: {
+    boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Scrap 14', 'Repair always'],
+      threat: ['A fan of seven balls spread across the screen.', 'A burst of four aimed balls plus two homing missiles.', 'Five ships released one at a time into separate lanes.', 'A ring of fourteen balls in every direction.'],
+      beat: 'Below about a third of its health it attacks half again as fast, so save nothing for the end. Its shots in flight keep coming after it dies.',
+      later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 9 ships, some of them weavers.' },
+    cube: { where: 'A giant splitter. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Scrap 18', 'Repair always'],
+      threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
+      beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break adds two more guns. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
+      later: 'A new piece cannot be hurt for a third of a second, so one shot never runs through all three sizes. Each later visit adds a splitter to the whole cube\'s three and two to the last stand\'s ten, and every piece fires a little faster. The squares stay the same size.' },
+    warden: { where: 'A great lancer that fires nothing but two beams. It glides across the top, stops, and fires them from its eye, aimed by where your ship is, to hem you in while its ships come at you.', stats: ['Hits to destroy 318', 'Scrap 22', 'Repair always'],
+      threat: ['A pen: one beam either side of you, each about 56 from you. Thin red lines for 1.2 seconds, then the beams for 1.3. Keep still and you are safe, but hemmed in.', 'A side pair: both beams on one side of you, the near one right on you, so you have to move off to the open side.', 'Three mites with each pair, diving down your lane and the lanes beside it while you are hemmed in.', 'Lancers, each walled in by three mites flying side by side just below it. They patrol part way down and fire their own beams, red line first, whenever they like. Another joins 12 seconds after the last came, up to two at once; destroy one and the next comes 8 seconds later. Between pairs, two mites come at you too.'],
+      beat: 'When a pen\'s lines appear, stay put and shoot the mites coming down your lane; when both lines are on one side, step off the other way. Shoot through a lancer\'s wall of mites to reach it before more join. Below about a third of its health, each pair is followed at once by the other kind, aimed at you again.',
+      later: 'It does more each time you meet it: shorter waits, a quicker charge and a narrower pen, but never more than two beams. On its second visit it releases five mites with each pair, sends three mites between pairs, adds two wasps, and up to three lancers can be out at once. On its third it releases seven mites with each pair.' },
+    siege: { where: 'A great beetle, and a tank: it fires nothing. While its shell is shut, most of every shot bounces off. It opens only after it has slammed down, and shows the glowing core inside: its weak spot.', stats: ['Hits to destroy 321 while open', 'Shut, a hit does 40%', 'Scrap 26', 'Repair always'],
+      threat: ['The charge: it slides over your ship and gets mad, shaking harder and harder and pouring out smoke, for about a second and a third. For the second half of that it holds still. Then it slams down to the bottom of the screen, fast, as wide as its body, drifting a little toward you (no more than half its width).', 'It climbs straight back up, slower than your shots fly, and hangs at the top with its shell apart for 2.6 seconds.', 'As it slams, two ordinary beetles pop up out of its back and fan out wide, never more than four out at once. They fly straight down, off the bottom, and come back in at the top, again and again, in lanes apart from each other, until they are destroyed. Each time they come back down they stop, launch two homing missiles each, one beetle at a time, slide aside and fly on. They come out only when it slams.', 'Every slam also lets out four mites and a latcher, which pop up out of its back the same way. The mites spread across the screen and dive at you (they drop no scrap). The latcher holds still for a second and a half, where you can shoot it, then leaps at you. It never comes at you or clamps on while the Siege Beetle is getting mad or charging. At most eight of its mites and one latcher are out at once.'],
+      beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with four out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
+      later: 'Below about a third of its health it charges twice before it rests. Each later visit lets three beetles out at a slam instead of two (still four at most), and rests a quarter of a second less between charges.' },
+    triad: { where: 'Three cores circling one centre, which sways across the top. Each core is a body of its own, and the fight ends with the last one.', stats: ['Hits to destroy 222 each core', 'Scrap 30', 'Repair always'],
+      threat: ['The cores take turns: four aimed fans of three balls, one core after another.', 'The pinwheel: for three seconds every core fires straight outward as they spin, sending slow curving lines of balls across the screen.', 'Two triplets released. Each breaks into three at once, so six small ones dive.'],
+      beat: 'The bar shows all three cores together. Each core you destroy makes the others spin faster, fire the pinwheel faster and add a ball to their fans, so the last core is the most dangerous one. The pinwheel\'s balls are slow and spread wide: watch where a line is heading and step through the gaps.',
+      later: 'Each later visit adds a volley of fans and one more triplet.' },
+  },
+  up: {
+    rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
+    heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
+    thrust: 'Each level adds 15% steering speed. All 4 make the ship 60% quicker side to side.',
+    plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
+    velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
+    magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
+    patch: 'Repairs 2 hull now and nothing else. Only offered while your hull is damaged. No limit on how often.',
+    twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every volley fires 1 extra. Level 3: every volley fires 2 extra, so a one-barrel ship fires 3 shots a volley (4 with the Twin Mount module).',
+    pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
+    shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
+    drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 0.7 seconds for half your shot damage. Its shots leave straight up and bend gently toward an enemy just ahead of them, never more than 40 degrees from straight up.',
+    crit: 'Each level adds 15%: 60% of shots at level 4. A critical shot does 2.5× damage. Homing missiles never crit.',
+    blast: 'One destroyed enemy in four explodes. The blast damages everything within 40, 45, then 50 units, for 50%, 60%, then 75% of your shot damage. An enemy destroyed by a blast does not explode itself, so one kill never sets off a chain.',
+    rico: 'Each level is 1 bounce to another enemy, up to 2 bounces per shot.',
+    flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
+    gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
+    dash: 'A quick flick of the thumb up the screen lunges the ship 110 units forward, about a seventh of the way up the field; a flick down drops it 48 back, as far as it can go and stay on the screen. It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
+    sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. Nine seconds after it is gone, the next one deploys.',
+    beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It holds a thin yellow beam on the nearest until it is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
+    scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
+    missile: 'One missile every 1.7 seconds, then every 0.85, then every 0.57. Each does 2.5× your shot damage to its target and half of that to enemies close by.',
+    arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
+    toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
+    cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 2.5 shots of damage. It throws 4 small bombs out all round; half a second later they go off one after another, each with a small blast of its own (30 units, 1 shot) and 6 pieces of shrapnel. A piece flies about 115 units and does half a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 3 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 3.5 shots, 6 small bombs with 8 pieces each.',
+    orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.4 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.36 seconds, 105 units, 1.25 times a shot. Level 3: every 6 seconds, and each arc strikes the two nearest at once, 115 units. Never a latcher that has clamped onto your ship.',
+    emp: 'Every 9 seconds the ship sends a bomb out, slowly, toward wherever its ring would catch the most enemies. It bursts when it gets there, or sooner if an enemy in flight comes within 40 units of it. A ring then spreads 100 units from it over about a second. Every enemy it reaches is knocked out for 3 seconds: it cannot fire or steer and drifts the way it was going, and one sitting in the formation cannot fire or leave to dive. Missiles it reaches fly straight on. Level 2: every 8 seconds, 120 units, 4 seconds. Level 3: every 7 seconds, 140 units, 5 seconds. A knocked-out enemy still hurts if it drifts into you. Bosses are not affected.',
+    chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
+    over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
+    slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
+    nova: 'When your hull takes a hit, every enemy shot on screen is wiped and every enemy takes 45 damage per level. A mite has 10 health on swarm 1.',
+    'm:dmg': '+10% damage per level: +50% with all 5.',
+    'm:rate': '+6% fire rate per level: +30% with all 5.',
+    'm:speed': '+8% bullet speed per level: +40% with all 5.',
+    'm:twin': 'Every volley is 2 shots from the first swarm. Split Barrel boosters add their extra shots to it.',
+    'm:hull': '+1 hull: a new ship takes 1 hit and the 2nd ends the run. It has a single level. A ship can add 2 hull at the most, so one more can come from a Hull Plate booster.',
+    'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
+    'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
+    'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
+    'm:drone': 'One drone from the first swarm. It fires slightly homing shots every 0.7 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
+    'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
+    'm:scrap': '+20% scrap per level: +60% with all 3.',
+    'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
+    'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
+    'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
+  },
+};
+// Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
+const codexHits = (hp, n) => Math.ceil(hp * (1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12)) / 10);
+const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the swarm an enemy is first met on
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0 },
@@ -3846,7 +3997,7 @@ function syncScene(dt) {
 }
 
 // ---------- UI ----------
-const screens = ['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug'];
+const screens = ['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
 // A screen taller than the phone keeps its main buttons in view and says there is more to scroll to (see .dockbar).
 // fitScreens() decides whether the screen on show is taller than the phone; call it whenever what a screen holds
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
@@ -3946,6 +4097,7 @@ function rollCards(kind) {
   return out;
 }
 function drawDraft() {
+  if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
     const lv = ulv(u.id);
     return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(lv, u.d.length - 1)] : u.d) + '</span>' +
@@ -4047,7 +4199,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; save();
+  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
@@ -4064,6 +4216,98 @@ $('shop').onclick = e => {
   }
   drawShop();
 };
+
+// ---------- the Console ----------
+// The owner: "We need a console from the main menu to show all the same info you have in the enemy and upgrades
+// artifacts. But only show what the user has actually seen already with the others being question marks."
+// What counts as seen, all from the save (a test run writes none of it): an enemy or boss once it has been introduced
+// (meta.seen, which introShow() writes); a booster once a card has offered it in a real run (meta.seenUp, written by
+// drawDraft()); a station module once it is fitted (meta.mods, which the shop lists) or bought. A slot not yet seen
+// shows "???" and nothing else: no name, no colour, no numbers, and no data attribute that could name it. Its detail
+// (CODEX) is drawn only when an entry is opened. Words come from the tables, INTRO_TEXT and CODEX.
+const CX = { tab: 'e', open: '', top: 0 };
+const cxEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const cxCol = c => 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
+const cxOrd = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+const CX_RAR = ['var(--ink)', 'var(--arc)', 'var(--gold)'];   // a booster's rarity, coloured as its card is
+const CX_GOOD = { scrap: 'var(--gold)', heart: '#5be37a', missile: 'var(--hot)' };
+const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'beetle', 'latcher', 'triplet', 'lancer'];   // the order they are met
+const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // the save's own lists, never mlv() (a test run's bench levels)
+// The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, colour.
+function cxLists(tab) {
+  if (tab === 'e') {
+    const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k), col: cxCol(k === 'elite' ? ENEMY_RED_RGB : ET[k].col) }));
+    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + (i + 1) * BOSS_EVERY, col: cxCol(ET[b.type].col) }));
+    const odd = ['scrap', 'heart', 'missile'].map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: INTRO_KIND[k], col: CX_GOOD[k] }));
+    return [['Enemies', foe], ['Bosses', boss], ['Pickups and hazards', odd]];
+  }
+  const boost = [0, 1, 2].map(r => [RARITY[r] + ' boosters', UP.filter(u => u.r === r).map(u => ({ key: 'b:' + u.id, seen: !!meta.seenUp[u.id], name: u.n, tag: CATEGORY[u.c], col: CX_RAR[r], sq: true }))]);
+  const mods = START_MODS.concat(UNLOCK_ORDER).map((id, i) => ({ key: 'm:' + id, seen: cxModSeen(id), name: SHOPBY[id].n, tag: i < START_MODS.length ? 'New ship' : cxOrd(i - START_MODS.length + 1) + ' boss', col: 'var(--arc)', sq: true }));
+  return boost.concat([['Station modules', mods]]);
+}
+const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + cxEsc(t) + '</span>').join('') + '</div>';
+const cxPart = (head, body) => '<h3 class="grp">' + head + '</h3>' + body;
+// The detail of one entry: only ever drawn for one this save has seen.
+function cxDetail(key) {
+  const kind = key[0], id = key.slice(2);
+  if (kind === 'e') {
+    const t = INTRO_TEXT[id], short = '<p class="lede">' + cxEsc(t[0]) + ' ' + cxEsc(t[1]) + '</p>';
+    const bi = BOSSES.findIndex(b => b.type === id);
+    if (bi >= 0) {
+      const C = CODEX.boss[id], n = (bi + 1) * BOSS_EVERY, round = BOSS_EVERY * BOSSES.length;
+      return { eyebrow: 'Boss · swarm ' + n, name: BOSSES[bi].name, html: short + cxChips(C.stats.concat('Back on swarms ' + (n + round) + ' and ' + (n + 2 * round))) + '<p class="why">' + cxEsc(C.where) + '</p>' +
+        cxPart('Threat', '<ul>' + C.threat.map(x => '<li>' + cxEsc(x) + '</li>').join('') + '</ul>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') + cxPart('Later visits', '<p class="why">' + cxEsc(C.later) + '</p>') };
+    }
+    const C = CODEX.foe[id];
+    if (!C) return { eyebrow: INTRO_KIND[id], name: INTRO_NAME[id], html: short };   // scrap, the repair cross and missiles: their two lines
+    const n = codexArrives(id), def = ET[id];
+    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n), C.scrap ? 'Scrap: ' + C.scrap : 'Scrap ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
+    return { eyebrow: 'Enemy · from swarm ' + n, name: INTRO_NAME[id], html: short + cxChips(stats) + '<p class="why">' + cxEsc(C.where) + '</p>' + cxPart('Threat', '<p>' + cxEsc(C.threat) + '</p>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') };
+  }
+  if (kind === 'b') {
+    const u = UPBY[id], says = Array.isArray(u.d) ? '<div class="lvls">' + u.d.map((d, i) => '<p><b>LEVEL ' + (i + 1) + '</b>' + cxEsc(d) + '</p>').join('') + '</div>' : '<p>' + cxEsc(u.d) + '</p>';
+    return { eyebrow: RARITY[u.r] + ' booster', name: u.n, html: says + cxChips([CATEGORY[u.c], u.max >= 99 ? 'No limit' : 'Up to ' + u.max + (u.max === 1 ? ' level' : ' levels'), 'Lasts one run']) + cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up[id]) + '</p>') };
+  }
+  const m = SHOPBY[id], at = START_MODS.indexOf(id) >= 0 ? 'Fitted on a new ship' : 'Fitted after your ' + cxOrd(UNLOCK_ORDER.indexOf(id) + 1) + ' boss';
+  const g = GROUPS.find(x => x[0] === m.g), total = m.cost.reduce((a, b) => a + b, 0);
+  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(m.d) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
+    cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
+}
+function drawConsole() {
+  const open = CX.open, lists = !open && cxLists(CX.tab);
+  $('cxTabs').hidden = !!open; $('cxNote').hidden = !!open;
+  $('cxTabE').classList.toggle('on', CX.tab === 'e'); $('cxTabU').classList.toggle('on', CX.tab === 'u');
+  if (open) {
+    const d = cxDetail(open);
+    $('cxEyebrow').textContent = d.eyebrow; $('cxTitle').textContent = d.name; $('cxBody').innerHTML = '<div class="cxd">' + d.html + '</div>';
+  } else {
+    let seen = 0, all = 0;
+    $('cxBody').innerHTML = lists.map(([head, list]) => {
+      const got = list.filter(x => x.seen).length; seen += got; all += list.length;
+      return '<h3 class="grp">' + head + ' <span>' + got + ' of ' + list.length + '</span></h3>' + list.map(x => x.seen
+        ? '<button class="cx" type="button" data-id="' + x.key + '"><i class="dot' + (x.sq ? ' sq' : '') + '" style="--c:' + x.col + '"></i><span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
+        : '<div class="cx locked"><i class="dot">?</i><span class="nm">???</span><span class="tg"></span></div>').join('');
+    }).join('');
+    $('cxEyebrow').textContent = "Ship's console"; $('cxTitle').textContent = 'Console';
+    $('cxNote').textContent = (CX.tab === 'e' ? 'Logged ' + seen + ' of ' + all + '. Each one is logged the first time you meet it.' : 'Logged ' + seen + ' of ' + all + '. A booster is logged once a shuttle offers it, a module once the station fits it.') + ' Tap one to read it.';
+  }
+}
+function openConsole() { CX.open = ''; CX.tab = 'e'; drawConsole(); show('scrConsole', 'cxTabE'); }
+// Opens an entry, or goes back from one to the list where it was, with the controller's ring back on that entry.
+function cxGo(key) {
+  const scr = $('scrConsole'), was = CX.open;
+  if (key) CX.top = scr.scrollTop;
+  CX.open = key; drawConsole();
+  scr.scrollTop = key ? 0 : CX.top; fitScreens();
+  const b = key ? $('cxBack') : $('cxBody').querySelector('[data-id="' + was + '"]');
+  if (b) b.focus({ preventScroll: true });
+  padShown('scrConsole');
+}
+function cxTab(t) { if (CX.tab === t) return; CX.tab = t; drawConsole(); $('scrConsole').scrollTop = 0; fitScreens(); SFX.pick(); }
+$('btnConsole').onclick = openConsole;
+$('cxTabE').onclick = () => cxTab('e'); $('cxTabU').onclick = () => cxTab('u');
+$('cxBody').onclick = e => { const b = e.target.closest('button.cx'); if (b && !CX.open) { SFX.pick(); cxGo(b.dataset.id); } };
+$('cxBack').onclick = () => { if (CX.open) cxGo(''); else show('scrTitle', 'btnConsole'); };
 
 // ---------- enemy introductions ----------
 // The first time a kind of enemy takes its place, the game slows quickly to a stop, the field dims but for a
@@ -4182,7 +4426,7 @@ function drawDebug() {
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual');
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
-  const seenN = Object.keys(meta.seen).length; $('dbgSeen').textContent = seenN ? 'Introduce every enemy again (' + seenN + ' met)' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
+  const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Introduce every enemy again and clear the Console (' + seenN + ' logged)' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
   $('dbgMods').textContent = meta.mods.length < SHOP.length ? 'Fit every module' : 'Every module is fitted'; $('dbgMods').disabled = meta.mods.length >= SHOP.length;
   fitScreens();
@@ -4207,7 +4451,7 @@ $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
-$('dbgSeen').onclick = () => { meta.seen = {}; save(); SFX.buy(); drawDebug(); };
+$('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; save(); SFX.buy(); drawDebug(); };
 $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug(); };
 $('dbgMods').onclick = () => { for (const m of SHOP) if (!meta.mods.includes(m.id)) meta.mods.push(m.id); save(); SFX.buy(); drawDebug(); };
 $('dbgGo').onclick = () => startRun(true);
@@ -4597,7 +4841,7 @@ function padMenu(scr, dt, woke) {
   const ry = padStick(P2.ry); if (ry) scr.scrollTop += ry * PAD.scroll * dt;   // the right stick scrolls a long screen
   if (padFresh(PAD_B.a) && f) { rumble('confirm'); f.click(); return; }
   if (padFresh(PAD_B.b)) {   // back, where the screen has a way back
-    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;
+    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
     if (back && padOk(back)) { rumble('confirm'); back.click(); }
   }
 }
@@ -4727,7 +4971,7 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME };
 requestAnimationFrame(frame);
 })();
 </script>

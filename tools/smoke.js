@@ -2024,6 +2024,106 @@ const GROUPS = {
     if (OUT) await sm.screenshot({ path: path.join(OUT, '15-short-phone-booster.png') });
     await sm.context().close();
   },
+  // The Console: the title's button, question marks for what this save has not met, the real words for what it has.
+  console: async () => {
+    const { page, st, waitFor, shot } = await open(); let s;
+    const cx = () => page.evaluate(() => { const el = document.getElementById('scrConsole'), s = window.__swarmfall;
+      return { shown: !el.hidden, state: s.G.state, open: s.CX.open, tab: s.CX.tab, locked: el.querySelectorAll('#cxBody .cx.locked').length, entries: [...el.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id), html: el.innerHTML, text: el.textContent, note: document.getElementById('cxNote').textContent }; });
+    // every name a locked slot could leak: enemies, bosses, pickups, boosters and modules (whole names, any case)
+    const names = await page.evaluate(() => { const s = window.__swarmfall; return { foe: Object.values(s.INTRO_NAME).concat(s.BOSSES.map(b => b.name)), up: s.UP.map(u => u.n), mod: s.SHOP.map(m => ({ id: m.id, n: m.n })) }; });
+    const leaks = (html, list) => list.filter(n => new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(html));
+    // ---- a fresh save: everything is question marks, but the two modules a new ship has ----
+    check(await page.isVisible('#btnConsole') && (await page.textContent('#btnConsole')).trim() === 'Console', 'the title has a Console button');
+    await page.tap('#btnConsole'); await page.waitForTimeout(200);
+    let c = await cx();
+    check(c.shown && c.state === 'title' && c.tab === 'e' && !c.open, 'Console opens from the title, on its Enemies tab', JSON.stringify({ shown: c.shown, state: c.state, tab: c.tab }));
+    const hidE = leaks(c.html, names.foe);
+    check(c.locked === 17 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 17/.test(c.note), 'fresh save: all 17 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
+    await shot('console-01-fresh');
+    await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
+    const unseenMods = names.mod.filter(m => !['dmg', 'hull'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
+    check(c.tab === 'u' && c.locked === 42 && c.entries.join() === 'm:dmg,m:hull' && !hidU.length && /Logged 2 of 44/.test(c.note), 'fresh save: every booster is "???"; of the modules only the two a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
+    const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
+      for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
+      for (const b of s.BOSSES) if (!C.boss[b.type] || !s.INTRO_TEXT[b.type]) miss.push('boss ' + b.type);
+      for (const k in s.ET) if (!s.ET[k].boss && !C.foe[k]) miss.push('enemy ' + k); return miss; });
+    check(!cover.length, 'every enemy, boss, booster and module has its Console words (CODEX), so a new one cannot be left out', cover.join(', '));
+    // ---- seen: an enemy and a boss show their words; the rest stay hidden ----
+    await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.cube = true; s.save(); s.CX.tab = 'e'; s.drawConsole(); });
+    c = await cx();
+    check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 15 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
+    await page.tap('#cxBody [data-id="e:wasp"]'); await page.waitForTimeout(150); c = await cx();
+    const waspA = await page.evaluate(() => window.__swarmfall.INTRO_TEXT.wasp[0]);
+    check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 3(?!\d)/.test(c.text) && /Scrap 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
+    await shot('console-02-wasp');
+    await page.tap('#cxBack'); await page.waitForTimeout(150); c = await cx();
+    check(!c.open && c.shown && c.entries.includes('e:wasp') && await page.isVisible('#cxTabs'), 'Back from an entry goes back to the list');
+    await page.tap('#cxBody [data-id="e:cube"]'); await page.waitForTimeout(150); c = await cx();
+    check(c.text.includes('Fracture Cube') && /Hits to destroy 75/.test(c.text) && /swarm 12/i.test(c.text) && /Later visits/i.test(c.text), 'a boss opens on its attacks, how to beat it and its later visits', c.text.replace(/\s+/g, ' ').slice(0, 120));
+    await page.tap('#cxBack'); await page.tap('#cxBack'); await page.waitForTimeout(150);
+    check(await page.isVisible('#scrTitle') && await page.isHidden('#scrConsole') && (await st()).state === 'title', 'Back from the list goes back to the title');
+    // ---- everything met: every entry opens, and no word says "wave" ----
+    const all = await page.evaluate(() => { const s = window.__swarmfall, bad = [], shown = [];
+      for (const k in s.INTRO_TEXT) s.meta.seen[k] = true; for (const u of s.UP) s.meta.seenUp[u.id] = true; s.meta.mods = s.SHOP.map(m => m.id);
+      s.openConsole();
+      for (const tab of ['e', 'u']) { s.CX.tab = tab; s.CX.open = ''; s.drawConsole();
+        const keys = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); shown.push(keys.length);
+        for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
+      s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
+    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open, and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    await shot('console-03-everything');
+    // ---- reload keeps what was logged; an old save with no booster log loads empty ----
+    await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
+    await page.reload(); await page.waitForTimeout(600);
+    let old = await page.evaluate(() => { const s = window.__swarmfall; s.openConsole(); const e = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); s.CX.tab = 'u'; s.drawConsole(); return { seenUp: JSON.stringify(s.meta.seenUp), e, u: [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id) }; });
+    check(old.seenUp === '{}' && old.e.join() === 'e:mite' && old.u.join() === 'm:dmg,m:hull,m:shield', 'an older save with no booster log loads with an empty one, its met enemies and fitted modules showing', JSON.stringify(old));
+    // ---- a booster offered on a card in a real run is logged, saved and listed ----
+    await page.evaluate(() => window.__swarmfall.CX.open = '');
+    await page.tap('#cxBack'); await page.tap('#btnPlay'); await waitFor(x => x.state === 'play');
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.G.wave = 3; s.nextWave(); s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });   // swarm 4: the shuttle follows it
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 });
+    const offer = await page.evaluate(() => { const s = window.__swarmfall, ids = s.G.cards.map(u => u.id), saved = JSON.parse(localStorage.getItem('swarmfall.v1')).seenUp || {};
+      return { ids, logged: ids.every(id => s.meta.seenUp[id]), saved: ids.every(id => saved[id]), n: Object.keys(s.meta.seenUp).length }; });
+    check(offer.ids.length === 3 && offer.logged && offer.saved && offer.n === 3, 'a real run: the three boosters a shuttle offers are logged and saved at once', JSON.stringify(offer));
+    await page.reload(); await page.waitForTimeout(600);
+    const listed = await page.evaluate(ids => { const s = window.__swarmfall; s.openConsole(); s.CX.tab = 'u'; s.drawConsole(); const got = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); return { got, ok: ids.every(id => got.includes('b:' + id)), n: got.filter(k => k[0] === 'b').length }; }, offer.ids);
+    check(listed.ok && listed.n === 3, 'after a reload the Console lists those three boosters, and only those', JSON.stringify(listed));
+    // ---- a test run logs nothing ----
+    await page.evaluate(() => { const s = window.__swarmfall; s.meta.seenUp = {}; s.save(); });
+    await page.tap('#cxBack'); await page.keyboard.press('Backquote'); await page.waitForTimeout(200);
+    await page.tap('#dbgGo'); await waitFor(x => x.state === 'play');
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.G.wave = 3; s.nextWave(); s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 });
+    const test = await page.evaluate(() => { const s = window.__swarmfall; return { test: s.G.test, n: Object.keys(s.meta.seenUp).length, saved: Object.keys(JSON.parse(localStorage.getItem('swarmfall.v1')).seenUp || {}).length }; });
+    check(test.test && test.n === 0 && test.saved === 0, 'a test run from the bench: the boosters it offers are not logged', JSON.stringify(test));
+    await page.context().close();
+
+    // ---- a short phone: the bottom bar stays on screen and says when there is more, on the list and on an entry ----
+    const sm = await open('?gfx=low&intro=off&sim=off', 'iPhone SE');
+    const bar = () => sm.page.evaluate(() => { const el = document.getElementById('scrConsole'), b = document.getElementById('cxBack').getBoundingClientRect();
+      return { scrolls: el.scrollHeight > el.clientHeight + 2, more: !el.querySelector('.more').hidden, inView: b.top >= 0 && b.bottom <= innerHeight }; });
+    await sm.page.tap('#btnConsole'); await sm.page.waitForTimeout(300); const b1 = await bar();
+    await sm.page.evaluate(() => { const el = document.getElementById('scrConsole'); el.scrollTop = el.scrollHeight; }); await sm.page.waitForTimeout(300); const b2 = await bar();
+    await sm.page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.siege = true; s.CX.open = ''; s.drawConsole(); document.querySelector('#cxBody [data-id="e:siege"]').click(); }); await sm.page.waitForTimeout(300); const b3 = await bar();
+    check(b1.scrolls && b1.more && b1.inView && b2.inView && !b2.more && b3.scrolls && b3.more && b3.inView, 'short phone: Back stays on screen, and "More below" shows on the long list and a long entry until scrolled to the end', JSON.stringify([b1, b2, b3]));
+    await sm.shot('console-04-short-phone-entry');
+    await sm.page.context().close();
+
+    // ---- a controller: the ring moves through the list, A opens an entry, B goes back a step at a time ----
+    const pp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD), K = padKit(pp.page);
+    await pp.page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.mite = true; s.meta.seen.wasp = true; });
+    await K.wake(K.B.b); await K.frames(2);
+    await pp.page.evaluate(() => document.getElementById('btnConsole').click()); await K.frames(3);
+    const f0 = await K.focus();
+    const onEntry = await K.seek('#cxBody [data-id="e:wasp"]', [K.B.down, K.B.down, K.B.down]);
+    await K.press(K.B.a); await K.frames(3); const op = await pp.page.evaluate(() => window.__swarmfall.CX.open); const f1 = await K.focus();
+    await K.press(K.B.b); await K.frames(3); const back1 = await pp.page.evaluate(() => ({ open: window.__swarmfall.CX.open, shown: !document.getElementById('scrConsole').hidden })); const f2 = await K.focus();
+    await K.press(K.B.b); await K.frames(3); const back2 = await pp.page.evaluate(() => ({ title: !document.getElementById('scrTitle').hidden, console: !document.getElementById('scrConsole').hidden })); const f3 = await K.focus();
+    check(f0 === '#cxTabE' && onEntry && op === 'e:wasp' && f1 === '#cxBack' && !back1.open && back1.shown && f2 === '#cxBody [data-id="e:wasp"]' && back2.title && !back2.console && f3 === '#btnConsole',
+      'controller: the ring starts on the Enemies tab and moves down the list, A opens an entry, B goes back to the list (ring on that entry) and then to the title (ring on Console)', [f0, onEntry, op, f1, JSON.stringify(back1), f2, JSON.stringify(back2), f3].join(' · '));
+    await pp.page.context().close();
+  },
   // A game controller (a pretend one: fakepad.js), from the start screen through a run, every screen, and its limits.
   pad: async () => {
     const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); let s;
@@ -2271,6 +2371,7 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   small: 'a short phone: bottom bars and "More below" on every screen',
+  console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
