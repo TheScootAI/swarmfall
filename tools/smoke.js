@@ -1494,7 +1494,7 @@ const GROUPS = {
     // its guard: every frame the ship is safe and quiet, enemy fire is cleared, and the boss's own attacks are held off unless a check starts one
     // (free: the fight runs as it would, its beetles and all, and any enemy fire is counted rather than cleared)
     await page.evaluate(() => { const s = window.__swarmfall; window.__keep = { safe: true, free: false, gun: false, eb: 0, em: 0 };
-      (function f() { const e = s.G.boss, k = window.__keep; if (!k.gun) s.P.fireT = 9;
+      (function f() { const e = s.G.boss, k = window.__keep; if (!k.gun) s.P.fireT = 9; else if (s.P.fireT > 1) s.P.fireT = 0;
         k.eb = Math.max(k.eb, s.G.eb.length); k.em = Math.max(k.em, s.G.em.length);
         if (!k.free) { s.G.eb.length = 0; s.G.em.length = 0; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; }
         if (k.safe) { s.P.inv = 9; s.P.hp = Math.max(s.P.hp, 3); s.G.revive = 1; }
@@ -1514,14 +1514,16 @@ const GROUPS = {
           if (e.g.userData.core.visible) o.coreAim++; o.puffs = Math.max(o.puffs || 0, s.puffs.length);
         }
         if (lastMode === 'charge' && e.mode === 'back') o.slamX = e.x;
-        if (e.mode === 'charge' && o.slamX === null) o.drift = Math.max(o.drift, Math.abs(e.x - o.holdX));
+        if (e.mode === 'charge') { if (lastMode === 'aim') { P.x = P.target = o.holdX - 150; P.vx = 0; } o.charge = Math.max(o.charge || 0, Math.abs(e.x - o.holdX)); }   /* the ship well off to one side as it comes down: it drifts toward it, a little */
+        if (e.mode === 'back') { o.backX = o.backX === undefined ? e.x : o.backX; o.backDrift = Math.max(o.backDrift || 0, Math.abs(e.x - o.backX)); }
         if (e.mode === 'open' && e.open > 0.9) { o.coreOpen = e.g.userData.core.visible; o.smoke = s.SIEGES.smoke - o.smoke0; o.slams = s.SIEGES.slams - o.slams0; return res(o); }
         lastMode = e.mode; if (G.time - t0 > 12) return res(o); requestAnimationFrame(f); })(); }));
     check(one.lines === false, 'Siege Beetle: no lines mark its lane any more (the owner took them for lasers)', JSON.stringify({ lines: one.lines }));
     check(one.coreShut === false, 'Siege Beetle: its core is hidden while its shell is shut');
     check(Math.abs(one.aim - 1.3) < 0.1 && one.jit > one.jitEarly && one.jit > 1.5, 'Siege Beetle: before a charge it shakes, harder as the charge nears (only where it is drawn)', 'aim ' + one.aim.toFixed(2) + ' s, trembles ' + one.jitEarly.toFixed(1) + ' early, ' + one.jit.toFixed(1) + ' late');
     check(one.smoke >= 25 && one.puffs >= 15, 'Siege Beetle: and smokes', one.smoke + ' puffs, ' + one.puffs + ' in the air at once');
-    check(one.holdX !== null && one.drift < 0.01 && Math.abs(one.slamX - one.holdX) < 0.01 && one.slams === 1, 'Siege Beetle: it holds still over its lane, then slams down it at that place', JSON.stringify({ holdX: one.holdX, drift: one.drift, slamX: one.slamX, slams: one.slams }));
+    check(one.holdX !== null && one.drift < 0.01 && one.slams === 1 && one.charge > 15 && one.charge <= 34.01 && Math.abs(one.slamX - one.holdX) <= 34.01, 'Siege Beetle: it holds still over its lane, then comes down it drifting toward the ship by at most half its width (34)', JSON.stringify({ holdX: one.holdX, aimDrift: one.drift, chargeDrift: one.charge, slamX: one.slamX, slams: one.slams }));
+    check(one.backDrift !== undefined && one.backDrift < 0.01, 'Siege Beetle: it climbs back straight up', JSON.stringify({ backDrift: one.backDrift }));
     check(one.coreAim > 0 && one.coreOpen === true, 'Siege Beetle: its core glows through the seams while it is mad, and shows while its shell is open', JSON.stringify({ framesSeen: one.coreAim, open: one.coreOpen }));
     // a shot on the open core and one on the shut shell: only the first is a hit on its weak spot
     const weak = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, out = {};
@@ -1541,7 +1543,7 @@ const GROUPS = {
       (function f() {
         if (e.mode === 'aim') {
           if (e.pt > e.aimT * (1 - Q.follow)) { P.target = P.x; goal = null; holdAt = null; }
-          else { if (holdAt === null) holdAt = G.time; if (G.time - holdAt >= 0.25 && goal === null) goal = e.x >= 180 ? e.x - e.rad - 30 : e.x + e.rad + 30; if (goal !== null) P.target = goal; }
+          else { if (holdAt === null) holdAt = G.time; if (G.time - holdAt >= 0.25 && goal === null) goal = e.x >= 180 ? e.x - e.rad - Q.drift - 30 : e.x + e.rad + Q.drift + 30; if (goal !== null) P.target = goal; }
         }
         if (e.mode === 'charge' && e.y > s.shipY() - 80) out.gap = Math.min(out.gap, Math.abs(P.x - e.x));   // how far off its middle the ship was as it came down past the ship's rows
         if (P.hp < hp) { out.hits += hp - P.hp; hp = P.hp; P.inv = 0; }
@@ -1559,27 +1561,38 @@ const GROUPS = {
         if (e.mode === 'open') { k.gun = false; out.shot = s.S.shotSpeed; return res(out); }
         requestAnimationFrame(f); })(); }));
     check(climb.hits >= 3, 'Siege Beetle: it climbs back up slower than a shot flies (' + JSON.stringify({ climb: [220, 150], shot: Math.round(climb.shot) }) + '), so a ship under it, firing, hits it on the way up', JSON.stringify(climb));
-    // ---- a tank: it fires nothing, and as it slams it lets two beetles loose, which fly off the bottom and come back in at
-    // the top, side by side, firing nothing; one group at a time; all of it watched for 40 seconds of the fight as it runs
+    // ---- a tank: it fires nothing itself. As it slams, beetles pop up out of its back (two a slam, never more than four out),
+    // then fly down, off the bottom and back in at the top, stopping to launch missiles; watched for 40 seconds as it runs
     const run = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep;
-      e.hp = e.maxHp; e.again = false; e.mode = 'guard'; e.atkT = 0.5; e.kids = null; Object.assign(k, { free: true, ghost: true, eb: 0, em: 0 });
-      const out = { slams: 0, outs: [], packs: 0, most: 0, wrapSeen: 0, gaps: 99, offBottom: 0, missiles: 0 }, t0 = G.time, s0 = s.SIEGES.slams, w0 = s.SIEGES.wraps, m0 = s.SIEGES.kidMissiles, y = new Map(), ms = new WeakSet();
+      for (const o of G.enemies) if (!o.def.boss) o.dead = true;
+      e.hp = e.maxHp; e.again = false; e.mode = 'guard'; e.atkT = 0.5; Object.assign(k, { free: true, ghost: true, eb: 0, em: 0 });
+      const out = { slams: 0, outs: [], most: 0, offSlam: 0, wrapSeen: 0, gaps: 99, offBottom: 0, missiles: 0, pops: 0, popRise: 999, popTouch: 0, popDown: 0 }, t0 = G.time, s0 = s.SIEGES.slams, w0 = s.SIEGES.wraps, m0 = s.SIEGES.kidMissiles, y = new Map(), ms = new WeakSet(), born = new Map();
       let kids0 = s.SIEGES.kids, lastSlams = s0;
       (function f() {
         for (const m of G.em) if (!ms.has(m)) { ms.add(m); out.missiles++; }
         if (s.SIEGES.slams !== lastSlams) { lastSlams = s.SIEGES.slams; out.outs.push(s.SIEGES.kids - kids0); kids0 = s.SIEGES.kids; }
-        const kids = G.enemies.filter(o => !o.dead && o.pack), packs = new Set(kids.map(o => o.pack));
-        out.most = Math.max(out.most, kids.length); out.packs = Math.max(out.packs, packs.size);
-        for (const o of kids) { const py = y.get(o); if (!o.pass) { y.set(o, o.y); continue; } if (py !== undefined && py > s.shipY() + 40 && o.y < 0) out.wrapSeen++; if (o.y > s.shipY() + 70 + 20) out.offBottom++; y.set(o, o.y);
-          if (o.y > 0) for (const q of kids) if (q !== o && q.y > 0 && Math.abs(q.y - o.y) < 40) out.gaps = Math.min(out.gaps, Math.abs(q.x - o.x) - q.rad - o.rad); }
+        else if (s.SIEGES.kids !== kids0) { out.offSlam += s.SIEGES.kids - kids0; kids0 = s.SIEGES.kids; }
+        const kids = G.enemies.filter(o => !o.dead && o.pack);
+        out.most = Math.max(out.most, kids.length);
+        for (const o of kids) {
+          if (!born.has(o)) { born.set(o, { y: o.y, top: o.y, done: false, down: false }); out.pops++; }
+          const b = born.get(o);
+          if (o.popT > 0) { b.top = Math.min(b.top, o.y); if (o.z > -25) out.popTouch++; }
+          else if (!b.done && !o.pass) { b.done = true; out.popRise = Math.min(out.popRise, b.y - b.top); }
+          if (!o.pass && o.popT <= 0 && o.y > b.y) b.down = true;
+          const py = y.get(o); y.set(o, o.y); if (!o.pass) continue;
+          if (py !== undefined && py > s.shipY() + 40 && o.y < 0) out.wrapSeen++; if (o.y > s.shipY() + 70 + 20) out.offBottom++;
+          if (o.y > 0) for (const q of kids) if (q !== o && q.pass && q.y > 0 && Math.abs(q.y - o.y) < 40) out.gaps = Math.min(out.gaps, Math.abs(q.x - o.x) - q.rad - o.rad); }
         if (G.time - t0 < 40) return requestAnimationFrame(f);
-        out.slams = s.SIEGES.slams - s0; out.wraps = s.SIEGES.wraps - w0; out.eb = k.eb; out.kidMissiles = s.SIEGES.kidMissiles - m0; out.kidsAlive = kids.length; k.free = false; k.ghost = false; for (const o of kids) o.z = 0; res(out); })(); }));
+        for (const b of born.values()) if (b.down) out.popDown++;
+        out.slams = s.SIEGES.slams - s0; out.wraps = s.SIEGES.wraps - w0; out.eb = k.eb; out.kidMissiles = s.SIEGES.kidMissiles - m0; k.free = false; k.ghost = false; for (const o of kids) o.z = 0; res(out); })(); }));
     check(run.eb === 0 && run.missiles === run.kidMissiles, 'Siege Beetle: in 40 seconds of its fight it fires nothing itself, no balls, darts or missiles (it is a tank, the owner: "he shouldn\'t shoot the red dots"); every missile is one of its beetles\'', JSON.stringify({ balls: run.eb, missiles: run.missiles, fromBeetles: run.kidMissiles }));
     check(run.kidMissiles >= 4, 'Siege Beetle: its beetles stop to launch their missiles on their passes, as beetles do (the owner: "The beetles are not stopping to launch missles")', run.kidMissiles + ' missiles');
-    check(run.slams >= 3 && run.outs[0] === 2 && run.outs.every(n => n === 0 || n === 2), 'Siege Beetle: it keeps charging, and a slam lets exactly two beetles loose', JSON.stringify({ slams: run.slams, out: run.outs }));
-    check(run.outs.some(n => n === 0) && run.packs === 1 && run.most <= 2, 'Siege Beetle: only one pair at a time: a slam while the last pair still flies lets none loose', JSON.stringify({ out: run.outs, packs: run.packs, most: run.most }));
+    check(run.slams >= 3 && run.outs[0] === 2 && run.outs.every(n => n <= 2) && run.offSlam === 0, 'Siege Beetle: it keeps charging; a slam lets two beetles out, and they come out only at a slam', JSON.stringify({ slams: run.slams, out: run.outs, otherwise: run.offSlam }));
+    check(run.most === 4 && run.outs.some(n => n < 2), 'Siege Beetle: up to four out at once, never more: a slam with four out lets none out (the owner: "There should be up to 4 beetles out there")', JSON.stringify({ out: run.outs, most: run.most }));
+    check(run.pops >= 4 && run.popRise >= 100 && run.popTouch === 0 && run.popDown >= 4, 'Siege Beetle: they pop up out of its back where they can be seen, harmless while they rise, then fly down (the owner: "Have the beetles pop up out the back when slammed so we see them")', JSON.stringify({ pops: run.pops, rise: Math.round(run.popRise), touchable: run.popTouch, down: run.popDown }));
     check(run.offBottom > 0 && run.wraps >= 1 && run.wrapSeen >= 2, 'Siege Beetle: its beetles fly off the bottom and come back in at the top', JSON.stringify({ wraps: run.wraps, seen: run.wrapSeen }));
-    check(run.gaps >= 33, 'Siege Beetle: side by side, once they come round the pair leave a gap wider than the ship between them', 'narrowest gap ' + run.gaps.toFixed(0));
+    check(run.gaps >= 33, 'Siege Beetle: once they come round, two beetles at the same height leave a gap wider than the ship between them', 'narrowest gap ' + run.gaps.toFixed(0));
     // ---- fairness with the beetles out: the fight as it runs, with a dodger that only steers (240 a second), sees a beetle a
     // quarter of a second after it comes into view, and treats the Siege Beetle as coming down its lane once it holds still
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();
@@ -1592,27 +1605,28 @@ const GROUPS = {
           const bs = [];
           for (const o of G.enemies) if (!o.dead && o.pack && o.y > -20 && aged(o)) bs.push({ x: o.x, y: o.y, vx: o.vx, vy: o.vy, r: o.rad });
           for (const m of G.em) if (!m.dead && aged(m)) bs.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy, r: 6 });
-          if ((e.mode === 'aim' && e.pt <= e.aimT * (1 - s.SIEGE.follow) - 0.25) || e.mode === 'charge') bs.push({ x: e.x, y: e.y, vx: 0, vy: s.SIEGE.speed, r: e.rad });
+          if ((e.mode === 'aim' && e.pt <= e.aimT * (1 - s.SIEGE.follow) - 0.25) || e.mode === 'charge') bs.push({ x: e.x, y: e.y, vx: 0, vy: s.SIEGE.speed, r: e.rad + s.SIEGE.drift });   /* it may drift up to half its width toward the ship as it comes down */
+          if (e.mode === 'back' && e.y > s.shipY() - 130) bs.push({ x: e.x, y: e.y, vx: 0, vy: -s.SIEGE.backFast, r: e.rad });
           if (d.goal == null || !safe(P.x, d.goal, bs)) { let best = null; for (let g = 14; g <= 346; g += 2) if ((best === null || Math.abs(g - P.x) < Math.abs(best - P.x)) && safe(P.x, g, bs)) best = g; if (best === null) d.stuck++; d.goal = best === null ? P.x : best; }
           P.target = d.goal;
           if (P.hp < d.hp) { d.hits += d.hp - P.hp; d.hp = P.hp; P.inv = 0; (d.log = d.log || []).push({ t: +G.time.toFixed(2), mode: e.mode, ex: Math.round(e.x), ey: Math.round(e.y), px: Math.round(P.x), goal: d.goal, kids: G.enemies.filter(o => !o.dead && o.pack).map(o => [Math.round(o.x), Math.round(o.y)]) }); }
         }
         requestAnimationFrame(f); })(); });
-    const fight = (x0, three) => page.evaluate(({ x0, three }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, d = window.__sdodge, K = s.SIEGE.kids, n0 = K.n;
-      if (three) K.n = 3;   // as on a later visit
+    const fight = (x0, three) => page.evaluate(({ x0, three }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, d = window.__sdodge;
       for (const o of G.enemies) if (!o.def.boss) o.dead = true;
-      e.hp = e.maxHp; e.again = false; e.mode = 'guard'; e.atkT = 0.3; e.kids = null; e.y = 130; Object.assign(k, { free: true, safe: false, gun: true });
+      e.hp = e.maxHp; e.again = false; e.mode = 'guard'; e.atkT = 0.3; e.y = 130; Object.assign(k, { free: true, safe: false, gun: true });
+      if (three) { s.siegeKids(e); s.siegeKids(e); }   /* four out from the start */
       P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2; Object.assign(d, { on: true, hits: 0, hp: 9, goal: null, stuck: 0, log: [] });
       const t0 = G.time, s0 = s.SIEGES.slams, w0 = s.SIEGES.wraps;
       (function f() { if (G.time - t0 < 30) return requestAnimationFrame(f);
-        d.on = false; K.n = n0; Object.assign(k, { free: false, safe: true, gun: false }); G.em.length = 0; s.recalc(); res({ x0, three, hits: d.hits, log: (d.log || []).slice(0, 4), stuck: d.stuck, slams: s.SIEGES.slams - s0, wraps: s.SIEGES.wraps - w0 }); })(); }), { x0, three });
+        d.on = false; Object.assign(k, { free: false, safe: true, gun: false }); G.em.length = 0; s.recalc(); res({ x0, three, hits: d.hits, log: (d.log || []).slice(0, 4), stuck: d.stuck, slams: s.SIEGES.slams - s0, wraps: s.SIEGES.wraps - w0 }); })(); }), { x0, three });
     const fights = []; for (const [x0, three] of [[20, false], [180, false], [340, false], [100, true], [260, true]]) fights.push(await fight(x0, three));
     const sore = fights.filter(r => r.hits || r.stuck);
-    check(sore.length === 0 && fights.every(r => r.slams >= 2 && r.wraps >= 1), 'Siege Beetle: a dodger at the base speed, its gun firing straight up, gets through 30 seconds of the fight, charges, beetles (two, or three as on a later visit) and their missiles, without a hit, from either wall or the middle', JSON.stringify(fights));
+    check(sore.length === 0 && fights.every(r => r.slams >= 2 && r.wraps >= 1), 'Siege Beetle: a dodger at the base speed, its gun firing straight up, gets through 30 seconds of the fight, charges, beetles (from two, and from four out at the start) and their missiles, without a hit, from either wall or the middle', JSON.stringify(fights));
     // ---- its beetles go with it
-    const gone = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, k = window.__keep; k.free = true; k.safe = true; e.kids = null; s.siegeKids(e);
+    const gone = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, k = window.__keep; k.free = true; k.safe = true; s.siegeKids(e);
       const before = G.enemies.filter(o => !o.dead && o.pack).length;
-      G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
+      s.damageEnemy(e, 1e12);
       setTimeout(() => res({ before, after: G.enemies.filter(o => !o.dead && o.pack).length, down: G.bossDown }), 600); }));
     check(gone.before >= 2 && gone.after === 0 && gone.down === true, 'Siege Beetle: destroying it destroys the beetles it let loose', JSON.stringify(gone));
     await page.context().close();
@@ -1912,7 +1926,7 @@ const ABOUT = {
   arc: 'the Arc Caster: short reach, the chain from enemy to enemy, its damage, what it will not strike',
   burst: 'Burst Thrusters: a flick up or down, what does not count as one, the drift home, the hit shape, the keys',
   attack: 'attack groups: the roll and its waves, the wedge (a V of mites ahead of its leader), the pincer (two files, out and down the edges, then cutting in, a gap for the ship), fire on the line, EMP, the bench switch',
-  siege: 'the Siege Beetle on a short phone: it fires nothing; the pair of beetles it lets loose as it slams, wrapping round, one pair at a time, a gap between them, gone with it; no lane lines; it shakes and smokes, holds still, slams where it held; its core shows only while open; hits on the core told apart from hits on the shell; a dodger always gets out',
+  siege: 'the Siege Beetle on a short phone: it fires nothing itself; beetles pop out of its back at a slam, two at a time, up to four, wrapping round, stopping to launch missiles, gaps between them, gone with it; it climbs straight up, slower than a shot; a dodger with its gun gets through the fight; no lane lines; it shakes and smokes, holds still, slams where it held; its core shows only while open; hits on the core told apart from hits on the shell; a dodger always gets out',
   latcher: 'the latcher: leaping by itself, clamping on, going off, shaken off, slammed off; the shield; no harm by touch',
   stress: 'Volatile Payload in a full formation; the hull cap; Split Barrel\'s three levels; every booster at once on late waves; pause; the Graphics button',
   gfx: 'every effect on; the automatic step-down',
