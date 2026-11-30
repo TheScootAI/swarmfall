@@ -514,7 +514,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.652b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.4f27';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1713,12 +1713,17 @@ const PLATFORM_PAID = [0, 160, 460, 940];   // what a save had spent on the Sent
 // shortest field, and reaches what dives.
 const ARC = { every: [2.2, 1.9, 1.6], range: [220, 240, 260], hits: [3, 4, 5], jump: 95, dmg: [2.5, 3, 3.5] };
 const LASER = { dps: [0.9, 1.3, 1.7], burn: 2, relock: 2, missile: [0.45, 0.35, 0.25], range: 900, width: 2.2, side: 24 };
-// Wing Drone shots home, slightly (the owner: "Can the wing drone shoot slightly homing shots. I don't want it to be
-// the same as the seeker pod. But want it to be able to turn to hit enemies in front of me"). Each leaves straight up,
-// then turns at turn[level - 1] radians a second toward the nearest enemy ahead of it: within cone radians of its
-// heading, above it and within look units. It never leans more than max radians from straight up, and keeps its
-// speed. A seeker pod's rocket, by contrast, turns at 7 radians a second toward anything within 900.
-const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 0.7, look: 300 };
+// Wing Drone shots are aimed, fast, and home slightly. The owner: "For the wing drone that we tried to have it target
+// things. Lets try that again but increase the speed of it's shot by 2.5x so it has a chance to hit things." Each shot
+// flies at speed times the ship's shot speed and leaves aimed at the nearest enemy above the drone (not a latcher clamped
+// on, a hologram or one still flying in from far off; bosses yes), led by that enemy's pace (its position plus its
+// velocity times the flight time, worked out twice). A target whose aim would lean more than max radians from straight up
+// is passed over for the next nearest; with none, the shot goes straight up. In flight it still turns at turn[level - 1]
+// radians a second toward the nearest enemy ahead of it (within cone radians of its heading, above it and within look
+// units), never leaning past max, keeping its speed (the earlier "slightly homing shots", kept). A seeker pod's rocket,
+// by contrast, turns at 7 radians a second toward anything within 900. Fast shots are hit-tested along the whole step.
+const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 2.5, aim: true, owed: 0.5 };
+const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
 // A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
 // smaller blasts follow the first, then time eases back. The camera does not move: the owner tried a push-in
@@ -1747,7 +1752,7 @@ const UP = [
   { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every volley fires 1 extra shot.', 'Every volley fires 2 extra shots.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
   { id: 'pierce', c: 'w', n: 'Piercing Core', r: 1, max: 3, d: 'Shots pass through 1 more enemy.' },
   { id: 'shield', c: 'h', n: 'Aegis Shell', r: 1, max: 3, d: 'A shield absorbs one hit, then recharges. More levels recharge faster.' },
-  { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires slightly homing shots.' },
+  { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
   { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.' },
   { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.' },
   { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'After a hit, shots bounce to another enemy.' },
@@ -1787,7 +1792,7 @@ const SHOP = [
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [70] },
   { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [40, 90, 160] },
-  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires slightly homing shots.', cost: [150] },
+  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [150] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [220] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: '+20% scrap from every run.', cost: [40, 90, 170] },
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
@@ -1879,7 +1884,7 @@ const CODEX = {
     twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every volley fires 1 extra. Level 3: every volley fires 2 extra, so a one-barrel ship fires 3 shots a volley (4 with the Twin Mount module).',
     pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
     shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
-    drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 0.7 seconds for half your shot damage. Its shots leave straight up and bend gently toward an enemy just ahead of them (1.4 radians a second, 1.6 and 1.8 with more drones), never more than 40 degrees from straight up.',
+    drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 0.7 seconds for half your shot damage. Its shots fly 2.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
     crit: 'Each level adds 15%: 60% of shots at level 4. A critical shot does 2.5× damage. Homing missiles never crit.',
     blast: 'One destroyed enemy in four explodes. The blast damages everything within 40, 45, then 50 units, for 50%, 60%, then 75% of your shot damage. An enemy destroyed by a blast does not explode itself, so one kill never sets off a chain.',
     rico: 'Each level is 1 bounce to another enemy, up to 2 bounces per shot.',
@@ -1907,7 +1912,7 @@ const CODEX = {
     'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
     'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
     'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
-    'm:drone': 'One drone from the first swarm. It fires slightly homing shots every 0.7 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
+    'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 0.7 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
     'm:scrap': '+20% scrap per level: +60% with all 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
@@ -3096,7 +3101,7 @@ function hitPlayer() {
 }
 function shot(x, y, ang, kind, dmgMul) {
   if (G.pb.length >= PB_MAX) return;
-  const sp = kind === 1 ? 300 : S.shotSpeed, crit = kind !== 1 && Math.random() < S.crit;
+  const sp = kind === 1 ? 300 : kind === 2 ? S.shotSpeed * DRONE.speed : S.shotSpeed, crit = kind !== 1 && Math.random() < S.crit;
   G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? 2.5 : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false });
 }
 // Burst Thrusters: the ship lunges forward (dir -1) or drops back (dir 1) and then drifts home by itself. One burst at
@@ -3133,7 +3138,7 @@ function updatePlayer(dt) {
   }
   if (S.drones > 0) {
     P.droneT -= dt;
-    if (P.droneT <= 0) { P.droneT = 0.7; for (let i = 0; i < S.drones; i++) shot(P.x + Math.cos(G.time * 2.4 + i * TAU / S.drones) * 30, P.y - 8, 0, 2, 0.5); }
+    if (P.droneT <= 0) { P.droneT = 0.7; for (let i = 0; i < S.drones; i++) { const x = P.x + Math.cos(G.time * 2.4 + i * TAU / S.drones) * 30, y = P.y - 8; shot(x, y, droneAim(x, y), 2, 0.5); DRONES.shots++; } }
   }
   if (S.missile > 0) { P.missT -= dt; if (P.missT <= 0 && nearest(P.x, P.y, null, 900)) { P.missT = 1.7 / S.missile; shot(P.x, P.y - 10, rand(-0.6, 0.6), 1, 2.5); } }
   P.gasT = cloudTimer(0, S.gas, P.gasT, dt); P.flameT = cloudTimer(1, S.flame, P.flameT, dt);
@@ -3579,6 +3584,7 @@ function updateRam(e, dt) {
   }
 }
 function onHit(b, e) {
+  if (b.kind === 2) DRONES.hits++;
   damageEnemy(e, b.dmg); if (b.kind === 4) { CLUS.shardHits++; if (e.dead) CLUS.kills++; }
   burst(b.x, b.y, b.crit ? CRIT_RGB : HIT_RGB, b.crit ? 6 : 2, 110, 0.25);
   if (b.kind === 1) { areaDamage(b.x, b.y, 38, b.dmg * 0.5, e); ringFx(b.x, b.y, 6, 40, 0xff9a4d, 0.25); b.dead = true; return; }
@@ -3594,6 +3600,36 @@ function onHit(b, e) {
     const a = Math.atan2(t.y - b.y, t.x - b.x), sp = Math.hypot(b.vx, b.vy); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
   } else b.dead = true;
 }
+// Wing Drone aim (DRONE): the angle from straight up for a shot leaving (x, y), led toward the nearest enemy above it
+// whose aim stays within max of straight up; 0 (straight up) with none. Enemy paces come from droneTrack.
+function droneAim(x, y) {
+  if (!DRONE.aim) return 0;
+  const sp = S.shotSpeed * DRONE.speed, dmg = S.dmg * 0.5; let best = 0, bd = Infinity, got = null;
+  for (const e of G.enemies) {
+    if (e.dead || e.holo || e.state === 'latch' || e.z < -60 || e.y >= y) continue;
+    if (G.time - (e.dAt || -9) < DRONE.owed && e.dOwed >= e.hp) continue;   // drone shots already on their way will finish it: aim at another
+    const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d >= bd) continue;
+    let px = e.x, py = e.y;
+    for (let k = 0; k < 2; k++) { const t = Math.hypot(px - x, py - y) / sp; px = e.x + (e.dvx || 0) * t; py = e.y + (e.dvy || 0) * t; }
+    if (py >= y) continue;
+    const a = Math.atan2(px - x, y - py); if (Math.abs(a) > DRONE.max) continue;
+    bd = d; best = a; got = e;
+  }
+  if (got) { DRONES.aimed++; if (G.time - (got.dAt || -9) >= DRONE.owed) got.dOwed = 0; got.dOwed += dmg; got.dAt = G.time; }
+  return best;
+}
+// Each enemy's pace, smoothed, for the drones' lead (only while drones are fitted). A jump (a wrap from the bottom to
+// the top) is not taken for a pace.
+function droneTrack(dt) {
+  if (!(S.drones > 0) || dt <= 0) return;
+  const k = Math.min(1, 10 * dt);
+  for (const e of G.enemies) {
+    if (e.dlx === undefined) { e.dvx = 0; e.dvy = 0; }
+    else { const vx = (e.x - e.dlx) / dt, vy = (e.y - e.dly) / dt;
+      if (vx * vx + vy * vy < 640000) { e.dvx += (vx - e.dvx) * k; e.dvy += (vy - e.dvy) * k; } }
+    e.dlx = e.x; e.dly = e.y;
+  }
+}
 // A Wing Drone shot's bend (DRONE): toward the nearest enemy ahead of it, gently, and only so far from straight up.
 function droneSteer(b, dt) {
   const D = DRONE, h = Math.atan2(b.vx, -b.vy), r2 = D.look * D.look; let best = null, bd = r2;
@@ -3608,7 +3644,14 @@ function droneSteer(b, dt) {
   const a = clamp(h + clamp(want, -step, step), -D.max, D.max), sp = Math.hypot(b.vx, b.vy);
   b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp;
 }
+// The squared distance from (px, py) to the segment (x0, y0)-(x1, y1); the nearest point is left in SEG.
+const SEG = { x: 0, y: 0 };
+function segNear(x0, y0, x1, y1, px, py) {
+  const sx = x1 - x0, sy = y1 - y0, l2 = sx * sx + sy * sy, t = l2 > 0 ? clamp(((px - x0) * sx + (py - y0) * sy) / l2, 0, 1) : 0;
+  SEG.x = x0 + sx * t; SEG.y = y0 + sy * t; return (px - SEG.x) ** 2 + (py - SEG.y) ** 2;
+}
 function updateShots(dt) {
+  droneTrack(dt);
   for (const b of G.pb) {
     if (b.kind === 2) droneSteer(b, dt);
     if (b.kind === 1) {
@@ -3616,15 +3659,18 @@ function updateShots(dt) {
       if (t) { const a = turnToward(Math.atan2(b.vy, b.vx), Math.atan2(t.y - b.y, t.x - b.x), 7 * dt), sp = Math.min(520, Math.hypot(b.vx, b.vy) + 500 * dt); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }
       if (Math.random() < 0.5) burst(b.x, b.y, SEEKER_RGB, 1, 20, 0.25);
     }
+    const x0 = b.x, y0 = b.y, sw = b.kind === 2;   // a Wing Drone shot is fast: it is tested along the whole step, so it cannot pass through a small enemy
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y < -20 || b.y > H + 20 || b.x < -20 || b.x > W + 20 || (b.life > 0 && (b.life -= dt) <= 0)) b.dead = true;   // (shrapnel flies only so far)
     else for (const e of G.enemies) {
       if (e.dead || e.z < -60 || (e.holo && e.y < SIM.show) || (b.hit && b.hit.includes(e))) continue;   // a hologram cannot be shot before it has been seen
-      const dx = e.x - b.x, dy = e.y - b.y, rr = e.rad + 5;
+      const rr = e.rad + 5;
+      if (sw) { const c = segNear(x0, y0, b.x, b.y, e.x, e.y); if (c < rr * rr) { b.x = SEG.x; b.y = SEG.y; onHit(b, e); if (b.dead) break; } continue; }
+      const dx = e.x - b.x, dy = e.y - b.y;
       if (dx * dx + dy * dy < rr * rr) { onHit(b, e); if (b.dead) break; }
     }
     if (!b.dead) for (const m of G.em) {   // enemy missiles can be shot down
-      if (m.dead || (m.x - b.x) ** 2 + (m.y - b.y) ** 2 > 110) continue;
+      if (m.dead || (sw ? segNear(x0, y0, b.x, b.y, m.x, m.y) : (m.x - b.x) ** 2 + (m.y - b.y) ** 2) > 110) continue;
       popMissile(m, true); SFX.boom(); if (b.kind === 1 || b.pierce <= 0) b.dead = true; else b.pierce--; break;
     }
   }
@@ -5297,7 +5343,7 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 audioInit();
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, droneSteer, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship };
 requestAnimationFrame(frame);
 })();
 </script>
