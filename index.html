@@ -498,7 +498,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.5b61';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.3196';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1099,8 +1099,8 @@ const ST = { on: false, y: 0 }, SH = { on: false, x: 0, y: 0, rot: 0, pod: true,
 // Upgrade bay), which stand behind the title's three buttons. Same palette as ST_KIT, so it reads as the place the ship
 // docks at. Everything inside (bayIn) is placed from the page's rects by bayLayout() and follows the camera's sway, so
 // it stays on its buttons; outside (the station's ring and the fliers, bayOut) does not, which gives the parallax.
-// The wall is matte (M.bay): M.craft mirrors the environment and big flat panels in it read as white glare.
-M.bay = foeMat(0.3, 0.72, 0.1);
+// The wall is matte (M.bay, plain Phong): M.craft mirrors the environment and big flat panels in it read as white glare, and it costs more to draw over most of the screen.
+M.bay = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 10, specular: 0x14182e });
 const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Group(), BAY_KIT = (() => {
   const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, LT = 0x9ff3ff, ARC = 0x5fe8ff;
   const WA = 0x1b2252, WB = 0x222b62, WC = 0x161c46, R = Math.PI / 2, SPAN = 1800;   // wall shades: dark navy, so the words over it stay legible
