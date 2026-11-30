@@ -139,17 +139,17 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-start;gap:0;margin-top:auto;--stripe:24px}
 #scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(37.5vh - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
 #scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
-#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:8px 0 4px;padding:6px 8px;display:flex;flex-direction:column;
+#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:8px 0 4px;padding:5px 8px;display:flex;flex-direction:column;
   background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{margin:auto 0;display:flex;flex-direction:column;gap:clamp(6px,1.7vh - 2px,16px)}   /* centred by its auto margins, which never push it out of the top */
+#bayStats .in{margin:auto 0;display:flex;flex-direction:column;gap:clamp(4px,1.7vh - 6px,14px)}   /* centred by its auto margins, which never push it out of the top */
 #bayStats .sr{display:flex;gap:6px}
 #bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
-#bayStats small{font-size:clamp(.56rem,calc(var(--colw) * .029),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bayStats b{font:700 clamp(.9rem,calc(var(--colw) * .05),1.35rem)/1.1 var(--display,inherit);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),1.6vh),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats b{font:700 clamp(.9rem,min(calc(var(--colw) * .05),2.6vh),1.35rem)/1.1 var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bayStats b i{font-style:normal;font-size:.62em;font-weight:600;color:var(--dim);margin-left:4px}
-#bayStats .kinds{font-size:clamp(.66rem,calc(var(--colw) * .034),.9rem);line-height:1.35;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
+#bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),1.95vh),.9rem);line-height:1.25;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
 #bayStats .kinds{display:flex;flex-wrap:wrap;column-gap:12px;margin:0}
 #bayStats .kinds span{white-space:nowrap}
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
@@ -524,7 +524,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.b9ac';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-11-30.ee35';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4296,6 +4296,7 @@ function bayFitStats() {
   const bot = el.getBoundingClientRect().bottom - 4, fits = () => { for (const r of rows) if (!r.classList.contains('hid') && r.getBoundingClientRect().bottom > bot + 0.5) return false; return true; };
   if (!fits()) rows[0].classList.add('hid');   // the heading goes first
   for (let i = rows.length - 1; i > 0 && !fits(); i--) rows[i].classList.add('hid');
+  if (rows[0].classList.contains('hid')) { rows[0].classList.remove('hid'); if (!fits()) rows[0].classList.add('hid'); }   // room again once a row has gone
   let shown = 0; for (let i = 1; i < rows.length; i++) if (!rows[i].classList.contains('hid')) shown++;
   el.classList.toggle('none', !shown);
 }

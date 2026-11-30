@@ -153,6 +153,8 @@ const GROUPS = {
     check(s.state === 'browse', 'the dead screen opens the station');
     await page.reload(); await page.waitForTimeout(600);
     check((await st()).mods === 'dmg,hull,shield', 'station modules survive a reload');
+    const life = await page.evaluate(() => window.__swarmfall.meta.stats);
+    check(life.bosses === 1 && life.kills >= 1 && life.shots > 0 && life.hits <= life.shots && life.scrapTotal > 0 && life.bestKills === life.kills, 'the run\'s lifetime stats are saved: one boss beaten (the Hive Core), its kills, shots, hits and scrap', JSON.stringify(life));
     await page.tap('#btnStation'); s = await waitFor(x => x.state === 'browse', 3000);
     const fitted = await page.locator('#shop .item .nm').allTextContents();
     check(s.state === 'browse' && fitted.length === 3 && await page.isHidden('#btnUndock'), 'the title opens the station: fitted modules listed, no Undock', fitted.join(' | '));
@@ -2250,6 +2252,13 @@ const GROUPS = {
       check(panel.t >= R.play.b && panel.b <= line.top + 1 && panel.h >= 90 && panel.vis === 'visible' && panel.rows.length >= 3 && panel.rows.every(([t, b]) => t >= panel.t && b <= panel.b) && /DESTROYED[\s\S]*ACCURACY[\s\S]*BOSSES/i.test(panel.text),
         name + ': the stats panel sits between the stations and the line, on screen, with at least its first row (destroyed, accuracy, bosses) and nothing cut off', JSON.stringify({ t: Math.round(panel.t), b: Math.round(panel.b), h: Math.round(panel.h), rows: panel.rows, play: Math.round(R.play.b), line: Math.round(line.top) }));
       check(R.win.h >= 60 && R.win.h <= 215 && R.win.b <= R.play.t, name + ': the window band is low (the owner: about a third of what it was) and above the stations', JSON.stringify({ win: Math.round(R.win.h), play: Math.round(R.play.h) }));
+      // a save that has met everything and destroyed thousands: its kills by kind still fit on all but the smallest phone
+      const full = await page.evaluate(() => { const s = window.__swarmfall, seen = { ...s.meta.seen }, st = JSON.parse(JSON.stringify(s.meta.stats));
+        for (const k in s.BAY.types) s.meta.seen[k] = true; Object.assign(s.meta.stats, { kills: 4821, bosses: 5, shots: 61234, hits: 38720, bestKills: 612, bestScrap: 318, scrapTotal: 5410, kinds: { mite: 2410, wasp: 801, weaver: 402, splitter: 333, triplet: 290, beetle: 120, lancer: 88, latcher: 61 } }); s.bayRefresh();
+        const el = document.getElementById('bayStats'), b = el.getBoundingClientRect(), k = el.querySelector('.kinds'), kb = k.getBoundingClientRect(), shown = getComputedStyle(k).display !== 'none';
+        const out = { shown, inside: kb.top >= b.top && kb.bottom <= b.bottom, latch: /Latchers 61/.test(k.innerText), panel: Math.round(b.height), content: Math.round(el.firstChild.getBoundingClientRect().height) };
+        s.meta.seen = seen; s.meta.stats = st; s.bayRefresh(); return out; });
+      if (name !== '320 by 480') check(full.shown && full.inside && full.latch, name + ': with every kind met, the kills by kind (all eight) show in the stats panel, inside it', JSON.stringify(full));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
       check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
       await shot('bay-' + name.replace(/\W+/g, ''));
