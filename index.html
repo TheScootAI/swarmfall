@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.461c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.6cb3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -877,8 +877,8 @@ catch (e) { ambient.intensity = 2.2; }
 
 // FIELD: where the playfield is on screen, in px (resize); bars: a window taller than 402:874 has a bar above and below it,
 // covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
-const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, bars: false, shown: null, st: 0, sb: 0 };   // st, sb: the safe areas at the top and bottom, in px (resize)
-const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, W, H, bars: FIELD.bars, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
+const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, bars: false, shown: null, st: 0, sb: 0, lineMin: 0.08, lines: false };   // lineMin: the side lines mark the field's edge only where each bar is wider than this share of the window's width (a thin bar has no line: the owner's phone)   // st, sb: the safe areas at the top and bottom, in px (resize)
+const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, W, H, bars: FIELD.bars, lines: FIELD.lines, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
 let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, realDt = 0;   // camBase: the camera's normal distance; realDt: this frame's length in real time
 // Faceted, glossy surfaces: physically based, so they catch the lights and mirror the environment.
 const pbr = (c, e = 0, metal = 0.3, rough = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.5, flatShading: true, metalness: metal, roughness: rough });
@@ -1400,7 +1400,7 @@ function resize() {
   $('maskT').style.height = $('maskB').style.height = ftop + 'px'; FIELD.bars = ftop >= 0.5;
   const us = getComputedStyle($('ui')); FIELD.st = parseFloat(us.paddingTop) || 0; FIELD.sb = parseFloat(us.paddingBottom) || 0;   // the safe areas as the page resolved them (#ui is padded by them)
   if (!$('scrDebug').hidden) dbgField();
-  BAYS.walls = visW > W + 10;   // syncScene shows them, but not in the docking bay
+  FIELD.lines = (vw - fw) / 2 > FIELD.lineMin * vw; BAYS.walls = FIELD.lines;   // syncScene shows them, but not in the docking bay
   wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH;
   drewPaused = false;   // resizing clears the canvas, so a paused frame must be drawn again
   fitScreens();

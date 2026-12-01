@@ -2718,7 +2718,7 @@ const GROUPS = {
   // shown whole and centred, with the nebula beside it or a plain bar above and below it.
   field: async () => {
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
-    const views = [['320 by 480', phone(320, 480)], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 by 664', phone(390, 664)], ['402 by 874', phone(402, 874)], ['360 by 800', phone(360, 800)], ['300 by 800', phone(300, 800)], ['667 by 375', phone(667, 375)], ['1280 by 800', { viewport: { width: 1280, height: 800 } }]];
+    const views = [['320 by 480', phone(320, 480)], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 by 664', phone(390, 664)], ['402 by 874', phone(402, 874)], ['402 by 812', phone(402, 812)], ['360 by 800', phone(360, 800)], ['300 by 800', phone(300, 800)], ['667 by 375', phone(667, 375)], ['1280 by 800', { viewport: { width: 1280, height: 800 } }]];
     for (const [name, dev] of views) {
       const { page, waitFor, shot } = await open(undefined, dev);
       await page.tap('#btnPlay').catch(() => page.click('#btnPlay')); await waitFor(x => x.state === 'cut' || x.state === 'play', 8000); await page.waitForTimeout(250);
@@ -2731,6 +2731,10 @@ const GROUPS = {
       const centred = near(p.x, (f.vw - p.w) / 2) && near(p.y, (f.vh - p.h) / 2) && near(p.x, r.x) && near(p.y, r.y) && near(p.w, r.w) && near(p.h, r.h);
       const bar = Math.max(0, (f.vh - r.h) / 2), masks = near(f.mt, bar) && near(f.mb, bar) && (bar < 0.5 || near(f.mbBot, f.vh));
       check(r.H === 783 && shape && fills && centred && masks, name + ': the field is 783 units high, 402:874 on screen, as large as fits and centred; the bars above and below are covered exactly', JSON.stringify({ H: r.H, field: [r.x, r.y, r.w, r.h].map(Math.round), proj: [p.x, p.y, p.w, p.h].map(v => +v.toFixed(1)), masks: [f.mt, f.mb].map(v => +v.toFixed(1)), bar: +bar.toFixed(1) }));
+      const wantLines = !['402 by 874', '402 by 812', '360 by 800', '300 by 800'].includes(name);   // (360 and 300 wide: the field fills the width, bars only above and below)
+      const seen2 = await page.evaluate(() => { const s = window.__swarmfall, w = s.scene.children.filter(c => c.material === s.M.wall); return w.map(c => c.visible); });
+      check(r.lines === wantLines && seen2.length === 2 && seen2.every(v => v === wantLines), name + ': the side lines are ' + (wantLines ? 'shown (the bars are wide enough to need the field\'s edge marked)' : 'hidden (thin bars or none: the nebula runs to the edges)'), JSON.stringify({ lines: r.lines, visible: seen2, bar: +((r.vw - r.w) / 2 / r.vw * 100).toFixed(1) + '%' }));
+      if (name === '402 by 812') check(r.h / 874 > 0.92 && r.h / 874 < 0.94, name + ': the owner\'s phone (the page starts below the status bar) shows the field at about 93% of its design size', JSON.stringify({ h: r.h }));
       // the HUD's top at the field's top; a mouse or a finger maps onto the field, not the window
       await waitFor(x => x.state === 'play', 10000); await page.waitForTimeout(200);
       const hudTop = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().top);

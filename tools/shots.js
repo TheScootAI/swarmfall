@@ -43,7 +43,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.goto(GAME + '&pwa=show'); await page.waitForTimeout(900); await snap(page, 'pwa-' + tag + '-title');
     await page.tap('#btnPwa'); await page.waitForTimeout(400); await snap(page, 'pwa-' + tag + '-card');
   }
-  if (FIELD_ONLY) for (const [tag, dev] of [['402', PHONE], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 800 } }]]) {
+  if (FIELD_ONLY) for (const [tag, dev] of [['402', PHONE], ['402x812', { ...PHONE, viewport: { width: 402, height: 812 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 800 } }]]) {
     if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await page.goto(GAME); await page.waitForTimeout(700);
