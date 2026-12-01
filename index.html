@@ -178,6 +178,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   font:600 .72rem/1.15 var(--body);text-align:right;text-decoration:underline;text-underline-offset:2px;text-shadow:0 1px 2px #04061a}
 #btnReset.warn~#btnPwa{visibility:hidden}   /* "Erase all progress? Tap again" takes the whole row */
 #scrPwa .inner{gap:12px}
+#scrZone .inner{gap:12px}
+.zonelist{display:flex;flex-direction:column;gap:10px}
+.zonebtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;height:auto;min-height:64px;text-align:left;padding:10px 14px}
+.zonebtn b{font:700 1.05rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.zonebtn span{font:500 .8rem/1.25 var(--body);letter-spacing:0;text-transform:none;opacity:.85}
 .pwacard{display:flex;flex-direction:column;gap:10px;padding:16px 16px 14px;background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset}
 .pwacard h3{margin:4px 0 0;font:700 .85rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
 .pwacard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
@@ -487,6 +492,8 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
           <button class="btn" data-d="1" aria-label="1 swarm later">+1</button><button class="btn" data-d="6" aria-label="6 swarms later">+6</button>
         </div>
         <div class="chips" id="dbgBoss"></div>
+        <h3 class="grp">Zone <span>Sets the start swarm and the level new boosters start at</span></h3>
+        <div class="chips" id="dbgZone"></div>
         <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button></div>
         <h3 class="grp">Boosters <span>Tap to raise a level</span></h3>
         <div class="chips" id="dbgUps"></div>
@@ -538,6 +545,20 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
       </div>
     </section>
 
+    <section id="scrZone" class="screen" hidden>
+      <div class="inner">
+        <div class="pwacard" role="dialog" aria-labelledby="zoneTitle">
+          <p class="eyebrow">Launch</p>
+          <h2 id="zoneTitle">Choose a zone</h2>
+          <div id="zoneList" class="zonelist"></div>
+        </div>
+        <div class="row dockbar">
+          <button class="more" type="button" hidden>More below</button>
+          <button id="zoneBack" class="btn">Back</button>
+        </div>
+      </div>
+    </section>
+
     <section id="scrPwa" class="screen" hidden>
       <div class="inner">
         <div class="pwacard" role="dialog" aria-labelledby="pwaTitle">
@@ -572,7 +593,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.5bb7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.9a43';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -598,7 +619,7 @@ const SAVE_KEY = 'swarmfall.v1';
 // an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
 const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
 const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null };   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1 };   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -608,6 +629,8 @@ try {
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
+    meta.zone = s.zone >= 1 && s.zone <= 3 ? s.zone | 0 : meta.best >= 25 ? 3 : meta.best >= 13 ? 2 : 1;   // an older save has none: worked out from the deepest swarm reached
+    meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
   }
@@ -1515,6 +1538,14 @@ const CATEGORY = { w: 'Weapons', a: 'Armor', h: 'Shields', s: 'Specials' };
 // (1, 4, 9, 14, 19 and so on). Every BOSS_EVERY-th wave is a boss: it ends at the station, and leaving there
 // gives the rare booster, so no shuttle comes after a boss wave even when the count lands on one (wave 24).
 const SHUTTLE = { after: [1, 4, 9], every: 5 }, BOSS_EVERY = 6;
+// Zones (the owner: "We need to have three zones to play through. Zone 1 goes to the second boss. Then when you launch you can
+// pick zone 1 or start at zone 2 ... Zone 2 all boosters are start on their level 2 setting and zone 3 on their 3rd setting").
+// start: each zone's first swarm. boost: the level a booster is fitted at, first pick, in a run started there. needs: bosses
+// destroyed (in a real run) to unlock it. onlyStarted: the boost is for runs started in the zone; false gives it to any run in it.
+// picks: the starting picks a run started in that zone begins with (a 3-card draft each, every pick at boost's level).
+// every: true brings back the first rule (every booster picked new in a zone-started run goes in at the zone's level).
+const ZONES = { start: [1, 13, 25], boost: [1, 2, 3], needs: [0, 2, 4], picks: [0, 2, 3], every: false, onlyStarted: true };
+const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
 const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; return k; };   // 0 when the shuttle comes after wave n
 // The bosses, in the order they are met: one on every BOSS_EVERY-th wave, round and round, tougher each time
@@ -3309,7 +3340,7 @@ function killEnemy(e) {
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
     if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
-    G.bossDown = true; G.run.bosses++; clearBoss();   // its balls and darts already in flight finish their course
+    G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
@@ -4688,7 +4719,7 @@ function bayStep(dt) {
 }
 
 // ---------- UI ----------
-const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew', 'scrPwa'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
+const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew', 'scrPwa', 'scrZone'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
 // A screen taller than the phone keeps its main buttons in view and says there is more to scroll to (see .dockbar).
 // fitScreens() decides whether the screen on show is taller than the phone; call it whenever what a screen holds
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
@@ -4721,8 +4752,8 @@ function drawHud() {
     hudEl.hull.innerHTML = h; hudEl.hull.setAttribute('aria-label', 'Hull ' + P.hp + ' of ' + S.maxHp);
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
-  const waveKey = G.sim ? 'sim' : G.wave;
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
+  const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? 'ZONE ' + G.zone : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -4755,29 +4786,34 @@ function showTitle() {
 }
 // test: a run set up on the test bench. It starts on the wave and with the boosters chosen there, and nothing it
 // earns is saved. Only the test bench passes true (a button's click would pass its event, which is not true).
-function startRun(test, drill) {   // drill: a test run that goes straight into the simulation (the test bench's button)
+function startRun(test, drill, zone) {   // drill: a test run that goes straight into the simulation (the test bench's button). zone: the zone a real run starts in (1 if none)
   test = test === true;
+  G.zone = test ? clamp(DBG.zone | 0, 1, ZONES.start.length) : clamp(zone | 0, 1, meta.zone);
   audioInit(); resetField();
   G.test = test; G.god = test && DBG.god; testMods = test ? DBG.mod : null; G.seen = {}; IN.cool = 0.4;
   G.up = {}; if (test) for (const u of UP) { const lv = Math.min(u.max, DBG.up[u.id] | 0); if (lv > 0 && u.id !== 'patch') G.up[u.id] = lv; }
   // G.run's kinds..got: this run's share of the lifetime stats (meta.stats), added in at its end (addStats)
-  G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 }; G.wave = test ? DBG.wave - 1 : 0; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
+  G.start = { i: 0, n: ZONES.every ? 0 : ZONES.picks[G.zone - 1] | 0 };   // the starting picks: i made of n
+  G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 }; G.wave = test ? DBG.wave - 1 : ZONES.start[G.zone - 1] - 1; G.runStart = G.wave; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
   recalc();
   Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose();   // every run begins docked at the station
   if (test && drill === true) { G.wave = DBG.wave; dockedBelow(); drawHud(); startCut('simIn', startSim); return; }
-  if (mlv('head') && !test) openDraft('head');
+  if (G.start.n) openDraft('start');
+  else if (mlv('head') && !test) openDraft('head');
   else { startCut('launch', nextWave); if (test) G.cut.t = G.cut.dur * 0.7; }   // a test run cuts most of the launch: it is run again and again
 }
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
-  if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
+  const zi = ZONES.start.indexOf(G.wave);
+  if (zi > 0 && !isBossWave(G.wave)) toast('ZONE ' + (zi + 1), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · quiet: they hold their fire' : ''), true);
+  else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
 }
 function rollCards(kind) {
-  const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : [55, 35, 8 + Math.min(10, G.wave)];
+  const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
   const avail = UP.filter(u => ulv(u.id) < u.max && (!u.ok || u.ok())), out = [];
   for (let i = 0; i < 3; i++) {
     let roll = Math.random() * (w[0] + w[1] + w[2]), rar = roll < w[0] ? 0 : roll < w[0] + w[1] ? 1 : 2;
@@ -4789,18 +4825,19 @@ function rollCards(kind) {
 function drawDraft() {
   if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
-    const lv = ulv(u.id);
-    return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(lv, u.d.length - 1)] : u.d) + '</span>' +
-      (u.id === 'patch' ? '' : '<span class="lv">' + (lv ? 'LEVEL ' + lv + ' → ' + (lv + 1) : 'NEW') + '</span>') + '</button>';
+    const lv = ulv(u.id), to = upNext(u);
+    return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
+      (u.id === 'patch' ? '' : '<span class="lv">' + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
-  $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll');
+  const st = G.draftKind === 'start';   // the starting picks cannot be skipped or rerolled
+  $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll') || st; $('btnSkip').hidden = st;
   $('draftLoadout').innerHTML = loadoutHtml();
   fitScreens();
 }
 function openDraft(kind) {
   G.state = 'draft'; G.draftKind = kind; clearEnemyFire(); G.cards = rollCards(kind);
-  $('draftEyebrow').textContent = kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
-  drawDraft(); show('scrDraft');
+  $('draftEyebrow').textContent = kind === 'start' ? 'Zone ' + G.zone + ' · pick ' + (G.start.i + 1) + ' of ' + G.start.n : kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
+  drawDraft(); show('scrDraft'); drawHud();
 }
 // After a booster is fitted (or skipped): the shuttle drops back and the next wave begins, or the ship leaves the station.
 function afterDraft(fitted) {
@@ -4809,12 +4846,28 @@ function afterDraft(fitted) {
     else { SH.leave = true; if (!sting('depart')) SFX.depart(); }               // passed over: it takes the crate away again
     nextWave();
   }
+  else if (G.draftKind === 'start') {   // the starting picks, one after another, then Head Start if fitted, then the launch into the zone's first swarm
+    G.start.i++;
+    if (G.start.i < G.start.n) openDraft('start');
+    else if (mlv('head') && !G.test) openDraft('head');
+    else startCut('launch', nextWave);
+  }
   else startCut('launch', nextWave);
+}
+// The level a pick takes a booster to: one more, or, in a starting pick of a run started in zone 2 or 3, at least the
+// zone's level (ZONES.boost; a booster picked again there adds 1), never past its top level nor (Hull Plate) past the
+// hull upgrades left (HULL_UPGRADES). With ZONES.every, every booster picked new in a zone-started run goes in at the zone's level.
+const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone || 1 : Math.max(G.zone || 1, zoneOf(Math.max(1, G.wave)))) - 1] || 1
+  : G.state === 'draft' && G.draftKind === 'start' ? ZONES.boost[(G.zone || 1) - 1] || 1 : 1;
+function upNext(u) {
+  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base);
+  to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
+  return to;
 }
 function applyUpgrade(u) {
   if (u.id === 'patch') { repair(2); return; }
-  G.up[u.id] = ulv(u.id) + 1; recalc();
-  if (u.id === 'plate') repair(1);
+  const was = ulv(u.id); G.up[u.id] = upNext(u); recalc();
+  if (u.id === 'plate') repair(G.up[u.id] - was);
   if (u.id === 'shield') P.shieldUp = true;
   P.hp = Math.min(P.hp, S.maxHp);   // Overdrive lowers max hull
 }
@@ -4839,7 +4892,7 @@ function addStats() {
 function endRun() {
   testMods = null;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
-  const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
+  const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
   G.state = 'dead';
   $('deadEyebrow').textContent = test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost';
@@ -4912,12 +4965,12 @@ function askRefresh(latest) {
 // A new run, from a screen (from: its id). The check's answer counts only if the player is still on that screen.
 function newRun(from) {
   if (VER.busy) return;   // a second press while the check is out
-  if (VER.skip) { startRun(); return; }
+  if (VER.skip) { zonePick(from); return; }
   audioInit(); VER.busy = true; const state = G.state;
   latestBuild().then(latest => {
     VER.busy = false;
     if (G.state !== state || $(from).hidden) return;   // the player went elsewhere meanwhile
-    if (newerBuild(latest)) askRefresh(latest); else startRun();
+    if (newerBuild(latest)) askRefresh(latest); else zonePick(from);
   });
 }
 // Refresh: the same address with ?v=<latest> (a new address cannot be answered from the old copy), keeping the rest.
@@ -4926,6 +4979,25 @@ function refreshTo(latest) {
   location.replace(location.pathname + '?' + q.join('&') + location.hash);
 }
 $('btnNewGo').onclick = () => { if (!$('scrNew').hidden) refreshTo(VER.latest); };
+// ---------- zones ----------
+// A destroyed boss in a real run unlocks the zone it opens (ZONES.needs: the 2nd boss zone 2, the 4th zone 3).
+function zoneUnlock() {
+  if (G.test || G.sim) return;
+  const n = Math.floor(G.wave / BOSS_EVERY); let z = meta.zone;
+  for (let i = 1; i < ZONES.needs.length; i++) if (n >= ZONES.needs[i]) z = Math.max(z, i + 1);
+  if (z > meta.zone) { meta.zone = z; save(); }
+}
+// After the version check: with more than one zone unlocked, a card picks where the new run starts (scrZone); else it starts at once.
+const ZP = { from: '' };
+function zonePick(from) {
+  if (meta.zone <= 1) { startRun(); return; }
+  ZP.from = from; const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
+  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>Zone ' + (i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
+  SFX.card(); show('scrZone', 'zoneBtn' + z0);
+}
+function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
+$('zoneList').onclick = e => { const b = e.target.closest('button'); if (!b || $('scrZone').hidden) return; const z = +b.dataset.z; meta.lastZone = z; save(); startRun(false, false, z); };
+$('zoneBack').onclick = zoneBack;
 $('buildTag').textContent = $('buildTagPause').textContent = 'build ' + (BUILD || 'unstamped');
 
 $('btnPlay').onclick = () => newRun('scrTitle'); $('btnAgain').onclick = () => G.test ? startRun(true) : newRun('scrDead'); $('btnStationLaunch').onclick = () => newRun('scrStation');
@@ -4946,14 +5018,14 @@ if (window.ResizeObserver) { const ro = new ResizeObserver(() => bayLayout()); r
 $('btnUndock').onclick = () => { if (G.state === 'station') { $('hud').hidden = false; drawHud(); dockPose(); openDraft('boss'); } };
 $('btnQuit').onclick = () => { if (G.state === 'pause') { show(null); endRun(); } };
 // Restart: the run ends as usual (its scrap is banked) and a new one launches straight away.
-$('btnRestart').onclick = () => { if (G.state === 'pause') { endRun(); startRun(G.test); } };
+$('btnRestart').onclick = () => { if (G.state === 'pause') { const z = G.zone; endRun(); startRun(G.test, false, z); } };
 // Start over: wipes scrap, modules and records. Asks for a second tap, since page dialogs are not available everywhere.
 let resetArmed = 0;
 const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ? 'Erase all progress? Tap again' : 'Start over'; b.classList.toggle('warn', !!resetArmed); };
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); save();
+  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
@@ -5163,17 +5235,18 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null };   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1 };   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
   if (!DBG.mod) DBG.mod = modsOfSave();
   try { localStorage.setItem('swarmfall.debug', JSON.stringify(DBG)); } catch (e) {}
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
+  $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">Zone ' + (i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
   $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
@@ -5209,6 +5282,7 @@ function dbgDisplay() {
 function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + (BGH.h > FIELD.vh ? ' · background ' + BGH.h : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
+$('dbgZone').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.zone = +b.dataset.z; DBG.wave = ZONES.start[DBG.zone - 1]; drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
 $('dbgUps').onclick = e => {   // each tap raises the booster a level; past its top level it goes back to none
   const b = e.target.closest('button'); if (!b) return;
@@ -5373,7 +5447,8 @@ addEventListener('keydown', e => {
   else if (SIMS.wait && G.state === 'sim') { if (k === ' ' || k === 'enter') e.preventDefault(); simBegin(); }   // any key starts the simulation's round
   else if (SIMS.ended && G.state === 'sim') { if (k === ' ' || k === 'enter') e.preventDefault(); simTap(true); }   // and from the simulation's result
   else if (k === '`' && G.state === 'title') openDebug();
-  else if (k === 'escape' && !$('scrPwa').hidden) pwaShow(false);   // the full-screen card closes on Escape
+  else if (k === 'escape' && !$('scrPwa').hidden) pwaShow(false);
+  else if (k === 'escape' && !$('scrZone').hidden) zoneBack();   // the zone card goes back where it came from   // the full-screen card closes on Escape
   else if (k === 'p' || k === 'escape') togglePause();
   else if (k === 'm') toggleMute();
   else if (G.state === 'draft' && (k === '1' || k === '2' || k === '3')) choose(+k - 1);
@@ -5629,7 +5704,7 @@ function padMenu(scr, dt, woke) {
   const ry = padStick(P2.ry); if (ry) scr.scrollTop += ry * PAD.scroll * dt;   // the right stick scrolls a long screen
   if (padFresh(PAD_B.a) && f) { rumble('confirm'); f.click(); return; }
   if (padFresh(PAD_B.b)) {   // back, where the screen has a way back
-    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrPwa' ? $('btnPwaOk') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
+    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrPwa' ? $('btnPwaOk') : scr.id === 'scrZone' ? $('zoneBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
     if (back && padOk(back)) { rumble('confirm'); back.click(); }
   }
 }
@@ -5784,7 +5859,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, upNext, boostBase, startRun };
 requestAnimationFrame(frame);
 })();
 </script>
