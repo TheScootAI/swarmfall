@@ -34,7 +34,12 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const hold = (page, ms, x = 120) => page.evaluate(([ms, x]) => new Promise(r => { const s = window.__swarmfall, t0 = performance.now();
     const g0 = s.G.time;
     (function f() { s.P.inv = 0; s.P.hp = s.S.maxHp; s.G.revive = 9; s.P.target = x; if (window.__tick) window.__tick(s); if ((s.G.time - g0) * 1000 > ms || performance.now() - t0 > ms * 12) r(); else requestAnimationFrame(f); })(); }), [ms, x]);
-  const snap = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
+  // A page drawn taller than its window (the iPhone home-screen quirk emulated: a 402 by 812 window on a 402 by 874 screen)
+  // is captured whole, past the window's bottom, so the picture shows what the phone's screen shows.
+  const snap = async (page, name) => { const r = await page.evaluate(() => window.__swarmfall && window.__swarmfall.fieldRect()).catch(() => null);
+    if (!r || !r.tall) return page.screenshot({ path: path.join(OUT, name + '.png') });
+    const cdp = await page.context().newCDPSession(page), shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: r.vw, height: r.vh, scale: 1 } });
+    fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(shot.data, 'base64')); await cdp.detach(); };
 
   let page;
   if (PWA_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['402', PHONE]]) {
@@ -52,7 +57,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.runs = 9; s.G.wave = 8; s.nextWave(); });
     await hold(page, 6000, 180); await snap(page, 'field-' + tag + '-play');
   }
-  if (SAFE_ONLY) for (const [tag, dev, q] of [['402-safe', PHONE, '&safe=62,34'], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }, ''], ['320x480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, '']]) {
+  if (SAFE_ONLY) for (const [tag, dev, q] of [['402-home', { ...PHONE, viewport: { width: 402, height: 812 } }, '&safe=62,34&pwa=standalone&screen=402x874'], ['402-safe', PHONE, '&safe=62,34'], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }, ''], ['320x480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, '']]) {
     if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await page.goto(GAME + q); await page.waitForTimeout(700);
@@ -62,7 +67,20 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 3; s.nextWave(); });
     await hold(page, 6000, 180); await snap(page, 'safe-' + tag + '-swarm4');
-    if (tag !== '402-safe') continue;
+    if (tag === '402-home') {   // the home-screen quirk: the Console, the Upgrade bay and an introduction's card (a wasp) too
+      await page.goto(GAME + q); await page.waitForTimeout(700);
+      await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.meta.seen.hive = true; s.meta.scrap = 1234; s.save(); document.getElementById('btnConsole').click(); }); await page.waitForTimeout(400); await snap(page, 'safe-' + tag + '-console');
+      await page.evaluate(() => { document.getElementById('cxBack').click(); document.getElementById('btnStation').click(); }); await page.waitForTimeout(400); await snap(page, 'safe-' + tag + '-station');
+      await page.goto(GAME.replace('intro=off', 'intro=on') + q); await page.waitForTimeout(700);
+      await page.evaluate(() => { const s = window.__swarmfall; for (const k of ['mite', 'scrap', 'heart', 'missile']) s.meta.seen[k] = true; delete s.meta.seen.wasp; s.save(); document.getElementById('btnPlay').click(); });
+      await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
+      await page.evaluate(() => { const s = window.__swarmfall; s.meta.runs = 9; s.G.wave = 1; s.nextWave(); });
+      await page.waitForFunction(() => document.getElementById('intro').classList.contains('on'), null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(900);
+      await snap(page, 'safe-' + tag + '-intro');
+      await page.goto(GAME + q); await page.waitForTimeout(700); await page.evaluate(() => document.getElementById('btnPlay').click());
+      await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
+    }
+    if (tag !== '402-safe' && tag !== '402-home') continue;
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of [...s.G.enemies]) s.despawn(e); s.G.eb.length = 0; s.G.em.length = 0; s.G.queue.length = 0; s.G.flights = 0; s.G.wave = 14; s.nextWave(); });
     await hold(page, 7000, 180); await snap(page, 'safe-' + tag + '-swarm15');
     await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); }); await page.waitForTimeout(400); await snap(page, 'safe-' + tag + '-pause');

@@ -589,7 +589,7 @@ const GROUPS = {
     }
     await page.context().close();
   },
-  // The Fracture Cube's squares of bullets and its last stand. Played on the field (783 high on every
+  // The Fracture Cube's squares of bullets and its last stand. Played on the field (727 high on every
   // screen now; it used to be played on the shortest, 560, where the squares had the least room to fall).
   cube: async () => {
     const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off');
@@ -839,7 +839,7 @@ const GROUPS = {
         } else if (step === 5 && since() > 1.5) {
           out.dartVx = +dart.vx.toFixed(1); out.dartLean = +Math.atan2(dart.vx, dart.vy).toFixed(3);
           // a dart aimed straight at the ship, which sidesteps 60 as it is fired and then holds still, with its protection off
-          // fired 393 above the ship, as when the check was made (the ship flew at 543 on a 613-high field); from 150 on the 783-high field a 60 sidestep no longer clears it
+          // fired 393 above the ship, as when the check was made (the ship flew at 543 on a 613-high field); from 150 on the 727-high field a 60 sidestep no longer clears it
           G.eb.length = 0; P.x = P.target = 120; P.inv = 0; P.shieldUp = false; P.shieldT = 99; P.hp = hp0 = 5; dart = { x: 120, y: P.y - 393, vx: 0, vy: 240, r: 3.4, kind: 1, turn: s.DART.total, dead: false }; G.eb.push(dart); P.x = P.target = 180; go(6);
         } else if (step === 6) { P.x = P.target = 180; if (dart.dead || since() > 5) { out.sidestepClears = P.hp === hp0 && P.alive; P.inv = 9; return res(out); } }
         if (performance.now() - t0 > 120000) { out.stuckAt = step; return res(out); }
@@ -1569,7 +1569,7 @@ const GROUPS = {
       await b.page.context().close();
     }
   },
-  // The Siege Beetle's charge and its weak spot, on the field (783 high everywhere now; it was
+  // The Siege Beetle's charge and its weak spot, on the field (727 high everywhere now; it was
   // played on the shortest, 560, where the charge had the least way to come): no lane lines; it shakes and smokes, holding still over its lane before it slams; the slam;
   // the core shows only while open, and hits on it are told apart from hits on the shut shell; a dodger always gets out.
   siege: async () => {
@@ -2714,7 +2714,7 @@ const GROUPS = {
     check(s.state === 'cut' && gh.idx === 1, 'an idle device listed first does not hide the real controller: its first press is the one taken', JSON.stringify(gh));
     await gp.page.context().close();
   },
-  // The fixed playfield: every window plays the same field (360 by 783 units, an iPhone 18 Pro's 402 by 874 points),
+  // The fixed playfield: every window plays the same field (360 by 727 units, an iPhone 18 Pro's 402 by 812 points below its status bar),
   // shown whole and centred, with the nebula beside it or a plain bar above and below it.
   field: async () => {
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
@@ -2723,18 +2723,18 @@ const GROUPS = {
       const { page, waitFor, shot } = await open(undefined, dev);
       await page.tap('#btnPlay').catch(() => page.click('#btnPlay')); await waitFor(x => x.state === 'cut' || x.state === 'play', 8000); await page.waitForTimeout(250);
       const f = await page.evaluate(() => { const s = window.__swarmfall, r = s.fieldRect(), T = window.THREE, cam = s.camera.clone(); cam.position.set(0, 0, s.camera.position.z); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-        const px = (x, y) => { const v = new T.Vector3(x - 180, 391.5 - y, 0).project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; };
-        const a = px(0, 0), b = px(360, 783), mt = document.getElementById('maskT').getBoundingClientRect(), mb = document.getElementById('maskB').getBoundingClientRect(), hud = document.getElementById('hud');
+        const px = (x, y) => { const v = new T.Vector3(x - 180, r.H / 2 - y + r.fy, 0).project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; };
+        const a = px(0, 0), b = px(360, r.H), mt = document.getElementById('maskT').getBoundingClientRect(), mb = document.getElementById('maskB').getBoundingClientRect(), hud = document.getElementById('hud');
         return { r, proj: { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }, mt: document.getElementById('maskT').hidden ? 0 : mt.height, mb: document.getElementById('maskB').hidden ? 0 : mb.height, mbBot: mb.bottom, hudTop: hud.hidden ? null : hud.getBoundingClientRect().top, vw: innerWidth, vh: innerHeight }; });
       const r = f.r, p = f.proj, near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
-      const shape = near(p.w / p.h, 402 / 874, 0.004) && near(r.w / r.h, 402 / 874, 0.004), fills = near(r.w, f.vw) || near(r.h, f.vh);
+      const shape = near(p.w / p.h, 402 / 812, 0.004) && near(r.w / r.h, 402 / 812, 0.004), fills = near(r.w, f.vw) || near(r.h, f.vh);
       const centred = near(p.x, (f.vw - p.w) / 2) && near(p.y, (f.vh - p.h) / 2) && near(p.x, r.x) && near(p.y, r.y) && near(p.w, r.w) && near(p.h, r.h);
       const bar = Math.max(0, (f.vh - r.h) / 2), masks = near(f.mt, bar) && near(f.mb, bar) && (bar < 0.5 || near(f.mbBot, f.vh));
-      check(r.H === 783 && shape && fills && centred && masks, name + ': the field is 783 units high, 402:874 on screen, as large as fits and centred; the bars above and below are covered exactly', JSON.stringify({ H: r.H, field: [r.x, r.y, r.w, r.h].map(Math.round), proj: [p.x, p.y, p.w, p.h].map(v => +v.toFixed(1)), masks: [f.mt, f.mb].map(v => +v.toFixed(1)), bar: +bar.toFixed(1) }));
-      const wantLines = !['402 by 874', '402 by 812', '360 by 800', '300 by 800'].includes(name);   // (360 and 300 wide: the field fills the width, bars only above and below)
+      check(r.H === 727 && shape && fills && centred && masks, name + ': the field is 727 units high, 402:812 on screen, as large as fits and centred; the bars above and below are covered exactly', JSON.stringify({ H: r.H, field: [r.x, r.y, r.w, r.h].map(Math.round), proj: [p.x, p.y, p.w, p.h].map(v => +v.toFixed(1)), masks: [f.mt, f.mb].map(v => +v.toFixed(1)), bar: +bar.toFixed(1) }));
+      const wantLines = !['402 by 874', '402 by 812', '360 by 800', '300 by 800', 'iPhone SE', '390 by 664'].includes(name);   // (360 and 300 wide, and 402 by 874: the field fills the width, bars only above and below; an iPhone SE and 390 by 664: thin side bars)
       const seen2 = await page.evaluate(() => { const s = window.__swarmfall, w = s.scene.children.filter(c => c.material === s.M.wall); return w.map(c => c.visible); });
       check(r.lines === wantLines && seen2.length === 2 && seen2.every(v => v === wantLines), name + ': the side lines are ' + (wantLines ? 'shown (the bars are wide enough to need the field\'s edge marked)' : 'hidden (thin bars or none: the nebula runs to the edges)'), JSON.stringify({ lines: r.lines, visible: seen2, bar: +((r.vw - r.w) / 2 / r.vw * 100).toFixed(1) + '%' }));
-      if (name === '402 by 812') check(r.h / 874 > 0.92 && r.h / 874 < 0.94, name + ': the owner\'s phone (the page starts below the status bar) shows the field at about 93% of its design size', JSON.stringify({ h: r.h }));
+      if (name === '402 by 812') check(Math.abs(r.h - 812) < 1 && Math.abs(r.w - 402) < 1, name + ': the owner\'s phone below its status bar (402 by 812) is the field\'s own shape: 100%, no bars', JSON.stringify({ w: r.w, h: r.h }));
       // the HUD's top at the field's top; a mouse or a finger maps onto the field, not the window
       await waitFor(x => x.state === 'play', 10000); await page.waitForTimeout(200);
       const hudTop = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().top);
@@ -2758,7 +2758,7 @@ const GROUPS = {
     check(line === 'Window 402 x 874 · field 100%', 'the bench names the window and how much of the field\'s design size it shows', line);
     await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(300);
     const line2 = await page.textContent('#dbgField');
-    check(line2 === 'Window 390 x 664 · field 76%', 'and follows a change of window', line2);
+    check(line2 === 'Window 390 x 664 · field 82%', 'and follows a change of window', line2);
     await page.context().close();
   },
   // The phone's safe areas: opened from the home-screen icon the page runs under the iPhone's status bar and home
@@ -2770,14 +2770,14 @@ const GROUPS = {
     const edges = (page, id) => page.evaluate(id => { const el = document.getElementById(id), vis = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
       const sr = el.getBoundingClientRect(), first = [...el.querySelectorAll('h1, h2, h3, .eyebrow, #logo, p, button, a')].filter(vis).map(n => n.getBoundingClientRect().top);
       const bar = [...el.querySelectorAll('.dockbar .btn, .dockbar button')].filter(n => vis(n) && !n.classList.contains('more')).map(n => n.getBoundingClientRect().bottom);
-      return { shown: !el.hidden, top: +sr.top.toFixed(1), bottom: +sr.bottom.toFixed(1), first: first.length ? +Math.min(...first).toFixed(1) : null, barBottom: bar.length ? +Math.max(...bar).toFixed(1) : null, scrolls: el.classList.contains('scrolls'), vh: innerHeight }; }, id);
+      return { shown: !el.hidden, top: +sr.top.toFixed(1), bottom: +sr.bottom.toFixed(1), first: first.length ? +Math.min(...first).toFixed(1) : null, barBottom: bar.length ? +Math.max(...bar).toFixed(1) : null, scrolls: el.classList.contains('scrolls'), vh: window.__swarmfall.fieldRect().vh || innerHeight }; }, id);   // vh: the height the page is drawn to (the screen's, in an iPhone home-screen app)
     const clear = e => e.shown && e.top >= T - 0.5 && e.first != null && e.first >= T && e.barBottom != null && e.barBottom <= e.vh - B + 0.5 && e.bottom <= e.vh - B + 0.5;
     const fb = page => page.evaluate(() => document.getElementById('fbBtn').getBoundingClientRect().top);
     // ---- the field fills the whole window; the title keeps out of the strips ----
     let { page, st, waitFor, shot } = await open(Q);
     const f = await page.evaluate(() => { const r = window.__swarmfall.fieldRect(), c = document.getElementById('stage').getBoundingClientRect(); return { r, canvas: [c.left, c.top, c.width, c.height] }; });
-    check(f.r.H === 783 && Math.abs(f.r.x) < 0.5 && Math.abs(f.r.y) < 0.5 && Math.abs(f.r.w - 402) < 0.5 && Math.abs(f.r.h - 874) < 0.5 && f.canvas.join() === '0,0,402,874' && f.r.safeTop === T && f.r.safeBottom === B && !f.r.bars,
-      'with a 62 px status bar and a 34 px home indicator, the field still fills the whole 402 by 874 window (100% of its design size), and the canvas covers it', JSON.stringify(f));
+    check(f.r.H === 727 && Math.abs(f.r.x) < 0.5 && Math.abs(f.r.y - T) < 0.5 && Math.abs(f.r.w - 402) < 0.5 && Math.abs(f.r.h - 812) < 0.5 && f.canvas.join() === '0,0,402,874' && f.r.safeTop === T && f.r.safeBottom === B && !f.r.bars && !f.r.lines,
+      'with a 62 px status bar and a 34 px home indicator, the field starts below the status bar and runs to the bottom (402 by 812, 100% of its design size, no side lines), and the canvas covers the whole 402 by 874 window', JSON.stringify(f));
     let e = await edges(page, 'scrTitle'); const fbT = await fb(page), logo = await page.evaluate(() => document.getElementById('logo').getBoundingClientRect().top);
     const stats = await page.evaluate(() => { const p = document.getElementById('bayStats'), r = p.getBoundingClientRect(); return { h: Math.round(r.height), rows: [...p.querySelectorAll('.sr')].filter(x => !x.classList.contains('hid')).length, none: p.classList.contains('none') }; });
     check(clear(e) && logo >= T && fbT >= T && stats.rows >= 1 && !stats.none, 'the docking bay (title): the SWARMFALL sign and the feedback button below the status bar, the stations, Start over and the build stamp above the home indicator, the stats panel still showing a row', JSON.stringify({ ...e, logo, fb: fbT, stats }));
@@ -2827,12 +2827,63 @@ const GROUPS = {
     check(ic.on && ic.top >= T + 16 - 0.5 && ic.bottom <= ic.vh - B - 16 + 0.5, 'an introduction\'s card sits between the status bar and the home indicator', JSON.stringify(ic));
     await shot('safe-intro');
     await page.context().close();
+    // ---- the iPhone home-screen quirk: there innerHeight (and 100%, 100vh) come out short of the screen by the status
+    // bar (812 of 874), while the page is drawn over the whole screen. Emulated by a 402 by 812 window on a 402 by 874
+    // screen with ?pwa=standalone: the game must size itself from the screen, not from innerHeight. ----
+    const QS = '?gfx=low&intro=off&sim=off&pwa=standalone&safe=' + T + ',' + B, SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
+    const tall = page => page.evaluate(() => { const r = window.__swarmfall.fieldRect(), b = id => { const q = document.getElementById(id).getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(v => Math.round(v)).join(); };
+      return { r, stage: b('stage'), ui: b('ui'), col: b('col'), html: Math.round(document.documentElement.getBoundingClientRect().height), sh: getComputedStyle(document.documentElement).getPropertyValue('--sh').trim(), ih: innerHeight }; });
+    const full = t => t.ih === 812 && t.r.tall && t.r.vh === 874 && t.r.screenH === 874 && Math.abs(t.r.w - 402) < 0.5 && Math.abs(t.r.h - 812) < 0.5 && Math.abs(t.r.y - 62) < 0.5 && !t.r.bars && !t.r.lines && t.stage === '0,0,402,874' && t.ui === '0,0,402,874' && t.col === '0,62,402,778' && t.html === 874 && t.sh === '874px';
+    for (const [name, q, dev] of [['the real screen (402 by 874)', QS, SHORT], ['?screen=402x874', QS + '&screen=402x874', { ...SHORT, screen: { width: 402, height: 812 } }]]) {
+      ({ page, st, waitFor, shot } = await open(q, dev));
+      let t = await tall(page);
+      check(full(t), 'home-screen quirk, ' + name + ': innerHeight 812, yet the canvas, #ui and the page run to the screen\'s bottom (874), the column (HUD, screens) to the home indicator (840), and the field (100% of its design size, no side lines) starts below the status bar (62) and runs to the bottom', JSON.stringify(t));
+      e = await edges(page, 'scrTitle'); const lg = await page.evaluate(() => document.getElementById('logo').getBoundingClientRect().top);
+      check(clear(e) && lg >= T && e.barBottom > 812 && e.bottom > 812, 'home-screen quirk, ' + name + ': the title\'s sign below the status bar, its bottom bar (Start over, the build stamp) above the home indicator and not stopped at 812', JSON.stringify({ ...e, logo: lg }));
+      if (name.startsWith('?')) {
+        await shot('safe-tall-title');
+        // every screen's box (#ui is one for all) runs down to the home indicator: its bottom bar ends at 840, not 778
+        const low = async (id, open, close) => { await page.evaluate(open); await page.waitForTimeout(300); const e2 = await edges(page, id);
+          const bar = await page.evaluate(id => { const b = document.querySelector('#' + id + ' .dockbar'); return b ? +b.getBoundingClientRect().bottom.toFixed(1) : null; }, id);
+          const atFoot = id === 'scrConsole';   // a long screen: its bar sits at the foot (the Upgrade bay between runs is short and centred, as in a browser)
+          check(clear(e2) && Math.abs(e2.bottom - (874 - B)) <= 2 && bar != null && (!atFoot || (Math.abs(bar - (874 - B)) <= 2 && e2.barBottom > 812)) && e2.first >= T + 8, 'home-screen quirk: ' + id + '\'s box ends at the home indicator (840, not 778)' + (atFoot ? ', its bottom bar too' : '') + ', its first line clear of the status bar', JSON.stringify({ ...e2, bar }));
+          if (id === 'scrConsole' || id === 'scrStation') await shot('safe-tall-' + id.slice(3).toLowerCase());
+          await page.evaluate(close); await page.waitForTimeout(250); };
+        await low('scrConsole', () => document.getElementById('btnConsole').click(), () => document.getElementById('cxBack').click());
+        await low('scrStation', () => document.getElementById('btnStation').click(), () => document.getElementById('btnStationBack').click());
+        e = await edges(page, 'scrTitle');
+        check(e.shown && Math.abs(e.bottom - (874 - B)) <= 2, 'home-screen quirk: back on the title, its box still ends at 840', JSON.stringify(e));
+        await page.tap('#btnPlay').catch(() => page.click('#btnPlay')); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(300);
+        t = await tall(page); const hh = await page.evaluate(() => { const s = window.__swarmfall, r = s.fieldRect(), h = document.getElementById('hud').getBoundingClientRect(), k = r.h / r.H, mites = s.G.enemies.filter(e => e.state === 'form').map(e => r.y + (e.y - (e.def.r || 12)) * k);
+          return { top: h.top, bottom: h.bottom, rail: r.y + (66 - 13) * k, row1: r.y + 96 * k, slotTop: mites.length ? Math.min(...mites) : null, field: r.y }; });
+        check(full(t) && Math.abs(hh.top - T) < 0.5 && Math.abs(hh.top - hh.field) < 0.5 && hh.bottom <= hh.rail && (hh.slotTop == null || hh.bottom <= hh.slotTop), 'home-screen quirk in play: the HUD sits at the field\'s top, below the status bar (62), as in a browser, and ends above the lancers\' rail and the formation\'s first row', JSON.stringify(hh));
+        await shot('safe-tall-play');
+        await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(300); e = await edges(page, 'scrPause');
+        check(clear(e) && e.bottom === 874 - B, 'home-screen quirk: the pause screen runs down to the home indicator (840), not 62 px higher', JSON.stringify(e)); await shot('safe-tall-pause');
+        await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200);
+        await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shield = 0; s.P.shieldUp = false; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+        await waitFor(x => x.state === 'dead', 20000); await page.waitForTimeout(400); e = await edges(page, 'scrDead');
+        check(clear(e) && Math.abs(e.bottom - (874 - B)) <= 2, 'home-screen quirk: the death screen runs down to the home indicator (840)', JSON.stringify(e));
+        await page.evaluate(() => window.__swarmfall.askRefresh('2099-01-01.beef')); await page.waitForTimeout(250); e = await edges(page, 'scrNew');
+        check(clear(e) && Math.abs(e.bottom - (874 - B)) <= 2, 'home-screen quirk: the version card\'s screen runs down to the home indicator (840)', JSON.stringify(e));
+      }
+      await page.context().close();
+    }
+    ({ page } = await open(QS + '&screen=402x874&debug', SHORT)); await page.waitForTimeout(300);
+    const qline = await page.textContent('#dbgField');
+    check(qline === 'Window 402 x 812 · screen 402 x 874 · standalone · drawn 402 x 874 · field 100% · safe 62/34', 'the bench names the window, the screen, standalone and the height drawn to', qline);
+    await page.context().close();
+    // the same short window outside a home-screen app (a browser): nothing changes, the field fits the window (93%)
+    ({ page } = await open(Q, SHORT)); await page.waitForTimeout(200);
+    const nt = await tall(page);
+    check(!nt.r.tall && nt.r.vh === 812 && Math.abs(nt.r.h - 750) < 0.5 && Math.abs(nt.r.y - T) < 0.5 && nt.stage === '0,0,402,812', 'a 402 by 812 window that is not a home-screen app is sized from the window (the field fits the 750 below its 62 safe top)', JSON.stringify(nt));
+    await page.context().close();
     // ---- without ?safe nothing moves: no insets, the HUD at the window's top ----
     ({ page, st, waitFor, shot } = await open());
-    const n0 = await page.evaluate(() => { const r = window.__swarmfall.fieldRect(); return { st: r.safeTop, sb: r.safeBottom, logo: document.getElementById('logo').getBoundingClientRect().top }; });
+    const n0 = await page.evaluate(() => { const r = window.__swarmfall.fieldRect(); return { st: r.safeTop, sb: r.safeBottom, y: r.y, logo: document.getElementById('logo').getBoundingClientRect().top }; });
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(200);
     const h0 = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().top);
-    check(n0.st === 0 && n0.sb === 0 && h0 === 0 && n0.logo < T, 'with no safe areas (a browser tab, the tests) nothing changes: the HUD at the window\'s top, the sign where it was', JSON.stringify({ ...n0, hud: h0 }));
+    check(n0.st === 0 && n0.sb === 0 && Math.abs(h0 - n0.y) < 0.5 && n0.y < 32 && n0.logo < T, 'with no safe areas (a browser tab, the tests) nothing moves for them: the HUD at the field\'s top (31 px down a 402 by 874 window, the bar above a 402:812 field), the sign where it was', JSON.stringify({ ...n0, hud: h0 }));
     await page.context().close();
   },
   // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
@@ -2925,8 +2976,8 @@ const ABOUT = {
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
-  field: 'the fixed playfield: 783 units high in every window, 402:874 on screen and centred, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
-  safe: 'the phone\'s safe areas (?safe=62,34): the field fills the whole window, the HUD, the feedback button, every screen and an introduction\'s card keep out of the status bar and the home indicator; nothing moves without them',
+  field: 'the fixed playfield: 727 units high in every window, 402:812 on screen and centred below the safe top, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
+  safe: 'the phone\'s safe areas (?safe=62,34): the field fills the window below the status bar, the iPhone home-screen quirk (innerHeight short of the screen) sized from the real screen, the HUD, the feedback button, every screen and an introduction\'s card keep out of the status bar and the home indicator; nothing moves without them',
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 
