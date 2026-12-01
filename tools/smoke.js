@@ -2900,6 +2900,57 @@ const GROUPS = {
     check(n0.st === 0 && n0.sb === 0 && Math.abs(h0 - n0.y) < 0.5 && n0.y < 32 && n0.logo < T, 'with no safe areas (a browser tab, the tests) nothing moves for them: the HUD at the field\'s top (31 px down a 402 by 874 window, the bar above a 402:812 field), the sign where it was', JSON.stringify({ ...n0, hud: h0 }));
     await page.context().close();
   },
+  // The iPhone home-screen quirk again, caught by every measure in turn (winProbe): the owner's phone still showed the
+  // band with navigator.standalone and screen.height as the only signs. Each way the quirk might show is emulated.
+  safe2: async () => {
+    const T = 62, B = 34, Q = '?gfx=low&intro=off&sim=off&safe=' + T + ',' + B;
+    const SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
+    // init scripts: display-mode standalone matching (as an installed web app; navigator.standalone absent), a probe box
+    // reporting a taller height than innerHeight (as iOS might for a fixed box while innerHeight is short), the visual viewport
+    const DM = `(() => { const mm = window.matchMedia.bind(window); window.matchMedia = q => (q.includes('display-mode') && q.includes('standalone')) ? { matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} } : mm(q); })();`;
+    const PROBE = (css, h) => `(() => { const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight'); Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.style && this.style.visibility === 'hidden' && this.style.cssText.includes(${JSON.stringify(css)}) ? ${h} : d.get.call(this); } }); })();`;
+    const VV = h => `(() => { if (window.VisualViewport) Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get() { return ${h}; } }); })();`;
+    const look = page => page.evaluate(() => { const s = window.__swarmfall, r = s.fieldRect(), b = id => { const q = document.getElementById(id).getBoundingClientRect(); return Math.round(q.height); };
+      const t = document.getElementById('scrTitle').getBoundingClientRect(), bar = [...document.querySelectorAll('#scrTitle .dockbar .btn, #scrTitle .dockbar button')].filter(n => n.getBoundingClientRect().height > 0 && !n.classList.contains('more')).map(n => n.getBoundingClientRect().bottom);
+      return { ih: innerHeight, vh: r.vh, src: r.src, tall: r.tall, fh: Math.round(r.h), pct: Math.round(r.h / 812 * 100), stage: b('stage'), ui: b('ui'), titleBottom: Math.round(t.bottom), barBottom: bar.length ? Math.round(Math.max(...bar)) : null, app: document.documentElement.classList.contains('app'), bg: getComputedStyle(document.body).backgroundColor }; });
+    const bench = page => page.evaluate(() => document.getElementById('dbgDisplay').textContent);
+    const full874 = (x, src) => x.ih === 812 && x.vh === 874 && x.src === src && x.tall && x.fh === 812 && x.pct === 100 && x.stage === 874 && x.ui === 874 && Math.abs(x.titleBottom - (874 - B)) <= 2 && x.barBottom > 812 && x.barBottom <= 874 - B + 0.5 && x.app;
+    const cases = [
+      ['(b) display-mode standalone matches, navigator.standalone absent, screen 402 by 874', Q, SHORT, DM, 'screen.height', /display-mode standalone yes/],
+      ['(c) screen.height wrongly 812, the fixed box 874', Q + '&pwa=standalone', { ...SHORT, screen: { width: 402, height: 812 } }, PROBE('bottom: 0', 874), 'fixed box', /fixed box 874/],
+      ['(c2) screen 812, the 100lvh box 874', Q + '&pwa=standalone', { ...SHORT, screen: { width: 402, height: 812 } }, PROBE('100lvh', 874), '100lvh box', /100lvh 874/],
+      ['(c3) screen 812, the 100vh box 874', Q + '&pwa=standalone', { ...SHORT, screen: { width: 402, height: 812 } }, PROBE('100vh', 874), '100vh box', /100vh 874/],
+      ['(c4) screen 812, the visual viewport 874', Q + '&pwa=standalone', { ...SHORT, screen: { width: 402, height: 812 } }, VV(874), 'visualViewport', /visualViewport 874/],
+    ];
+    for (const [name, q, dev, init, src, line] of cases) {
+      const { page } = await open(q + '&debug', dev, init); await page.waitForTimeout(250);
+      const disp = await bench(page), fit = await page.evaluate(() => { const d = document.getElementById('dbgDisplay'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+      await page.goto(page.url().replace('&debug', '')); await page.waitForTimeout(600);
+      const x = await look(page);
+      check(full874(x, src) && line.test(disp) && disp.includes('drawn 402 x 874 from ' + src) && fit, 'home-screen quirk ' + name + ': drawn 874 high from ' + src + ' (canvas and #ui 874, field 100%, the title\'s box and bottom bar down to the home indicator at 840), and the bench\'s Display block lists it', JSON.stringify({ ...x, disp }));
+      await page.context().close();
+    }
+    // a measure more than 100 px past innerHeight is not believed
+    { const { page } = await open(Q + '&pwa=standalone', { ...SHORT, screen: { width: 402, height: 812 } }, PROBE('bottom: 0', 1000)); const x = await look(page);
+      check(x.vh === 812 && x.src === 'innerHeight' && !x.tall, 'a probe more than 100 px past innerHeight is ignored', JSON.stringify(x)); await page.context().close(); }
+    // ?winh=off (detection failing on purpose): sized from innerHeight, yet app-like, so the page behind the canvas is black
+    { const { page } = await open(Q + '&pwa=standalone&winh=off', SHORT); const x = await look(page);
+      check(x.vh === 812 && x.src === 'innerHeight' && x.app && x.bg === 'rgb(0, 0, 0)', '?winh=off: innerHeight (812) is used, and the page behind the canvas is black (the nebula\'s bottom edge), not navy', JSON.stringify(x)); await page.context().close(); }
+    // (d) a plain browser tab: unchanged, sized from innerHeight, no html.app, the navy page
+    for (const vp of [{ width: 390, height: 664 }, { width: 402, height: 874 }]) {
+      const { page } = await open(Q + '&debug', { ...PHONE, viewport: vp, screen: { width: vp.width, height: vp.height + 80 } }); await page.waitForTimeout(250);
+      const disp = await bench(page); await page.goto(page.url().replace('&debug', '')); await page.waitForTimeout(600); const x = await look(page);
+      check(x.vh === vp.height && x.src === 'innerHeight' && !x.tall && !x.app && x.stage === vp.height && x.ui === vp.height && x.bg === 'rgb(8, 11, 31)' && /app-like no/.test(disp) && disp.includes('from innerHeight'), 'a browser tab at ' + vp.width + ' by ' + vp.height + ' (screen 80 taller): unchanged, sized from innerHeight, no html.app, the navy page', JSON.stringify({ ...x, disp }));
+      await page.context().close();
+    }
+    // (e) Android, installed (display-mode standalone): its screen counts the system bars, so it is never used; a probe is
+    const AND = { ...devices['Pixel 7'], viewport: { width: 412, height: 839 }, screen: { width: 412, height: 915 } };
+    { const { page } = await open(Q, AND, DM); const x = await look(page);
+      check(x.app && x.vh === 839 && x.src === 'innerHeight' && x.stage === 839, 'Android installed app: a screen 76 px taller than innerHeight (its system bars) is not used', JSON.stringify(x)); await page.context().close(); }
+    { const { page } = await open(Q + '&debug', AND, DM + PROBE('bottom: 0', 880)); await page.waitForTimeout(250); const disp = await bench(page);
+      await page.goto(page.url().replace('&debug', '')); await page.waitForTimeout(600); const x = await look(page);
+      check(x.vh === 880 && x.src === 'fixed box' && /Android/.test(disp), 'Android installed app: a taller fixed box is still believed (only the screen is left out)', JSON.stringify({ ...x, disp })); await page.context().close(); }
+  },
   // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
   rumble: async () => {
     const hurt = p => p.evaluate(async () => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); await __frames(4); });
@@ -2992,6 +3043,7 @@ const ABOUT = {
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
   field: 'the fixed playfield: 727 units high in every window, 402:812 on screen and centred below the safe top, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
   safe: 'the phone\'s safe areas (?safe=62,34): the field fills the window below the status bar, the iPhone home-screen quirk (innerHeight short of the screen) sized from the real screen, the HUD, the feedback button, every screen and an introduction\'s card keep out of the status bar and the home indicator; nothing moves without them',
+  safe2: 'the iPhone home-screen quirk caught by each measure (winProbe): display-mode standalone, the fixed box, 100lvh, 100vh, the visual viewport; a probe past 100 px ignored; ?winh=off and its black page; a browser tab unchanged; Android never uses its screen',
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 

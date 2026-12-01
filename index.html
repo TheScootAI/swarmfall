@@ -27,6 +27,13 @@ if (location.hostname === 'thescootai.github.io') {
   gc.setAttribute('data-goatcounter', 'https://thescootai.goatcounter.com/count');
   document.head.appendChild(gc);
 }
+/* An app-like page (opened from the home screen: navigator.standalone on an iPhone, display-mode standalone or fullscreen,
+   ?pwa=standalone in the tests) gets html.app before anything is drawn, so the fixed boxes can reach the screen's
+   bottom by CSS alone (100lvh) even before the script measures it, or if it measures wrong. */
+(function () {
+  var mm = function (q) { try { return matchMedia(q).matches; } catch (e) { return false; } };
+  if (navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || /[?&]pwa=standalone\b/.test(location.search)) document.documentElement.classList.add('app');
+})();
 /* Safe areas for the tests: the test browser has no notch, so ?safe=62,34 (top,bottom px) or ?safe=62,0,34,0
    (top,right,bottom,left) stands in for an iPhone's insets. Only when asked: without it env() decides. */
 (function () {
@@ -215,6 +222,7 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 .lede{color:var(--dim);max-width:34ch}
 .lede.lines{white-space:pre-line;max-width:none;font-size:.95rem}   /* one point per line */
 .fine{color:var(--dim);font-size:.9rem}
+.dbgdisp{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
 /* The build stamp: small and dim, and taking no height, so it never pushes a screen's buttons down. */
 .buildtag{height:0;overflow:visible;margin-top:-14px!important;font:500 .68rem/1 var(--body);letter-spacing:.06em;color:var(--dim);opacity:.6;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* The start screen: one tap, before the title, so a phone lets sound (and the title theme) begin. */
@@ -346,6 +354,16 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .fb-row .btn{min-height:44px;padding:0 14px;font-size:.85rem;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
+/* App-like (html.app): the fixed boxes are at least 100lvh tall, so they reach the screen's bottom by CSS alone even
+   before resize() runs or if winH() reads short (the large viewport; JS takes it too when it is larger, so the canvas's
+   picture and its box agree). Not in a browser tab, where lvh runs under the toolbars. */
+/* And if the boxes still stop short of the screen's bottom on some phone, what shows below them is not a flat navy bar:
+   in an app-like page the page itself is the near-black the play frame's nebula fades to at its bottom edge (sampled
+   from a picture: black, #000, at its last rows, under the vignette; the title's deck is darker blue, but the room only exists inside its box). */
+html.app,html.app body{background:#000}
+@supports (height:100lvh){
+  html.app #stage,html.app #ui,html.app #gate,html.app #bayFade,html.app #nogl{height:max(var(--sh),100lvh)}
+}
 @media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-duration:.01s;opacity:1}#scrap.pop{animation:none}.more::after{animation:none}}
 </style>
 </head>
@@ -484,6 +502,8 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <h2>Set up a test run</h2>
         <p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
         <p class="fine" id="dbgField"></p>
+        <h3 class="grp">Display</h3>
+        <p class="dbgdisp" id="dbgDisplay"></p>
         <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
           <button class="btn" data-d="-6" aria-label="6 swarms earlier">−6</button><button class="btn" data-d="-1" aria-label="1 swarm earlier">−1</button>
@@ -576,7 +596,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.3d0e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.67c3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -882,22 +902,55 @@ catch (e) { ambient.intensity = 2.2; }
 // covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
 const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, fy: 0, bars: false, shown: null, st: 0, sb: 0, lineMin: 0.05, lines: false };   // lineMin: the side lines mark the field's edge only where each bar is wider than this share of the window's width (a thin bar has no line: the owner's phone)   // st, sb: the safe areas at the top and bottom, in px (resize)
 // The window's real size. An iPhone home-screen app with a see-through status bar (black-translucent) draws the page
-// over the whole screen (402 by 874 on the iPhone 18 Pro), yet reports innerHeight, 100% and 100vh short by the status
-// bar's height (812): sized from those, the canvas, the field and every screen ended 62 points above the bottom, over a
-// plain band (seen on the owner's phone). So there, and only there (navigator.standalone is the iPhone's own flag), the
-// height is the screen's in the current orientation, when that is a little more than innerHeight (no more than 100 px).
-// Elsewhere it is innerHeight, as before. For the tests, which have no home screen: ?pwa=standalone acts as one and
-// ?screen=402x874 stands in for the screen's size (open the page in a 402 by 812 window to see the quirk).
-const WIN = (() => { const q = location.search, s = /[?&]screen=(\d+)x(\d+)/.exec(q);
-  return { fake: s ? { w: +s[1], h: +s[2] } : null, standalone: /[?&]pwa=standalone\b/.test(q) || navigator.standalone === true, fix: false, w: 0, h: 0, sw: 0, sh: 0 }; })();
+// over the whole screen (402 by 874 on the iPhone 18 Pro), yet may report innerHeight, 100% and 100vh short by the
+// status bar's height (812): sized from those, the canvas, the field and every screen end 62 points above the bottom,
+// over a plain band (seen twice on the owner's phone). Which measure tells the truth there is not known (the sandbox has
+// no home screen), so winProbe() reads them all, once per resize(): innerHeight, outerHeight, the screen (by
+// orientation), the visual viewport, the root's clientHeight, and four hidden fixed boxes (top 0 to bottom 0; 100vh;
+// 100lvh; -webkit-fill-available). In an app-like page (navigator.standalone, display-mode standalone or fullscreen,
+// ?pwa=standalone) the height is the largest of the screen, the boxes and the visual viewport that is more than
+// innerHeight by no more than 100 px (on Android the screen counts its system bars, so only the boxes there); never less
+// than innerHeight. In a browser tab it is innerHeight, as before. WIN.src names the measure that won, and the bench's
+// Display block lists every one, so a screenshot of it from the phone says what the phone reports.
+// For the tests: ?pwa=standalone acts as a home-screen app, ?screen=402x874 stands in for the screen's size (open the
+// page in a 402 by 812 window to see the quirk), ?winh=off takes innerHeight always (detection failing on purpose).
+const WIN = (() => { const q = location.search, s = /[?&]screen=(\d+)x(\d+)/.exec(q), mm = m => { try { return matchMedia(m).matches; } catch (e) { return false; } };
+  const dmS = mm('(display-mode: standalone)'), dmF = mm('(display-mode: fullscreen)'), nav = navigator.standalone;
+  return { fake: s ? { w: +s[1], h: +s[2] } : null, nav, dmS, dmF, android: /Android/.test(navigator.userAgent), off: /[?&]winh=off\b/.test(q),
+    standalone: /[?&]pwa=standalone\b/.test(q) || nav === true || dmS || dmF, fix: false, w: 0, h: 0, sw: 0, sh: 0, src: 'innerHeight', m: null, box: null }; })();
+// The probes: hidden, zero-wide fixed boxes, made once; read in winProbe() (from resize(), never per frame).
+function winBoxes() {
+  if (WIN.box || !document.body) return WIN.box;
+  const mk = h => { const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;' + h; document.body.appendChild(d); return d; };
+  const sup = v => { try { return CSS.supports('height', v); } catch (e) { return false; } };
+  WIN.box = { fixed: mk('bottom:0;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)'), vh: mk('height:100vh'), lvh: sup('100lvh') ? mk('height:100lvh') : null, fill: sup('-webkit-fill-available') ? mk('height:-webkit-fill-available') : null };
+  return WIN.box;
+}
+function winProbe() {
+  const b = winBoxes(), vv = window.visualViewport, iw = window.innerWidth, ih = window.innerHeight, sc = WIN.fake || { w: screen.width || 0, h: screen.height || 0 }, land = iw > ih;
+  const cs = b ? getComputedStyle(b.fixed) : null, px = n => cs ? Math.round((parseFloat(cs[n]) || 0) * 10) / 10 : 0;   // the safe areas as resolved (the fixed box is padded by them)
+  const oh = el => el ? el.offsetHeight : null;
+  WIN.m = { iw, ih, ow: window.outerWidth, oh: window.outerHeight, sw: land ? Math.max(sc.w, sc.h) : Math.min(sc.w, sc.h), sh: land ? Math.min(sc.w, sc.h) : Math.max(sc.w, sc.h),
+    vvh: vv ? Math.round(vv.height * 10) / 10 : null, vvt: vv ? Math.round(vv.offsetTop * 10) / 10 : null, ch: document.documentElement.clientHeight,
+    fixed: oh(b && b.fixed), vh: oh(b && b.vh), lvh: oh(b && b.lvh), fill: oh(b && b.fill),
+    safe: [px('paddingTop'), px('paddingRight'), px('paddingBottom'), px('paddingLeft')] };
+  return WIN.m;
+}
 function winSize() {
-  const iw = window.innerWidth, ih = window.innerHeight, sc = WIN.fake || { w: screen.width || 0, h: screen.height || 0 };
-  const land = iw > ih, sw = land ? Math.max(sc.w, sc.h) : Math.min(sc.w, sc.h), sh = land ? Math.min(sc.w, sc.h) : Math.max(sc.w, sc.h);
-  WIN.sw = sw; WIN.sh = sh; WIN.fix = WIN.standalone && sh > ih && sh - ih <= 100 && iw <= sw + 1;
-  WIN.w = iw; WIN.h = WIN.fix ? sh : ih; return WIN;
+  const m = WIN.m || winProbe(), iw = window.innerWidth, ih = window.innerHeight;
+  WIN.sw = m.sw; WIN.sh = m.sh; WIN.w = iw; WIN.h = ih; WIN.src = 'innerHeight'; WIN.fix = false;
+  if (WIN.standalone && !WIN.off) {
+    const c = [];   // in this order, so a tie goes to the first
+    if (!WIN.android && iw <= m.sw + 1) c.push(['screen.height', m.sh]);
+    c.push(['fixed box', m.fixed], ['100lvh box', m.lvh], ['100vh box', m.vh]);
+    if (m.vvh != null) c.push(['visualViewport', m.vvh + (m.vvt || 0)]);
+    for (const [n, v] of c) if (v != null && v > WIN.h && v - ih <= 100) { WIN.h = Math.round(v); WIN.src = n; }
+    WIN.fix = WIN.h > ih;
+  }
+  return WIN;
 }
 const winW = () => winSize().w, winH = () => winSize().h;
-const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, fy: FIELD.fy, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, screenW: WIN.sw, screenH: WIN.sh, standalone: WIN.standalone, tall: WIN.fix, W, H, bars: FIELD.bars, lines: FIELD.lines, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
+const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, fy: FIELD.fy, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, screenW: WIN.sw, screenH: WIN.sh, standalone: WIN.standalone, tall: WIN.fix, src: WIN.src, W, H, bars: FIELD.bars, lines: FIELD.lines, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
 let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, realDt = 0;   // camBase: the camera's normal distance; realDt: this frame's length in real time
 // Faceted, glossy surfaces: physically based, so they catch the lights and mirror the environment.
 const pbr = (c, e = 0, metal = 0.3, rough = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.5, flatShading: true, metalness: metal, roughness: rough });
@@ -1392,7 +1445,7 @@ function draw(dt) {
 }
 
 function resize() {
-  const vw = winW(), vh = winH(); if (!vw || !vh) return;
+  winProbe(); const vw = winW(), vh = winH(); if (!vw || !vh) return;
   const us = getComputedStyle($('ui')); FIELD.st = parseFloat(us.paddingTop) || 0; FIELD.sb = parseFloat(us.paddingBottom) || 0;   // the safe areas as the page resolved them (#ui is padded by them)
   // The field fits the window below the safe top (the status bar: 62 on the owner's phone from its home-screen icon, 0 in
   // a browser tab), and may run to the window's bottom, under the home indicator: so the HUD, which sits below the
@@ -1430,6 +1483,11 @@ function resize() {
   if (IN.on && IN.phase === 'hold') introPlace();
 }
 addEventListener('resize', resize);
+// An app-like page may settle its measures late (a home-screen app's first frames): measure again once it has loaded,
+// on turning the phone, and when the visual viewport changes (only there: in a tab that fires as the toolbars slide).
+addEventListener('orientationchange', () => setTimeout(resize, 120));
+addEventListener('load', () => setTimeout(resize, 250));
+if (WIN.standalone && window.visualViewport) visualViewport.addEventListener('resize', resize);
 
 // ---------- game data ----------
 const ET = {
@@ -5034,7 +5092,23 @@ function drawDebug() {
 }
 // The window and how big the playfield is in it, against its design size (an iPhone 18 Pro opened from its home-screen
 // icon, 402 by 874 with its 62-point status bar, so 402 by 812 for the field: 100%), so the owner can see what each way of opening the game gives.
-function dbgField() { winSize(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
+// The bench's Display block: every measure winProbe() took, and which one winH() used (for a screenshot from the phone).
+function dbgDisplay() {
+  const m = WIN.m || winProbe(), n = v => v == null ? '–' : String(Math.round(v * 10) / 10), yn = v => v === true ? 'yes' : v === false ? 'no' : '–';
+  $('dbgDisplay').textContent = [
+    'inner ' + m.iw + ' x ' + m.ih + ' · outer ' + m.ow + ' x ' + m.oh,
+    'screen ' + m.sw + ' x ' + m.sh + (WIN.fake ? ' (?screen)' : '') + (WIN.android ? ' · Android' : ''),
+    'visualViewport ' + n(m.vvh) + ' (top ' + n(m.vvt) + ') · root ' + n(m.ch),
+    'fixed box ' + n(m.fixed) + ' · 100vh ' + n(m.vh),
+    '100lvh ' + n(m.lvh) + ' · fill-available ' + n(m.fill),
+    'navigator.standalone ' + yn(WIN.nav),
+    'display-mode standalone ' + yn(WIN.dmS) + ' · fullscreen ' + yn(WIN.dmF),
+    'app-like ' + yn(WIN.standalone) + (WIN.off ? ' (?winh=off)' : '') + (document.documentElement.classList.contains('app') ? ' · html.app' : ''),
+    'safe ' + m.safe.map(n).join(' / ') + ' (top/right/bottom/left)',
+    'drawn ' + WIN.w + ' x ' + WIN.h + ' from ' + WIN.src + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%',
+  ].join('\n');
+}
+function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
