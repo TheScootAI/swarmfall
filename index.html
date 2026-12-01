@@ -593,7 +593,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.030b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.9a43';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1539,7 +1539,9 @@ const SHUTTLE = { after: [1, 4, 9], every: 5 }, BOSS_EVERY = 6;
 // pick zone 1 or start at zone 2 ... Zone 2 all boosters are start on their level 2 setting and zone 3 on their 3rd setting").
 // start: each zone's first swarm. boost: the level a booster is fitted at, first pick, in a run started there. needs: bosses
 // destroyed (in a real run) to unlock it. onlyStarted: the boost is for runs started in the zone; false gives it to any run in it.
-const ZONES = { start: [1, 13, 25], boost: [1, 2, 3], needs: [0, 2, 4], onlyStarted: true };
+// picks: the starting picks a run started in that zone begins with (a 3-card draft each, every pick at boost's level).
+// every: true brings back the first rule (every booster picked new in a zone-started run goes in at the zone's level).
+const ZONES = { start: [1, 13, 25], boost: [1, 2, 3], needs: [0, 2, 4], picks: [0, 2, 3], every: false, onlyStarted: true };
 const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
 const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; return k; };   // 0 when the shuttle comes after wave n
@@ -4662,8 +4664,8 @@ function drawHud() {
     hudEl.hull.innerHTML = h; hudEl.hull.setAttribute('aria-label', 'Hull ' + P.hp + ' of ' + S.maxHp);
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
-  const waveKey = G.sim ? 'sim' : G.wave;
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
+  const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? 'ZONE ' + G.zone : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -4703,6 +4705,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   G.test = test; G.god = test && DBG.god; testMods = test ? DBG.mod : null; G.seen = {}; IN.cool = 0.4;
   G.up = {}; if (test) for (const u of UP) { const lv = Math.min(u.max, DBG.up[u.id] | 0); if (lv > 0 && u.id !== 'patch') G.up[u.id] = lv; }
   // G.run's kinds..got: this run's share of the lifetime stats (meta.stats), added in at its end (addStats)
+  G.start = { i: 0, n: ZONES.every ? 0 : ZONES.picks[G.zone - 1] | 0 };   // the starting picks: i made of n
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 }; G.wave = test ? DBG.wave - 1 : ZONES.start[G.zone - 1] - 1; G.runStart = G.wave; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
   recalc();
   Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
@@ -4710,7 +4713,8 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose();   // every run begins docked at the station
   if (test && drill === true) { G.wave = DBG.wave; dockedBelow(); drawHud(); startCut('simIn', startSim); return; }
-  if (mlv('head') && !test) openDraft('head');
+  if (G.start.n) openDraft('start');
+  else if (mlv('head') && !test) openDraft('head');
   else { startCut('launch', nextWave); if (test) G.cut.t = G.cut.dur * 0.7; }   // a test run cuts most of the launch: it is run again and again
 }
 function nextWave() {
@@ -4721,7 +4725,7 @@ function nextWave() {
   else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
 }
 function rollCards(kind) {
-  const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : [55, 35, 8 + Math.min(10, G.wave)];
+  const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
   const avail = UP.filter(u => ulv(u.id) < u.max && (!u.ok || u.ok())), out = [];
   for (let i = 0; i < 3; i++) {
     let roll = Math.random() * (w[0] + w[1] + w[2]), rar = roll < w[0] ? 0 : roll < w[0] + w[1] ? 1 : 2;
@@ -4737,14 +4741,15 @@ function drawDraft() {
     return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
       (u.id === 'patch' ? '' : '<span class="lv">' + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
-  $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll');
+  const st = G.draftKind === 'start';   // the starting picks cannot be skipped or rerolled
+  $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll') || st; $('btnSkip').hidden = st;
   $('draftLoadout').innerHTML = loadoutHtml();
   fitScreens();
 }
 function openDraft(kind) {
   G.state = 'draft'; G.draftKind = kind; clearEnemyFire(); G.cards = rollCards(kind);
-  $('draftEyebrow').textContent = kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
-  drawDraft(); show('scrDraft');
+  $('draftEyebrow').textContent = kind === 'start' ? 'Zone ' + G.zone + ' · pick ' + (G.start.i + 1) + ' of ' + G.start.n : kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
+  drawDraft(); show('scrDraft'); drawHud();
 }
 // After a booster is fitted (or skipped): the shuttle drops back and the next wave begins, or the ship leaves the station.
 function afterDraft(fitted) {
@@ -4753,13 +4758,21 @@ function afterDraft(fitted) {
     else { SH.leave = true; if (!sting('depart')) SFX.depart(); }               // passed over: it takes the crate away again
     nextWave();
   }
+  else if (G.draftKind === 'start') {   // the starting picks, one after another, then Head Start if fitted, then the launch into the zone's first swarm
+    G.start.i++;
+    if (G.start.i < G.start.n) openDraft('start');
+    else if (mlv('head') && !G.test) openDraft('head');
+    else startCut('launch', nextWave);
+  }
   else startCut('launch', nextWave);
 }
-// The level a pick takes a booster to: one more, or, new in a run started in zone 2 or 3, the zone's level (ZONES.boost),
-// never past its top level nor (Hull Plate) past the hull upgrades left (HULL_UPGRADES).
-const boostBase = () => ZONES.boost[(ZONES.onlyStarted ? G.zone || 1 : Math.max(G.zone || 1, zoneOf(Math.max(1, G.wave)))) - 1] || 1;
+// The level a pick takes a booster to: one more, or, in a starting pick of a run started in zone 2 or 3, at least the
+// zone's level (ZONES.boost; a booster picked again there adds 1), never past its top level nor (Hull Plate) past the
+// hull upgrades left (HULL_UPGRADES). With ZONES.every, every booster picked new in a zone-started run goes in at the zone's level.
+const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone || 1 : Math.max(G.zone || 1, zoneOf(Math.max(1, G.wave)))) - 1] || 1
+  : G.state === 'draft' && G.draftKind === 'start' ? ZONES.boost[(G.zone || 1) - 1] || 1 : 1;
 function upNext(u) {
-  const lv = ulv(u.id); let to = lv ? lv + 1 : Math.max(1, boostBase());
+  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base);
   to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
   return to;
 }
@@ -4891,7 +4904,7 @@ const ZP = { from: '' };
 function zonePick(from) {
   if (meta.zone <= 1) { startRun(); return; }
   ZP.from = from; const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
-  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>Zone ' + (i + 1) + '</b><span>From swarm ' + w + (ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
+  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>Zone ' + (i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
   SFX.card(); show('scrZone', 'zoneBtn' + z0);
 }
 function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
@@ -5145,7 +5158,7 @@ function drawDebug() {
   if (!DBG.mod) DBG.mod = modsOfSave();
   try { localStorage.setItem('swarmfall.debug', JSON.stringify(DBG)); } catch (e) {}
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
-  $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">Zone ' + (i + 1) + ' · swarm ' + w + (ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
+  $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">Zone ' + (i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
   $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
