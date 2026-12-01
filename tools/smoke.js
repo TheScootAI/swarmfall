@@ -26,7 +26,10 @@ const check = (ok, label, detail = '') => { console.log((ok ? 'PASS ' : 'FAIL ')
 
 // A fresh phone-sized browser with a new save, on the game with the effects and the enemy introductions off
 // (software rendering is slow, and an introduction would stop the game mid-test), and the helpers that drive it.
-async function open(query = '?gfx=low&intro=off&sim=off', device = 'iPhone 13', init = null) {   // device: a name Playwright knows, or a description of one. init: a script put in the page before the game's (the pretend controller, fakepad.js)
+// The phone the game is made for: an iPhone 18 Pro opened from its home-screen icon, 402 by 874 points (the playfield's own
+// shape). An iPhone's user agent and touch, at that size.
+const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
+async function open(query = '?gfx=low&intro=off&sim=off', device = PHONE, init = null) {   // device: a name Playwright knows, or a description of one. init: a script put in the page before the game's (the pretend controller, fakepad.js)
   const page = await (await browser.newContext(typeof device === 'string' ? { ...devices[device] } : device)).newPage();
   if (init) await page.addInitScript(init);
   page.on('pageerror', e => errors.push(e.message + ' ' + ((e.stack || '').split('\n')[1] || '')));
@@ -584,10 +587,10 @@ const GROUPS = {
     }
     await page.context().close();
   },
-  // The Fracture Cube's squares of bullets and its last stand. Played on the shortest field the game has (560 high, a
-  // wide short screen), where the squares have the least room to fall.
+  // The Fracture Cube's squares of bullets and its last stand. Played on the field (783 high on every
+  // screen now; it used to be played on the shortest, 560, where the squares had the least room to fall).
   cube: async () => {
-    const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off', { viewport: { width: 390, height: 600 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     // the fight on wave 12, with the cube held still and its own attacks stopped, so each check fires what it needs
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); });
@@ -667,7 +670,7 @@ const GROUPS = {
     for (const cx of [70, 180, 290]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, false, cx));
     for (const x0 of [20, 340]) runs.push(await dodge(x0, true, x0 < 180 ? 290 : 70));   // a later visit's faster shots, coming in on the long slant
     const bad = runs.filter(r => r.hits || r.stuck);
-    check(bad.length === 0, 'a square leaves a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, fired from either side or the middle, on a short phone (field ' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
+    check(bad.length === 0, 'a square leaves a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, fired from either side or the middle, on the field (' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
     // the same dodger, for a while, with every piece of a size alive and firing on its own clock (and the halves' splitters)
     const swarmDodge = (x0, sec) => page.evaluate(({ x0, sec }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, d = window.__dodge;
       window.__hold.safe = false; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2;
@@ -1048,8 +1051,8 @@ const GROUPS = {
     check(e1.state === 'station' && e1.cardGone && e1.undock && e1.warp === 0 && e1.ms > 1500, 'then the station opens', JSON.stringify({ state: e1.state, warp: e1.warp, ms: e1.ms }));
     check(d1.topHit >= 30 && d1.topHit < 1e9, 'no hologram is shot before it has been seen: each was well inside the top edge when it was hit', 'the highest was hit ' + Math.round(d1.topHit) + ' units down');
     check(d1.paused === 'Training simulation' && d1.resumedTo === 'sim', 'pausing in the simulation and resuming goes back into it', JSON.stringify({ paused: d1.paused, resumedTo: d1.resumedTo }));
-    // A perfect score must be possible on every stage: the other four, then one of them again on a tall phone, where the
-    // field is longer and the lines reach further down.
+    // A perfect score must be possible on every stage: the other four. (Every window plays the same field now, so there is
+    // no tall phone to try it on as well.)
     const others = [];
     for (const w of [12, 18, 24, 30]) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="' + w + '"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
       const d = await drill(w !== 12); others.push({ wave: w, hits: d.hits, seconds: d.took });
@@ -1057,9 +1060,7 @@ const GROUPS = {
         check(e2.onUndock && e2.state === 'station' && e2.undock, 'the touch that carries on presses nothing at the station, even put right on Undock', JSON.stringify({ at: e2.at, onUndock: e2.onUndock, state: e2.state })); } }
     check(others.every(o => o.hits === 40), 'the other four stages can be cleared perfectly too', JSON.stringify(others));
     await page.context().close();
-    const tall = await open('?gfx=low&intro=off&debug', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); page = tall.page; waitFor = tall.waitFor;
-    await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="18"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
-    const dt = await drill(true); check(dt.hits === 40, 'and on a tall phone (the third stage)', JSON.stringify({ hits: dt.hits, seconds: dt.took }));
+    const again = await open('?gfx=low&intro=off&debug'); page = again.page; waitFor = again.waitFor;
     // a run ended from the pause screen in the middle of a round leaves nothing of the simulation behind
     await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="6"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin(); await page.waitForTimeout(1500);
     const quit = await page.evaluate(() => { const w = window.__swarmfall; document.getElementById('btnPause').click(); const paused = w.G.state; document.getElementById('btnQuit').click();
@@ -1518,11 +1519,11 @@ const GROUPS = {
       await b.page.context().close();
     }
   },
-  // The Siege Beetle's charge and its weak spot, on the shortest field the game has (560 high), where the charge has
-  // the least way to come: no lane lines; it shakes and smokes, holding still over its lane before it slams; the slam;
+  // The Siege Beetle's charge and its weak spot, on the field (783 high everywhere now; it was
+  // played on the shortest, 560, where the charge had the least way to come): no lane lines; it shakes and smokes, holding still over its lane before it slams; the slam;
   // the core shows only while open, and hits on it are told apart from hits on the shut shell; a dodger always gets out.
   siege: async () => {
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', { viewport: { width: 390, height: 600 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'siege' && e.intro <= 0; }, null, { timeout: 20000 });
@@ -1587,7 +1588,7 @@ const GROUPS = {
     const runs = [];
     for (const hurt of [false, true]) for (const x0 of [14, 60, 180, 300, 346]) { const n0 = await page.evaluate(() => window.__swarmfall.SIEGES.slams); const r = await dodge(x0, hurt); r.charges -= n0; runs.push(r); }
     const bad = runs.filter(r => r.hits || r.charges !== (r.hurt ? 2 : 1));
-    check(bad.length === 0, 'Siege Beetle: a ship right under it that waits a quarter of a second after it holds still, then steers away at the base speed, always gets out of its lane, from either wall or the middle, and from both charges when it is badly hurt, on a short phone (field ' + fieldH + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit, gaps ' + runs.map(r => Math.round(r.gap)).join(' '));
+    check(bad.length === 0, 'Siege Beetle: a ship right under it that waits a quarter of a second after it holds still, then steers away at the base speed, always gets out of its lane, from either wall or the middle, and from both charges when it is badly hurt, on the field (' + fieldH + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit, gaps ' + runs.map(r => Math.round(r.gap)).join(' '));
     // ---- it climbs back slower than a shot flies, so a ship under it, firing, hits it on the way up
     const climb = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, out = { hits: 0, frames: 0 };
       e.hp = e.maxHp; e.again = false; e.x = 180; e.y = 130; e.open = 0; P.x = P.target = 330; let hp0 = null; s.siegeMad(e, s.SIEGE.aim);
@@ -1857,7 +1858,7 @@ const GROUPS = {
   // Every effect on: a picture reaches the screen; the automatic step-down on a slow device.
   gfx: async () => {
     // all effects on: the picture must actually arrive on screen (a broken post-processing chain shows black)
-    const fx = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
+    const fx = await (await browser.newContext(PHONE)).newPage();
     fx.on('pageerror', e => errors.push('[gfx] ' + e.message)); fx.on('console', m => { if (m.type() === 'error') errors.push('[gfx] ' + m.text()); });
     await fx.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     const startRun = async () => { await fx.tap('#btnPlay'); await fx.waitForTimeout(400); await fx.touchscreen.tap(195, 400); await fx.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 }); };
@@ -1937,7 +1938,7 @@ const GROUPS = {
   // Enemy introductions.
   intro: async () => {
     // ---- enemy introductions (every other page here switches them off with ?intro=off&sim=off) ----
-    const ip = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
+    const ip = await (await browser.newContext(PHONE)).newPage();
     ip.on('pageerror', e => errors.push('[intro] ' + e.message)); ip.on('console', m => { if (m.type() === 'error') errors.push('[intro] ' + m.text()); });
     await ip.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await ip.goto('file://' + GAME + '?gfx=low'); await ip.waitForTimeout(600);
@@ -2007,7 +2008,7 @@ const GROUPS = {
     const html = body => r => r.fulfill({ body, contentType: 'text/html' });
     // A page served from the repository over http; its own fresh fetch of itself (?_=) is answered by `answer`.
     const serve = async (query, answer, opts = {}) => {
-      const ctx = await browser.newContext(opts.device || { ...devices['iPhone 13'] }), page = await ctx.newPage(), log = { asks: 0, errs: [] };
+      const ctx = await browser.newContext(opts.device || PHONE), page = await ctx.newPage(), log = { asks: 0, errs: [] };
       if (opts.init) await page.addInitScript(opts.init);
       page.on('pageerror', e => errors.push('[version] ' + e.message));
       page.on('console', m => { if (m.type() === 'error') log.errs.push(m.text()); });   // a 404 or a dropped fetch logs one on purpose here
@@ -2213,8 +2214,9 @@ const GROUPS = {
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
       return { stats: r('bayStats'), con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
-    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['390 px', 'iPhone 13', 150]]) {
-      const { page, st, waitFor, shot } = await open(undefined, dev); let s;
+    for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['402 by 874', PHONE, 160]]) {
+      const pwa = name === '320 by 480' || name === '402 by 874';   // these two with the "Play full screen" link showing, as a phone's browser has it
+      const { page, st, waitFor, shot } = await open(pwa ? '?gfx=low&intro=off&sim=off&pwa=show' : undefined, dev); let s;
       const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
       check([R.con, R.play, R.shop].every(b => b.h >= tall && b.h <= 166 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each ' + tall + ' to 166 px high (the owner: half what they were)', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
       // the deck's line (its edge and hazard stripe) lies above Start over, clear of its words; the stations sit right under the windows and the stats panel fills the space down to the line
@@ -2240,9 +2242,13 @@ const GROUPS = {
       if (name !== '320 by 480') check(full.shown && full.inside && full.latch, name + ': with every kind met, the kills by kind (all eight) show in the stats panel, inside it', JSON.stringify(full));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
       check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
+      if (pwa) {   // "Play full screen": beside Start over, adding no height, a full-size target, clear of it
+        const L = await page.evaluate(() => { const b = document.getElementById('btnPwa'), r = b.getBoundingClientRect(), t = document.getElementById('btnReset').getBoundingClientRect(); return { shown: !b.hidden && r.width > 0, l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, resetR: t.right, resetT: t.top, vw: innerWidth, lines: Math.round(r.height / parseFloat(getComputedStyle(b).lineHeight)) }; });
+        check(L.shown && L.l >= L.resetR && L.r <= L.vw && L.h >= 44 && Math.abs(L.t - L.resetT) < 1 && L.b <= R.vh, name + ': the "Play full screen" link sits at the right of Start over\'s row, clear of it, on screen and 44 px high (the row is no taller)', JSON.stringify(L));
+      }
       await shot('bay-' + name.replace(/\W+/g, ''));
-      if (name === 'iPhone SE' || name.includes(' by 6') || name.includes(' by 8')) { await page.context().close(); continue; }
-      if (name !== '390 px') {   // the narrow phone: the five taps on the logo still open the bench
+      if (name === 'iPhone SE' || name.includes(' by 6') || name === '390 by 844') { await page.context().close(); continue; }
+      if (name !== '402 by 874') {   // the narrow phone: the five taps on the logo still open the bench
         for (let i = 0; i < 5; i++) await page.touchscreen.tap(lx, ly);
         check(await page.isVisible('#scrDebug'), name + ': five taps on the logo open the test bench');
         await page.tap('#dbgBack'); await page.waitForTimeout(200);
@@ -2291,9 +2297,43 @@ const GROUPS = {
       check(s.state === 'title' && !inPlay.bay && !deadBay && back1 && back2.bay && back2.n === 0, 'the bay is hidden in play and on the death screen, and back after Return to station and Back', JSON.stringify({ inPlay, deadBay, back1, back2 }));
       await page.context().close();
     }
+    // "Play full screen" (the owner: "We should recommend that to people at the bottom of the screen. They could click to
+    // show a modal of how to do it."): only on a phone's browser, never already full screen, in another page or on a computer
+    {
+      const seen = async (query, dev, init) => { const o = await open(query, dev, init); const v = await o.page.evaluate(() => !document.getElementById('btnPwa').hidden); return { o, v }; };
+      const q = '?gfx=low&intro=off&sim=off';
+      const r0 = await seen(q); await r0.o.page.context().close();
+      const r1 = await seen(q + '&pwa=auto');
+      const r2 = await seen(q + '&pwa=auto', PHONE, () => { const m = window.matchMedia; window.matchMedia = s => /display-mode: standalone/.test(s) ? { matches: true, media: s, addEventListener() {}, removeEventListener() {} } : m.call(window, s); }); await r2.o.page.context().close();
+      const r3 = await seen(q + '&pwa=auto', PHONE, () => { Object.defineProperty(navigator, 'standalone', { value: true }); }); await r3.o.page.context().close();
+      const r4 = await seen(q + '&pwa=auto', { viewport: { width: 1280, height: 800 } }); await r4.o.page.context().close();
+      const r5 = await seen(q + '&pwa=standalone'); await r5.o.page.context().close();
+      check(!r0.v && r1.v && !r2.v && !r3.v && !r4.v && !r5.v, '"Play full screen" shows on a phone\'s browser, and not when opened from the home screen (display-mode or navigator.standalone), on a computer, or on a page opened as a file (the tests)', JSON.stringify({ file: r0.v, phone: r1.v, displayMode: r2.v, navStandalone: r3.v, computer: r4.v, standalone: r5.v }));
+      const page = r1.o.page, card = () => page.evaluate(() => ({ up: !document.getElementById('scrPwa').hidden, title: !document.getElementById('scrTitle').hidden, text: document.getElementById('scrPwa').innerText, state: window.__swarmfall.G.state }));
+      await page.tap('#btnPwa'); await page.waitForTimeout(200); const c1 = await card();
+      const steps = /iPhone or iPad[\s\S]*Share[\s\S]*Add to Home Screen[\s\S]*Open Swarmfall from the new icon[\s\S]*Android[\s\S]*Install app[\s\S]*Add to Home screen/i.test(c1.text) && /inside another app[\s\S]*Safari or Chrome first/.test(c1.text);
+      const fits = await page.evaluate(() => { const b = document.getElementById('btnPwaOk').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.height >= 44; });
+      await r1.o.shot('pwa-card-402x874');
+      await page.tap('#btnPwaOk'); await page.waitForTimeout(200); const c2 = await card();
+      await page.tap('#btnPwa'); await page.waitForTimeout(200); await page.touchscreen.tap(8, 8); await page.waitForTimeout(200); const c3 = await card();
+      await page.tap('#btnPwa'); await page.waitForTimeout(200); await page.tap('.pwacard h2'); await page.waitForTimeout(150); const c4 = await card(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); const c5 = await card();
+      check(c1.up && !c1.title && steps && fits && !c2.up && c2.title && !c3.up && c3.title && c4.up && !c5.up && c5.title && c5.state === 'title', '"Play full screen" opens a card with the steps for an iPhone (first, on an iPhone) and Android and the line about other apps; Got it, a tap outside the card and Escape close it, a tap on the card does not', JSON.stringify({ c1: { up: c1.up, steps, fits }, got: c2.up, outside: c3.up, onCard: c4.up, esc: c5.up }));
+      await page.context().close();
+      const an = await open(q + '&pwa=show', { ...devices['Pixel 5'] }); await an.page.tap('#btnPwa'); await an.page.waitForTimeout(200);
+      const at = await an.page.evaluate(() => document.getElementById('pwaSteps').innerText);
+      const au = at.toUpperCase(); check(au.indexOf('ANDROID') >= 0 && au.indexOf('ANDROID') < au.indexOf('IPHONE'), 'on an Android phone the Android steps come first', at.slice(0, 40).replace(/\n/g, ' / '));
+      await an.page.context().close();
+      // with a controller: down from Launch is still Start over, right of it the link; A opens the card, B closes it and the ring comes back to the link
+      const cp = await open(q + '&pwa=show', PHONE, FAKE_PAD), K = padKit(cp.page);
+      await K.wake(K.B.down); await K.frames(2); await K.press(K.B.down); const d1 = await K.focus(); await K.press(K.B.right); const d2 = await K.focus();
+      await K.press(K.B.a); await K.frames(4); const open1 = await cp.page.isVisible('#scrPwa'), d3 = await K.focus();
+      await K.press(K.B.b); await K.frames(4); const shut = !(await cp.page.isVisible('#scrPwa')) && await cp.page.isVisible('#scrTitle'), d4 = await K.focus();
+      check(d1 === '#btnReset' && d2 === '#btnPwa' && open1 && d3 === '#btnPwaOk' && shut && d4 === '#btnPwa', 'a controller: down from Launch is Start over, right of it "Play full screen"; A opens the card (the ring on Got it), B closes it and the ring comes back to the link', JSON.stringify({ d1, d2, open1, d3, shut, d4 }));
+      await cp.page.context().close();
+    }
     // a controller: left to the Console, right to the Upgrade bay, A opens, B goes back; B in the bay itself does nothing
     {
-      const { page, st } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); const K = padKit(page);
+      const { page, st } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); const K = padKit(page);
       await K.wake(K.B.down); await K.frames(2); const f0 = await K.focus();
       await K.press(K.B.left); const fl = await K.focus(); await K.press(K.B.a); await K.frames(4); const con = await page.isVisible('#scrConsole');
       await K.press(K.B.b); await K.frames(4); const f1 = await K.focus(); const title = await page.isVisible('#scrTitle');
@@ -2316,7 +2356,7 @@ const GROUPS = {
     }
     // reduced motion: no more than three fliers, straight passes only
     {
-      const { page } = await open(undefined, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
+      const { page } = await open(undefined, { ...PHONE, reducedMotion: 'reduce' });
       const f = await fly(page, 40);
       check(f.most >= 1 && f.most <= 3 && Object.keys(f.kinds).join() === 'pass', 'reduce motion: at most 3 fliers outside, and only straight passes', JSON.stringify(f));
       await page.context().close();
@@ -2434,7 +2474,7 @@ const GROUPS = {
     await sm.page.context().close();
 
     // ---- a controller: the ring moves through the list, A opens an entry, B goes back a step at a time ----
-    const pp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD), K = padKit(pp.page);
+    const pp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD), K = padKit(pp.page);
     await pp.page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.mite = true; s.meta.seen.wasp = true; });
     await K.wake(K.B.b); await K.frames(2);
     await pp.page.evaluate(() => document.getElementById('btnConsole').click()); await K.frames(3);
@@ -2449,7 +2489,7 @@ const GROUPS = {
   },
   // A game controller (a pretend one: fakepad.js), from the start screen through a run, every screen, and its limits.
   pad: async () => {
-    const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); let s;
+    const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); let s;
     const K = padKit(page);
     // ---- with no controller, nothing changes ----
     const none = await page.evaluate(() => { const s = window.__swarmfall; return { on: s.PADS.on, used: s.PADS.used, body: document.body.classList.contains('pad'), lines: [...document.querySelectorAll('.padonly')].every(el => getComputedStyle(el).display === 'none'), ring: !!document.querySelector('.padfocus') }; });
@@ -2568,7 +2608,7 @@ const GROUPS = {
     check(!afterTouch.ring && !afterTouch.outline, 'touch on a menu screen after the controller: no ring and no focus outline left on the control the ring was on', JSON.stringify(afterTouch));
     await page.context().close();
     // ---- an introduction's card: a fresh press carries on, and does nothing else ----
-    const ip = await open('?gfx=low&sim=off', 'iPhone 13', FAKE_PAD), IK = padKit(ip.page);
+    const ip = await open('?gfx=low&sim=off', PHONE, FAKE_PAD), IK = padKit(ip.page);
     await ip.page.evaluate(() => { const m = window.__swarmfall.meta; m.seen.scrap = m.seen.heart = m.seen.missile = true; });
     await IK.wake(IK.B.a); await ip.waitFor(x => x.state === 'play', 20000);
     await IK.set(IK.B.a, true);   // held from before the card appears: that is not a fresh press
@@ -2580,7 +2620,7 @@ const GROUPS = {
     check(held.phase === 'hold' && held.go === 'Press a button to continue' && after.phase !== 'hold' && after.state === 'play' && !after.burst, 'an introduction\'s card: a button held from before does not clear it, a fresh press does, and that press does nothing else', JSON.stringify({ held, after }));
     await ip.page.context().close();
     // ---- the training simulation's cards, the docked station and the rare booster ----
-    const sp = await open('?gfx=low&intro=off', 'iPhone 13', FAKE_PAD), SK = padKit(sp.page);
+    const sp = await open('?gfx=low&intro=off', PHONE, FAKE_PAD), SK = padKit(sp.page);
     await SK.wake(SK.B.start); await sp.page.keyboard.press('`'); await sp.page.waitForTimeout(200);
     await sp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="6"]').click(); document.getElementById('dbgSim').click(); });   // the drill after the Hive Core
     await sp.page.waitForFunction(() => { const s = window.__swarmfall; return s.G.state === 'sim' && s.SIMS.wait && s.SIMS.waitT > s.SIM.hello + 0.1; }, null, { timeout: 30000 });
@@ -2598,23 +2638,66 @@ const GROUPS = {
     check(/#cards/.test(cf) && cf2 !== cf && /#cards/.test(cf2) && s.state === 'cut', 'the booster choice: the ring starts on the first card, moves down the cards, and A takes one', [cf, cf2, s.state].join(' → '));
     await sp.page.context().close();
     // ---- a page that refuses controllers (as one inside another page may): the game plays on by touch ----
-    const tp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD + '\nwindow.__padMode = "throw";');
+    const tp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "throw";');
     await tp.page.tap('#btnPlay'); s = await tp.waitFor(x => x.state === 'play', 20000);
     const thr = await tp.page.evaluate(async () => { const s = window.__swarmfall, t0 = s.G.time; await __frames(20); return { ok: s.PADS.ok, time: s.G.time > t0, state: s.G.state }; });
     check(s.state === 'play' && thr.ok === false && thr.time, 'a page that refuses controllers: the controller part switches itself off and the game plays on', JSON.stringify(thr));
     await tp.page.context().close();
     // ---- an idle device listed before the controller (some phones list a fingerprint sensor as one) ----
-    const gp = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD + '\nwindow.__padMode = "ghost";'), GK = padKit(gp.page);
+    const gp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "ghost";'), GK = padKit(gp.page);
     await GK.wake(GK.B.a); s = await gp.waitFor(x => x.state === 'cut', 5000);
     const gh = await gp.page.evaluate(() => ({ idx: window.__swarmfall.PADS.idx, id: window.__swarmfall.PADS.id }));
     check(s.state === 'cut' && gh.idx === 1, 'an idle device listed first does not hide the real controller: its first press is the one taken', JSON.stringify(gh));
     await gp.page.context().close();
   },
+  // The fixed playfield: every window plays the same field (360 by 783 units, an iPhone 18 Pro's 402 by 874 points),
+  // shown whole and centred, with the nebula beside it or a plain bar above and below it.
+  field: async () => {
+    const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
+    const views = [['320 by 480', phone(320, 480)], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 by 664', phone(390, 664)], ['402 by 874', phone(402, 874)], ['360 by 800', phone(360, 800)], ['300 by 800', phone(300, 800)], ['667 by 375', phone(667, 375)], ['1280 by 800', { viewport: { width: 1280, height: 800 } }]];
+    for (const [name, dev] of views) {
+      const { page, waitFor, shot } = await open(undefined, dev);
+      await page.tap('#btnPlay').catch(() => page.click('#btnPlay')); await waitFor(x => x.state === 'cut' || x.state === 'play', 8000); await page.waitForTimeout(250);
+      const f = await page.evaluate(() => { const s = window.__swarmfall, r = s.fieldRect(), T = window.THREE, cam = s.camera.clone(); cam.position.set(0, 0, s.camera.position.z); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+        const px = (x, y) => { const v = new T.Vector3(x - 180, 391.5 - y, 0).project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; };
+        const a = px(0, 0), b = px(360, 783), mt = document.getElementById('maskT').getBoundingClientRect(), mb = document.getElementById('maskB').getBoundingClientRect(), hud = document.getElementById('hud');
+        return { r, proj: { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }, mt: document.getElementById('maskT').hidden ? 0 : mt.height, mb: document.getElementById('maskB').hidden ? 0 : mb.height, mbBot: mb.bottom, hudTop: hud.hidden ? null : hud.getBoundingClientRect().top, vw: innerWidth, vh: innerHeight }; });
+      const r = f.r, p = f.proj, near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
+      const shape = near(p.w / p.h, 402 / 874, 0.004) && near(r.w / r.h, 402 / 874, 0.004), fills = near(r.w, f.vw) || near(r.h, f.vh);
+      const centred = near(p.x, (f.vw - p.w) / 2) && near(p.y, (f.vh - p.h) / 2) && near(p.x, r.x) && near(p.y, r.y) && near(p.w, r.w) && near(p.h, r.h);
+      const bar = Math.max(0, (f.vh - r.h) / 2), masks = near(f.mt, bar) && near(f.mb, bar) && (bar < 0.5 || near(f.mbBot, f.vh));
+      check(r.H === 783 && shape && fills && centred && masks, name + ': the field is 783 units high, 402:874 on screen, as large as fits and centred; the bars above and below are covered exactly', JSON.stringify({ H: r.H, field: [r.x, r.y, r.w, r.h].map(Math.round), proj: [p.x, p.y, p.w, p.h].map(v => +v.toFixed(1)), masks: [f.mt, f.mb].map(v => +v.toFixed(1)), bar: +bar.toFixed(1) }));
+      // the HUD's top at the field's top; a mouse or a finger maps onto the field, not the window
+      await waitFor(x => x.state === 'play', 10000); await page.waitForTimeout(200);
+      const hudTop = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().top);
+      const map = await page.evaluate(() => { const s = window.__swarmfall, r = s.fieldRect(), out = [], y = r.y + r.h * 0.6;
+        for (const k of [0, 0.25, 0.5, 0.75, 1]) { window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: r.x + r.w * k, clientY: y })); out.push(+s.P.target.toFixed(1)); }
+        window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: 1, clientY: y })); out.push(+s.P.target.toFixed(1)); return out; });
+      const want = [14, 90, 180, 270, 346, 14];
+      check(near(hudTop, bar) && map.every((v, i) => near(v, want[i], 0.6)), name + ': the HUD sits at the field\'s top, and a pointer maps onto the field (its left and right edges to 14 and 346, the middle to 180, a quarter in to 90)', JSON.stringify({ hudTop: +hudTop.toFixed(1), bar: +bar.toFixed(1), map }));
+      if (name === '390 by 664' || name === '1280 by 800') {   // a drag begun in a side bar, outside the field, still steers
+        const d = await page.evaluate(async () => { const s = window.__swarmfall, r = s.fieldRect(), y = r.y + r.h * 0.7, x0 = Math.max(2, r.x / 2), ev = (type, x) => window.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 9, clientX: x, clientY: y, isPrimary: true }));
+          s.P.x = s.P.target = 180; ev('pointerdown', x0); const t0 = s.P.target; for (let i = 1; i <= 6; i++) { ev('pointermove', x0 + i * 10); await new Promise(q => setTimeout(q, 30)); } const t1 = s.P.target; ev('pointerup', x0 + 60); return { inBar: x0 < r.x, t0, t1, moved: t1 - t0 }; });
+        check(d.inBar && d.moved > 30, name + ': a drag begun in the side bar, outside the field, still steers', JSON.stringify(d));
+        await shot('field-' + name.replace(/ /g, ''));
+      }
+      if (name === '300 by 800' || name === '402 by 874') await shot('field-' + name.replace(/ /g, ''));
+      await page.context().close();
+    }
+    // the bench says what this window gives
+    const { page } = await open('?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(300);
+    const line = await page.textContent('#dbgField');
+    check(line === 'Window 402 x 874 · field 100%', 'the bench names the window and how much of the field\'s design size it shows', line);
+    await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(300);
+    const line2 = await page.textContent('#dbgField');
+    check(line2 === 'Window 390 x 664 · field 76%', 'and follows a change of window', line2);
+    await page.context().close();
+  },
   // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
   rumble: async () => {
     const hurt = p => p.evaluate(async () => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); await __frames(4); });
     // ---- no controller: a phone buzzes exactly as it did before there were controllers ----
-    const np = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD);
+    const np = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD);
     await np.page.tap('#btnPlay'); await np.waitFor(x => x.state === 'play');
     await np.page.evaluate(() => { const s = window.__swarmfall; s.G.up.plate = 2; s.G.up.shield = 1; s.recalc(); s.P.hp = 2; s.P.shieldUp = true; s.P.shieldT = 99; s.G.revive = 0; __vib.length = 0; });
     const latchVib = await np.page.evaluate(async () => { const s = window.__swarmfall, P = s.P; __vib.length = 0; P.inv = 0; s.G.diveT = 99; s.G.shootT = 99;
@@ -2625,7 +2708,7 @@ const GROUPS = {
     check(JSON.stringify(latchVib) === '[40]' && JSON.stringify(vib.vib) === '[30,70,70,200]' && vib.log === 0, 'no controller: a touch phone buzzes as before, for a latcher clamping on (40 ms), the shield (30), a hit (70) and losing the ship (200), and nothing else', JSON.stringify({ latch: latchVib, ...vib }));
     await np.page.context().close();
     // ---- with a controller ----
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', 'iPhone 13', FAKE_PAD); const K = padKit(page);
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); const K = padKit(page);
     await K.wake(K.B.start); await K.press(K.B.a); await waitFor(x => x.state === 'play'); await K.calm();
     const L = () => page.evaluate(() => __pad.log().slice());
     await page.evaluate(() => { __pad.log().length = 0; }); await page.waitForTimeout(1500);
@@ -2657,7 +2740,7 @@ const GROUPS = {
     check(sim.on && !sim.a && sim.b, 'in the training simulation only a menu confirm rumbles', JSON.stringify(sim));
     await page.context().close();
     // ---- bosses: the Siege Beetle's rage and slam, a boss's arrival and death ----
-    const bp = await open('?gfx=low&intro=off&sim=off&debug', 'iPhone 13', FAKE_PAD), BK = padKit(bp.page);
+    const bp = await open('?gfx=low&intro=off&sim=off&debug', PHONE, FAKE_PAD), BK = padKit(bp.page);
     await BK.wake(BK.B.start);
     await bp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="24"]').click(); if (document.getElementById('dbgGod').textContent.endsWith('off')) document.getElementById('dbgGod').click(); document.getElementById('dbgClear').click(); });
     await bp.page.evaluate(() => document.getElementById('dbgGo').click()); await bp.waitFor(x => x.state === 'play', 15000);
@@ -2688,7 +2771,7 @@ const ABOUT = {
   arc: 'the Arc Caster: short reach, the chain from enemy to enemy, its damage, what it will not strike',
   burst: 'Burst Thrusters: a flick up or down, what does not count as one, the drift home, the hit shape, the keys',
   attack: 'attack groups: the roll and its waves, the wedge (a V of mites ahead of its leader), the pincer (two files, out and down the edges, then cutting in, a gap for the ship), fire on the line, EMP, the bench switch',
-  siege: 'the Siege Beetle on a short phone: it fires nothing itself; beetles pop out of its back at a slam, two at a time, never more than two out, with two mites and no latcher (capped: four mites, 18 on the field), never popping out into its column, wrapping round in lanes that vary, stopping to launch missiles but never while it is mad or charging, gaps between them, no stale state after gas or an EMP, gone with it; it climbs straight up, slower than a shot; a dodger with its gun gets through the fight; no lane lines; it shakes and smokes, holds still, slams where it held; its core shows only while open; hits on the core told apart from hits on the shell; a dodger always gets out',
+  siege: 'the Siege Beetle: it fires nothing itself; beetles pop out of its back at a slam, two at a time, never more than two out, with two mites and no latcher (capped: four mites, 18 on the field), never popping out into its column, wrapping round in lanes that vary, stopping to launch missiles but never while it is mad or charging, gaps between them, no stale state after gas or an EMP, gone with it; it climbs straight up, slower than a shot; a dodger with its gun gets through the fight; no lane lines; it shakes and smokes, holds still, slams where it held; its core shows only while open; hits on the core told apart from hits on the shell; a dodger always gets out',
   latcher: 'the latcher: leaping by itself, clamping on, going off, shaken off, slammed off; the shield; no harm by touch',
   stress: 'Volatile Payload in a full formation; the hull cap; Split Barrel\'s three levels; every booster at once on late waves; pause; the Graphics button',
   gfx: 'every effect on; the automatic step-down',
@@ -2696,10 +2779,11 @@ const ABOUT = {
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
   stats: 'lifetime stats on the title: zeros on a fresh save, the panel\'s numbers and accuracy, only met kinds named, saved and loaded, an older save, a real run added in at its end, none from the simulation\'s bare ship or a test run, Start over clears them',
-  bay: 'the docking bay (the title): three stations on screen on narrow phones, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, no tag line, the stations a clear 10 to 12 px under the windows and the stats panel the same gap below them, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
+  bay: 'the docking bay (the title): three stations on screen on narrow phones, the "Play full screen" link and its card, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, no tag line, the stations a clear 10 to 12 px under the windows and the stats panel the same gap below them, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
+  field: 'the fixed playfield: 783 units high in every window, 402:874 on screen and centred, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 

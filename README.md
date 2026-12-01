@@ -8,6 +8,7 @@ Enemy formations fly in, hold, and dive at you. You launch from a space station.
 
 Open `index.html` in a browser, or serve the folder with any static host (GitHub Pages works as is). The game has no build step. three.js r187 and its post-processing add-ons are bundled into `vendor/three.min.js`, so it also runs straight from disk with no network. The live GitHub Pages copy (and only that copy) counts visits with [GoatCounter](https://www.goatcounter.com), which uses no cookies and keeps no personal data.
 
+- **One playfield everywhere:** the field is 360 by 783 units, the shape of an iPhone 18 Pro's screen (402 by 874), on every phone and computer, so the game is equally hard everywhere. A window of another shape shows all of it, centred, with the nebula beside it (or a dark bar above and below on a very tall screen). It fills the screen when the game is opened from a phone's home-screen icon; on a phone's browser the title has a "Play full screen" link with the steps.
 - **Touch:** drag anywhere to steer. The ship fires on its own.
 - **Mouse:** the ship follows the cursor.
 - **Keyboard:** ← → or A D to steer, 1 2 3 to pick a booster, P to pause, M to mute.

@@ -12,7 +12,7 @@ const { chromium, devices } = require('playwright'), path = require('path');
 const GAME = path.join(__dirname, '..', 'index.html');
 (async () => {
   const args = process.argv.slice(2), browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage(); page.on('pageerror', e => console.log('ERR', e.message));
+  const page = await (await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 402, height: 874 } })).newPage(); page.on('pageerror', e => console.log('ERR', e.message));
   await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   await page.goto('file://' + GAME + '?gfx=low&intro=off&debug'); await page.waitForTimeout(600);
   if (args[0] === 'draw') {

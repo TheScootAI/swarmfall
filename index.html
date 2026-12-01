@@ -29,7 +29,7 @@ if (location.hostname === 'thescootai.github.io') {
   --arc:#5fe8ff; --hot:#ff4f8b; --gold:#ffc857; --violet:#c79bff;
   --display:'Chakra Petch','Trebuchet MS',system-ui,sans-serif;
   --body:'Barlow','Segoe UI',system-ui,sans-serif;
-  --colw:100vw;
+  --colw:100vw; --fw:100vw; --fh:100vh; --ftop:0px; --sh:100vh;
   --gut-l:max(16px, env(safe-area-inset-left, 0px));
   --gut-r:max(16px, env(safe-area-inset-right, 0px));
   --chamfer:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
@@ -43,12 +43,15 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   font:400 16px/1.4 var(--body);touch-action:none;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* The bars above and below the playfield in a window taller than its shape (402 by 874): resize() sizes them. */
+.fmask{position:fixed;left:0;right:0;background:var(--void);pointer-events:none}
+#maskT{top:0}#maskB{bottom:0}
 #ui{position:fixed;inset:0;display:flex;justify-content:center;pointer-events:none;
   padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px)}
-#col{position:relative;width:var(--colw);max-width:100%;height:100%}
+#col{position:relative;width:var(--colw);max-width:100%;height:100%;--hudtop:max(0px,calc(var(--ftop) - env(safe-area-inset-top, 0px)))}   /* the HUD sits at the field's top edge */
 
 /* HUD */
-#hud{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
+#hud{position:absolute;inset:var(--hudtop) 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
   padding-block:10px;padding-left:var(--gut-l);padding-right:calc(var(--gut-r) + 46px);   /* room for the feedback button */
   font:700 .95rem/1 var(--display);letter-spacing:.08em;font-variant-numeric:tabular-nums}
 #hull{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
@@ -107,11 +110,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 @keyframes simPlus{0%{opacity:0;transform:translate(-50%,-140%)}15%{opacity:1;transform:translate(-50%,-190%)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-230%)}}
 #simWipe{position:absolute;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(0deg,#2a7fd6 0 3px,#3f9be8 3px 6px)}
 #simFx i{position:absolute;width:22px;height:22px;border:solid rgba(140,225,255,.6);border-width:0}
-#simFx i:nth-of-type(1){left:10px;top:calc(env(safe-area-inset-top) + 58px);border-left-width:2px;border-top-width:2px}
-#simFx i:nth-of-type(2){right:10px;top:calc(env(safe-area-inset-top) + 58px);border-right-width:2px;border-top-width:2px}
-#simFx i:nth-of-type(3){left:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-left-width:2px;border-bottom-width:2px}
-#simFx i:nth-of-type(4){right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-right-width:2px;border-bottom-width:2px}
-#simTally{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
+#simFx i:nth-of-type(1){left:10px;top:calc(env(safe-area-inset-top) + var(--ftop) + 58px);border-left-width:2px;border-top-width:2px}
+#simFx i:nth-of-type(2){right:10px;top:calc(env(safe-area-inset-top) + var(--ftop) + 58px);border-right-width:2px;border-top-width:2px}
+#simFx i:nth-of-type(3){left:10px;bottom:calc(env(safe-area-inset-bottom) + var(--ftop) + 10px);border-left-width:2px;border-bottom-width:2px}
+#simFx i:nth-of-type(4){right:10px;bottom:calc(env(safe-area-inset-bottom) + var(--ftop) + 10px);border-right-width:2px;border-bottom-width:2px}
+#simTally{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + var(--ftop) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
 #introA{font-size:1rem;line-height:1.4}
 #introB{font-size:1rem;line-height:1.4;color:var(--arc)}
 #introGo{margin-top:6px!important;font:700 .8rem/1 var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--dim);animation:introGo 1.2s ease-in-out infinite}
@@ -128,8 +131,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle{background:none;box-shadow:none;padding-block:12px}
 #scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
 #scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
-#scrTitle{--baygap:clamp(10px,1.5vh,12px)}   /* the space between the window band, the stations and the stats panel (the owner: "add some space here") */
-#bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px + var(--sill, 0px));height:calc(clamp(64px,calc(24vh - 20px),210px) - var(--sill, 0px))}   /* the sill's share comes off the windows, so the stations and the panel keep their heights   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
+#scrTitle{--baygap:clamp(10px,calc(var(--sh) * .015),12px)}   /* the space between the window band, the stations and the stats panel (the owner: "add some space here") */
+#bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px + var(--sill, 0px));height:calc(clamp(64px,calc(var(--sh) * .24 - 20px),210px) - var(--sill, 0px))}   /* the sill's share comes off the windows, so the stations and the panel keep their heights; a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
 /* The bottom bar is the three stations with the stats panel and then Start over and the build stamp under them (the
    owner: "Start over and build number should be at the bottom"). It takes every pixel under the window band. The
@@ -138,26 +141,36 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    down to the strip kept clear above Start over (--stripe), where bayLayout draws the deck's hazard stripe. The panel
    never makes the bar taller: rows that do not fit are hidden, the last first (bayFitStats). */
 #scrTitle .dockbar{flex:1 1 auto;flex-direction:column;justify-content:flex-start;gap:0;margin-top:auto;--stripe:24px}
-#scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(37.5vh - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
+#scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(var(--sh) * .375 - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
 #scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
 #bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:var(--baygap) 0 4px;padding:3px 8px 4px;display:flex;flex-direction:column;
   background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(3px,1.7vh - 7.25px,12.75px)}   /* sits up at the top of the box */
+#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(3px,calc(var(--sh) * .017 - 7.25px),12.75px)}   /* sits up at the top of the box */
 #bayStats .sr{display:flex;gap:6px}
 #bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
-#bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),1.6vh),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bayStats b{font:700 clamp(.9rem,min(calc(var(--colw) * .05),2.6vh),1.35rem)/1.1 var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),calc(var(--sh) * .016)),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats b{font:700 clamp(.9rem,min(calc(var(--colw) * .05),calc(var(--sh) * .026)),1.35rem)/1.1 var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bayStats b i{font-style:normal;font-size:.62em;font-weight:600;color:var(--dim);margin-left:4px}
-#bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),1.95vh),.9rem);line-height:1.25;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
+#bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.25;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
 #bayStats .kinds{display:flex;flex-wrap:wrap;column-gap:12px;margin:0}
 #bayStats .kinds span{white-space:nowrap}
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
-#bayStats .hd{margin:0;padding-top:clamp(1px,1.25vh - 4px,5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
+#bayStats .hd{margin:0;padding-top:clamp(1px,calc(var(--sh) * .0125 - 4px),5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
 #bayStats .hid{display:none}
 #scrTitle .quietrow{justify-content:center;margin-top:var(--stripe)}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
 #scrTitle .quietrow>.btn{min-height:44px}
+/* "Play full screen": a small link at the right of Start over's row (it adds no height), on a phone's browser only. */
+#scrTitle .quietrow{position:relative}
+#btnPwa{position:absolute;right:0;top:0;height:44px;max-width:calc(50% - 74px);padding:0 2px;border:0;background:none;color:var(--arc);cursor:pointer;
+  font:600 .72rem/1.15 var(--body);text-align:right;text-decoration:underline;text-underline-offset:2px;text-shadow:0 1px 2px #04061a}
+#btnReset.warn~#btnPwa{visibility:hidden}   /* "Erase all progress? Tap again" takes the whole row */
+#scrPwa .inner{gap:12px}
+.pwacard{display:flex;flex-direction:column;gap:10px;padding:16px 16px 14px;background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset}
+.pwacard h3{margin:4px 0 0;font:700 .85rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
+.pwacard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
+.pwacard ol b{color:var(--ink)}
 #scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
 #scrTitle.scrolls .dockbar{background:linear-gradient(rgba(8,11,31,0),rgba(8,11,31,.92) 30px,rgba(8,11,31,.92) 44px,rgba(8,11,31,0) 44px)}   /* only the strip with "More below": the stations stay see-through, so their alcoves show */
 /* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
@@ -291,7 +304,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .cxd .lvls b{color:var(--arc);font:700 .8rem/1 var(--display);letter-spacing:.08em;margin-right:6px}
 .loadout span.gold,.loadout span.gold b{color:var(--gold)}
 /* Feedback: a button in the top-right corner and the box it opens */
-#fb{position:absolute;top:4px;right:var(--gut-r);left:var(--gut-l);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;
+#fb{position:absolute;top:calc(4px + var(--hudtop));right:var(--gut-r);left:var(--gut-l);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;
   max-height:calc(100% - 12px);pointer-events:none}
 #fbBtn{flex:none;width:40px;height:40px;padding:0;border:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;
   background:var(--panel-hi);color:var(--ink);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
@@ -319,6 +332,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 </head>
 <body>
 <canvas id="stage" aria-label="Swarmfall playfield"></canvas>
+<div id="maskT" class="fmask" hidden></div><div id="maskB" class="fmask" hidden></div>
 <div id="bayFade"></div>
 <button id="gate" type="button"><b>SWARM<em>FALL</em></b><span>Tap to start</span></button>
 <div id="ui">
@@ -378,7 +392,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
           </div>
           <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
           <div id="bayStats" aria-label="Service record"></div>
-          <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button></div>
+          <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button><button id="btnPwa" type="button" hidden>Play full screen</button></div>
           <p class="buildtag" id="buildTag"></p>
         </div>
       </div>
@@ -450,6 +464,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <p class="eyebrow">Test bench</p>
         <h2>Set up a test run</h2>
         <p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
+        <p class="fine" id="dbgField"></p>
         <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
           <button class="btn" data-d="-6" aria-label="6 swarms earlier">−6</button><button class="btn" data-d="-1" aria-label="1 swarm earlier">−1</button>
@@ -507,6 +522,22 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
       </div>
     </section>
 
+    <section id="scrPwa" class="screen" hidden>
+      <div class="inner">
+        <div class="pwacard" role="dialog" aria-labelledby="pwaTitle">
+          <p class="eyebrow">Play full screen</p>
+          <h2 id="pwaTitle">Add it to your home screen</h2>
+          <p class="fine">Opened from its own icon, Swarmfall fills the whole screen, with no browser bars in the way.</p>
+          <div id="pwaSteps"></div>
+          <p class="fine">If you opened this inside another app, open the page in Safari or Chrome first.</p>
+        </div>
+        <div class="row dockbar">
+          <button class="more" type="button" hidden>More below</button>
+          <button id="btnPwaOk" class="btn primary">Got it</button>
+        </div>
+      </div>
+    </section>
+
     <div id="fb">
       <button id="fbBtn" type="button" title="Send feedback" aria-label="Send feedback" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.2L8 21.5v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <div id="fbCard" role="dialog" aria-label="Send feedback" hidden>
@@ -525,12 +556,14 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.3ee8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.1c99';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
 // ---------- helpers ----------
-const W = 360; let H = 640;              // playfield in world units; H follows the screen shape
+const W = 360, H = 783;   // the playfield in world units: fixed, the shape of an iPhone 18 Pro's screen (402 by 874 points), so every
+                          // window plays the same field (the owner: "force the height to a certain size so the difficulty is the same
+                          // everywhere"). A window of another shape shows all of it, centred, with the nebula round it (resize, fieldRect).
 const TAU = Math.PI * 2;
 const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -788,6 +821,10 @@ for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(GLOW); 
 try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose(); }
 catch (e) { ambient.intensity = 2.2; }
 
+// FIELD: where the playfield is on screen, in px (resize); bars: a window taller than 402:874 has a bar above and below it,
+// covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
+const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, bars: false, shown: null };
+const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, W, H, bars: FIELD.bars, masks: !!FIELD.shown });
 let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, realDt = 0;   // camBase: the camera's normal distance; realDt: this frame's length in real time
 // Faceted, glossy surfaces: physically based, so they catch the lights and mirror the environment.
 const pbr = (c, e = 0, metal = 0.3, rough = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.5, flatShading: true, metalness: metal, roughness: rough });
@@ -1284,7 +1321,6 @@ function draw(dt) {
 function resize() {
   const vw = window.innerWidth, vh = window.innerHeight; if (!vw || !vh) return;
   const asp = vw / vh;
-  H = clamp(Math.round(W / asp), 560, 800);
   const visH = Math.max(H, W / asp), visW = visH * asp; unitsPerPx = visW / vw;
   GFX.q = gfxLevel();
   const pr = Math.min(dpr(), GFX.q === 1 ? 1.5 : 2);
@@ -1299,7 +1335,16 @@ function resize() {
   scene.fog.near = camDist + 80; scene.fog.far = camDist + 900;
   const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh, 1); nebula.tex.repeat.set(Math.max(1, asp * 2), 1);   // fill the view at its distance
   gridMat.uniforms.cell.value = 40 * nd / camDist;   // a square of the simulation's grid looks 40 units wide where the ships are
-  document.documentElement.style.setProperty('--colw', Math.min(vw, W / unitsPerPx) + 'px');
+  // The page's column (#col: the HUD and every screen) is the field's width, but never under a phone's 402 px while the
+  // window has room: screens stay window-sized, not field-sized. --fw, --fh: the field on screen, in px; --ftop: the bar
+  // above it (only in a window taller than 402:874); --sh: the window's real height (the docking bay's sizes use it, not vh,
+  // which on an iPhone counts the browser's toolbars).
+  const fw = W / unitsPerPx, fh = H / unitsPerPx, ftop = Math.max(0, (vh - fh) / 2), rs = document.documentElement.style;
+  rs.setProperty('--colw', Math.min(vw, Math.max(fw, 402)) + 'px'); rs.setProperty('--fw', fw + 'px'); rs.setProperty('--fh', fh + 'px');
+  rs.setProperty('--ftop', ftop + 'px'); rs.setProperty('--sh', vh + 'px');
+  FIELD.x = (vw - fw) / 2; FIELD.y = (vh - fh) / 2; FIELD.w = fw; FIELD.h = fh; FIELD.vw = vw; FIELD.vh = vh;
+  $('maskT').style.height = $('maskB').style.height = ftop + 'px'; FIELD.bars = ftop >= 0.5;
+  if (!$('scrDebug').hidden) dbgField();
   BAYS.walls = visW > W + 10;   // syncScene shows them, but not in the docking bay
   wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH;
   drewPaused = false;   // resizing clears the canvas, so a paused frame must be drawn again
@@ -4110,6 +4155,7 @@ function syncScene(dt) {
   camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase);
   if (room !== bay.visible) { bay.visible = room; const f = $('bayFade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }   // into or out of the bay: a quick fade from dark
   wallL.visible = wallR.visible = BAYS.walls && !room;
+  const masks = FIELD.bars && !room; if (masks !== FIELD.shown) { FIELD.shown = masks; $('maskT').hidden = $('maskB').hidden = !masks; }   // the docking bay fills the window
   bayIn.position.x = camX;   // the inside sways with the camera, so it stays on its buttons
   // ship
   if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
@@ -4394,7 +4440,7 @@ function bayStep(dt) {
 }
 
 // ---------- UI ----------
-const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
+const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'scrDebug', 'scrConsole', 'scrNew', 'scrPwa'];   // scrDebug stays sixth: the controller section reads it as scrEls[5]
 // A screen taller than the phone keeps its main buttons in view and says there is more to scroll to (see .dockbar).
 // fitScreens() decides whether the screen on show is taller than the phone; call it whenever what a screen holds
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
@@ -4888,9 +4934,13 @@ function drawDebug() {
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
+  dbgField();
   $('dbgMods').textContent = meta.mods.length < SHOP.length ? 'Fit every module' : 'Every module is fitted'; $('dbgMods').disabled = meta.mods.length >= SHOP.length;
   fitScreens();
 }
+// The window and how big the playfield is in it, against its design size (an iPhone 18 Pro opened from its home-screen
+// icon, 402 by 874: 100%), so the owner can see what each way of opening the game gives.
+function dbgField() { $('dbgField').textContent = 'Window ' + FIELD.vw + ' x ' + FIELD.vh + ' · field ' + Math.round(FIELD.h / 874 * 100) + '%'; }
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
@@ -5045,6 +5095,7 @@ addEventListener('keydown', e => {
   else if (SIMS.wait && G.state === 'sim') { if (k === ' ' || k === 'enter') e.preventDefault(); simBegin(); }   // any key starts the simulation's round
   else if (SIMS.ended && G.state === 'sim') { if (k === ' ' || k === 'enter') e.preventDefault(); simTap(true); }   // and from the simulation's result
   else if (k === '`' && G.state === 'title') openDebug();
+  else if (k === 'escape' && !$('scrPwa').hidden) pwaShow(false);   // the full-screen card closes on Escape
   else if (k === 'p' || k === 'escape') togglePause();
   else if (k === 'm') toggleMute();
   else if (G.state === 'draft' && (k === '1' || k === '2' || k === '3')) choose(+k - 1);
@@ -5300,7 +5351,7 @@ function padMenu(scr, dt, woke) {
   const ry = padStick(P2.ry); if (ry) scr.scrollTop += ry * PAD.scroll * dt;   // the right stick scrolls a long screen
   if (padFresh(PAD_B.a) && f) { rumble('confirm'); f.click(); return; }
   if (padFresh(PAD_B.b)) {   // back, where the screen has a way back
-    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
+    const back = scr.id === 'scrDebug' ? $('dbgBack') : scr.id === 'scrConsole' ? $('cxBack') : scr.id === 'scrPwa' ? $('btnPwaOk') : scr.id === 'scrStation' && G.state === 'browse' ? $('btnStationBack') : null;   // the Console: an entry back to its list, the list back to the title
     if (back && padOk(back)) { rumble('confirm'); back.click(); }
   }
 }
@@ -5429,9 +5480,33 @@ function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a c
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
 // with starting it. Maybe load it before you even show the title screen?"
 audioInit();
+// ---------- play full screen ----------
+// The owner, of opening the game from the home-screen icon, where it fills the screen: "We should recommend that to people
+// at the bottom of the screen. They could click to show a modal of how to do it." So on a phone's browser the title has a
+// small "Play full screen" link beside Start over, and it opens a card with the steps. Not where it is already open from
+// the home screen (standalone), not in a copy inside another page (the claude.ai artifact), not on a computer (a fine
+// pointer), and not on a page opened as a file (the tests): ?pwa=show forces it on, ?pwa=auto applies the rule even to a
+// file, and ?pwa=standalone acts as if opened from the home screen.
+const PWA = (() => { const q = (location.search.match(/[?&]pwa=(\w+)/) || [])[1] || '', mm = m => { try { return matchMedia(m).matches; } catch (e) { return false; } };
+  const standalone = q === 'standalone' || navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)');
+  const android = /Android/i.test(navigator.userAgent);
+  return { standalone, android, offer: q === 'show' || (!standalone && !embedded && !finePointer && (q === 'auto' || location.protocol !== 'file:')) }; })();
+function pwaSteps() {
+  const ios = '<h3>iPhone or iPad (Safari)</h3><ol><li>Tap the <b>Share</b> button</li><li>Choose <b>Add to Home Screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
+  const and = '<h3>Android (Chrome)</h3><ol><li>Open the <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
+  return PWA.android && !isIOS ? and + ios : ios + and;   // the phone's own first; an iPhone's first when it cannot be told
+}
+function pwaShow(on) {
+  if (on) { if (G.state !== 'title') return; $('pwaSteps').innerHTML = pwaSteps(); SFX.card(); show('scrPwa', 'btnPwaOk'); }
+  else if (!$('scrPwa').hidden) { SFX.pick(); show('scrTitle', 'btnPwa'); }
+}
+$('btnPwa').hidden = !PWA.offer;
+$('btnPwa').onclick = () => pwaShow(true);
+$('btnPwaOk').onclick = () => pwaShow(false);
+$('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship };
+window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
 requestAnimationFrame(frame);
 })();
 </script>
