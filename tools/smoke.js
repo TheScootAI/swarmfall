@@ -1048,6 +1048,17 @@ const GROUPS = {
     const h0 = await hello(); await page.waitForTimeout(4500); const h1 = await hello(); await shot('18a-training-card');
     check(h0.station === false && h0.backdrop === 'ShaderMaterial' && h0.frame === true && h0.warp > 0.5 && h0.shots === 0 && h0.hud === 'TRAINING', 'in the simulation the station is gone and the backdrop is the grid, swapped while the screen was at its waviest', JSON.stringify(h0));
     check(h1.up && h1.go && h1.fits && h1.name === 'Training simulation' && h1.wait && h1.state === 'sim' && h1.holograms === 0 && h1.queue === 0 && h1.shots === 0, 'it opens on a card that says what it is and waits for a touch: some seconds on, nothing has started, the ship holds its fire, and Pause does nothing', JSON.stringify(h1));
+    // No hologram climbs the screen faster than SIM.upMax, half the bare ship's shot speed (the owner: "they take off and
+    // the bullet can not catch them"). Every path, both hands, flown whole by hand at a phone's 1/60 s and at the game's
+    // longest frame (0.034 s), from a rushed start and from the line's own pace. Its pace across and down is kept.
+    const climb = await page.evaluate(() => { const w = window.__swarmfall, { SIM, S, G } = w, out = { upMax: SIM.upMax, half: S.shotSpeed / 2, worst: 0, at: '', lives: {} };
+      for (const name of Object.keys(SIM.paths)) for (const mirror of [false, true]) for (const dt of [1 / 60, 0.034]) {
+        w.spawnHolo('mite', w.simPath(name, mirror), 0, 0); const e = G.enemies[G.enemies.length - 1]; let y = e.y, t = 0;
+        while (!e.dead && t < 30) { w.updateHolo(e, dt); t += dt; if (e.dead) break; const up = (y - e.y) / dt; if (up > out.worst) { out.worst = up; out.at = name + (mirror ? '-m' : '') + '@' + Math.round(1 / dt); } y = e.y; }
+        if (!e.dead) w.despawn(e); if (dt < 0.02 && !mirror) out.lives[name] = +t.toFixed(2); }
+      for (const e of G.enemies) if (e.holo && !e.dead) w.despawn(e);
+      out.worst = Math.round(out.worst); return out; });
+    check(climb.upMax === climb.half && climb.worst <= climb.upMax + 2 && climb.worst > climb.upMax * 0.9 && Object.values(climb.lives).every(t => t < 12), 'no hologram climbs faster than SIM.upMax (half the bare ship\'s shot speed) on any path, either hand, at 60 or 30 frames a second; each still flies its whole line', JSON.stringify(climb));
     await begin(); const h2 = await page.evaluate(() => { const w = window.__swarmfall; return { wait: w.SIMS.wait, card: document.getElementById('simHello').classList.contains('on'), queue: w.G.queue.length + w.G.enemies.length }; });
     check(h2.wait === false && h2.card === false && h2.queue === 40, 'a fresh touch starts the round: the card goes and forty holograms are on their way', JSON.stringify(h2));
     // What the result card says, whether it is all on screen, and what comes of touches: it stays until a fresh one, and
@@ -1088,6 +1099,16 @@ const GROUPS = {
       if (w === 12) { const e2 = await carryOn(e1.undockAt);   // this time the touch that carries on is put exactly where the station's Undock button will be
         check(e2.onUndock && e2.state === 'station' && e2.undock, 'the touch that carries on presses nothing at the station, even put right on Undock', JSON.stringify({ at: e2.at, onUndock: e2.onUndock, state: e2.state })); } }
     check(others.every(o => o.hits === 40), 'the other four stages can be cleared perfectly too', JSON.stringify(others));
+    // In play, with the gun held so every hologram flies its whole line (the stage after the Fracture Cube has the
+    // fastest climb out, cross): measured frame by frame, none climbs faster than SIM.upMax.
+    await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
+    const held = await page.evaluate(() => new Promise(res => { const w = window.__swarmfall, { G, P, SIMS, SIM } = w, prev = new Map(), t0 = performance.now(), out = { upMax: SIM.upMax, worst: 0, shots: 0, most: 0, frames: 0 }; let lastT = null;
+      (function f() { if (performance.now() - t0 > 120000) { out.timeout = true; return res(out); }
+        if (G.state === 'sim') { P.fireT = 9; out.shots = Math.max(out.shots, G.pb.length); const dt = lastT === null ? 0 : G.waveT - lastT; lastT = G.waveT; let n = 0;
+          for (const e of G.enemies) if (!e.dead && e.holo) { n++; const y = prev.get(e); if (y !== undefined && dt > 0) { out.worst = Math.max(out.worst, (y - e.y) / dt); out.frames++; } prev.set(e, e.y); }
+          out.most = Math.max(out.most, n); if (SIMS.ended) { out.worst = Math.round(out.worst); out.hits = SIMS.hits; out.took = +G.waveT.toFixed(1); return res(out); } }
+        requestAnimationFrame(f); })(); }));
+    check(!held.timeout && held.shots === 0 && held.hits === 0 && held.frames > 500 && held.worst <= held.upMax + 2 && held.worst > held.upMax * 0.9, 'in play with the gun held, no hologram on the stage after the Fracture Cube climbs faster than SIM.upMax, frame by frame', JSON.stringify(held));
     await page.context().close();
     const again = await open('?gfx=low&intro=off&debug'); page = again.page; waitFor = again.waitFor;
     // a run ended from the pause screen in the middle of a round leaves nothing of the simulation behind
