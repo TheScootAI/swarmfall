@@ -2256,8 +2256,8 @@ const GROUPS = {
     let v = await serve(Q, html(REAL));
     await click(v.game, 'btnPlay'); let s = await v.until(started, 3000);
     check(started(s) && !s.card && v.log.asks === 1 && s.ms < 1500, 'the same build: Launch looks once and starts the run at once, no card', JSON.stringify({ ...s, fetches: v.log.asks }));
-    const tag = await v.page.evaluate(() => document.getElementById('buildTag').textContent);
-    check(tag === 'build ' + BUILD, 'the title shows the build stamp', tag);
+    const tag = await v.page.evaluate(() => document.getElementById('buildTagPause').textContent);
+    check(tag === 'build ' + BUILD && await v.page.evaluate(() => !document.getElementById('buildTag') && document.getElementById('dbgBuild').textContent.startsWith('build ')), 'the pause screen and the bench show the build stamp, the title does not', tag);
     await v.ctx.close();
 
     // (b) a newer build is out: the card with Refresh now as its only button, no run, and nothing dismisses it
@@ -2359,8 +2359,8 @@ const GROUPS = {
     // (g) the card and the build stamp on narrow and short phones
     for (const [name, dev] of [['320 px', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['iPhone SE', { ...devices['iPhone SE'] }], ['390 px', { ...devices['iPhone 13'] }]]) {
       v = await serve(Q, html(page_(NEW)), { device: dev });
-      const tagBox = await v.page.evaluate(() => { const t = document.getElementById('buildTag').getBoundingClientRect(), b = document.getElementById('btnPlay').getBoundingClientRect(); return { l: t.left, r: t.right, top: t.top, bot: t.bottom, w: innerWidth, playTop: b.top, playBot: b.bottom, h: innerHeight, sw: document.documentElement.scrollWidth }; });
-      check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.top >= tagBox.playBot && tagBox.bot <= tagBox.h && tagBox.sw <= tagBox.w, 'the build stamp on the title fits a ' + name + ' phone, on screen at the bottom under Launch', JSON.stringify(tagBox));
+      const tagBox = await v.page.evaluate(() => { const t = document.getElementById('btnReset').getBoundingClientRect(), b = document.getElementById('btnPlay').getBoundingClientRect(); return { l: t.left, r: t.right, top: t.top, bot: t.bottom, w: innerWidth, playTop: b.top, playBot: b.bottom, h: innerHeight, sw: document.documentElement.scrollWidth }; });
+      check(tagBox.l >= 0 && tagBox.r <= tagBox.w && tagBox.top >= tagBox.playBot && tagBox.bot <= tagBox.h && tagBox.sw <= tagBox.w, 'Start over on the title fits a ' + name + ' phone, on screen at the bottom under Launch', JSON.stringify(tagBox));
       if (OUT) await v.page.screenshot({ path: path.join(OUT, 'version-title-' + name.replace(/\W+/g, '') + '.png') });
       await click(v.game, 'btnPlay'); await v.until(x => x.card, 3000); await v.page.waitForTimeout(200);
       const bar = await v.page.evaluate(() => [...document.querySelectorAll('#scrNew .dockbar .btn')].every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1; }));
@@ -2440,7 +2440,7 @@ const GROUPS = {
       for (let i = 0; i < sec * 30; i++) { s.bayStep(1 / 30); let n = 0; for (const f of s.BAYS.f) if (f.on) { n++; out.types[f.type] = true; out.kinds[f.kind] = true; if (s.ET[f.type] && s.ET[f.type].boss) out.boss = true; } out.most = Math.max(out.most, n); }
       return out; }, sec);
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
-      return { stats: r('bayStats'), con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), tag: r('buildTag'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
+      return { stats: r('bayStats'), con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
     for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['402 by 874', PHONE, 160]]) {
       const pwa = name === '320 by 480' || name === '402 by 874';   // these two with the "Play full screen" link showing, as a phone's browser has it
@@ -2454,7 +2454,7 @@ const GROUPS = {
       const gap2 = await page.evaluate(() => document.getElementById('bayStats').getBoundingClientRect().top) - R.play.b, sill = await page.evaluate(() => window.__swarmfall.BAYS.sill);
       // the sill's bright strip shows below the window band's edge (sill px), so the stations sit that much lower and the gap that shows above them matches the one below (the owner: "make spacing even on the top and bottom of the bays")
       check(sill >= 0 && sill <= 10 && up - sill >= 9 && up - sill <= 14 && gap2 >= 9 && gap2 <= 14 && Math.abs(up - sill - gap2) <= 2, name + ': the gap from the sill\'s lower edge to the stations and from the stations to the stats panel are equal (within 2 px), each about 10 to 12 px', JSON.stringify({ up: +up.toFixed(1), sill, above: +(up - sill).toFixed(1), below: +gap2.toFixed(1) }));
-      const hdPad = await page.evaluate(() => { const h = document.querySelector('#bayStats .hd'); return { pad: parseFloat(getComputedStyle(h).paddingTop), shown: getComputedStyle(h).display !== 'none' }; });
+      const hdPad = await page.evaluate(() => { const h = document.querySelector('#bayStats .hd'); const k = document.querySelector('#bayStats .kinds'); return { pad: parseFloat(getComputedStyle(h).paddingTop), shown: getComputedStyle(h).display !== 'none' || (!!k && getComputedStyle(k).display !== 'none') }; });   // the heading goes first when short: with the build stamp gone, 320 by 480 has room for the kills by kind instead
       check(hdPad.shown && hdPad.pad >= 1 && (name !== '402 by 874' || hdPad.pad === 5), name + ': "Service record" shows, with a little space above it inside the panel (5 px on the owner\'s phone, less on a small one)', JSON.stringify(hdPad));
       const panel = await page.evaluate(() => { const el = document.getElementById('bayStats'), b = el.getBoundingClientRect(), rows = [...el.firstChild.children].filter(r => getComputedStyle(r).display !== 'none').map(r => { const q = r.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)]; });
         return { t: b.top, b: b.bottom, h: b.height, rows, text: el.innerText, vis: getComputedStyle(el).visibility }; });
@@ -2469,7 +2469,7 @@ const GROUPS = {
         s.meta.seen = seen; s.meta.stats = st; s.bayRefresh(); return out; });
       if (name !== '320 by 480') check(full.shown && full.inside && full.latch, name + ': with every kind met, the kills by kind (all eight) show in the stats panel, inside it', JSON.stringify(full));
       const lx = (R.logo.l + R.logo.r) / 2, ly = (R.logo.t + R.logo.b) / 2, fbHit = lx >= R.fb.l && lx <= R.fb.r && ly >= R.fb.t && ly <= R.fb.b;
-      check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) && R.tag.t >= R.reset.b - 2 && on(R.tag), name + ': the logo clears the feedback button; Start over (at least 44 px high) and the build stamp sit at the bottom, under the stations', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
+      check(!fbHit && R.logo.r <= R.fb.l + 2 && R.reset.t >= R.play.b && R.reset.h >= 44 && on(R.reset) , name + ': the logo clears the feedback button; Start over (at least 44 px high) sits at the bottom, under the stations, with no build stamp', JSON.stringify({ logo: R.logo, fb: R.fb, reset: R.reset, tag: R.tag, play: R.play.b }));
       if (pwa) {   // "Play full screen": beside Start over, adding no height, a full-size target, clear of it
         const L = await page.evaluate(() => { const b = document.getElementById('btnPwa'), r = b.getBoundingClientRect(), t = document.getElementById('btnReset').getBoundingClientRect(); return { shown: !b.hidden && r.width > 0, l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, resetR: t.right, resetT: t.top, vw: innerWidth, lines: Math.round(r.height / parseFloat(getComputedStyle(b).lineHeight)) }; });
         check(L.shown && L.l >= L.resetR && L.r <= L.vw && L.h >= 44 && Math.abs(L.t - L.resetT) < 1 && L.b <= R.vh, name + ': the "Play full screen" link sits at the right of Start over\'s row, clear of it, on screen and 44 px high (the row is no taller)', JSON.stringify(L));
@@ -2604,7 +2604,10 @@ const GROUPS = {
     await sm.evaluate(() => { const el = document.getElementById('scrStation'); el.scrollTop = el.scrollHeight; }); await sm.waitForTimeout(300); const stEnd = await barOf('scrStation');
     await sm.tap('#btnStationLaunch'); await sm.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
     await sm.evaluate(() => { const s = window.__swarmfall; for (const k of ['rapid', 'heavy', 'twin', 'pierce', 'shield', 'drone', 'crit', 'blast', 'missile', 'chain']) s.G.up[k] = 1; s.recalc(); s.P.inv = 99; });
-    await sm.tap('#btnPause'); await sm.waitForTimeout(300); small.pause = await barOf('scrPause'); await sm.tap('#btnResume');
+    await sm.tap('#btnPause'); await sm.waitForTimeout(300); small.pause = await barOf('scrPause');
+    const ptag = await sm.evaluate(() => { const t = document.getElementById('buildTagPause').getBoundingClientRect(), b = document.getElementById('btnResume').getBoundingClientRect(); return { cx: (t.left + t.right) / 2, mid: innerWidth / 2, top: t.top, bot: t.bottom, resumeBot: b.bottom, h: innerHeight }; });   // the build label: centred, under Resume, on screen
+    check(Math.abs(ptag.cx - ptag.mid) <= 2 && ptag.top >= ptag.resumeBot - 1 && ptag.bot <= ptag.h, 'short phone: the pause screen\'s build label is centred at the bottom, under Resume, on screen', JSON.stringify(ptag));
+    await sm.tap('#btnResume');
     await sm.evaluate(() => { const s = window.__swarmfall; s.G.wave = 3; s.nextWave(); s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });   // wave 4: a shuttle follows it
     await sm.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 }); await sm.waitForTimeout(300); small.booster = await barOf('scrDraft');
     check(Object.values(small).every(okBar) && small.station.scrolls && stEnd.inView && !stEnd.more, 'short phone: every screen keeps its main buttons on screen, with "More below" whenever there is more', JSON.stringify(small));
@@ -2943,7 +2946,7 @@ const GROUPS = {
       'with a 62 px status bar and a 34 px home indicator, the field starts below the status bar and runs to the bottom (402 by 812, 100% of its design size, no side lines), and the canvas covers the whole 402 by 874 window', JSON.stringify(f));
     let e = await edges(page, 'scrTitle'); const fbT = await fb(page), logo = await page.evaluate(() => document.getElementById('logo').getBoundingClientRect().top);
     const stats = await page.evaluate(() => { const p = document.getElementById('bayStats'), r = p.getBoundingClientRect(); return { h: Math.round(r.height), rows: [...p.querySelectorAll('.sr')].filter(x => !x.classList.contains('hid')).length, none: p.classList.contains('none') }; });
-    check(clear(e) && logo >= T && fbT >= T && stats.rows >= 1 && !stats.none, 'the docking bay (title): the SWARMFALL sign and the feedback button below the status bar, the stations, Start over and the build stamp above the home indicator, the stats panel still showing a row', JSON.stringify({ ...e, logo, fb: fbT, stats }));
+    check(clear(e) && logo >= T && fbT >= T && stats.rows >= 1 && !stats.none, 'the docking bay (title): the SWARMFALL sign and the feedback button below the status bar, the stations, Start over above the home indicator, the stats panel still showing a row', JSON.stringify({ ...e, logo, fb: fbT, stats }));
     await shot('safe-title');
     await page.tap('#btnConsole'); await page.waitForTimeout(250); e = await edges(page, 'scrConsole');
     check(clear(e), 'the Console keeps out of both strips', JSON.stringify(e)); await shot('safe-console');

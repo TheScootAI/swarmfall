@@ -187,7 +187,6 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 .pwacard h3{margin:4px 0 0;font:700 .85rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
 .pwacard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
 .pwacard ol b{color:var(--ink)}
-#scrTitle .buildtag{height:auto;margin:0!important;text-align:center;text-shadow:0 1px 2px #04061a}
 #scrTitle.scrolls .dockbar{background:linear-gradient(rgba(8,11,31,0),rgba(8,11,31,.92) 30px,rgba(8,11,31,.92) 44px,rgba(8,11,31,0) 44px)}   /* only the strip with "More below": the stations stay see-through, so their alcoves show */
 /* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
    bottom and the state line under it comes from data-sub, so the button's own text stays its plain name. */
@@ -228,6 +227,8 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
    (.scrolls, set by fitScreens), the bar stays at the bottom while the rest scrolls under it behind a fade, and a
    "More below" tab sits on it until the screen has been scrolled to its end. When everything fits it is a plain row. */
 .dockbar{position:relative;flex-wrap:nowrap}
+#scrPause .dockbar{flex-wrap:wrap;row-gap:6px}
+#scrPause .dockbar>.buildtag{flex:0 0 100%;height:auto;margin:0!important;text-align:center}   /* the stamp is the last line of the pause screen, centred under Resume */
 .dockbar > .btn{flex:1 1 0;min-width:0;padding-inline:8px;letter-spacing:.06em}   /* its buttons share one row even on a narrow phone, so the bar stays short */
 .screen.scrolls .dockbar{position:sticky;bottom:-24px;z-index:2;margin:0 calc(-1 * var(--gut-r)) -24px calc(-1 * var(--gut-l));
   padding:46px var(--gut-r) 16px var(--gut-l);   /* no inset here: #ui already keeps the whole column above the home indicator */
@@ -411,7 +412,6 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
           <p class="fine padonly">Left stick or D-pad steers. Start pauses. A chooses, B goes back.</p>
           <div id="bayStats" aria-label="Service record"></div>
           <div class="row quietrow"><button id="btnReset" class="btn quiet">Start over</button><button id="btnPwa" type="button" hidden>Play full screen</button></div>
-          <p class="buildtag" id="buildTag"></p>
         </div>
       </div>
     </section>
@@ -439,10 +439,10 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="row quietrow"><button id="btnSound2" class="btn quiet">Turn sound off</button><button id="btnGfx" class="btn quiet">Graphics: auto</button><button id="btnRumble" class="btn quiet">Rumble: on</button></div>
         <div class="row quietrow"><button id="btnRestart" class="btn quiet">Restart run</button><button id="btnQuit" class="btn quiet">End this run</button></div>
         <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p>
-        <p class="buildtag" id="buildTagPause"></p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnResume" class="btn primary">Resume</button>
+          <p class="buildtag" id="buildTagPause"></p>
         </div>
       </div>
     </section>
@@ -483,6 +483,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <h2>Set up a test run</h2>
         <p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
         <p class="fine" id="dbgField"></p>
+        <p class="fine" id="dbgBuild"></p>
         <h3 class="grp">Display</h3>
         <p class="dbgdisp" id="dbgDisplay"></p>
         <h3 class="grp">Start at swarm</h3>
@@ -593,7 +594,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.8060';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.579a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4998,7 +4999,7 @@ function zonePick(from) {
 function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
 $('zoneList').onclick = e => { const b = e.target.closest('button'); if (!b || $('scrZone').hidden) return; const z = +b.dataset.z; meta.lastZone = z; save(); startRun(false, false, z); };
 $('zoneBack').onclick = zoneBack;
-$('buildTag').textContent = $('buildTagPause').textContent = 'build ' + (BUILD || 'unstamped');
+$('buildTagPause').textContent = $('dbgBuild').textContent = 'build ' + (BUILD || 'unstamped');   // the pause screen and the test bench; not the title
 
 $('btnPlay').onclick = () => newRun('scrTitle'); $('btnAgain').onclick = () => G.test ? startRun(true) : newRun('scrDead'); $('btnStationLaunch').onclick = () => newRun('scrStation');
 $('btnStation').onclick = openStation; $('btnDeadStation').onclick = openStation; $('btnStationBack').onclick = showTitle;
