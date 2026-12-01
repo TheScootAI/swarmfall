@@ -1624,6 +1624,15 @@ const GROUPS = {
     check(look.turns.filter(t => t > 0.05 && t < 2 * Math.PI / 3 - 0.05).length >= look.turns.length / 2 && look.minGap >= 0.95 && Q.dots.gap >= 0.95, 'Triad: a salvo\'s volleys are ' + Q.dots.gap + ' s apart (about a second, at least 0.95), each triangle turned from the last by the spin', JSON.stringify({ turns: look.turns, minGap: look.minGap }));
     check(look.slots.every(x => x > 0) && look.salvos >= 2 && look.triplets >= 6, 'Triad: all three cores fire, and the salvos and its triplets (each breaking into three) both happen', JSON.stringify({ slots: look.slots, salvos: look.salvos, triplets: look.triplets }));
     check(look.darts === 0 && look.missiles === 0, 'Triad: it fires nothing else: no darts or missiles', JSON.stringify({ darts: look.darts, missiles: look.missiles }));
+    // one set of triplets at a time: a set is let out at the minion step, a second step with the first set still alive lets out none, and once they are gone the next step releases a set
+    const one = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep, T = s.TRIADS, out = { flag: s.TRIAD.oneSet };
+      const live = () => G.enemies.filter(o => !o.dead && o.triSet === h).length, step = () => new Promise(r => { h.shots = 0; h.atk = 1; h.atkT = 0; requestAnimationFrame(() => requestAnimationFrame(r)); });
+      k.minions = true; for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0;
+      (async () => { let s0 = T.sets, h0 = T.held; await step(); out.first = { sets: T.sets - s0, live: live() };
+        s0 = T.sets; h0 = T.held; const l0 = live(); await step(); out.second = { sets: T.sets - s0, held: T.held - h0, same: live() === l0 };
+        for (const o of G.enemies) if (!o.dead && o.triSet === h) s.despawn(o); s0 = T.sets; await step(); out.third = { sets: T.sets - s0, live: live() };
+        k.minions = false; res(out); })(); }));
+    check(one.flag === true && one.first.sets === 1 && one.first.live >= 6 && one.second.sets === 0 && one.second.held === 1 && one.second.same && one.third.sets === 1 && one.third.live >= 6, 'Triad: one set of triplets at a time: a set is released at the minion step; with it still alive the next step releases none; once they are all gone the next step releases a set', JSON.stringify(one));
     // a volley that would not fit under EB_MAX is skipped whole
     const full = await page.evaluate(() => { const s = window.__swarmfall, G = s.G, h = G.boss.hub; G.eb.length = 0; h.vx = 0; h.vy = 100;
       for (let i = 0; i < 239; i++) G.eb.push({ x: -500, y: -500, vx: 0, vy: 0, r: 1, kind: 0, turn: 0, dead: false });

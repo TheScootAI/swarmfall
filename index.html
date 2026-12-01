@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.002c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.1b2e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1562,8 +1562,8 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // centre at where the ship was as the salvo began, no more than `dots.lean` radians off straight down), so the spin
 // turns each triangle a little from the last: a falling, turning tunnel of triangles. The first salvo of the fight starts the moment
 // the entrance is over (`atkT` 0 at spawn, as the cube's); later salvos' first volley waits for a corner to point straight down (`dots.align`, at most a third of a turn). Two cores fire a pair, one a single dot.
-// triplets: triplets it releases. Later visits: one more volley a salvo, a shorter rest and one more triplet.
-const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, triplets: 2,
+// triplets: triplets it releases. oneSet: a new set of them is let out only when every one of the last set is gone (destroyed or off the field); the owner: "Do one set of triplets at a time." Later visits: one more volley a salvo, a shorter rest and one more triplet.
+const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, triplets: 2, oneSet: true,
   dots: { speed: 0.8, salvo: 4, gap: 1.0, lean: 0.6, align: true } };
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
@@ -2011,7 +2011,7 @@ const CODEX = {
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
     triad: { where: 'Three cores circling one centre, which sways across the top. Each core is a body of its own, and the fight ends with the last one.', stats: ['Hits to destroy 222 each core', 'Scrap 30', 'Repair always'],
-      threat: ['Triangles of dots: its three cores are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Two triplets released. Each breaks into three at once, so six small ones dive.', 'It fires nothing else.'],
+      threat: ['Triangles of dots: its three cores are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Two triplets released. Each breaks into three at once, so six small ones dive. It lets out a new set only once the last set is gone.', 'It fires nothing else.'],
       beat: 'The bar shows all three cores together. The dots are far apart and slow, but the tunnel turns, so a corner may pass through its middle: step out of its line to either side before it arrives. With two cores left a volley is a pair of dots, with one a single dot, and the others spin faster. Shoot the triplets as they come.',
       later: 'Each later visit fires one more triangle a salvo, rests less between its attacks and releases one more triplet.' },
   },
@@ -2277,7 +2277,7 @@ function launchDive(e) {
   despawn(e);   // not a kill: no scrap, no credit
   SFX.split(); ringFx(e.x, e.y, 6, 34, 0x3d7bff, 0.3); burst(e.x, e.y, e.def.col, 12, 140, 0.4);
   for (let i = 0; i < 3; i++) {
-    const m = spawnEnemy('triplet', null, null, { x: e.x + (i - 1) * 12, y: e.y, hpMul: 0.45, elite: e.elite });   // an elite's copies keep its ring
+    const m = spawnEnemy('triplet', null, null, { x: e.x + (i - 1) * 12, y: e.y, hpMul: 0.45, elite: e.elite }); m.triSet = e.triSet;   // an elite's copies keep its ring; and the Triad's set mark
     m.g.scale.setScalar(0.74); m.rad = e.def.r * 0.74; diveToLane(m, W * (i + 0.5) / 3, -40);
   }
 }
@@ -2775,7 +2775,7 @@ function siegeWeak(e) {
 // Three cores circle one centre, which sways across the top. Its one attack is salvos of triangles of three dots: every
 // live core fires one ball at the same moment, so the dots are the corners of the Triad's own triangle, and they fall
 // as one rigid shape. Then it releases triplets. Each core destroyed makes the others spin faster.
-const TRIADS = { vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0] };   // volleys, balls and salvos fired, balls per core, for the tests
+const TRIADS = { vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0], sets: 0, held: 0 };   // volleys, balls and salvos fired, balls per core, sets of triplets let out and held back, for the tests
 const triadCorner = (h, slot) => h.ang + slot * TAU / 3;
 // One volley: a ball from each live core, from its centre, all with the hub's salvo velocity (h.vx, h.vy). Skipped
 // whole if the field has no room for every ball of it. h.dot keeps it, for the tests.
@@ -2809,7 +2809,12 @@ function triadAttack(h, dt) {
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
   if (h.atk++ % 2 === 0) triadSalvo(h);
-  else { const n = Math.max(0, Math.min(T.triplets + h.lv, Math.floor((18 - G.enemies.length) / 3))); for (let i = 0; i < n; i++) launchDive(spawnEnemy('triplet', null, null, { x: h.x + (i - (n - 1) / 2) * 40, y: h.y })); }   // launchDive is what breaks a triplet into three
+  else {
+    if (T.oneSet) { let live = 0; for (const o of G.enemies) if (!o.dead && o.triSet === h) live++; if (live) { TRIADS.held++; return; } }   // one set at a time: the last set is still out, so none this time
+    const n = Math.max(0, Math.min(T.triplets + h.lv, Math.floor((18 - G.enemies.length) / 3)));
+    for (let i = 0; i < n; i++) { const m = spawnEnemy('triplet', null, null, { x: h.x + (i - (n - 1) / 2) * 40, y: h.y }); m.triSet = h; launchDive(m); }
+    if (n) TRIADS.sets++;
+  }   // launchDive is what breaks a triplet into three
 }
 function updateTriad(e, dt) {
   const h = e.hub, T = TRIAD;
