@@ -2694,6 +2694,80 @@ const GROUPS = {
     check(line2 === 'Window 390 x 664 · field 76%', 'and follows a change of window', line2);
     await page.context().close();
   },
+  // The phone's safe areas: opened from the home-screen icon the page runs under the iPhone's status bar and home
+  // indicator (black-translucent), so the field fills the whole window and the HUD and every screen keep out of those
+  // strips. The test browser has none, so ?safe=62,34 stands in for an iPhone Pro's (62 at the top, 34 at the bottom).
+  safe: async () => {
+    const T = 62, B = 34, Q = '?gfx=low&intro=off&sim=off&safe=' + T + ',' + B;
+    // a screen's box, its first heading or control, and its bottom bar's buttons, on screen
+    const edges = (page, id) => page.evaluate(id => { const el = document.getElementById(id), vis = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
+      const sr = el.getBoundingClientRect(), first = [...el.querySelectorAll('h1, h2, h3, .eyebrow, #logo, p, button, a')].filter(vis).map(n => n.getBoundingClientRect().top);
+      const bar = [...el.querySelectorAll('.dockbar .btn, .dockbar button')].filter(n => vis(n) && !n.classList.contains('more')).map(n => n.getBoundingClientRect().bottom);
+      return { shown: !el.hidden, top: +sr.top.toFixed(1), bottom: +sr.bottom.toFixed(1), first: first.length ? +Math.min(...first).toFixed(1) : null, barBottom: bar.length ? +Math.max(...bar).toFixed(1) : null, scrolls: el.classList.contains('scrolls'), vh: innerHeight }; }, id);
+    const clear = e => e.shown && e.top >= T - 0.5 && e.first != null && e.first >= T && e.barBottom != null && e.barBottom <= e.vh - B + 0.5 && e.bottom <= e.vh - B + 0.5;
+    const fb = page => page.evaluate(() => document.getElementById('fbBtn').getBoundingClientRect().top);
+    // ---- the field fills the whole window; the title keeps out of the strips ----
+    let { page, st, waitFor, shot } = await open(Q);
+    const f = await page.evaluate(() => { const r = window.__swarmfall.fieldRect(), c = document.getElementById('stage').getBoundingClientRect(); return { r, canvas: [c.left, c.top, c.width, c.height] }; });
+    check(f.r.H === 783 && Math.abs(f.r.x) < 0.5 && Math.abs(f.r.y) < 0.5 && Math.abs(f.r.w - 402) < 0.5 && Math.abs(f.r.h - 874) < 0.5 && f.canvas.join() === '0,0,402,874' && f.r.safeTop === T && f.r.safeBottom === B && !f.r.bars,
+      'with a 62 px status bar and a 34 px home indicator, the field still fills the whole 402 by 874 window (100% of its design size), and the canvas covers it', JSON.stringify(f));
+    let e = await edges(page, 'scrTitle'); const fbT = await fb(page), logo = await page.evaluate(() => document.getElementById('logo').getBoundingClientRect().top);
+    const stats = await page.evaluate(() => { const p = document.getElementById('bayStats'), r = p.getBoundingClientRect(); return { h: Math.round(r.height), rows: [...p.querySelectorAll('.sr')].filter(x => !x.classList.contains('hid')).length, none: p.classList.contains('none') }; });
+    check(clear(e) && logo >= T && fbT >= T && stats.rows >= 1 && !stats.none, 'the docking bay (title): the SWARMFALL sign and the feedback button below the status bar, the stations, Start over and the build stamp above the home indicator, the stats panel still showing a row', JSON.stringify({ ...e, logo, fb: fbT, stats }));
+    await shot('safe-title');
+    await page.tap('#btnConsole'); await page.waitForTimeout(250); e = await edges(page, 'scrConsole');
+    check(clear(e), 'the Console keeps out of both strips', JSON.stringify(e)); await shot('safe-console');
+    await page.context().close();
+    ({ page, st, waitFor, shot } = await open(Q));
+    await page.tap('#btnStation'); await page.waitForTimeout(300); e = await edges(page, 'scrStation');
+    check(clear(e), 'the Upgrade bay keeps out of both strips', JSON.stringify(e));
+    await page.evaluate(() => window.__swarmfall.askRefresh('2099-01-01.beef')); await page.waitForTimeout(250); e = await edges(page, 'scrNew');
+    check(clear(e), 'the version card keeps out of both strips', JSON.stringify(e));
+    await page.context().close();
+    ({ page, st, waitFor, shot } = await open(Q + '&pwa=show'));
+    await page.tap('#btnPwa'); await page.waitForTimeout(250); e = await edges(page, 'scrPwa');
+    check(clear(e), '"Play full screen"\'s card keeps out of both strips', JSON.stringify(e));
+    await page.context().close();
+    ({ page, st, waitFor, shot } = await open(Q + '&debug')); await page.waitForTimeout(300);
+    e = await edges(page, 'scrDebug'); const line = await page.textContent('#dbgField');
+    check(clear(e) && line === 'Window 402 x 874 · field 100% · safe 62/34', 'the test bench keeps out of both strips (its bottom bar above the home indicator as it scrolls) and names the safe areas', JSON.stringify({ ...e, line }));
+    await shot('safe-bench');
+    await page.context().close();
+    // ---- in play: the HUD under the status bar, the field still the whole window ----
+    ({ page, st, waitFor, shot } = await open(Q));
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(300);
+    const hud = await page.evaluate(() => { const g = id => document.getElementById(id).getBoundingClientRect(); const fx = document.getElementById('simFx'); fx.hidden = false;
+      const c1 = fx.children[0].getBoundingClientRect(), c3 = fx.children[2].getBoundingClientRect(), tally = g('simTally'); fx.hidden = true;
+      return { hud: g('hud').top, pause: g('btnPause').top, fb: g('fbBtn').top, bossbar: g('bossbar').top, simCorner: c1.top, simCornerLow: c3.bottom, tally: tally.top, vh: innerHeight }; });
+    check(hud.hud >= T && hud.pause >= T && hud.fb >= T && hud.simCorner >= T && hud.tally >= T && hud.simCornerLow <= hud.vh - B,
+      'in play the HUD (hull, swarm, scrap, pause), the feedback button and the simulation\'s frame sit below the status bar, and the frame\'s lower corners above the home indicator', JSON.stringify(hud));
+    await shot('safe-play');
+    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(300); e = await edges(page, 'scrPause');
+    check(clear(e), 'the pause screen keeps out of both strips', JSON.stringify(e)); await shot('safe-pause');
+    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200);
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.G.wave = 3; s.nextWave(); s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });   // wave 4: a shuttle follows it
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 }); await page.waitForTimeout(300);
+    e = await edges(page, 'scrDraft'); check(clear(e), 'the booster choice keeps out of both strips', JSON.stringify(e)); await shot('safe-draft');
+    await page.locator('#scrDraft .card').first().tap().catch(() => {}); await waitFor(x => x.state === 'play' || x.state === 'cut', 20000); await waitFor(x => x.state === 'play', 30000);
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shield = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
+    await waitFor(x => x.state === 'dead', 20000); await page.waitForTimeout(400);
+    e = await edges(page, 'scrDead'); check(clear(e), 'the death screen keeps out of both strips', JSON.stringify(e)); await shot('safe-dead');
+    await page.context().close();
+    // ---- an introduction's card stays between the strips ----
+    ({ page, st, waitFor, shot } = await open('?gfx=low&sim=off&safe=' + T + ',' + B));
+    await page.tap('#btnPlay'); await page.waitForFunction(() => document.getElementById('intro').classList.contains('on'), null, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(700);
+    const ic = await page.evaluate(() => { const r = document.getElementById('introCard').getBoundingClientRect(); return { on: document.getElementById('intro').classList.contains('on'), top: r.top, bottom: r.bottom, vh: innerHeight }; });
+    check(ic.on && ic.top >= T + 16 - 0.5 && ic.bottom <= ic.vh - B - 16 + 0.5, 'an introduction\'s card sits between the status bar and the home indicator', JSON.stringify(ic));
+    await shot('safe-intro');
+    await page.context().close();
+    // ---- without ?safe nothing moves: no insets, the HUD at the window's top ----
+    ({ page, st, waitFor, shot } = await open());
+    const n0 = await page.evaluate(() => { const r = window.__swarmfall.fieldRect(); return { st: r.safeTop, sb: r.safeBottom, logo: document.getElementById('logo').getBoundingClientRect().top }; });
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(200);
+    const h0 = await page.evaluate(() => document.getElementById('hud').getBoundingClientRect().top);
+    check(n0.st === 0 && n0.sb === 0 && h0 === 0 && n0.logo < T, 'with no safe areas (a browser tab, the tests) nothing changes: the HUD at the window\'s top, the sign where it was', JSON.stringify({ ...n0, hud: h0 }));
+    await page.context().close();
+  },
   // A controller's rumble (a pretend one records what it is asked to play), and a touch phone's buzz without one.
   rumble: async () => {
     const hurt = p => p.evaluate(async () => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); await __frames(4); });
@@ -2785,6 +2859,7 @@ const ABOUT = {
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
   field: 'the fixed playfield: 783 units high in every window, 402:874 on screen and centred, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
+  safe: 'the phone\'s safe areas (?safe=62,34): the field fills the whole window, the HUD, the feedback button, every screen and an introduction\'s card keep out of the status bar and the home indicator; nothing moves without them',
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 

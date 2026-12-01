@@ -11,6 +11,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#080b1f">
 <meta name="apple-mobile-web-app-title" content="Swarmfall">
+<!-- Opened from the home-screen icon, the page runs under the iPhone's status bar (clock, Dynamic Island) and the home
+     indicator, so the window is the whole screen (402 by 874 on the iPhone 18 Pro) and the playfield fills it. The HUD
+     and every screen keep out of those strips through --safe-top and --safe-bottom (below). Ignored in a Safari tab and
+     inside another page (the claude.ai artifact), so they stay in its copy. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
 <script>
 /* Visit counter: GoatCounter, no cookies. Loaded only on the live GitHub Pages site, so local runs, the tests and the claude.ai artifact are never counted. */
@@ -20,6 +27,14 @@ if (location.hostname === 'thescootai.github.io') {
   gc.setAttribute('data-goatcounter', 'https://thescootai.goatcounter.com/count');
   document.head.appendChild(gc);
 }
+/* Safe areas for the tests: the test browser has no notch, so ?safe=62,34 (top,bottom px) or ?safe=62,0,34,0
+   (top,right,bottom,left) stands in for an iPhone's insets. Only when asked: without it env() decides. */
+(function () {
+  var m = /[?&]safe=([\d.,]+)/.exec(location.search); if (!m) return;
+  var v = m[1].split(',').map(Number), t = v[0] || 0, r = v.length > 2 ? v[1] || 0 : 0, b = v.length > 2 ? v[2] || 0 : v[1] || 0, l = v.length > 3 ? v[3] || 0 : 0;
+  var rs = document.documentElement.style;
+  rs.setProperty('--safe-top', t + 'px'); rs.setProperty('--safe-right', r + 'px'); rs.setProperty('--safe-bottom', b + 'px'); rs.setProperty('--safe-left', l + 'px');
+})();
 </script>
 <style>
 /* Layout: a full-bleed 3D stage; one centred column, exactly as wide as the playfield, carries the HUD and every menu. */
@@ -30,11 +45,14 @@ if (location.hostname === 'thescootai.github.io') {
   --display:'Chakra Petch','Trebuchet MS',system-ui,sans-serif;
   --body:'Barlow','Segoe UI',system-ui,sans-serif;
   --colw:100vw; --fw:100vw; --fh:100vh; --ftop:0px; --sh:100vh;
-  --gut-l:max(16px, env(safe-area-inset-left, 0px));
-  --gut-r:max(16px, env(safe-area-inset-right, 0px));
+  /* The phone's safe areas (the status bar and Dynamic Island, the home indicator): the HUD and every screen keep out of
+     them, the playfield does not. ?safe= in the address overrides them for the tests (the script in the head). */
+  --safe-top:env(safe-area-inset-top, 0px); --safe-right:env(safe-area-inset-right, 0px);
+  --safe-bottom:env(safe-area-inset-bottom, 0px); --safe-left:env(safe-area-inset-left, 0px);
+  --gut-l:max(16px, var(--safe-left));
+  --gut-r:max(16px, var(--safe-right));
   --chamfer:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
   color-scheme:dark;
-  padding:env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 }
 html{box-sizing:border-box;height:100%}
 *,*::before,*::after{box-sizing:inherit}
@@ -47,8 +65,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 .fmask{position:fixed;left:0;right:0;background:var(--void);pointer-events:none}
 #maskT{top:0}#maskB{bottom:0}
 #ui{position:fixed;inset:0;display:flex;justify-content:center;pointer-events:none;
-  padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px)}
-#col{position:relative;width:var(--colw);max-width:100%;height:100%;--hudtop:max(0px,calc(var(--ftop) - env(safe-area-inset-top, 0px)))}   /* the HUD sits at the field's top edge */
+  padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}   /* the HUD and every screen live inside the safe area */
+#col{position:relative;width:var(--colw);max-width:100%;height:100%;--hudtop:max(0px,calc(var(--ftop) - var(--safe-top)))}   /* the HUD sits at the field's top edge, or under the status bar if that is lower */
 
 /* HUD */
 #hud{position:absolute;inset:var(--hudtop) 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
@@ -110,11 +128,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 @keyframes simPlus{0%{opacity:0;transform:translate(-50%,-140%)}15%{opacity:1;transform:translate(-50%,-190%)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-230%)}}
 #simWipe{position:absolute;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(0deg,#2a7fd6 0 3px,#3f9be8 3px 6px)}
 #simFx i{position:absolute;width:22px;height:22px;border:solid rgba(140,225,255,.6);border-width:0}
-#simFx i:nth-of-type(1){left:10px;top:calc(env(safe-area-inset-top) + var(--ftop) + 58px);border-left-width:2px;border-top-width:2px}
-#simFx i:nth-of-type(2){right:10px;top:calc(env(safe-area-inset-top) + var(--ftop) + 58px);border-right-width:2px;border-top-width:2px}
-#simFx i:nth-of-type(3){left:10px;bottom:calc(env(safe-area-inset-bottom) + var(--ftop) + 10px);border-left-width:2px;border-bottom-width:2px}
-#simFx i:nth-of-type(4){right:10px;bottom:calc(env(safe-area-inset-bottom) + var(--ftop) + 10px);border-right-width:2px;border-bottom-width:2px}
-#simTally{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + var(--ftop) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
+#simFx i:nth-of-type(1){left:10px;top:calc(var(--safe-top) + var(--ftop) + 58px);border-left-width:2px;border-top-width:2px}
+#simFx i:nth-of-type(2){right:10px;top:calc(var(--safe-top) + var(--ftop) + 58px);border-right-width:2px;border-top-width:2px}
+#simFx i:nth-of-type(3){left:10px;bottom:calc(var(--safe-bottom) + var(--ftop) + 10px);border-left-width:2px;border-bottom-width:2px}
+#simFx i:nth-of-type(4){right:10px;bottom:calc(var(--safe-bottom) + var(--ftop) + 10px);border-right-width:2px;border-bottom-width:2px}
+#simTally{position:absolute;left:0;right:0;top:calc(var(--safe-top) + var(--ftop) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
 #introA{font-size:1rem;line-height:1.4}
 #introB{font-size:1rem;line-height:1.4;color:var(--arc)}
 #introGo{margin-top:6px!important;font:700 .8rem/1 var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--dim);animation:introGo 1.2s ease-in-out infinite}
@@ -213,7 +231,8 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 .dockbar{position:relative;flex-wrap:nowrap}
 .dockbar > .btn{flex:1 1 0;min-width:0;padding-inline:8px;letter-spacing:.06em}   /* its buttons share one row even on a narrow phone, so the bar stays short */
 .screen.scrolls .dockbar{position:sticky;bottom:-24px;z-index:2;margin:0 calc(-1 * var(--gut-r)) -24px calc(-1 * var(--gut-l));
-  padding:46px var(--gut-r) calc(16px + env(safe-area-inset-bottom, 0px)) var(--gut-l);pointer-events:none;
+  padding:46px var(--gut-r) 16px var(--gut-l);   /* no inset here: #ui already keeps the whole column above the home indicator */
+  pointer-events:none;
   background:linear-gradient(rgba(8,11,31,0),var(--void) 38px)}
 .screen.scrolls .dockbar > *{pointer-events:auto}
 .more{position:absolute;left:50%;top:4px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:34px;padding:0 16px;border:0;   /* in the faded strip, so it never covers a price */
@@ -556,7 +575,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.1c99';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.386c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -823,8 +842,8 @@ catch (e) { ambient.intensity = 2.2; }
 
 // FIELD: where the playfield is on screen, in px (resize); bars: a window taller than 402:874 has a bar above and below it,
 // covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
-const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, bars: false, shown: null };
-const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, W, H, bars: FIELD.bars, masks: !!FIELD.shown });
+const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, bars: false, shown: null, st: 0, sb: 0 };   // st, sb: the safe areas at the top and bottom, in px (resize)
+const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, W, H, bars: FIELD.bars, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
 let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, realDt = 0;   // camBase: the camera's normal distance; realDt: this frame's length in real time
 // Faceted, glossy surfaces: physically based, so they catch the lights and mirror the environment.
 const pbr = (c, e = 0, metal = 0.3, rough = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.5, flatShading: true, metalness: metal, roughness: rough });
@@ -1344,6 +1363,7 @@ function resize() {
   rs.setProperty('--ftop', ftop + 'px'); rs.setProperty('--sh', vh + 'px');
   FIELD.x = (vw - fw) / 2; FIELD.y = (vh - fh) / 2; FIELD.w = fw; FIELD.h = fh; FIELD.vw = vw; FIELD.vh = vh;
   $('maskT').style.height = $('maskB').style.height = ftop + 'px'; FIELD.bars = ftop >= 0.5;
+  const us = getComputedStyle($('ui')); FIELD.st = parseFloat(us.paddingTop) || 0; FIELD.sb = parseFloat(us.paddingBottom) || 0;   // the safe areas as the page resolved them (#ui is padded by them)
   if (!$('scrDebug').hidden) dbgField();
   BAYS.walls = visW > W + 10;   // syncScene shows them, but not in the docking bay
   wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH;
@@ -4881,7 +4901,8 @@ function introPlace() {
   ring.style.left = px + 'px'; ring.style.top = py + 'px'; ring.style.width = ring.style.height = r * 2 + 'px';
   $('intro').style.background = 'radial-gradient(circle at ' + px + 'px ' + py + 'px, rgba(8,11,31,0) ' + r + 'px, rgba(8,11,31,.66) ' + (r + 46) + 'px)';
   const h = card.offsetHeight, below = py + r + 22;
-  card.style.top = (below + h < vh - 16 ? below : Math.max(16, py - r - 22 - h)) + 'px';   // under the enemy if it fits, else above it
+  const top = FIELD.st + 16, bot = vh - FIELD.sb - 16;   // clear of the status bar and the home indicator
+  card.style.top = (below + h < bot ? below : Math.max(top, py - r - 22 - h)) + 'px';   // under the enemy if it fits, else above it
 }
 function introShow() {
   const key = IN.key, seen = introSeen();
@@ -4940,7 +4961,7 @@ function drawDebug() {
 }
 // The window and how big the playfield is in it, against its design size (an iPhone 18 Pro opened from its home-screen
 // icon, 402 by 874: 100%), so the owner can see what each way of opening the game gives.
-function dbgField() { $('dbgField').textContent = 'Window ' + FIELD.vw + ' x ' + FIELD.vh + ' · field ' + Math.round(FIELD.h / 874 * 100) + '%'; }
+function dbgField() { $('dbgField').textContent = 'Window ' + FIELD.vw + ' x ' + FIELD.vh + ' · field ' + Math.round(FIELD.h / 874 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };

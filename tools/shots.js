@@ -1,5 +1,5 @@
 // Takes a fixed set of screenshots for judging the game's look by eye: colours, glow, readability.
-//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console|version|bay|pwa|field]  e.g.  node shots.js /tmp/look "gfx=high"
+//   cd tools && node shots.js <out-dir> [query] [bosses|pad|console|version|bay|pwa|field|safe]  e.g.  node shots.js /tmp/look "gfx=high"
 // The checks in smoke.js cannot see colour. Run this after any change to rendering and look at the pictures:
 // enemy fire must read red, pickup halos blue, scrap gold, and nothing good may look red.
 const { chromium, devices } = require('playwright');
@@ -12,6 +12,7 @@ const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a 
 const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save (every kind flies past), a varied still (a beetle's wall, a wasp's V, a latcher, a lancer), the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, 402 by 874, iPhone 13 and a 1280 by 720 window
 const PWA_ONLY = process.argv[4] === 'pwa';   // only the title's "Play full screen" link and its card, at 320 by 480 and 402 by 874
 const FIELD_ONLY = process.argv[4] === 'field';   // only a play frame on swarm 9 at 402 by 874, 390 by 664 and a 1280 by 800 window: the fixed field, centred, with nebula either side where the window is wider
+const SAFE_ONLY = process.argv[4] === 'safe';   // only the phone's safe areas: 402 by 874 with ?safe=62,34 (an iPhone Pro from its home-screen icon: the status bar and the home indicator over the page), the title, swarm 4, swarm 15 (lancers on their rail), the Fracture Cube, pause and the booster choice; and the title and swarm 4 at 390 by 664 and 320 by 480 without
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };   // the phone the game is made for: an iPhone 18 Pro from its home-screen icon
 const DEV = d => typeof d === 'string' ? (d === 'iPhone 13' ? PHONE : { ...devices[d] }) : d;   // 'iPhone 13' here means the usual phone, now 402 by 874
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
@@ -50,6 +51,23 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.runs = 9; s.G.wave = 8; s.nextWave(); });
     await hold(page, 6000, 180); await snap(page, 'field-' + tag + '-play');
+  }
+  if (SAFE_ONLY) for (const [tag, dev, q] of [['402-safe', PHONE, '&safe=62,34'], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }, ''], ['320x480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, '']]) {
+    if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+    await page.goto(GAME + q); await page.waitForTimeout(700);
+    await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.meta.best = 12; s.meta.scrap = 1234; s.meta.runs = 37; Object.assign(s.meta.stats, { kills: 4821, bosses: 5, shots: 61234, hits: 38720, bestKills: 412, bestScrap: 310, scrapTotal: 5120 }); for (const k in s.BAY.types) s.meta.stats.kinds[k] = 300; s.bayRefresh(); });
+    await page.waitForTimeout(300); await snap(page, 'safe-' + tag + '-title');
+    await page.evaluate(() => document.getElementById('btnPlay').click());
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 3; s.nextWave(); });
+    await hold(page, 6000, 180); await snap(page, 'safe-' + tag + '-swarm4');
+    if (tag !== '402-safe') continue;
+    await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) e.dead = true; s.G.wave = 14; s.nextWave(); });
+    await hold(page, 7000, 180); await snap(page, 'safe-' + tag + '-swarm15');
+    await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); }); await page.waitForTimeout(400); await snap(page, 'safe-' + tag + '-pause');
+    await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); for (const e of s.G.enemies) e.dead = true; s.G.queue.length = 0; s.G.flights = 0; s.G.wave = 11; s.nextWave(); });
+    await hold(page, 9000, 180); await snap(page, 'safe-' + tag + '-cube');
   }
   if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['402', PHONE], ['390', devices['iPhone 13']], ['375x667', { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } }], ['390x844', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 720 } }]]) {
     if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
@@ -96,7 +114,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
     await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.togglePause(); }); await page.waitForTimeout(300); await snap(page, 'version-' + tag + '-2-pause');
   }
-  if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !FIELD_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
+  if (!BOSSES_ONLY && !PAD_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !FIELD_ONLY && !SAFE_ONLY) for (const dev of CONSOLE_ONLY ? ['iPhone 13', 'iPhone SE'] : ['iPhone 13']) {
     const tag = 'console-' + (dev === 'iPhone SE' ? 'se-' : '');
     page = await open(dev);
     await page.evaluate(() => { window.__swarmfall.meta.scrap = 1234; window.__swarmfall.bayRefresh(); }); await snap(page, tag + '0-title');
@@ -112,7 +130,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => document.querySelector('#cxBody [data-id="b:twin"]').click()); await page.waitForTimeout(300); await snap(page, tag + '7-twin');
     await page.tap('#cxBack'); await page.evaluate(() => document.querySelector('#cxBody [data-id="m:dmg"]').click()); await page.waitForTimeout(300); await snap(page, tag + '8-module');
   }
-  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !FIELD_ONLY) {
+  if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !FIELD_ONLY && !SAFE_ONLY) {
   page = await open();
   await snap(page, '1-title');
   await page.tap('#btnPlay'); await page.waitForTimeout(1300); await snap(page, '2-launch');
@@ -185,7 +203,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   }
 
-  if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY) {
+  if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !SAFE_ONLY) {
   // the Fracture Cube: whole and firing, then broken into quarters
   const safe = page => page.evaluate(() => { const s = window.__swarmfall; (function k() { s.P.inv = 9; s.P.target = 150; s.G.revive = 9; requestAnimationFrame(k); })(); });
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
