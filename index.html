@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.7f65';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.002c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1558,13 +1558,13 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // somehow is timed to form a triangle of three dots"): the three cores are the triangle's corners, and a volley is one
 // red ball from every live core in the same instant, each starting at its core's centre, all with one shared velocity,
 // so the three dots fall as the cores' own triangle (side orbit × 1.73, about 80), turned as the hub was turned when
-// it fired. A salvo is `dots.salvo` volleys `dots.gap` seconds apart, every one along the same line (aimed from the
+// it fired. A salvo is `dots.salvo` volleys `dots.gap` (a second, so the triangles do not blend) seconds apart, every one along the same line (aimed from the
 // centre at where the ship was as the salvo began, no more than `dots.lean` radians off straight down), so the spin
-// turns each triangle a little from the last: a falling, turning tunnel of triangles. The first volley waits for a
-// corner to point straight down (`dots.align`, at most a third of a turn). Two cores fire a pair, one a single dot.
+// turns each triangle a little from the last: a falling, turning tunnel of triangles. The first salvo of the fight starts the moment
+// the entrance is over (`atkT` 0 at spawn, as the cube's); later salvos' first volley waits for a corner to point straight down (`dots.align`, at most a third of a turn). Two cores fire a pair, one a single dot.
 // triplets: triplets it releases. Later visits: one more volley a salvo, a shorter rest and one more triplet.
 const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, triplets: 2,
-  dots: { speed: 0.8, salvo: 4, gap: 0.4, lean: 0.6, align: true } };
+  dots: { speed: 0.8, salvo: 4, gap: 1.0, lean: 0.6, align: true } };
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
 // its fire. No darts, no missiles, no lasers; it still dives, and latchers still leap. A boss wave is never one.
@@ -2011,7 +2011,7 @@ const CODEX = {
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
     triad: { where: 'Three cores circling one centre, which sways across the top. Each core is a body of its own, and the fight ends with the last one.', stats: ['Hits to destroy 222 each core', 'Scrap 30', 'Repair always'],
-      threat: ['Triangles of dots: its three cores are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, under half a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Two triplets released. Each breaks into three at once, so six small ones dive.', 'It fires nothing else.'],
+      threat: ['Triangles of dots: its three cores are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Two triplets released. Each breaks into three at once, so six small ones dive.', 'It fires nothing else.'],
       beat: 'The bar shows all three cores together. The dots are far apart and slow, but the tunnel turns, so a corner may pass through its middle: step out of its line to either side before it arrives. With two cores left a volley is a pair of dots, with one a single dot, and the others spin faster. Shoot the triplets as they come.',
       later: 'Each later visit fires one more triangle a salvo, rests less between its attacks and releases one more triplet.' },
   },
@@ -2592,7 +2592,7 @@ function spawnBoss(tier) {
 // The Triad is three bodies around one centre. The centre (hub) is a plain record they share: it carries the
 // position, the spin and the attack timers, and is moved once a frame by whichever core is updated first.
 function spawnTriad(tier, mul) {
-  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 1.4, atk: 0, shots: 0, dotT: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0 };
+  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, dotT: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0 };
   for (let k = 0; k < 3; k++) {
     const e = spawnEnemy('triad', null, null, { boss: true, hpMul: mul / 3, x: W / 2, y: -90 });
     e.state = 'boss'; e.tier = tier; e.intro = 0; e.after = 0; e.hub = hub; e.slot = k; e.oa = 0; e.z = -420; G.boss = e;
@@ -2795,7 +2795,7 @@ function triadSalvo(h) {
   let a = Math.atan2(P.y - h.y, P.x - h.x); a = clamp(a, Math.PI / 2 - Q.lean, Math.PI / 2 + Q.lean);
   const v = ebSpeed() * Q.speed; h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v;
   const m = ((Math.PI / 2 - h.ang) % (TAU / 3) + TAU / 3) % (TAU / 3);   // turn still to go until a corner points down
-  h.shots = Q.salvo + h.lv; h.dotT = Q.align ? m / rate : 0; TRIADS.salvos++;
+  h.shots = Q.salvo + h.lv; h.dotT = Q.align && h.atk > 1 ? m / rate : 0; TRIADS.salvos++;   // the very first salvo (atk 1) fires at once
 }
 function triadVolley(h, dt) {
   h.dotT -= dt;

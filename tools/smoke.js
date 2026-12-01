@@ -1576,8 +1576,11 @@ const GROUPS = {
   triad: async () => {
     const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); });
-    await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.P.fireT = 9; return e && e.hub && e.hub.intro <= 0; }, null, { timeout: 20000 });
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); window.__first = { inT: null, volT: null };
+      (function f() { const e = s.G.boss, w = window.__first; if (e && e.hub && e.hub.intro <= 0 && w.inT === null) w.inT = s.G.time; if (s.TRIADS.vols > 0 && w.volT === null) w.volT = s.G.time; if (w.volT === null) requestAnimationFrame(f); })(); });
+    await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.P.fireT = 9; return e && e.hub && e.hub.intro <= 0 && window.__first.volT !== null; }, null, { timeout: 20000 });
+    const first = await page.evaluate(() => window.__first);
+    check(first.inT !== null && first.volT - first.inT <= 0.5, 'Triad: the first volley fires as soon as the boss is in position (within half a second of its entrance ending)', JSON.stringify(first));
     // its guard: the ship safe and its gun held unless a check says otherwise; minions cleared unless `minions`; the cores kept whole unless `wear`;
     // `tris`: a salvo is its next attack every time (harder than its usual cycle, which puts the triplets between salvos)
     await page.evaluate(() => { const s = window.__swarmfall; window.__keep = { safe: true, gun: false, minions: false, tris: false, wear: false };
@@ -1587,11 +1590,11 @@ const GROUPS = {
         for (const o of G.enemies) if (!o.dead) { if (o.def.boss) { if (!k.wear) o.hp = o.maxHp; if (k.tris && o.hub.atk % 2) o.hub.atk++; } else if (!k.minions) s.despawn(o); }
         requestAnimationFrame(f); })(); });
     const Q = await page.evaluate(() => JSON.parse(JSON.stringify(window.__swarmfall.TRIAD)));
-    // ---- the shape: 14 seconds of the fight as it runs, then 6 with two cores; each frame's new balls are one volley,
+    // ---- the shape: 20 seconds of the fight as it runs, then 10 with two cores; each frame's new balls are one volley,
     // checked as they leave (one per live core, each at its core's centre) and again half a second later, ball by ball
     const watch = sec => page.evaluate(sec => new Promise(res => { const s = window.__swarmfall, G = s.G, T = s.TRIAD, k = window.__keep, seen = new WeakSet(),
       out = { vols: 0, bad: [], darts: 0, missiles: 0, triplets: 0, salvos: 0, sizes: {}, sides: [], turns: [], minGap: 9 }, pend = [], kids = new WeakSet();
-      k.minions = true; const t0 = G.time, s0 = s.TRIADS.slots.slice(), sv0 = s.TRIADS.salvos; let lastAt = -9, lastAng = null;
+      for (const b of G.eb) seen.add(b); k.minions = true; const t0 = G.time, s0 = s.TRIADS.slots.slice(), sv0 = s.TRIADS.salvos; let lastAt = -9, lastAng = null;
       (function f() {
         const h = G.boss.hub, fresh = [];
         for (const b of G.eb) if (!seen.has(b)) { seen.add(b); if (b.kind === 1) out.darts++; else fresh.push(b); }
@@ -1616,9 +1619,9 @@ const GROUPS = {
         for (const o of G.enemies) if (!o.dead && o.type === 'triplet' && !kids.has(o)) { kids.add(o); out.triplets++; }
         if (G.time - t0 < sec) return requestAnimationFrame(f);
         k.minions = false; out.slots = s.TRIADS.slots.map((n, i) => n - s0[i]); out.salvos = s.TRIADS.salvos - sv0; out.bad = out.bad.slice(0, 6); out.sides = out.sides.slice(0, 6); out.turns = out.turns.slice(0, 12); G.eb.length = 0; res(out); })(); }), sec);
-    const look = await watch(14);
+    const look = await watch(20);
     check(look.vols >= 8 && !look.bad.length && Object.keys(look.sizes).join() === '3', 'Triad: every volley is one ball from each of its three cores, let go at the core in the same instant, one shared downward velocity: an equilateral triangle of three dots (side ' + (Q.orbit * Math.sqrt(3)).toFixed(1) + '), still exactly that shape half a second later', JSON.stringify(look));
-    check(look.turns.filter(t => t > 0.05 && t < 2 * Math.PI / 3 - 0.05).length >= look.turns.length / 2 && look.minGap >= Q.dots.gap - 0.02, 'Triad: a salvo\'s volleys are ' + Q.dots.gap + ' s apart, each triangle turned from the last by the spin', JSON.stringify({ turns: look.turns, minGap: look.minGap }));
+    check(look.turns.filter(t => t > 0.05 && t < 2 * Math.PI / 3 - 0.05).length >= look.turns.length / 2 && look.minGap >= 0.95 && Q.dots.gap >= 0.95, 'Triad: a salvo\'s volleys are ' + Q.dots.gap + ' s apart (about a second, at least 0.95), each triangle turned from the last by the spin', JSON.stringify({ turns: look.turns, minGap: look.minGap }));
     check(look.slots.every(x => x > 0) && look.salvos >= 2 && look.triplets >= 6, 'Triad: all three cores fire, and the salvos and its triplets (each breaking into three) both happen', JSON.stringify({ slots: look.slots, salvos: look.salvos, triplets: look.triplets }));
     check(look.darts === 0 && look.missiles === 0, 'Triad: it fires nothing else: no darts or missiles', JSON.stringify({ darts: look.darts, missiles: look.missiles }));
     // a volley that would not fit under EB_MAX is skipped whole
@@ -1654,7 +1657,7 @@ const GROUPS = {
     check(whole.every(r => r.tris >= 6), 'Triad: the whole fight, salvos and triplets, three cores, 20 seconds from the middle, against the dodger (its gun firing; a triplet in sight treated as a threat): ' + whole[0].hits + ' hits (' + whole[0].byTriplet + ' of them a triplet running into it), trapped ' + whole[0].stuck + ' frames (reported, not judged)', JSON.stringify(whole));
     // two cores: a pair of dots, the same rules
     await page.evaluate(() => { const s = window.__swarmfall, o = s.G.enemies.find(c => !c.dead && c.def.boss && c.slot === 2); s.despawn(o); });
-    const two = await watch(6);
+    const two = await watch(10);
     check(two.vols >= 3 && !two.bad.length && Object.keys(two.sizes).join() === '2', 'Triad: with two cores left a volley is a pair of dots, from the two cores, one shared velocity, keeping its shape', JSON.stringify(two));
   },
   // The Siege Beetle's charge and its weak spot, on the field (783 high everywhere now; it was
