@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.1b2e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.99df';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -705,6 +705,7 @@ const HITSND = {
   warden: { w: 'sine', f: 250, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
   siege: { w: 'sine', f: 215, drop: 0.55, dur: 0.07, vol: 0.14, tap: 0.05, lp: 1300 },   // its shut shell's tick (its glint and its open core's hit have their own behaviour)
   triad: { w: 'sine', f: 285, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
+  triadGuard: { w: 'sine', f: 285, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
   other: { w: 'sine', f: 880, drop: 0.6, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3400 }   // a hologram or anything not listed
 };
 // ctx and dest are the audio context and where to send the sound, so the bench's test and the offline check can use it too.
@@ -931,6 +932,7 @@ const M = {
   beamAim: glowMat(0xff4a5e, 0.5), beamOn: glowMat(ENEMY_RED, 0.85), beamCore: addMat(0xffffff, 0.95),   // no halo on the white core: blurred, it would turn the red beam pink
  
   cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
+  triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
   siegeCore: glowing(basic(0xfff1c0)), eye: basic(0xffffff), elite: basic(ENEMY_RED), flash: basic(0xffffff), 
   scrap: pbr(0xffd257, 0x9a6a00, 0.9, 0.25), heart: pbr(0x35f06e, 0x0c6a2c, 0.3, 0.4), halo: glowMat(0x5fe8ff, 0.85), haloRepair: glowMat(0x4dff8a, 0.85),   // a pickup's ring: blue round scrap, green round a repair cross, so the two are told apart at a glance
   drone: pbr(0xc7b0ff, 0x2a1a5a), laserOn: glowMat(0xffd23f, 0.5), laserCore: addMat(0xfff3c4, 0.9),
@@ -1427,7 +1429,8 @@ const ET = {
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
   warden: { hp: 1050, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
-  triad: { hp: 1000, r: 20, col: [0.24, 0.48, 1], boss: true },       // the Triad: hp is its three cores together
+  triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
+  triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
 };
 const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];
@@ -1447,7 +1450,7 @@ const BOSSES = [
   { type: 'cube', name: 'Fracture Cube', short: 'Cube', down: 'CUBE DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
   { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
-  { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Three cores. The fewer are left, the faster they spin.' },
+  { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Hit the core in the middle. Below half, its triangles spin to shield it.' },
 ];
 const bossFor = n => BOSSES[(Math.max(1, Math.ceil(n / BOSS_EVERY)) - 1) % BOSSES.length];
 // Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
@@ -1552,18 +1555,28 @@ const SIEGE = { armour: 0.4, rest: 2, restLess: 0.25, restMin: 1.2, aim: 1.3, fo
   mad: { jit: [0.6, 3.6], smoke: [10, 46], peek: 0.14 }, slam: { shake: 16, quake: 0.7, dust: 26 }, weak: { sparks: 9, gap: 0.07, flash: 0.12 } };
 const SIEGES = { smoke: 0, slams: 0, weak: 0, kids: 0, wraps: 0, kidMissiles: 0, mites: 0, latchers: 0, leaps: 0 };   // counts, for the tests: puffs of smoke while mad, slams, hits on the open core, beetles let loose, passes they came round for, and the mites and latchers let loose with them (and those latchers' leaps)
 const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new THREE.Color(0xfff1c0);   // the core: white-hot with a warm tint. Not red, gold, green, a blue halo, or the beetle's teal
-// Triad. orbit: how far its cores circle from the centre. spin: how fast, in radians a second, and spinMore: how
-// much faster for each core destroyed. gap: seconds of rest after each attack (a salvo, then the triplets).
+// Triad. orbit: how far its three guards (the triangles) circle from the core at the centre; guard: the guards' model scale (hit radius 13), so shots get between them to the core. spin: how fast, in radians a second.
+// gap: seconds of rest after each attack (a salvo, then the little triangles).
 // Its one attack of its own is triangles of three dots (the owner: "they each fire from a corner of their shape and it
-// somehow is timed to form a triangle of three dots"): the three cores are the triangle's corners, and a volley is one
-// red ball from every live core in the same instant, each starting at its core's centre, all with one shared velocity,
-// so the three dots fall as the cores' own triangle (side orbit × 1.73, about 80), turned as the hub was turned when
+// somehow is timed to form a triangle of three dots"): the three guards are the triangle's corners, and a volley is one
+// red ball from every guard in the same instant, each starting at its guard's centre, all with one shared velocity,
+// so the three dots fall as the cores' own triangle (side orbit × 1.73, about 87), turned as the hub was turned when
 // it fired. A salvo is `dots.salvo` volleys `dots.gap` (a second, so the triangles do not blend) seconds apart, every one along the same line (aimed from the
 // centre at where the ship was as the salvo began, no more than `dots.lean` radians off straight down), so the spin
 // turns each triangle a little from the last: a falling, turning tunnel of triangles. The first salvo of the fight starts the moment
 // the entrance is over (`atkT` 0 at spawn, as the cube's); later salvos' first volley waits for a corner to point straight down (`dots.align`, at most a third of a turn). Two cores fire a pair, one a single dot.
-// triplets: triplets it releases. oneSet: a new set of them is let out only when every one of the last set is gone (destroyed or off the field); the owner: "Do one set of triplets at a time." Later visits: one more volley a salvo, a shorter rest and one more triplet.
-const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, triplets: 2, oneSet: true,
+// The owner: "Each triangle should release one small flying triangle ... How about a core in the middle that needs to get hit? Then as its
+// health gets below 50% it can do a spin defense where it can spin fast like a pinwheel to protect its core for a few seconds every 10 seconds?"
+// So the three triangles are guards (ET.triadGuard): they cannot be hurt, they fire the dots and let out the little triangles, and a shot
+// that meets one is spent on it. The centre core (ET.triad) is the one body of the fight, with the whole fight's health.
+// little: each live triangle lets out one small triangle (a triplet that never splits, `e.noSplit`), `hp` of a triplet's health, scaled by `size`.
+// oneSet: a new set is let out only when every one of the last set is gone (destroyed or off the field). Later visits: one more volley a salvo, a shorter rest.
+// wheel: the spin defense. With the core at or below `below` of its health, every `every` seconds (the first `first` seconds after it
+// gets there) the triangles shake and glow for `warn` seconds, then spin `rate` times as fast for `dur` seconds, pulled in to `orbit`
+// from the centre so they sweep over the core; the core cannot be hurt for all of `dur`, a pale ring round it, fading over the last `fade`.
+// No dots while it spins (one attack to read at a time).
+const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, oneSet: true, little: { hp: 0.6, size: 0.74 },
+  wheel: { below: 0.5, every: 10, first: 1, warn: 0.6, dur: 3.5, rate: 6, orbit: 30, fade: 0.8 },
   dots: { speed: 0.8, salvo: 4, gap: 1.0, lean: 0.6, align: true } };
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
@@ -2010,10 +2023,10 @@ const CODEX = {
       threat: ['The charge: it slides over your ship and gets mad, shaking harder and harder and pouring out smoke, for about a second and a third. For the second half of that it holds still. Then it slams down to the bottom of the screen, fast, as wide as its body, drifting a little toward you (no more than half its width).', 'It climbs straight back up, slower than your shots fly, and hangs at the top with its shell apart for 2.6 seconds.', 'As it slams, two ordinary beetles pop up out of its back and fan out wide, never more than two out at once. They fly straight down, off the bottom, and come back in at the top, again and again, in lanes apart from each other, until they are destroyed. Each time they come back down they stop, launch two homing missiles each, one beetle at a time, slide aside and fly on. They come out only when it slams.', 'Every slam also lets out two mites, which pop up out of its back the same way, spread across the screen and dive at you as ordinary mites do (they drop no scrap). At most four of its mites are out at once.'],
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
-    triad: { where: 'Three cores circling one centre, which sways across the top. Each core is a body of its own, and the fight ends with the last one.', stats: ['Hits to destroy 222 each core', 'Scrap 30', 'Repair always'],
-      threat: ['Triangles of dots: its three cores are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Two triplets released. Each breaks into three at once, so six small ones dive. It lets out a new set only once the last set is gone.', 'It fires nothing else.'],
-      beat: 'The bar shows all three cores together. The dots are far apart and slow, but the tunnel turns, so a corner may pass through its middle: step out of its line to either side before it arrives. With two cores left a volley is a pair of dots, with one a single dot, and the others spin faster. Shoot the triplets as they come.',
-      later: 'Each later visit fires one more triangle a salvo, rests less between its attacks and releases one more triplet.' },
+    triad: { where: 'A glowing core with three triangles circling it, which sways across the top. Only the core can be hurt: the triangles are its guards, and a shot that meets one is spent on it.', stats: ['Hits to destroy 664 (the core)', 'Scrap 30', 'Repair always'],
+      threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Little triangles: each guard lets out one small triangle that dives at you and does not split. A new set comes only once the last set is gone.', 'Spin defense: once the core is at half health or less, every 10 seconds the guards shake for a moment, then spin fast close round the core for 3.5 seconds. A pale ring shows the core cannot be hurt, and no dots fall while they spin.'],
+      beat: 'Stay under the core and keep shooting: the guards swing in front of it now and then and take those shots, but most get through. The dots are far apart and slow, but the tunnel turns, so step out of its line to either side before it arrives. Shoot the little triangles as they come, and use the spin defense, when the ring is up, to clear them.',
+      later: 'Each later visit fires one more triangle a salvo and rests less between its attacks.' },
   },
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
@@ -2167,12 +2180,17 @@ const BOSSKIT = (() => {
     glow: [['oct', 0xd9fff6, 3, 3, 3, -5.6, -26, 15], ['oct', 0xd9fff6, 3, 3, 3, 5.6, -26, 15]],
     shell: [['box', 0x127a6b, 27, 25, 16], ['box', 0x0c5a4f, 3.4, 26, 3, -7, 0, 7.2], ['box', 0x0c5a4f, 3.4, 26, 3, 7, 0, 7.2], ['oct', 0x9af5e1, 3, 6, 2.6, 0, 5, 9.2], ['oct', 0x9af5e1, 2.4, 4.4, 2.2, 0, -6, 9],
       ['box', 0x0a3f38, 27.8, 2.4, 16.6, 0, -12, 0], ['box', 0x0a3f38, 27.8, 2.4, 16.6, 0, 12, 0]] };
-  // one core of the Triad: three great pods round a hub, pale at their tips, with a bright heart; and the spoke that ties it to the other two
-  out.triad = { body: [...pods.map(k => ['cone', 0x3d7bff, 8.8, 16, 8.8, Math.cos(ring3(k)) * 10.4, Math.sin(ring3(k)) * 10.4, 0, ring3(k) - H]),
+  // one of the Triad's three guards: three great pods round a hub, pale at their tips, with a bright heart; and the spoke that ties it to the core
+  out.triadGuard = { body: [...pods.map(k => ['cone', 0x3d7bff, 8.8, 16, 8.8, Math.cos(ring3(k)) * 10.4, Math.sin(ring3(k)) * 10.4, 0, ring3(k) - H]),
       ...pods.map(k => ['oct', 0xa9c6ff, 2.4, 2.4, 2.4, Math.cos(ring3(k)) * 17.6, Math.sin(ring3(k)) * 17.6, 0.6]),
       ...pods.map(k => ['box', 0x16307a, 3.4, 9.6, 4, Math.cos(ring3(k) + P / 3) * 5.6, Math.sin(ring3(k) + P / 3) * 5.6, 0, ring3(k) + P / 3 - H]), ['torus', 0x16307a, 6.4, 6.4, 5]],
     glow: [['ico', 0xdfeaff, 3.4, 3.4, 3.4, 0, 0, 2.4]],
     spoke: [['box', 0x2a2f66, TRIAD.orbit, 3, 3, -TRIAD.orbit / 2, 0, -3], ['box', 0x16307a, 5, 6, 5, -TRIAD.orbit * 0.5, 0, -3], ['box', 0x16307a, 4, 5, 4.4, -TRIAD.orbit * 0.25, 0, -3], ['box', 0x16307a, 4, 5, 4.4, -TRIAD.orbit * 0.75, 0, -3]] };
+  // the Triad's core, the part to hit: a pale white-teal crystal in a dark ring set with six pale studs, three dark sockets where the spokes meet it, and a warm heart.
+  // Not enemy red, gold, green or a blue halo
+  out.triad = { body: [['ico', 0xbff5ee, 13.5, 13.5, 11], ['torus', 0x1d4f58, 17, 17, 9, 0, 0, -1], ...[0, 1, 2, 3, 4, 5].map(k => ['oct', 0x8fe6dc, 3, 3, 3, Math.cos(k * T / 6) * 17, Math.sin(k * T / 6) * 17, 1.5]),
+      ...pods.map(k => ['box', 0x16307a, 5, 5, 5, Math.cos(ring3(k)) * 15, Math.sin(ring3(k)) * 15, -3, ring3(k)])],
+    glow: [['ico', 0xfff1c0, 5.5, 5.5, 5.5, 0, 0, 9]] };
   // the Fracture Cube: the splitter's two crystals, each crossed by the dark bands it will break along, plated and studded, with a hot seam between
   out.cube = { body: [['box', 0xff7a3c, 34, 34, 34, -15, 0, 0, P / 4], ['box', 0xffd23c, 34, 34, 34, 15, 0, 0, P / 4],
       ['box', 0x2a2f66, 35.5, 7, 35.5, -15, 0, 0, P / 4], ['box', 0x2a2f66, 7, 35.5, 35.5, 15, 0, 0, P / 4],
@@ -2205,9 +2223,12 @@ function buildEnemy(type, tint) {
     const body = new THREE.Group(), B = BOSSKIT.siege; body.add(kitMesh('siege', B.body, M.foe), kitMesh('siege-glow', B.glow, M.foeGlow));
     const core = part(geo.sph, M.siegeCore, 11, 11, 8, 0, 9, 12), shL = kitMesh('siege-case', B.shell, M.foe), shR = kitMesh('siege-case', B.shell, M.foe);
     shL.position.set(-13.5, 9, 10); shR.position.set(13.5, 9, 10); body.add(core, shL, shR); g.add(body); Object.assign(g.userData, { body, core, shL, shR });
-  } else if (type === 'triad') {   // one core of the Triad: a large triplet on a spoke that reaches back to the centre they share
+  } else if (type === 'triadGuard') {   // one of the Triad's guards: a large triplet on a spoke that reaches back to the core
+    const spin = new THREE.Group(), B = BOSSKIT.triadGuard, spoke = kitMesh('triad-spoke', B.spoke, M.foe); spin.add(kitMesh('triadGuard', B.body, M.foe), kitMesh('triadGuard-glow', B.glow, M.foeGlow));
+    g.add(spin, spoke); g.userData.spin = spin; g.userData.spoke = spoke;
+  } else if (type === 'triad') {   // the Triad's core: a pale crystal in a studded ring
     const spin = new THREE.Group(), B = BOSSKIT.triad; spin.add(kitMesh('triad', B.body, M.foe), kitMesh('triad-glow', B.glow, M.foeGlow));
-    g.add(spin, kitMesh('triad-spoke', B.spoke, M.foe)); g.userData.spin = spin;
+    g.add(spin); g.userData.spin = spin;
   }
   else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
     g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
@@ -2273,7 +2294,7 @@ function startReturn(e) {
 // An enemy leaves its place in the formation. A triplet does not dive itself: it breaks into three smaller
 // copies that fan out into the left, middle and right thirds of the field.
 function launchDive(e) {
-  if (e.type !== 'triplet') { SFX.dive(); startDive(e); return; }
+  if (e.type !== 'triplet' || e.noSplit) { SFX.dive(); startDive(e); return; }   // the Triad's little triangles never split
   despawn(e);   // not a kill: no scrap, no credit
   SFX.split(); ringFx(e.x, e.y, 6, 34, 0x3d7bff, 0.3); burst(e.x, e.y, e.def.col, 12, 140, 0.4);
   for (let i = 0; i < 3; i++) {
@@ -2589,22 +2610,27 @@ function spawnBoss(tier) {
   }
   G.boss = e;
 }
-// The Triad is three bodies around one centre. The centre (hub) is a plain record they share: it carries the
-// position, the spin and the attack timers, and is moved once a frame by whichever core is updated first.
+// The Triad is a core at the centre and three guards circling it. The centre (hub) is a plain record they share: it carries the
+// position, the spin, the spin defense and the attack timers, and is moved once a frame by whichever of them is updated first.
+// The core (slot -1) is the one body of the fight, with all its health; the guards (slots 0 to 2) cannot be hurt and die with it.
 function spawnTriad(tier, mul) {
-  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, dotT: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0 };
+  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, dotT: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0,
+    r: TRIAD.orbit, rate: TRIAD.spin, wheel: { next: -1, warn: 0, on: 0 }, core: null };
+  const c = spawnEnemy('triad', null, null, { boss: true, hpMul: mul, x: W / 2, y: -90 });
+  c.state = 'boss'; c.tier = tier; c.intro = 0; c.after = 0; c.hub = hub; c.slot = -1; c.oa = 0; c.z = -420; hub.core = c;
+  c.shield = part(geo.hoop, M.triShield, 1, 1, 1); c.shield.visible = false; c.g.add(c.shield);   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves it alone
   for (let k = 0; k < 3; k++) {
-    const e = spawnEnemy('triad', null, null, { boss: true, hpMul: mul / 3, x: W / 2, y: -90 });
-    e.state = 'boss'; e.tier = tier; e.intro = 0; e.after = 0; e.hub = hub; e.slot = k; e.oa = 0; e.z = -420; G.boss = e;
+    const e = spawnEnemy('triadGuard', null, null, { boss: true, x: W / 2, y: -90 });
+    e.state = 'boss'; e.tier = tier; e.intro = 0; e.after = 0; e.hub = hub; e.slot = k; e.oa = 0; e.z = -420; e.g.scale.setScalar(TRIAD.guard);   // the model drawn at `guard` of its size, to match its hit circle (r 13)
   }
-  hub.lv = bossLv(G.boss);
+  G.boss = c; hub.lv = bossLv(c);
 }
 // Health left in the whole boss fight: every body still alive, plus the pieces they have yet to break into.
-function bossLeft() { let h = 0; for (const e of G.enemies) if (!e.dead && e.def.boss) h += Math.max(0, e.hp) + (e.after || 0); return h; }
+function bossLeft() { let h = 0; for (const e of G.enemies) if (!e.dead && e.def.boss && !e.def.guard) h += Math.max(0, e.hp) + (e.after || 0); return h; }
 function updateBoss(e, dt) {
   // every boss glides in from the top the same way. The sway clock starts only once the entrance is over, so it glides out from the centre instead of jumping sideways
   if (e.intro > 0) { e.intro -= dt; const k = smooth(clamp(1 - e.intro / 2.6, 0, 1)); e.x = W / 2; e.y = lerp(-90, 130, k); e.z = lerp(-420, 0, k); e.t = 0; return; }
-  if (e.type === 'cube') updateCube(e, dt); else if (e.type === 'warden') updateWarden(e, dt); else if (e.type === 'siege') updateSiege(e, dt); else if (e.type === 'triad') updateTriad(e, dt); else updateCore(e, dt);
+  if (e.type === 'cube') updateCube(e, dt); else if (e.type === 'warden') updateWarden(e, dt); else if (e.type === 'siege') updateSiege(e, dt); else if (e.type === 'triad' || e.type === 'triadGuard') updateTriad(e, dt); else updateCore(e, dt);
 }
 
 // ---- Siege Beetle ----
@@ -2772,18 +2798,22 @@ function siegeWeak(e) {
 }
 
 // ---- Triad ----
-// Three cores circle one centre, which sways across the top. Its one attack is salvos of triangles of three dots: every
-// live core fires one ball at the same moment, so the dots are the corners of the Triad's own triangle, and they fall
-// as one rigid shape. Then it releases triplets. Each core destroyed makes the others spin faster.
-const TRIADS = { vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0], sets: 0, held: 0 };   // volleys, balls and salvos fired, balls per core, sets of triplets let out and held back, for the tests
+// A core at the centre, three guards circling it, the whole swaying across the top. Its one attack is salvos of triangles of
+// three dots: every guard fires one ball at the same moment, so the dots are the corners of the guards' own triangle, and they
+// fall as one rigid shape. Then each guard lets out one little triangle. Only the core can be hurt; a shot that meets a guard is
+// spent on it. With the core at half health or less, every 10 seconds the guards spin like a pinwheel close round it, and the
+// core cannot be hurt while they do (TRIAD.wheel).
+const TRIADS = { vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0], sets: 0, held: 0, little: 0, spins: 0, blocked: 0, coreHits: 0 };   // volleys, balls and salvos fired, balls per guard, sets let out and held back, little triangles, spin defenses and hits absorbed, for the tests
+const TRI_RGB = [0.85, 1, 0.97];   // the guards' and the shield's sparks: pale teal-white, never red, gold, green or a blue halo
 const triadCorner = (h, slot) => h.ang + slot * TAU / 3;
-// One volley: a ball from each live core, from its centre, all with the hub's salvo velocity (h.vx, h.vy). Skipped
+const triadGuards = h => { const out = []; for (const o of G.enemies) if (!o.dead && o.hub === h && o.def.guard) out.push(o); return out; };
+// One volley: a ball from each guard, from its centre, all with the hub's salvo velocity (h.vx, h.vy). Skipped
 // whole if the field has no room for every ball of it. h.dot keeps it, for the tests.
 function triadDots(h) {
-  const cores = []; for (const o of G.enemies) if (!o.dead && o.hub === h) cores.push(o);
+  const cores = triadGuards(h);
   if (!cores.length || G.eb.length + cores.length > EB_MAX) return false;
   const a = Math.atan2(h.vy, h.vx), v = Math.hypot(h.vx, h.vy);
-  for (const o of cores) { o.oa = triadCorner(h, o.slot); o.x = h.x + Math.cos(o.oa) * TRIAD.orbit; o.y = h.y + Math.sin(o.oa) * TRIAD.orbit;
+  for (const o of cores) { o.oa = triadCorner(h, o.slot); o.x = h.x + Math.cos(o.oa) * h.r; o.y = h.y + Math.sin(o.oa) * h.r;
     fireE(o.x, o.y, a, v, 5); TRIADS.slots[o.slot]++; }
   const d = h.dot; d.at = G.time; d.n = cores.length; d.ang = h.ang; d.vx = h.vx; d.vy = h.vy;
   TRIADS.vols++; TRIADS.dots += cores.length; SFX.eshoot();
@@ -2791,7 +2821,7 @@ function triadDots(h) {
 }
 // Start a salvo: aim it, and wait for a corner to point straight down.
 function triadSalvo(h) {
-  const Q = TRIAD.dots, rate = TRIAD.spin + TRIAD.spinMore * (3 - h.alive);
+  const Q = TRIAD.dots, rate = Math.max(0.1, h.rate);
   let a = Math.atan2(P.y - h.y, P.x - h.x); a = clamp(a, Math.PI / 2 - Q.lean, Math.PI / 2 + Q.lean);
   const v = ebSpeed() * Q.speed; h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v;
   const m = ((Math.PI / 2 - h.ang) % (TAU / 3) + TAU / 3) % (TAU / 3);   // turn still to go until a corner points down
@@ -2802,29 +2832,50 @@ function triadVolley(h, dt) {
   if (h.dotT > 0) return;
   triadDots(h); h.shots--; h.dotT = TRIAD.dots.gap;
 }
+// Each guard lets out one little triangle (a triplet that never splits), when the last set is all gone.
+function triadLittle(h) {
+  const T = TRIAD;
+  if (T.oneSet) { let live = 0; for (const o of G.enemies) if (!o.dead && o.triSet === h) live++; if (live) { TRIADS.held++; return; } }   // one set at a time: the last set is still out, so none this time
+  const gs = triadGuards(h), n = Math.max(0, Math.min(gs.length, 18 - G.enemies.length));
+  for (let i = 0; i < n; i++) {
+    const g = gs[i], m = spawnEnemy('triplet', null, null, { x: g.x, y: g.y, hpMul: T.little.hp });
+    m.noSplit = true; m.triSet = h; m.g.scale.setScalar(T.little.size); m.rad = m.def.r * T.little.size;
+    diveToLane(m, W * (i + 0.5) / n, -40); TRIADS.little++;
+  }
+  if (n) { TRIADS.sets++; SFX.split(); }
+}
 function triadAttack(h, dt) {
   const T = TRIAD;
+  if (h.wheel.warn > 0 || h.wheel.on > 0) return;   // spinning: no dots (one attack to read at a time)
   if (h.shots > 0) { triadVolley(h, dt); return; }
   h.atkT -= dt;
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
-  if (h.atk++ % 2 === 0) triadSalvo(h);
-  else {
-    if (T.oneSet) { let live = 0; for (const o of G.enemies) if (!o.dead && o.triSet === h) live++; if (live) { TRIADS.held++; return; } }   // one set at a time: the last set is still out, so none this time
-    const n = Math.max(0, Math.min(T.triplets + h.lv, Math.floor((18 - G.enemies.length) / 3)));
-    for (let i = 0; i < n; i++) { const m = spawnEnemy('triplet', null, null, { x: h.x + (i - (n - 1) / 2) * 40, y: h.y }); m.triSet = h; launchDive(m); }
-    if (n) TRIADS.sets++;
-  }   // launchDive is what breaks a triplet into three
+  if (h.atk++ % 2 === 0) triadSalvo(h); else triadLittle(h);
+}
+// The spin defense's clock: at or below half health, every `every` seconds a warning, then the spin.
+function triadWheel(h, dt) {
+  const Q = TRIAD.wheel, w = h.wheel, c = h.core;
+  if (w.warn > 0) { w.warn -= dt; if (w.warn <= 0) { w.warn = 0; w.on = Q.dur; } }
+  else if (w.on > 0) { w.on -= dt; if (w.on <= 0) w.on = 0; }
+  if (c && !c.dead && c.hp <= c.maxHp * Q.below) {
+    if (w.next < 0) w.next = Q.first;
+    w.next -= dt;
+    if (w.next <= 0 && !(w.warn > 0) && !(w.on > 0)) { w.next = Q.every; w.warn = Q.warn; h.shots = 0; TRIADS.spins++; SFX.rage(Q.warn); }   // a salvo under way is dropped
+  }
+  const spin = w.on > 0, k = Math.min(1, 6 * dt);
+  h.rate += ((spin ? TRIAD.spin * Q.rate : TRIAD.spin) - h.rate) * k;
+  h.r += ((spin ? Q.orbit : TRIAD.orbit) - h.r) * Math.min(1, 8 * dt);
 }
 function updateTriad(e, dt) {
   const h = e.hub, T = TRIAD;
   if (h.stamp !== G.time) {
-    h.stamp = G.time; let alive = 0; for (const o of G.enemies) if (!o.dead && o.hub === h) alive++; h.alive = alive;
-    h.ang += (T.spin + T.spinMore * (3 - alive)) * dt;
-    if (h.intro > 0) { h.intro -= dt; const k = smooth(clamp(1 - h.intro / 2.6, 0, 1)); h.x = W / 2; h.y = lerp(-90, 150, k); h.z = lerp(-420, 0, k); h.t = 0; }
-    else { h.t += dt; h.x = bossSway(h, dt, 0.45, W / 2 - 96); h.y = 150 + Math.sin(h.t) * 12; h.z = 0; triadAttack(h, dt); }
+    h.stamp = G.time; h.alive = triadGuards(h).length;
+    if (h.intro > 0) { h.ang += h.rate * dt; h.intro -= dt; const k = smooth(clamp(1 - h.intro / 2.6, 0, 1)); h.x = W / 2; h.y = lerp(-90, 150, k); h.z = lerp(-420, 0, k); h.t = 0; }
+    else { triadWheel(h, dt); h.ang += h.rate * dt; h.t += dt; h.x = bossSway(h, dt, 0.45, W / 2 - 96); h.y = 150 + Math.sin(h.t) * 12; h.z = 0; triadAttack(h, dt); }
   }
-  e.oa = h.ang + e.slot * TAU / 3; e.x = h.x + Math.cos(e.oa) * T.orbit; e.y = h.y + Math.sin(e.oa) * T.orbit; e.z = h.z;
+  if (e.slot < 0) { e.x = h.x; e.y = h.y; e.z = h.z; return; }   // the core sits at the centre
+  e.oa = h.ang + e.slot * TAU / 3; e.x = h.x + Math.cos(e.oa) * h.r; e.y = h.y + Math.sin(e.oa) * h.r; e.z = h.z;
 }
 
 // ---- Fracture Cube ----
@@ -2834,8 +2885,9 @@ function updateTriad(e, dt) {
 // shakes and glows, fractures into splitters, and cannot be hurt until its glow has faded.
 const CUBES = { squares: 0, stands: 0, released: 0 };   // squares fired, last stands and splitters they released, for the tests
 const STAND_RGB = [0.93, 0.87, 1], STAND_HEX = 0xeee4ff;   // the last stand's glow: pale violet-white, never red, blue, gold or green
-const bossBodies = () => { let n = 0; for (const o of G.enemies) if (!o.dead && o.def.boss) n++; return n; };
-const cubeGuard = e => e.fin === 1 || e.fin === 2;   // shaking or shielded: nothing can hurt it
+const bossBodies = () => { let n = 0; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) n++; return n; };   // a Triad guard is no body of the fight
+const triadGuarded = e => !!e.def.guard || !!(e.hub && e.hub.wheel.on > 0);   // a Triad guard, or its core while the guards spin
+const cubeGuard = e => e.fin === 1 || e.fin === 2 || triadGuarded(e);   // shaking or shielded (or a guarded part of the Triad): nothing can hurt it
 // A square of n × n balls, let go all at once out of the piece's body: the leading row at its underside, the rest
 // stacked above it inside the body's outline. Every ball has the same velocity, aimed from the block's centre at the ship, so
 // the block stays an exact grid on a straight line. Not fired at all if the field has no room for every ball of it.
@@ -3136,7 +3188,9 @@ function clearBoss() { G.boss = null; $('bossbar').hidden = true; bossFrac = -1;
 function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud
   if (e.dead || e.born > 0) return;   // a piece of the Fracture Cube cannot be hurt for a moment after it breaks off
   if (e.fin === 1 || e.fin === 2) { if (G.time - (e.blinkAt || 0) > 0.12) { e.blinkAt = G.time; burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 2, 70, 0.25); } return; }   // the last stand: its glow takes the hit
+  if (triadGuarded(e)) { if (!quiet) { TRIADS.blocked++; if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.6, TRI_RGB, 2, 70, 0.22); SFX.hit('triad'); } } return; }   // a Triad guard, or the core in its spin defense: a spark, and no harm
   let weak = false;
+  if (e.type === 'triad' && !quiet) TRIADS.coreHits++;
   if (e.type === 'siege') { if (e.open < 0.5) d *= SIEGE.armour; else weak = !quiet; }   // the Siege Beetle's shell is shut, or its core is open to the hit
   e.hp -= d;
   // a boss is under constant fire, so it only blinks now and then instead of staying white
@@ -3166,6 +3220,7 @@ function spawnPick(kind, x, y, worth = 1) {
 }
 function killEnemy(e) {
   if (e.holo) { despawn(e); SIMS.hits++; simTally(); SFX.holo(); burst(e.x, e.y, HOLO_RGB, 12, 170, 0.4); ringFx(e.x, e.y, 4, 26, 0x6fc8ff, 0.22); if (++SIMS.lineHits[e.line] === SIM.n) simLine(e.x, e.y); return; }   // a hologram: it counts toward the drill and nothing else
+  if (e.def.guard) { despawn(e); burst(e.x, e.y, e.def.col, 40, 260, 0.8); ringFx(e.x, e.y, 8, 70, 0xffffff, 0.4); return; }   // a Triad guard goes with its core: no kill, no scrap
   despawn(e); G.run.kills++;
   const boss = !!e.def.boss;
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
@@ -3174,7 +3229,7 @@ function killEnemy(e) {
   if (boss) {
     // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
-    let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss) { more = true; G.boss = o; }
+    let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
     if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
     G.bossDown = true; G.run.bosses++; clearBoss();   // its balls and darts already in flight finish their course
@@ -3940,7 +3995,15 @@ function updateEnemies(dt) {
     else if (e.type === 'splitter') { g.rotation.z = t * 2.5; g.rotation.y = Math.sin(t * 2) * 0.6; }
     else if (e.type === 'triplet') { g.rotation.z = t * 1.6; g.rotation.y = Math.sin(t * 1.4) * 0.4; }
     else if (e.type === 'beetle') { g.rotation.y = Math.sin(t * 1.5) * 0.35; g.rotation.z = tilt * 0.5; }
-    else if (e.type === 'triad') { g.rotation.z = -(e.oa || 0); g.userData.spin.rotation.z = t * 2.2; }   // the spoke points back at the centre
+    else if (e.type === 'triadGuard') {   // the spoke points back at the core, and shortens as the guards pull in to spin
+      const h = e.hub, w = h.wheel; g.rotation.z = -(e.oa || 0); g.userData.spin.rotation.z = t * 2.2; g.userData.spoke.scale.x = h.r / TRIAD.orbit / g.scale.x;
+      if (w.warn > 0) { const j = 2.4 * (1 - w.warn / TRIAD.wheel.warn); g.position.x += rand(-j, j); g.position.y += rand(-j, j); if (Math.random() < 0.35) burst(e.x, e.y, TRI_RGB, 1, 90, 0.3); }   // the warning: they shake and throw off pale sparks
+    }
+    else if (e.type === 'triad') {   // the core: it turns slowly; its shield ring shows while the guards spin, fading over the end
+      const h = e.hub, w = h.wheel, Q = TRIAD.wheel, ring = e.shield; g.userData.spin.rotation.z = t * 0.8; g.userData.spin.rotation.y = Math.sin(t * 1.2) * 0.3;
+      const a = w.on > 0 ? (w.on < Q.fade ? (w.on / Q.fade) * (0.55 + 0.45 * Math.abs(Math.sin(G.time * 23))) : 0.9) : w.warn > 0 ? 0.35 * (1 - w.warn / Q.warn) : 0;
+      ring.visible = a > 0.01; M.triShield.opacity = a; const r = (e.rad + 7 + Math.sin(G.time * 9) * 1.2) / g.scale.x; ring.scale.set(r, r, r);
+    }
     else if (e.type === 'siege') {
       const u = g.userData, Q = SIEGE, o = e.open || 0, mad = e.mode === 'aim' ? e.mad : 0, flick = Math.sin(G.time * 31), peek = mad * Q.mad.peek * (0.55 + 0.45 * flick), od = Math.max(o, peek);
       u.body.rotation.y = Math.sin(t * 1.3) * 0.25 * (1 - o); u.body.rotation.z = 0;
@@ -4932,7 +4995,7 @@ const INTRO_TEXT = {
   cube: ['Fires squares of shots. Breaks in two, then four.', 'Step round the squares. The last piece glows: shoot it once that fades.'],
   warden: ['Two beams close in on you, while its ships come at you.', 'Stay clear of the thin red lines and shoot your way out.'],
   siege: ['Its shell stops most shots. It shakes and smokes, then slams down, and beetles pop out of its back.', 'Step aside, then shoot its glowing core while the shell is open.'],
-  triad: ['Three cores circling one centre.', 'Each one you destroy makes the others faster.'],
+  triad: ['Hit the glowing core in the middle.', 'Its triangles guard it, and spin to shield it when it is hurt.'],
   // not enemies, but introduced the same way, at the owner's request: the first scrap ring, repair cross and missile
   scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
@@ -5613,7 +5676,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
 requestAnimationFrame(frame);
 })();
 </script>
