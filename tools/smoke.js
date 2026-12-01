@@ -1954,7 +1954,7 @@ const GROUPS = {
       const throws = await page.evaluate(() => { const w = window.__swarmfall, bad = []; for (const k of [...Object.keys(w.ET), undefined, 'nonsense']) for (const mode of ['new', 'classic']) { try { w.DBG.hitSound = mode; w.SFX.hit(k); } catch (e) { bad.push(mode + ':' + k + ':' + e.message); } } w.DBG.hitSound = 'new'; return bad; });
       check(throws.length === 0, 'test bench: SFX.hit works for every kind, boss kinds and none, new and classic', JSON.stringify(throws));
       await page.tap('#dbgHitTest'); await page.waitForTimeout(300);
-      const seen = new Set(); for (let i = 0; i < 40 && seen.size < hs.names.length; i++) { const t = await page.textContent('#dbgHitTest'), m = /^Hit \d+ of (\d+): (\w+)$/.exec(t); if (m) seen.add(m[2]); await page.waitForTimeout(200); }
+      const seen = new Set(); for (let i = 0; i < 80 && seen.size < hs.names.length; i++) { const t = await page.textContent('#dbgHitTest'), m = /^Hit \d+ of (\d+): (\w+)$/.exec(t); if (m) seen.add(m[2]); await page.waitForTimeout(200); }
       check(hs.names.every(n => seen.has(n)), '"Play hit sounds" names every kind as it plays', [...seen].join());
       await page.waitForTimeout(1500);
     }
@@ -1998,6 +1998,24 @@ const GROUPS = {
     const rsEyebrow = await rs.page.textContent('#stEyebrow');
     check(rsWave === 'Swarm 2' && s.state === 'station' && /Hive Core/.test(rsEyebrow) && errors.length === errs0, 'test bench: "Run the simulation" from a swarm that is not a boss swarm reaches the station without an error (it uses the boss the swarm leads to)', JSON.stringify({ rsWave, state: s.state, rsEyebrow, newErrors: errors.slice(errs0) }));
     await rs.page.context().close();
+    // ---- zones: the bench's zone chips, and the launch card once zone 2 is unlocked ----
+    const zb = await open('?gfx=low&intro=off&sim=off&debug');
+    await zb.page.tap('#dbgClear'); await zb.page.tap('#dbgZone [data-z="2"]');
+    const zw = await zb.page.textContent('#dbgWave'); await zb.page.tap('#dbgGo'); await zb.waitFor(x => x.state === 'play', 15000);
+    const zr = await zb.page.evaluate(() => { const s = window.__swarmfall, by = id => s.UP.find(u => u.id === id); return { wave: s.G.wave, zone: s.G.zone, test: s.G.test, gas: s.upNext(by('gas')), dash: s.upNext(by('dash')), plate: s.upNext(by('plate')) }; });
+    check(zw.startsWith('Swarm 13') && zr.wave === 13 && zr.zone === 2 && zr.test && zr.gas === 2 && zr.dash === 1 && zr.plate >= 1 && zr.plate <= 2, 'zones: the bench\'s Zone 2 chip starts a test run on swarm 13, a new booster picked there goes in at level 2 (no more than its top level or the hull left)', JSON.stringify({ zw, ...zr }));
+    await zb.page.context().close();
+    const zp = await open('?gfx=low&intro=off&sim=off');
+    const z1 = await zp.page.evaluate(() => { const s = window.__swarmfall; return s.meta.zone; });
+    await zp.page.evaluate(() => { const s = window.__swarmfall; s.meta.zone = 2; s.save(); });
+    await zp.page.tap('#btnPlay'); await zp.page.waitForTimeout(300);
+    const zc = await zp.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, n: document.querySelectorAll('#zoneList button').length, state: window.__swarmfall.G.state }));
+    await zp.page.tap('#zoneBtn2'); const zs = await zp.waitFor(x => x.state === 'play', 15000);
+    const zg = await zp.page.evaluate(() => ({ wave: window.__swarmfall.G.wave, zone: window.__swarmfall.G.zone, test: window.__swarmfall.G.test, last: window.__swarmfall.meta.lastZone }));
+    await zp.page.tap('#btnPause'); await zp.page.waitForTimeout(200); await zp.page.tap('#btnQuit'); await zp.waitFor(x => x.state === 'dead', 5000);
+    const zd = await zp.page.textContent('#deadStats');
+    check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 13 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 13, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
+    await zp.page.context().close();
   },
   // Enemy introductions.
   intro: async () => {
