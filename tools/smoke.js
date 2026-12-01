@@ -837,7 +837,8 @@ const GROUPS = {
         } else if (step === 5 && since() > 1.5) {
           out.dartVx = +dart.vx.toFixed(1); out.dartLean = +Math.atan2(dart.vx, dart.vy).toFixed(3);
           // a dart aimed straight at the ship, which sidesteps 60 as it is fired and then holds still, with its protection off
-          G.eb.length = 0; P.x = P.target = 120; P.inv = 0; P.shieldUp = false; P.shieldT = 99; P.hp = hp0 = 5; dart = { x: 120, y: 150, vx: 0, vy: 240, r: 3.4, kind: 1, turn: s.DART.total, dead: false }; G.eb.push(dart); P.x = P.target = 180; go(6);
+          // fired 393 above the ship, as when the check was made (the ship flew at 543 on a 613-high field); from 150 on the 783-high field a 60 sidestep no longer clears it
+          G.eb.length = 0; P.x = P.target = 120; P.inv = 0; P.shieldUp = false; P.shieldT = 99; P.hp = hp0 = 5; dart = { x: 120, y: P.y - 393, vx: 0, vy: 240, r: 3.4, kind: 1, turn: s.DART.total, dead: false }; G.eb.push(dart); P.x = P.target = 180; go(6);
         } else if (step === 6) { P.x = P.target = 180; if (dart.dead || since() > 5) { out.sidestepClears = P.hp === hp0 && P.alive; P.inv = 9; return res(out); } }
         if (performance.now() - t0 > 120000) { out.stuckAt = step; return res(out); }
         requestAnimationFrame(f); })(); }));
@@ -848,7 +849,7 @@ const GROUPS = {
     check(cl.wentHome === true && cl.jump < 60, 'Confusion Gas: an enemy whose 5 seconds run out flies home from where it is', 'moved ' + cl.jump + ' in the frame it gave up');
     check(cl.auto === true && cl.belowFormation === true && cl.cloudAbove >= 150 && cl.cloudAbove <= 270, 'with the booster, the ship lobs a cloud into the open lanes below the formation', cl.cloudAbove + ' above the ship' + (cl.auto ? '' : ' ' + JSON.stringify(cl.why)));
     check(cl.dartVx > 5 && cl.dartLean > 0.05 && cl.dartLean <= 0.105, 'a dart bends a little toward the ship, and only so far', 'lean after 1.5 s: ' + cl.dartLean + ' radians (the limit is 0.1)');
-    check(cl.sidestepClears === true, 'a sidestep still clears a dart aimed at the ship');
+    check(cl.sidestepClears === true, 'a sidestep still clears a dart aimed at the ship', JSON.stringify({ stuckAt: cl.stuckAt, lean: cl.dartLean, vx: cl.dartVx }));
     await page.context().close();
   },
   // Ships a boss releases: lanes first, then loose flights.
