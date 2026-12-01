@@ -11,13 +11,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#080b1f">
 <meta name="apple-mobile-web-app-title" content="Swarmfall">
-<!-- Opened from the home-screen icon, the page runs under the iPhone's status bar (clock, Dynamic Island) and the home
-     indicator, so the window is the whole screen (402 by 874 on the iPhone 18 Pro): the nebula fills it and the playfield fills it below the status bar. The HUD
-     and every screen keep out of those strips through --safe-top and --safe-bottom (below). Ignored in a Safari tab and
-     inside another page (the claude.ai artifact), so they stay in its copy. -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
 <script>
 /* Visit counter: GoatCounter, no cookies. Loaded only on the live GitHub Pages site, so local runs, the tests and the claude.ai artifact are never counted. */
@@ -27,13 +20,6 @@ if (location.hostname === 'thescootai.github.io') {
   gc.setAttribute('data-goatcounter', 'https://thescootai.goatcounter.com/count');
   document.head.appendChild(gc);
 }
-/* An app-like page (opened from the home screen: navigator.standalone on an iPhone, display-mode standalone or fullscreen,
-   ?pwa=standalone in the tests) gets html.app before anything is drawn, so the fixed boxes can reach the screen's
-   bottom by CSS alone (100lvh) even before the script measures it, or if it measures wrong. */
-(function () {
-  var mm = function (q) { try { return matchMedia(q).matches; } catch (e) { return false; } };
-  if (navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || /[?&]pwa=standalone\b/.test(location.search)) document.documentElement.classList.add('app');
-})();
 /* Safe areas for the tests: the test browser has no notch, so ?safe=62,34 (top,bottom px) or ?safe=62,0,34,0
    (top,right,bottom,left) stands in for an iPhone's insets. Only when asked: without it env() decides. */
 (function () {
@@ -354,16 +340,6 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .fb-row .btn{min-height:44px;padding:0 14px;font-size:.85rem;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
-/* App-like (html.app): the fixed boxes are at least 100lvh tall, so they reach the screen's bottom by CSS alone even
-   before resize() runs or if winH() reads short (the large viewport; JS takes it too when it is larger, so the canvas's
-   picture and its box agree). Not in a browser tab, where lvh runs under the toolbars. */
-/* And if the boxes still stop short of the screen's bottom on some phone, what shows below them is not a flat navy bar:
-   in an app-like page the page itself is the near-black the play frame's nebula fades to at its bottom edge (sampled
-   from a picture: black, #000, at its last rows, under the vignette; the title's deck is darker blue, but the room only exists inside its box). */
-html.app,html.app body{background:#000}
-@supports (height:100lvh){
-  html.app #stage,html.app #ui,html.app #gate,html.app #bayFade,html.app #nogl{height:max(var(--sh),100lvh)}
-}
 @media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-duration:.01s;opacity:1}#scrap.pop{animation:none}.more::after{animation:none}}
 </style>
 </head>
@@ -596,7 +572,7 @@ html.app,html.app body{background:#000}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.67c3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.59be';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -912,11 +888,15 @@ const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, fy: 0, bars: false, shown:
 // innerHeight by no more than 100 px (on Android the screen counts its system bars, so only the boxes there); never less
 // than innerHeight. In a browser tab it is innerHeight, as before. WIN.src names the measure that won, and the bench's
 // Display block lists every one, so a screenshot of it from the phone says what the phone reports.
-// For the tests: ?pwa=standalone acts as a home-screen app, ?screen=402x874 stands in for the screen's size (open the
-// page in a 402 by 812 window to see the quirk), ?winh=off takes innerHeight always (detection failing on purpose).
+// REVERTED (claude/no-translucent): the owner's Display block from the home-screen app (black-translucent) read inner,
+// root, visualViewport, the fixed box and fill-available all 812, 100vh and 100lvh 874, screen 874, and the picture showed
+// the web view really is only 812 high: translucent moves it up under the status bar but does not make it taller, so
+// anything drawn below 812 was clipped by a native black band. The translucent status bar is gone, the page starts below
+// the status bar in a 402 by 812 window, and the height is ALWAYS innerHeight. winProbe() and the Display block stay as
+// read-only diagnostics. ?winh=tall (tests only) turns the old extension back on; ?screen=402x874 fakes the screen.
 const WIN = (() => { const q = location.search, s = /[?&]screen=(\d+)x(\d+)/.exec(q), mm = m => { try { return matchMedia(m).matches; } catch (e) { return false; } };
   const dmS = mm('(display-mode: standalone)'), dmF = mm('(display-mode: fullscreen)'), nav = navigator.standalone;
-  return { fake: s ? { w: +s[1], h: +s[2] } : null, nav, dmS, dmF, android: /Android/.test(navigator.userAgent), off: /[?&]winh=off\b/.test(q),
+  return { fake: s ? { w: +s[1], h: +s[2] } : null, nav, dmS, dmF, android: /Android/.test(navigator.userAgent), off: !/[?&]winh=tall\b/.test(q),
     standalone: /[?&]pwa=standalone\b/.test(q) || nav === true || dmS || dmF, fix: false, w: 0, h: 0, sw: 0, sh: 0, src: 'innerHeight', m: null, box: null }; })();
 // The probes: hidden, zero-wide fixed boxes, made once; read in winProbe() (from resize(), never per frame).
 function winBoxes() {
@@ -5103,7 +5083,7 @@ function dbgDisplay() {
     '100lvh ' + n(m.lvh) + ' · fill-available ' + n(m.fill),
     'navigator.standalone ' + yn(WIN.nav),
     'display-mode standalone ' + yn(WIN.dmS) + ' · fullscreen ' + yn(WIN.dmF),
-    'app-like ' + yn(WIN.standalone) + (WIN.off ? ' (?winh=off)' : '') + (document.documentElement.classList.contains('app') ? ' · html.app' : ''),
+    'app-like ' + yn(WIN.standalone) + (WIN.off ? '' : ' (?winh=tall)'),
     'safe ' + m.safe.map(n).join(' / ') + ' (top/right/bottom/left)',
     'drawn ' + WIN.w + ' x ' + WIN.h + ' from ' + WIN.src + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%',
   ].join('\n');
