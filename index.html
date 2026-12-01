@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.99df';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.a9fc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1570,12 +1570,12 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // So the three triangles are guards (ET.triadGuard): they cannot be hurt, they fire the dots and let out the little triangles, and a shot
 // that meets one is spent on it. The centre core (ET.triad) is the one body of the fight, with the whole fight's health.
 // little: each live triangle lets out one small triangle (a triplet that never splits, `e.noSplit`), `hp` of a triplet's health, scaled by `size`.
-// oneSet: a new set is let out only when every one of the last set is gone (destroyed or off the field). Later visits: one more volley a salvo, a shorter rest.
+// keep: after every round the missing little triangles are let out, so three are flying (never more than the live guards; coreHp: the core's health as a share of the old 1000 x tier). Later visits: one more volley a salvo, a shorter rest.
 // wheel: the spin defense. With the core at or below `below` of its health, every `every` seconds (the first `first` seconds after it
 // gets there) the triangles shake and glow for `warn` seconds, then spin `rate` times as fast for `dur` seconds, pulled in to `orbit`
 // from the centre so they sweep over the core; the core cannot be hurt for all of `dur`, a pale ring round it, fading over the last `fade`.
 // No dots while it spins (one attack to read at a time).
-const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, oneSet: true, little: { hp: 0.6, size: 0.74 },
+const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74 },
   wheel: { below: 0.5, every: 10, first: 1, warn: 0.6, dur: 3.5, rate: 6, orbit: 30, fade: 0.8 },
   dots: { speed: 0.8, salvo: 4, gap: 1.0, lean: 0.6, align: true } };
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
@@ -2024,7 +2024,7 @@ const CODEX = {
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
     triad: { where: 'A glowing core with three triangles circling it, which sways across the top. Only the core can be hurt: the triangles are its guards, and a shot that meets one is spent on it.', stats: ['Hits to destroy 664 (the core)', 'Scrap 30', 'Repair always'],
-      threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Little triangles: each guard lets out one small triangle that dives at you and does not split. A new set comes only once the last set is gone.', 'Spin defense: once the core is at half health or less, every 10 seconds the guards shake for a moment, then spin fast close round the core for 3.5 seconds. A pale ring shows the core cannot be hurt, and no dots fall while they spin.'],
+      threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Little triangles: each guard lets out one small triangle that dives at you and does not split. After every round the missing ones are replaced, so there are always three flying.', 'Spin defense: once the core is at half health or less, every 10 seconds the guards shake for a moment, then spin fast close round the core for 3.5 seconds. A pale ring shows the core cannot be hurt, and no dots fall while they spin.'],
       beat: 'Stay under the core and keep shooting: the guards swing in front of it now and then and take those shots, but most get through. The dots are far apart and slow, but the tunnel turns, so step out of its line to either side before it arrives. Shoot the little triangles as they come, and use the spin defense, when the ring is up, to clear them.',
       later: 'Each later visit fires one more triangle a salvo and rests less between its attacks.' },
   },
@@ -2594,7 +2594,7 @@ function bossSway(o, dt, rate, reach) {
 }
 function spawnBoss(tier) {
   const B = bossFor(G.wave), mul = (1 + 0.55 * (tier - 1)) * Math.pow(1.2, tier - 1), cube = B.type === 'cube';
-  G.bossMax = ET[B.type].hp * mul; $('bossbar').hidden = false; SFX.warn(); sting('boss'); rumble('boss');   // the warning, and under it a deep rumble as it arrives
+  G.bossMax = ET[B.type].hp * mul * (B.type === 'triad' ? TRIAD.coreHp : 1); $('bossbar').hidden = false; SFX.warn(); sting('boss'); rumble('boss');   // the warning, and under it a deep rumble as it arrives
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = cube ? 0 : 1.2;   /* the cube shoots the moment its entrance is over (the owner: "I can hit it too many times at the start") */ e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
@@ -2616,7 +2616,7 @@ function spawnBoss(tier) {
 function spawnTriad(tier, mul) {
   const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, dotT: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0,
     r: TRIAD.orbit, rate: TRIAD.spin, wheel: { next: -1, warn: 0, on: 0 }, core: null };
-  const c = spawnEnemy('triad', null, null, { boss: true, hpMul: mul, x: W / 2, y: -90 });
+  const c = spawnEnemy('triad', null, null, { boss: true, hpMul: mul * TRIAD.coreHp, x: W / 2, y: -90 });
   c.state = 'boss'; c.tier = tier; c.intro = 0; c.after = 0; c.hub = hub; c.slot = -1; c.oa = 0; c.z = -420; hub.core = c;
   c.shield = part(geo.hoop, M.triShield, 1, 1, 1); c.shield.visible = false; c.g.add(c.shield);   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves it alone
   for (let k = 0; k < 3; k++) {
@@ -2832,11 +2832,12 @@ function triadVolley(h, dt) {
   if (h.dotT > 0) return;
   triadDots(h); h.shots--; h.dotT = TRIAD.dots.gap;
 }
-// Each guard lets out one little triangle (a triplet that never splits), when the last set is all gone.
+// After every round, guards let out the little triangles that are missing (a triplet that never splits), so three are always flying.
 function triadLittle(h) {
   const T = TRIAD;
-  if (T.oneSet) { let live = 0; for (const o of G.enemies) if (!o.dead && o.triSet === h) live++; if (live) { TRIADS.held++; return; } }   // one set at a time: the last set is still out, so none this time
-  const gs = triadGuards(h), n = Math.max(0, Math.min(gs.length, 18 - G.enemies.length));
+  let live = 0; for (const o of G.enemies) if (!o.dead && o.triSet === h) live++;
+  const gs = triadGuards(h), n = Math.max(0, Math.min(gs.length, T.keep - live, 18 - G.enemies.length));   // top up: only as many as are missing
+  if (!n) { TRIADS.held++; return; }
   for (let i = 0; i < n; i++) {
     const g = gs[i], m = spawnEnemy('triplet', null, null, { x: g.x, y: g.y, hpMul: T.little.hp });
     m.noSplit = true; m.triSet = h; m.g.scale.setScalar(T.little.size); m.rad = m.def.r * T.little.size;

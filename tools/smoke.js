@@ -1621,15 +1621,16 @@ const GROUPS = {
     check(look.turns.filter(t => t > 0.05 && t < 2 * Math.PI / 3 - 0.05).length >= look.turns.length / 2 && look.minGap >= 0.95 && Q.dots.gap >= 0.95, 'Triad: a salvo\'s volleys are ' + Q.dots.gap + ' s apart (about a second, at least 0.95), each triangle turned from the last by the spin', JSON.stringify({ turns: look.turns, minGap: look.minGap }));
     check(look.slots.every(x => x > 0) && look.salvos >= 2 && look.triplets >= 3, 'Triad: all three guards fire, and the salvos and its little triangles both happen', JSON.stringify({ slots: look.slots, salvos: look.salvos, triplets: look.triplets }));
     check(look.darts === 0 && look.missiles === 0, 'Triad: it fires nothing else: no darts or missiles', JSON.stringify({ darts: look.darts, missiles: look.missiles }));
-    // one set of triplets at a time: a set is let out at the minion step, a second step with the first set still alive lets out none, and once they are gone the next step releases a set
-    const one = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep, T = s.TRIADS, out = { flag: s.TRIAD.oneSet };
-      const live = () => G.enemies.filter(o => !o.dead && o.triSet === h).length, step = () => new Promise(r => { h.shots = 0; h.atk = 1; h.atkT = 0; requestAnimationFrame(() => requestAnimationFrame(r)); });
+    // top-up: with all three alive a minion step releases none; kill one and the next releases exactly one; kill all and it releases three
+    const one = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep, T = s.TRIADS, out = { keep: s.TRIAD.keep };
+      const mine = () => G.enemies.filter(o => !o.dead && o.triSet === h), step = () => new Promise(r => { h.shots = 0; h.atk = 1; h.atkT = 0; requestAnimationFrame(() => requestAnimationFrame(r)); });
       k.minions = true; for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0;
-      (async () => { let s0 = T.sets, h0 = T.held; await step(); out.first = { sets: T.sets - s0, live: live() };
-        s0 = T.sets; h0 = T.held; const l0 = live(); await step(); out.second = { sets: T.sets - s0, held: T.held - h0, same: live() === l0 };
-        for (const o of G.enemies) if (!o.dead && o.triSet === h) s.despawn(o); s0 = T.sets; await step(); out.third = { sets: T.sets - s0, live: live() };
+      (async () => { let l0 = T.little; await step(); out.first = { n: T.little - l0, live: mine().length };
+        l0 = T.little; await step(); out.second = { n: T.little - l0, live: mine().length };
+        s.despawn(mine()[0]); l0 = T.little; await step(); out.third = { n: T.little - l0, live: mine().length };
+        for (const o of mine()) s.despawn(o); l0 = T.little; await step(); out.fourth = { n: T.little - l0, live: mine().length };
         k.minions = false; res(out); })(); }));
-    check(one.flag === true && one.first.sets === 1 && one.first.live === 3 && one.second.sets === 0 && one.second.held === 1 && one.second.same && one.third.sets === 1 && one.third.live === 3, 'Triad: one set of little triangles at a time, one from each guard (3): a set is released at the minion step; with it still alive the next step releases none; once they are all gone the next step releases a set', JSON.stringify(one));
+    check(one.keep === 3 && one.first.n === 3 && one.first.live === 3 && one.second.n === 0 && one.second.live === 3 && one.third.n === 1 && one.third.live === 3 && one.fourth.n === 3 && one.fourth.live === 3, 'Triad: little triangles are topped up after every round so three are flying: with all three alive none is released; one destroyed, one is released; all destroyed, three', JSON.stringify(one));
     // a volley that would not fit under EB_MAX is skipped whole
     const full = await page.evaluate(() => { const s = window.__swarmfall, G = s.G, h = G.boss.hub; G.eb.length = 0; h.vx = 0; h.vy = 100;
       for (let i = 0; i < 239; i++) G.eb.push({ x: -500, y: -500, vx: 0, vy: 0, r: 1, kind: 0, turn: 0, dead: false });
