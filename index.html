@@ -129,7 +129,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrTitle .inner{flex:1 0 auto;margin:0;gap:8px}
 #scrTitle #logo{align-self:center;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);padding:3px 12px 5px;background:rgba(6,9,28,.72);box-shadow:inset 0 0 0 1.5px var(--line);text-shadow:0 0 14px rgba(95,232,255,.35)}
 #scrTitle{--baygap:clamp(10px,1.5vh,12px)}   /* the space between the window band, the stations and the stats panel (the owner: "add some space here") */
-#bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px);height:clamp(64px,calc(24vh - 20px),210px)}   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
+#bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px + var(--sill, 0px));height:calc(clamp(64px,calc(24vh - 20px),210px) - var(--sill, 0px))}   /* the sill's share comes off the windows, so the stations and the panel keep their heights   /* a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
 /* The bottom bar is the three stations with the stats panel and then Start over and the build stamp under them (the
    owner: "Start over and build number should be at the bottom"). It takes every pixel under the window band. The
@@ -143,7 +143,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:var(--baygap) 0 4px;padding:3px 8px 4px;display:flex;flex-direction:column;
   background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(4px,1.7vh - 6px,14px)}   /* sits up at the top of the box */
+#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(3px,1.7vh - 7.25px,12.75px)}   /* sits up at the top of the box */
 #bayStats .sr{display:flex;gap:6px}
 #bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
@@ -154,7 +154,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bayStats .kinds{display:flex;flex-wrap:wrap;column-gap:12px;margin:0}
 #bayStats .kinds span{white-space:nowrap}
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
-#bayStats .hd{margin:0;text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
+#bayStats .hd{margin:0;padding-top:clamp(1px,1.25vh - 4px,5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
 #bayStats .hid{display:none}
 #scrTitle .quietrow{justify-content:center;margin-top:var(--stripe)}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
 #scrTitle .quietrow>.btn{min-height:44px}
@@ -525,7 +525,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-11-30.57e4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.3ee8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4228,7 +4228,7 @@ function syncScene(dt) {
 // docking station." The room is drawn by the stage (bay, BAY_KIT); bayLayout() places it from the page (the window
 // band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
 // there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
-const BAYS = { f: [], models: {}, kinds: Object.keys(BAY.types), weight: 0, next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
+const BAYS = { sill: -1, f: [], models: {}, kinds: Object.keys(BAY.types), weight: 0, next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
 for (const t of BAYS.kinds) BAYS.weight += BAY.types[t];
 for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', key: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, bob: 0, lead: null, ox: 0, oy: 0 });
 const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
@@ -4241,6 +4241,12 @@ function bayLayout() {
   const vw = innerWidth, vh = innerHeight, u = unitsPerPx, sx = px => (px - vw / 2) * u, sy = py => (vh / 2 - py) * u, k = bayK(10), ks = bayK(14);
   const vis = vw * u; BAYS.visW = vis; BAYS.top = sy(win.top); BAYS.bot = sy(win.bottom); BAYS.layouts++;
   bayTop.position.set(0, BAYS.top * k, 10); BAYM.floor.position.set(0, BAYS.bot * k, 10);
+  // The sill's bright strip (the lower wall's top 6 units, nearest the eye) shows below the window band's bottom edge, so
+  // the gap under it is that much narrower than the page's. The owner: "make spacing even on the top and bottom of the
+  // bays": the stations are moved down by the sill's overhang (--sill), so the gap from its lower edge to the stations
+  // looks the same as the one from the stations to the stats panel.
+  const sill = Math.max(0, Math.round((vh / 2 - (BAYS.bot * k - 6) / bayK(15) / u - win.bottom) * 4) / 4);   // a point at depth z shows 1 / bayK(z) as far out
+  if (sill !== BAYS.sill) { BAYS.sill = sill; scr.style.setProperty('--sill', sill + 'px'); }
   const hh = (BAYS.top - BAYS.bot) * k + 6, my = (BAYS.top + BAYS.bot) / 2 * k;
   BAYM.pillars.forEach((m, i) => { m.position.set((i ? 1 : -1) * (vis / 2 - 8) * k, my, 10); m.scale.y = hh; });
   BAYM.mulls.forEach((m, i) => { m.position.set((i ? 1 : -1) * vis / 6 * k, my, 10); m.scale.y = hh; });
