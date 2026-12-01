@@ -977,6 +977,32 @@ const GROUPS = {
     check(wing.outside && !wing.outside.hit && wing.outside.vx === 0, 'Wing Drone: in flight, one well off to the side (outside its cone) is left alone', JSON.stringify(wing.outside));
     check(wing.tunnel && wing.tunnel.hit, 'Wing Drone: a shot far faster than a mite is wide (6000 a second) still hits it, tested along its whole step', JSON.stringify(wing.tunnel));
     check(Object.values(wing).every(c => c.lean <= D.max + 1e-6 && (c === wing.tunnel || Math.abs(c.speed - fast) <= 1)), 'Wing Drone: a shot never leans past its limit (' + D.max + ' radians from straight up), and keeps its speed', JSON.stringify(wing));
+    // ---- Sentry Satellite: at level 3 its shots home slightly, as the Wing Drone's do (the owner: "on the highest level does it have the slight homing that the wing drone does? It should.") ----
+    const sat = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, out = {};
+      G.queue.length = 0; for (const e of G.enemies) e.dead = true; P.x = P.target = 180; s.S.drones = 0;
+      const keep = s.spawnEnemy('mite', null, null, { x: 20, y: -300 }); keep.state = 'dive'; keep.c = null; keep.pin = { total: 99 }; keep.pinAt = 999; keep.t = 0; keep.z = -400;
+      const hold = (x, y) => { const e = s.spawnEnemy('mite', null, null, { x, y }); e.state = 'dive'; e.c = null; e.pin = { total: 99 }; e.pinAt = 999; e.t = 0; e.hp = e.maxHp = 1e6; return e; };
+      // tagged: a satellite of each level fires for real at a target straight above it; is the shot tagged to home?
+      const cases = [{ name: 'lv1', lv: 1 }, { name: 'lv2', lv: 2 }, { name: 'lv3', lv: 3 },
+        { name: 'bend3', home: true, dx: 70, dy: -260 }, { name: 'straight2', home: false, dx: 70, dy: -260 }, { name: 'outside3', home: true, dx: 190, dy: -150 }, { name: 'flyin3', home: true, dx: 60, dy: -260, flyin: true }];
+      let k = -1, b = null, e = null, t0 = 0, maxLean = 0, maxVx = 0;
+      const next = () => { if (e) e.dead = true; if (++k >= cases.length) { keep.dead = true; for (const o of s.sats) { o.on = false; o.mesh.visible = false; o.cool = 99; } s.S.sentry = 0; return res(out); } const c = cases[k];
+        for (const o of G.enemies) if (o !== keep && !o.dead) o.dead = true; G.pb.length = 0; maxLean = 0; maxVx = 0; t0 = G.time; b = null; e = null;
+        if (c.lv) { s.S.sentry = c.lv; const o = s.sats[0]; e = hold(P.x, P.y - 300); o.on = true; o.lv = c.lv; o.t = 99; o.hp = 9; o.fly = 1; o.hitT = 0; o.x = P.x; o.y = P.y - 150; o.fireT = 0; o.mesh.visible = true; }
+        else { s.S.sentry = 0; for (const o of s.sats) { o.on = false; o.mesh.visible = false; o.cool = 99; } e = hold(P.x + c.dx, P.y - 20 + c.dy); if (c.flyin) { e.z = -400; }
+          b = { x: P.x, y: P.y - 20, vx: 0, vy: -s.S.shotSpeed, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 3, hit: null, life: 0, dead: false, home: c.home }; G.pb.push(b); } };
+      setTimeout(next, 300);
+      (function f() { if (G.state === 'clear' || G.state === 'draft') G.state = 'play'; P.inv = 9; G.revive = 1; P.fireT = 99; P.missT = 99; P.droneT = 99; keep.z = -400; const c = cases[k];
+        if (c && c.lv && !b) { const nb = G.pb.find(o => o.kind === 3); if (nb) { b = nb; out[c.name] = { home: !!b.home, kind: b.kind, speed: Math.round(Math.hypot(b.vx, b.vy)) }; s.S.sentry = 0; const o = s.sats[0]; o.on = false; o.mesh.visible = false; o.cool = 99; next(); } else if (G.time - t0 > 2) { out[c.name] = { timeout: true }; next(); } }
+        else if (c && b) { maxLean = Math.max(maxLean, Math.abs(Math.atan2(b.vx, -b.vy))); maxVx = Math.max(maxVx, Math.abs(b.vx));
+          if (b.dead || G.time - t0 > 2.5) { out[c.name] = { hit: !!e && e.hp < 1e6, lean: +maxLean.toFixed(3), vx: +maxVx.toFixed(1), speed: Math.round(Math.hypot(b.vx, b.vy)) }; next(); } }
+        requestAnimationFrame(f); })(); }));
+    const SD = await page.evaluate(() => ({ ...window.__swarmfall.DRONE, home: window.__swarmfall.SENTRY.home, base: window.__swarmfall.S.shotSpeed }));
+    check(sat.lv1 && sat.lv2 && sat.lv3 && !sat.lv1.home && !sat.lv2.home && sat.lv3.home && SD.home.from === 3 && [sat.lv1, sat.lv2, sat.lv3].every(c => c.kind === 3 && Math.abs(c.speed - SD.base) <= 1), 'Sentry Satellite: only a level 3 satellite\'s shots are tagged to home; levels 1 and 2 are not, and the speed is the ship\'s shot speed as before', JSON.stringify({ sat, SD: SD.home }));
+    check(sat.bend3 && sat.bend3.hit && sat.bend3.lean > 0.05, 'Sentry Satellite: a level 3 shot passing an enemy just ahead and to the side bends toward it and hits it', JSON.stringify(sat.bend3));
+    check(sat.straight2 && !sat.straight2.hit && sat.straight2.vx === 0, 'Sentry Satellite: the same shot from a level 1 or 2 satellite flies straight and misses', JSON.stringify(sat.straight2));
+    check(sat.outside3 && !sat.outside3.hit && sat.outside3.vx === 0 && sat.flyin3 && !sat.flyin3.hit && sat.flyin3.vx === 0, 'Sentry Satellite: a homing shot leaves alone an enemy outside its cone and one still flying in', JSON.stringify({ o: sat.outside3, f: sat.flyin3 }));
+    check([sat.bend3, sat.outside3, sat.flyin3].every(c => c.lean <= SD.max + 1e-6 && Math.abs(c.speed - SD.base) <= 1), 'Sentry Satellite: a homing shot never leans past ' + SD.max + ' radians and keeps its speed', JSON.stringify(sat));
     await page.context().close();
   },
   // The simulation: the holographic drill the station runs once the ship has docked after a boss.
@@ -1897,6 +1923,20 @@ const GROUPS = {
     check(await page.isHidden('#scrDebug'), 'test bench: stays hidden from ordinary taps on the title');
     await page.waitForTimeout(3200); for (let i = 0; i < 5; i++) await tapLogo();
     check(await page.isVisible('#scrDebug'), 'test bench: five taps on the title within three seconds open it');
+    {   // the hit sound: new or classic, remembered; a button that plays every kind in turn; a table that covers every kind
+      const hs = await page.evaluate(() => { const w = window.__swarmfall, b = document.getElementById('dbgHitSound'); return { start: b.textContent, kinds: Object.keys(w.ET).every(k => w.HITSND[k]), other: !!w.HITSND.other, names: Object.keys(w.HITSND) }; });
+      check(hs.start === 'Hit sound: new' && hs.kinds && hs.other, 'test bench: "Hit sound: new" is the default and the hit-sound table covers every enemy and boss kind', JSON.stringify(hs));
+      await page.tap('#dbgHitSound');
+      const cl = await page.evaluate(() => ({ label: document.getElementById('dbgHitSound').textContent, saved: JSON.parse(localStorage.getItem('swarmfall.debug')).hitSound }));
+      check(cl.label === 'Hit sound: classic' && cl.saved === 'classic', 'test bench: "Hit sound" switches to classic and is remembered', JSON.stringify(cl));
+      await page.tap('#dbgHitSound');
+      const throws = await page.evaluate(() => { const w = window.__swarmfall, bad = []; for (const k of [...Object.keys(w.ET), undefined, 'nonsense']) for (const mode of ['new', 'classic']) { try { w.DBG.hitSound = mode; w.SFX.hit(k); } catch (e) { bad.push(mode + ':' + k + ':' + e.message); } } w.DBG.hitSound = 'new'; return bad; });
+      check(throws.length === 0, 'test bench: SFX.hit works for every kind, boss kinds and none, new and classic', JSON.stringify(throws));
+      await page.tap('#dbgHitTest'); await page.waitForTimeout(300);
+      const seen = new Set(); for (let i = 0; i < 40 && seen.size < hs.names.length; i++) { const t = await page.textContent('#dbgHitTest'), m = /^Hit \d+ of (\d+): (\w+)$/.exec(t); if (m) seen.add(m[2]); await page.waitForTimeout(200); }
+      check(hs.names.every(n => seen.has(n)), '"Play hit sounds" names every kind as it plays', [...seen].join());
+      await page.waitForTimeout(1500);
+    }
     await page.tap('#dbgClear'); await page.tap('#dbgModNone'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="hull"]'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgUps [data-id="gas"]'); await page.tap('#dbgUps [data-id="flame"]'); await page.tap('#dbgUps [data-id="flame"]');
     if ((await page.textContent('#dbgGod')).endsWith('off')) await page.tap('#dbgGod');
     const bench = await page.evaluate(() => ({ all: window.__swarmfall.UP.filter(u => u.id !== 'patch').length, wave: document.getElementById('dbgWave').textContent, god: document.getElementById('dbgGod').textContent, on: [...document.querySelectorAll('#dbgUps .chip.on')].map(c => c.textContent), mods: [...document.querySelectorAll('#dbgMod .chip.on')].map(c => c.textContent), offered: [...document.querySelectorAll('#dbgUps .chip')].map(c => c.textContent) }));

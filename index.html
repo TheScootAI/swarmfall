@@ -503,6 +503,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgAttack" class="btn quiet">Attack groups: usual</button></div>
         <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
         <p class="fine" id="dbgPad">No controller detected</p>
+        <div class="row quietrow"><button id="dbgHitSound" class="btn quiet">Hit sound: new</button><button id="dbgHitTest" class="btn quiet">Play hit sounds</button></div>
         <div class="row quietrow"><button id="dbgRumbleTest" class="btn quiet">Test rumble</button><button id="dbgRumble" class="btn quiet">Rumble: on</button></div>
         <h3 class="grp">Your save <span>These do change your real save</span></h3>
         <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div>
@@ -685,8 +686,42 @@ const sfxAt = {};
 const limited = (k, gap) => { const n = performance.now(); if (n - (sfxAt[k] || 0) < gap) return false; sfxAt[k] = n; return true; };
 let rageG = null;   // the Siege Beetle's growl, so that pausing in the middle of it can hush it
 function hushRage() { if (!rageG || !AC) return; const t = AC.currentTime; rageG.gain.cancelScheduledValues(t); rageG.gain.setTargetAtTime(0, t, 0.03); rageG = null; }
+// The sound of a shot landing on an enemy (the owner: "try a different sound effect for when a bullet hits an enemy ... a
+// slightly different variation for each enemy. The sound of them dieing is good but the hitting them is a bit rough").
+// A short sine or triangle blip with a quick drop in pitch, through a gentle low-pass, and a very small soft tap of
+// filtered noise: f is the starting pitch, drop the share of it left at the end, dur seconds, vol the peak, tap the
+// noise's level, lp the low-pass. Every number is my choice and nobody has heard it; a kill is far louder (boom 0.3).
+const HITSND = {
+  mite: { w: 'sine', f: 1250, drop: 0.62, dur: 0.045, vol: 0.10, tap: 0.025, lp: 4200 },
+  wasp: { w: 'sine', f: 1050, drop: 0.62, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3800 },
+  weaver: { w: 'triangle', f: 960, drop: 0.6, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3400 },
+  splitter: { w: 'sine', f: 880, drop: 0.6, dur: 0.055, vol: 0.105, tap: 0.025, lp: 3400 },
+  triplet: { w: 'sine', f: 740, drop: 0.65, dur: 0.058, vol: 0.115, tap: 0.02, lp: 2800 },
+  beetle: { w: 'triangle', f: 540, drop: 0.55, dur: 0.065, vol: 0.125, tap: 0.04, lp: 2600 },
+  lancer: { w: 'triangle', f: 640, drop: 0.55, dur: 0.06, vol: 0.12, tap: 0.04, lp: 3000 },
+  latcher: { w: 'triangle', f: 700, drop: 0.7, dur: 0.05, vol: 0.10, tap: 0.03, lp: 1800 },
+  boss: { w: 'sine', f: 270, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
+  cube: { w: 'sine', f: 300, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1600 },
+  warden: { w: 'sine', f: 250, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
+  siege: { w: 'sine', f: 215, drop: 0.55, dur: 0.07, vol: 0.14, tap: 0.05, lp: 1300 },   // its shut shell's tick (its glint and its open core's hit have their own behaviour)
+  triad: { w: 'sine', f: 285, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
+  other: { w: 'sine', f: 880, drop: 0.6, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3400 }   // a hologram or anything not listed
+};
+// ctx and dest are the audio context and where to send the sound, so the bench's test and the offline check can use it too.
+function hitVoice(ctx, dest, t, kind, detune) {
+  const H = HITSND[kind] || HITSND.other, f0 = H.f * (detune || 1), o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  o.type = H.w; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f0 * H.drop), t + H.dur);
+  lp.type = 'lowpass'; lp.frequency.value = H.lp; lp.Q.value = 0.4;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(H.vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + H.dur);   // a 4 ms fade-in takes the click off
+  o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t + H.dur + 0.02);
+  if (H.tap > 0 && noiseBuf) {   // the soft tap
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), n = ctx.createGain();
+    s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = Math.min(H.lp, 2400); n.gain.setValueAtTime(H.tap, t); n.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+    s.connect(f); f.connect(n); n.connect(dest); s.start(t); s.stop(t + 0.03);
+  }
+}
 const SFX = {
-  hit() { if (limited('h', 50)) noise(0.05, 0.22, 3000); },
+  hit(kind) { if (!limited('h', 50)) return; if (DBG.hitSound === 'classic') noise(0.05, 0.22, 3000); else if (AC && !meta.mute) hitVoice(AC, master, AC.currentTime, kind, 1 + (Math.random() * 2 - 1) * 0.04); },   // the ordinary hit on an enemy: soft and smooth now (HITSND); the old noise burst stays as 'classic' on the bench
   boom() { if (limited('b', 90)) { noise(0.2, 0.3, 1100, 0.012); tone('sine', 330, 120, 0.22, 0.3); } },
   big() { noise(0.9, 0.9, 2600); tone('sawtooth', 330, 60, 0.8, 0.5); },
   core() { deepBoom(2.8); noise(3, 0.6, 800, 0.04); tone('sine', 220, 50, 0.9, 0.4); },   // the Hive Core going up: long and low. Three layers at once, so each is kept quiet: together they must not overload the output
@@ -1790,7 +1825,7 @@ const ORB = { every: [7, 6.5, 6], speed: 110, zap: [0.4, 0.36, 0.36], arcs: [1, 
 // it). rate: volleys a second. dmg: each shot, × your shot damage. shots: barrels. rest: seconds after one is gone
 // before the next is deployed. ahead: how far above the ship it is set down. range: how far it can see. r: its size.
 // The station sold a heavier one too (the Sentry Platform module) until the owner asked for it to go: "Keep the booster one only".
-const SENTRY = { life: [9, 11, 13], hp: [2, 3, 4], rate: [1.8, 2.2, 2.6], dmg: 0.6, shots: 1, rest: 9, ahead: 150, range: 620, r: 13 };
+const SENTRY = { home: { from: 3, turn: 1.4 }, life: [9, 11, 13], hp: [2, 3, 4], rate: [1.8, 2.2, 2.6], dmg: 0.6, shots: 1, rest: 9, ahead: 150, range: 620, r: 13 };
 const PLATFORM_PAID = [0, 160, 460, 940];   // what a save had spent on the Sentry Platform's levels: given back on loading
 // Laser Drone, by level: every is the seconds between beams, on how long a beam lasts, dps its damage a second
 // (× your shot damage) to everything in its lane. half: half the beam's width. side: how far out from the ship it flies.
@@ -1984,7 +2019,7 @@ const CODEX = {
     flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
     gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
     dash: 'A quick flick of the thumb up the screen lunges the ship 110 units forward, about a seventh of the way up the field; a flick down drops it 48 back, as far as it can go and stay on the screen. It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
-    sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. Nine seconds after it is gone, the next one deploys.',
+    sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
     scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
     missile: 'One missile every 1.7 seconds, then every 0.85, then every 0.57. Each does 2.5× your shot damage to its target and half of that to enemies close by.',
@@ -3080,7 +3115,7 @@ function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the s
     else {
       if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
       else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; }
-      SFX.hit();
+      SFX.hit(e.holo ? undefined : e.type);
     }
   }
   if (e.hp <= 0) killEnemy(e);
@@ -3194,10 +3229,11 @@ function hitPlayer() {
   drawHud();
 }
 function shot(x, y, ang, kind, dmgMul) {
-  if (G.pb.length >= PB_MAX) return;
+  if (G.pb.length >= PB_MAX) return null;
   if (!G.sim) G.run.shots++;   // the stats panel's shots fired (the bare ship in the simulation does not count)
   const sp = kind === 1 ? 300 : kind === 2 ? S.shotSpeed * DRONE.speed : S.shotSpeed, crit = kind !== 1 && Math.random() < S.crit;
   G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? 2.5 : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false, scored: false });
+  return G.pb[G.pb.length - 1];
 }
 // Burst Thrusters: the ship lunges forward (dir -1) or drops back (dir 1) and then drifts home by itself. One burst at
 // a time: the next is allowed once it is home again. Not during an introduction, and never in the training simulation
@@ -3269,7 +3305,7 @@ function updateSats(dt) {
     o.fireT -= dt;
     if (o.fireT <= 0 && G.state === 'play') {
       const t = nearest(o.x, o.y, null, SENTRY.range);
-      if (t) { o.fireT = 1 / Q.rate[o.lv - 1]; const a = Math.atan2(t.x - o.x, o.y - t.y); for (let i = 0; i < Q.shots; i++) shot(o.x + (i - (Q.shots - 1) / 2) * 8, o.y - 8, a, 3, Q.dmg); o.aim = a; }
+      if (t) { o.fireT = 1 / Q.rate[o.lv - 1]; const a = Math.atan2(t.x - o.x, o.y - t.y); for (let i = 0; i < Q.shots; i++) { const b = shot(o.x + (i - (Q.shots - 1) / 2) * 8, o.y - 8, a, 3, Q.dmg); if (b && o.lv >= Q.home.from) b.home = true; } o.aim = a; }
       else o.fireT = 0.2;
     }
     // it can be destroyed: an enemy that flies into it, or a missile (enemy shots are checked where they move)
@@ -3736,7 +3772,7 @@ function droneSteer(b, dt) {
     bd = d; best = e;
   }
   if (!best) return;
-  const lv = Math.max(0, Math.min(D.turn.length, S.drones) - 1), want = wrapAngle(Math.atan2(best.x - b.x, b.y - best.y) - h), step = D.turn[lv] * dt;
+  const lv = Math.max(0, Math.min(D.turn.length, S.drones) - 1), want = wrapAngle(Math.atan2(best.x - b.x, b.y - best.y) - h), step = (b.home ? SENTRY.home.turn : D.turn[lv]) * dt;
   const a = clamp(h + clamp(want, -step, step), -D.max, D.max), sp = Math.hypot(b.vx, b.vy);
   b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp;
 }
@@ -3749,7 +3785,7 @@ function segNear(x0, y0, x1, y1, px, py) {
 function updateShots(dt) {
   droneTrack(dt);
   for (const b of G.pb) {
-    if (b.kind === 2) droneSteer(b, dt);
+    if (b.kind === 2 || b.home) droneSteer(b, dt);
     if (b.kind === 1) {
       const t = nearest(b.x, b.y, null, 900);
       if (t) { const a = turnToward(Math.atan2(b.vy, b.vx), Math.atan2(t.y - b.y, t.x - b.x), 7 * dt), sp = Math.min(520, Math.hypot(b.vx, b.vy) + 500 * dt); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }
@@ -4935,11 +4971,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null };   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null };   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -4952,6 +4988,7 @@ function drawDebug() {
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual');
+  $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
@@ -4978,6 +5015,18 @@ $('dbgModNone').onclick = () => { DBG.mod = {}; drawDebug(); };
 $('dbgModMax').onclick = () => { DBG.mod = {}; for (const x of SHOP) DBG.mod[x.id] = x.cost.length; drawDebug(); };
 $('dbgClear').onclick = () => { DBG.up = {}; drawDebug(); };
 $('dbgAll').onclick = () => { for (const u of UP) if (u.id !== 'patch' && !DBG.up[u.id]) DBG.up[u.id] = 1; drawDebug(); };
+$('dbgHitSound').onclick = () => { DBG.hitSound = DBG.hitSound === 'new' ? 'classic' : 'new'; drawDebug(); audioInit(); SFX.hit('mite'); };   // new or classic: so the old sound can be heard again
+let hitTestT = 0;
+$('dbgHitTest').onclick = () => {   // every kind's hit, three taps each, named as it plays
+  clearTimeout(hitTestT); audioInit(); const btn = $('dbgHitTest'), kinds = Object.keys(HITSND); let i = 0;
+  const next = () => {
+    if (scrEls[5].hidden || i >= kinds.length) { btn.textContent = 'Play hit sounds'; return; }
+    const k = kinds[i++]; btn.textContent = 'Hit ' + i + ' of ' + kinds.length + ': ' + k;
+    for (let j = 0; j < 3; j++) setTimeout(() => { sfxAt.h = 0; SFX.hit(k); }, j * 140);
+    hitTestT = setTimeout(next, 800);
+  };
+  next();
+};
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
@@ -5527,7 +5576,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
 requestAnimationFrame(frame);
 })();
 </script>
