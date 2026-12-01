@@ -180,6 +180,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrPwa .inner{gap:12px}
 #scrZone .inner{gap:12px}
 .zonelist{display:flex;flex-direction:column;gap:10px}
+.hardrow{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.hardrow .fine{margin:0}
+.hardbtn.on{border-color:var(--warn,#ff9a3c);color:#ffd2a8;box-shadow:inset 0 0 0 1px var(--warn,#ff9a3c)}
+#hardTag:empty{display:none}
+#hardTag{font:700 .62rem/1 var(--body);letter-spacing:.12em;color:#ffb070;margin-left:6px;vertical-align:middle}
 .zonebtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;height:auto;min-height:64px;text-align:left;padding:10px 14px}
 .zonebtn b{font:700 1.05rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
 .zonebtn span{font:500 .8rem/1.25 var(--body);letter-spacing:0;text-transform:none;opacity:.85}
@@ -391,7 +396,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
   <div id="col">
     <header id="hud" hidden>
       <div id="hull" aria-label="Hull"></div>
-      <div id="wave">SWARM 1</div>
+      <div id="wave"><span id="waveLbl">SWARM 1</span><span id="hardTag"></span></div>
       <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
@@ -504,6 +509,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
         <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgAttack" class="btn quiet">Attack groups: usual</button></div>
+        <div class="row quietrow"><button id="dbgHard" class="btn quiet">Mode: Normal</button></div>
         <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
         <p class="fine" id="dbgPad">No controller detected</p>
         <div class="row quietrow"><button id="dbgHitSound" class="btn quiet">Hit sound: new</button><button id="dbgHitTest" class="btn quiet">Play hit sounds</button></div>
@@ -551,6 +557,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
           <p class="eyebrow">Launch</p>
           <h2 id="zoneTitle">Choose a zone</h2>
           <div id="zoneList" class="zonelist"></div>
+          <div id="zoneHardRow" class="hardrow" hidden><button id="zoneHard" class="btn hardbtn" aria-pressed="false">Hard mode: Off</button><p class="fine">Enemies grow tougher every swarm.</p></div>
         </div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -593,7 +600,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.8060';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.7cc7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -619,7 +626,7 @@ const SAVE_KEY = 'swarmfall.v1';
 // an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
 const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
 const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1 };   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false };   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -631,6 +638,7 @@ try {
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
     meta.zone = s.zone >= 1 && s.zone <= 3 ? s.zone | 0 : meta.best >= 25 ? 3 : meta.best >= 13 ? 2 : 1;   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
+    meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
   }
@@ -1544,6 +1552,13 @@ const SHUTTLE = { after: [1, 4, 9], every: 5 }, BOSS_EVERY = 6;
 // destroyed (in a real run) to unlock it. onlyStarted: the boost is for runs started in the zone; false gives it to any run in it.
 // picks: the starting picks a run started in that zone begins with (a 3-card draft each, every pick at boost's level).
 // every: true brings back the first rule (every booster picked new in a zone-started run goes in at the zone's level).
+// Hard mode (the owner: "I am thinking that should be if you select a hard mode only unlocked after you have beat the Triad Boss").
+// An ordinary enemy's growth with the swarm (5% a swarm, and 1.3 times at every 12th) applies only as far as the mode's `toughness`:
+// 0 keeps every ordinary enemy at its base health all run, 1 is the full growth (what every run had before). Bosses scale by their own tier in both.
+const MODES = { normal: { toughness: 0 }, hard: { toughness: 1 } };
+const HARD = { unlock: 5 };   // bosses destroyed in one real run to unlock it: the Triad is the 5th (swarm 30)
+const enemyGrowth = (n, k) => k <= 0 ? 1 : 1 + k * ((1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12)) - 1);
+const HARDS = { growth: enemyGrowth, mode: () => G.hard ? 'hard' : 'normal', mul: n => enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness) };
 const ZONES = { start: [1, 13, 25], boost: [1, 2, 3], needs: [0, 2, 4], picks: [0, 2, 3], every: false, onlyStarted: true };
 const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
@@ -2183,7 +2198,7 @@ const CODEX = {
   },
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
-const codexHits = (hp, n) => Math.ceil(hp * (1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12)) / 10);
+const codexHits = (hp, n, k = MODES.normal.toughness) => Math.ceil(hp * enemyGrowth(n, k) / 10);   // k: the mode's toughness (normal by default)
 const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the swarm an enemy is first met on
 
 // ---------- game state ----------
@@ -2352,7 +2367,7 @@ function buildEnemy(type, tint) {
 }
 function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
-  const hpMul = o.boss ? 1 : (1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12));
+  const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
   const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
@@ -3340,7 +3355,7 @@ function killEnemy(e) {
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
     if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
-    G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock();   // its balls and darts already in flight finish their course
+    G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock(); hardUnlock();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
@@ -4742,7 +4757,7 @@ function toast(big, small, slow) {   // slow: it stays up twice as long
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
 // The HUD only touches the page when what it shows has changed.
-const hudEl = { hull: $('hull'), scrap: $('scrap'), wave: $('wave') }, hudWas = { hull: '', scrap: -1, wave: -1 };
+const hudEl = { hull: $('hull'), scrap: $('scrap'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1 };
 function drawHud() {
   const hullKey = P.hp + '/' + S.maxHp + '/' + S.shield + '/' + P.shieldUp, sc = Math.floor(G.run.scrap) - SIMS.owed;
   if (hullKey !== hudWas.hull) {
@@ -4753,7 +4768,7 @@ function drawHud() {
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? 'ZONE ' + G.zone : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.wave.textContent = label; hudEl.wave.classList.toggle('long', label.length > 10); }
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? 'ZONE ' + G.zone : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -4790,6 +4805,8 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   test = test === true;
   G.zone = test ? clamp(DBG.zone | 0, 1, ZONES.start.length) : clamp(zone | 0, 1, meta.zone);
   audioInit(); resetField();
+  G.hard = test ? !!DBG.hard : meta.hard && !!meta.lastHard;   // hard mode (MODES): ordinary enemies grow tougher every swarm
+  $('hardTag').textContent = G.hard ? 'HARD' : '';
   G.test = test; G.god = test && DBG.god; testMods = test ? DBG.mod : null; G.seen = {}; IN.cool = 0.4;
   G.up = {}; if (test) for (const u of UP) { const lv = Math.min(u.max, DBG.up[u.id] | 0); if (lv > 0 && u.id !== 'patch') G.up[u.id] = lv; }
   // G.run's kinds..got: this run's share of the lifetime stats (meta.stats), added in at its end (addStats)
@@ -4895,7 +4912,7 @@ function endRun() {
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
   G.state = 'dead';
-  $('deadEyebrow').textContent = test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost';
+  $('deadEyebrow').textContent = (test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost') + (G.hard ? ' · hard mode' : '');
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
   $('deadTitle').textContent = 'Reached swarm ' + G.wave;
   $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd><dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus +
@@ -4987,17 +5004,24 @@ function zoneUnlock() {
   for (let i = 1; i < ZONES.needs.length; i++) if (n >= ZONES.needs[i]) z = Math.max(z, i + 1);
   if (z > meta.zone) { meta.zone = z; save(); }
 }
+// Destroying the Triad (the HARD.unlock-th boss) in a real run unlocks hard mode.
+function hardUnlock() {
+  if (G.test || G.sim || meta.hard) return;
+  if (Math.floor(G.wave / BOSS_EVERY) >= HARD.unlock) { meta.hard = true; save(); }
+}
 // After the version check: with more than one zone unlocked, a card picks where the new run starts (scrZone); else it starts at once.
 const ZP = { from: '' };
 function zonePick(from) {
-  if (meta.zone <= 1) { startRun(); return; }
-  ZP.from = from; const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
+  if (meta.zone <= 1 && !meta.hard) { startRun(); return; }   // with hard mode unlocked the card shows even with one zone, for its switch
+  ZP.from = from; $('zoneTitle').textContent = meta.zone > 1 ? 'Choose a zone' : 'Ready to launch'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
   $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>Zone ' + (i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
   SFX.card(); show('scrZone', 'zoneBtn' + z0);
 }
 function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
 $('zoneList').onclick = e => { const b = e.target.closest('button'); if (!b || $('scrZone').hidden) return; const z = +b.dataset.z; meta.lastZone = z; save(); startRun(false, false, z); };
 $('zoneBack').onclick = zoneBack;
+function drawHardBtn() { const b = $('zoneHard'); b.textContent = 'Hard mode: ' + (meta.lastHard ? 'On' : 'Off'); b.classList.toggle('on', !!meta.lastHard); b.setAttribute('aria-pressed', meta.lastHard ? 'true' : 'false'); }
+$('zoneHard').onclick = () => { if ($('scrZone').hidden || !meta.hard) return; meta.lastHard = !meta.lastHard; save(); SFX.pick(); drawHardBtn(); };
 $('buildTag').textContent = $('buildTagPause').textContent = 'build ' + (BUILD || 'unstamped');
 
 $('btnPlay').onclick = () => newRun('scrTitle'); $('btnAgain').onclick = () => G.test ? startRun(true) : newRun('scrDead'); $('btnStationLaunch').onclick = () => newRun('scrStation');
@@ -5025,7 +5049,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; save();
+  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
@@ -5087,7 +5111,7 @@ function cxDetail(key) {
     const C = CODEX.foe[id];
     if (!C) return { eyebrow: INTRO_KIND[id], name: INTRO_NAME[id], html: short };   // scrap, the repair cross and missiles: their two lines
     const n = codexArrives(id), def = ET[id];
-    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n), C.scrap ? 'Scrap: ' + C.scrap : 'Scrap ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
+    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n) + (meta.hard ? ' (hard mode: ' + codexHits(def.hp, n, MODES.hard.toughness) + ')' : ''), C.scrap ? 'Scrap: ' + C.scrap : 'Scrap ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
     return { eyebrow: 'Enemy · from swarm ' + n, name: INTRO_NAME[id], html: short + cxChips(stats) + '<p class="why">' + cxEsc(C.where) + '</p>' + cxPart('Threat', '<p>' + cxEsc(C.threat) + '</p>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') };
   }
   if (kind === 'b') {
@@ -5235,11 +5259,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1 };   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1, hard: false };   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -5255,6 +5279,7 @@ function drawDebug() {
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual');
   $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
+  $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
   dbgField();
@@ -5311,6 +5336,7 @@ $('dbgHitTest').onclick = () => {   // every kind's hit, three taps each, named 
 };
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
+$('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
 $('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; save(); SFX.buy(); drawDebug(); };
@@ -5859,7 +5885,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, upNext, boostBase, startRun };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun };
 requestAnimationFrame(frame);
 })();
 </script>

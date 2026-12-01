@@ -172,7 +172,7 @@ const GROUPS = {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     // When each enemy first appears: build every wave 1-20 many times and record the first wave each type shows up.
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
-    // The beetle: 13 hits on the wave it arrives, and its two missiles leave 0.8 seconds apart (ET.beetle).
+    // The beetle: 9 hits on the wave it arrives in normal mode (13 in hard), and its two missiles leave 0.8 seconds apart (ET.beetle).
     // This comes first: the wave-building below leaves thousands of models in the scene, and game time crawls after it.
     const bt = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s;
       for (const e of G.enemies) e.dead = true; G.queue.length = 0; G.eb.length = 0; G.em.length = 0; G.wave = s.UNLOCK.beetle; G.state = 'play'; P.inv = 99;
@@ -186,7 +186,7 @@ const GROUPS = {
         if (out.slope !== undefined || e.dead || performance.now() - t0 > 20000) { out.started = was; return done(out); }
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick); }));
-    check(bt.hits === 13, 'a beetle takes 13 hits on the wave it arrives', bt.hits + ' hits');
+    check(bt.hits === 9, 'a beetle takes 9 hits on the wave it arrives (normal mode: its base 85 health; 13 in hard mode)', bt.hits + ' hits');
     check(bt.fired === 2 && bt.set === 0.8 && bt.gap > 0.7 && bt.gap <= 0.8, 'a beetle launches two missiles 0.8 seconds apart', JSON.stringify(bt));
     check(bt.aside >= 55 && bt.slope > 0.5 && bt.slope < 1.1 && bt.toward === true, 'after its missiles a beetle slides to one side, then dives on a diagonal, not straight down over them', JSON.stringify({ aside: bt.aside, slope: bt.slope, toward: bt.toward }));
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
@@ -2156,6 +2156,33 @@ const GROUPS = {
     const zd = await zp.page.textContent('#deadStats');
     check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 13 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 13, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
     await zp.page.context().close();
+    // ---- hard mode: the bench's Mode switch; ordinary enemies grow with the swarm only in hard mode ----
+    const hm = await open('?gfx=low&intro=off&sim=off&debug');
+    await hm.page.tap('#dbgClear'); const hmL0 = await hm.page.textContent('#dbgHard');
+    const hpAt = async () => { await hm.page.evaluate(() => { window.__swarmfall.DBG.wave = 20; window.__swarmfall.DBG.zone = 1; }); await hm.page.tap('#dbgGo'); await hm.waitFor(x => x.state === 'play', 15000);
+      await hm.page.waitForFunction(() => window.__swarmfall.G.enemies.some(e => e.type === 'mite'), null, { timeout: 15000 });
+      const r = await hm.page.evaluate(() => { const s = window.__swarmfall, e = s.G.enemies.find(e => e.type === 'mite'); return { hard: s.G.hard, wave: s.G.wave, hp: e.maxHp / (e.elite ? s.ELITE.hp : 1), base: s.ET.mite.hp, tag: document.getElementById('hardTag').textContent }; });
+      await hm.page.tap('#btnPause'); await hm.page.waitForTimeout(200); await hm.page.tap('#btnQuit'); await hm.waitFor(x => x.state === 'dead', 5000);
+      r.eyebrow = await hm.page.textContent('#deadEyebrow'); return r; };
+    const hmN = await hpAt();
+    await hm.page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await hm.page.waitForTimeout(600);
+    await hm.page.tap('#dbgHard'); const hmL1 = await hm.page.textContent('#dbgHard');
+    const hmH = await hpAt();
+    const hmSaved = await hm.page.evaluate(() => ({ hard: window.__swarmfall.meta.hard }));
+    check(hmL0 === 'Mode: Normal' && hmL1 === 'Mode: Hard' && hmN.wave === 20 && !hmN.hard && Math.abs(hmN.hp - hmN.base) < 1e-6 && hmH.hard && hmH.hp > hmN.hp * 1.5 && hmH.tag === 'HARD' && hmN.tag === '' && /hard mode/.test(hmH.eyebrow) && !hmSaved.hard,
+      'hard mode: the bench\'s Mode switch; on swarm 20 a mite has its base health in normal mode and more in hard (HUD "HARD", death eyebrow says hard mode); a test run unlocks nothing', JSON.stringify({ hmL0, hmL1, hmN, hmH, hmSaved }));
+    await hm.page.context().close();
+    // ---- hard mode on the launch card: unlocked, a one-zone save still gets the card, with the switch, remembered ----
+    const hc = await open('?gfx=low&intro=off&sim=off');
+    const hc0 = await hc.page.evaluate(() => { const s = window.__swarmfall; const r = { hard: s.meta.hard }; s.meta.hard = true; s.save(); return r; });
+    await hc.page.tap('#btnPlay'); await hc.page.waitForTimeout(300);
+    const hc1 = await hc.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, btn: document.getElementById('zoneHard').textContent, row: !document.getElementById('zoneHardRow').hidden }));
+    if (OUT) await hc.page.screenshot({ path: path.join(OUT, '16b-launch-hard.png') });
+    await hc.page.tap('#zoneHard'); const hc2 = await hc.page.evaluate(() => ({ btn: document.getElementById('zoneHard').textContent, last: window.__swarmfall.meta.lastHard }));
+    await hc.page.tap('#zoneBtn1'); await hc.waitFor(x => x.state === 'play', 15000);
+    const hc3 = await hc.page.evaluate(() => window.__swarmfall.G.hard);
+    check(!hc0.hard && hc1.shown && hc1.row && hc1.btn === 'Hard mode: Off' && hc2.btn === 'Hard mode: On' && hc2.last && hc3, 'hard mode: locked on a fresh save; once unlocked, Launch shows the card even with one zone, and its switch starts a hard run and is remembered', JSON.stringify({ hc0, hc1, hc2, hc3 }));
+    await hc.page.context().close();
   },
   // Enemy introductions.
   intro: async () => {
@@ -2645,7 +2672,7 @@ const GROUPS = {
     check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 15 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
     await page.tap('#cxBody [data-id="e:wasp"]'); await page.waitForTimeout(150); c = await cx();
     const waspA = await page.evaluate(() => window.__swarmfall.INTRO_TEXT.wasp[0]);
-    check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 3(?!\d)/.test(c.text) && /Scrap 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
+    check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 2(?!\d)/.test(c.text) && /Scrap 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
     await shot('console-02-wasp');
     await page.tap('#cxBack'); await page.waitForTimeout(150); c = await cx();
     check(!c.open && c.shown && c.entries.includes('e:wasp') && await page.isVisible('#cxTabs'), 'Back from an entry goes back to the list');
