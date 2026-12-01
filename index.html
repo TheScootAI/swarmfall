@@ -53,7 +53,7 @@ html{box-sizing:border-box;height:100%}   /* left at the window's height: everyt
 body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink);
   font:400 16px/1.4 var(--body);touch-action:none;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#stage{position:fixed;inset:0;width:100%;height:var(--sh);display:block;touch-action:none}
+#stage{position:fixed;inset:0;width:100%;height:var(--bgh,var(--sh));display:block;touch-action:none}
 /* The bars above and below the playfield in a window (below its safe top) taller than its shape (402 by 812): resize() sizes and places them. */
 .fmask{position:fixed;left:0;right:0;background:var(--void);pointer-events:none}
 #maskT{top:0}   /* down to the field's top (the status bar and the bar under it); #maskB's top is set by resize(), from the top, since the window's bottom may not be the screen's */
@@ -196,7 +196,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #btnConsole{flex:90 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:94 1 0}
 #btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
 .btn.bay:active{background:linear-gradient(to top,rgba(6,9,28,.85),rgba(95,232,255,.14) 52%);box-shadow:inset 0 0 0 2px var(--arc);filter:brightness(1.25)}
-#bayFade{position:fixed;inset:0;height:var(--sh);background:#05071a;opacity:0;pointer-events:none}
+#bayFade{position:fixed;inset:0;height:var(--bgh,var(--sh));background:#05071a;opacity:0;pointer-events:none}
 #bayFade.go{animation:bayFade .4s ease-out both}
 @keyframes bayFade{from{opacity:1}to{opacity:0}}
 .inner{margin-block:auto;display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -572,7 +572,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.59be';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.5bb7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -930,6 +930,18 @@ function winSize() {
   return WIN;
 }
 const winW = () => winSize().w, winH = () => winSize().h;
+// The drawn background's height (bgH): in a plain browser tab on a phone the large viewport (100lvh) runs on under the
+// browser's bottom toolbar (Safari on the owner's iPhone: inner 714, 100lvh 754). The owner: "Could make the browser one
+// a bit longer to get to the browser bar." So there the canvas (and #bayFade) is that tall, while the field, the HUD and
+// every screen stay fitted to innerHeight (winH): the camera keeps its view of the window and only draws further below
+// it (setViewOffset in resize()). Never in an app-like page (standalone: iOS clips past innerHeight) nor inside another
+// page; at most 200 px more. ?lvh=754 (tests) sets the large viewport's height by hand.
+const BGH = { h: 0, force: +((/[?&]lvh=(\d+)/.exec(location.search) || [])[1] || 0) };
+function bgHeight(vh) {
+  if (WIN.standalone || embedded) return vh;
+  const l = BGH.force || (WIN.m && WIN.m.lvh) || 0;
+  return l > vh && l - vh <= 200 ? Math.round(l) : vh;
+}
 const fieldRect = () => ({ x: FIELD.x, y: FIELD.y, fy: FIELD.fy, w: FIELD.w, h: FIELD.h, vw: FIELD.vw, vh: FIELD.vh, screenW: WIN.sw, screenH: WIN.sh, standalone: WIN.standalone, tall: WIN.fix, src: WIN.src, W, H, bars: FIELD.bars, lines: FIELD.lines, masks: !!FIELD.shown, safeTop: FIELD.st, safeBottom: FIELD.sb });
 let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, realDt = 0;   // camBase: the camera's normal distance; realDt: this frame's length in real time
 // Faceted, glossy surfaces: physically based, so they catch the lights and mirror the environment.
@@ -1434,16 +1446,19 @@ function resize() {
   unitsPerPx = Math.max(H / ah, W / vw); const visH = vh * unitsPerPx;
   GFX.q = gfxLevel();
   const pr = Math.min(dpr(), GFX.q === 1 ? 1.5 : 2);
-  renderer.setPixelRatio(pr); renderer.setSize(vw, vh, false);
+  const bh = BGH.h = bgHeight(vh);   // the canvas may run on below the window, under a browser's toolbar (bgHeight)
+  renderer.setPixelRatio(pr); renderer.setSize(vw, bh, false);
   if (composer) {
-    composer.setPixelRatio(pr); composer.setSize(vw, vh);
-    const gw = Math.max(2, Math.round(vw * pr / 2)), gh = Math.max(2, Math.round(vh * pr / 2)); glowRT.setSize(gw, gh); bloom.setSize(gw, gh);
+    composer.setPixelRatio(pr); composer.setSize(vw, bh);
+    const gw = Math.max(2, Math.round(vw * pr / 2)), gh = Math.max(2, Math.round(bh * pr / 2)); glowRT.setSize(gw, gh); bloom.setSize(gw, gh);
   }
   const camDist = (visH / 2) / Math.tan(FOV * Math.PI / 360);
-  camBase = camDist; camera.aspect = asp; camera.updateProjectionMatrix();   // syncScene() places the camera every frame
+  camBase = camDist; camera.aspect = asp;   // the view of the window (vw by vh), as always
+  if (bh > vh) camera.setViewOffset(vw, vh, 0, 0, vw, bh); else camera.clearViewOffset();   // a taller canvas draws on below it: nothing in the window moves
+  camera.updateProjectionMatrix();   // syncScene() places the camera every frame
   smokeCloud.m.uniforms.scale.value = camDist * pr / unitsPerPx;   // a puff `size` units across looks that size where the ships are
   scene.fog.near = camDist + 80; scene.fog.far = camDist + 900;
-  const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh, 1); nebula.tex.repeat.set(Math.max(1, asp * 2), 1);   // fill the view at its distance
+  const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh * (2 * bh - vh) / vh, 1); nebula.tex.repeat.set(Math.max(1, asp * 2), 1);   // fill the view at its distance
   gridMat.uniforms.cell.value = 40 * nd / camDist;   // a square of the simulation's grid looks 40 units wide where the ships are
   // The page's column (#col: the HUD and every screen) is the field's width, but never under a phone's 402 px while the
   // window has room: screens stay window-sized, not field-sized. --fw, --fh: the field on screen, in px; --ftop: the bar
@@ -1451,13 +1466,13 @@ function resize() {
   // which on an iPhone counts the browser's toolbars).
   const fw = W / unitsPerPx, fh = H / unitsPerPx, ftop = Math.max(0, (ah - fh) / 2), rs = document.documentElement.style;   // ftop: the bar above the field, below the safe top
   rs.setProperty('--colw', Math.min(vw, Math.max(fw, 402)) + 'px'); rs.setProperty('--fw', fw + 'px'); rs.setProperty('--fh', fh + 'px');
-  rs.setProperty('--ftop', ftop + 'px'); rs.setProperty('--sh', vh + 'px');
+  rs.setProperty('--ftop', ftop + 'px'); rs.setProperty('--sh', vh + 'px'); rs.setProperty('--bgh', bh + 'px');
   FIELD.fy = -FIELD.st / 2 * unitsPerPx;   // the field's middle is half the safe top below the window's (TY)
   FIELD.x = (vw - fw) / 2; FIELD.y = FIELD.st + ftop; FIELD.w = fw; FIELD.h = fh; FIELD.vw = vw; FIELD.vh = vh;
-  $('maskT').style.height = (FIELD.st + ftop) + 'px'; $('maskB').style.height = ftop + 'px'; $('maskB').style.top = (vh - ftop) + 'px'; FIELD.bars = ftop >= 0.5;
+  $('maskT').style.height = (FIELD.st + ftop) + 'px'; $('maskB').style.height = (ftop + bh - vh) + 'px'; $('maskB').style.top = (vh - ftop) + 'px'; FIELD.bars = ftop >= 0.5;
   if (!$('scrDebug').hidden) dbgField();
   FIELD.lines = (vw - fw) / 2 > FIELD.lineMin * vw; BAYS.walls = FIELD.lines;   // syncScene shows them, but not in the docking bay
-  wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH;
+  wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH * (2 * bh - vh) / vh;
   drewPaused = false;   // resizing clears the canvas, so a paused frame must be drawn again
   fitScreens();
   if (IN.on && IN.phase === 'hold') introPlace();
@@ -4185,7 +4200,7 @@ function simLine(x, y) {
   const p = spawnPick('scrap', x, y, SIM.line); p.vx = p.vy = 0; p.hold = SIM.lineHold; p.home = true;
   ringFx(x, y, 8, 46, 0xffc857, 0.45); SFX.line();
   introV.set(TX(x), TY(y), 0).project(camera);
-  const el = $('simPlus'); el.textContent = '◆ +' + SIM.line; el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * winH() + 'px';
+  const el = $('simPlus'); el.textContent = '◆ +' + SIM.line; el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * (BGH.h || winH()) + 'px';
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function spawnHolo(kind, path, line, px) {   // px: how far to the side of its path it flies (a pair)
@@ -4276,11 +4291,26 @@ function arriveStation() {
 }
 
 // ---------- drawing ----------
+// The strips outside the page (under the status bar above it, under a browser's toolbar below it) show the root's
+// background, which was plain --void and read as bars against the room or the nebula. The owner: "the background can go
+// under the browser bar and above the header (for both versions)". So the root's background and the theme colour follow
+// what is drawn at the canvas's top and bottom edges (sampled from the pictures): the room's top beam and its deck, or
+// space. The root is tiled down its own height with the bottom colour in each tile's top half and the top colour in its
+// lower half: the canvas covers the root's own tile, so above the page the strip is the top colour and below it the
+// bottom one. theme-color (the status bar's tint where a browser uses it) takes the top colour. Written only on change.
+const EDGE = { room: ['#091c66', '#020e43'], space: ['#010104', '#010108'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
+const GATE = $('gate') || {};
+function edgeTone(k) {
+  if (k === EDGE.k) return; EDGE.k = k; const [t, b] = EDGE[k], st = document.documentElement.style;
+  st.background = 'linear-gradient(' + b + ' 50%,' + t + ' 50%) 0 0/100% 100% repeat-y ' + t;
+  if (EDGE.meta) EDGE.meta.content = t;
+}
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
   shakeAmt = Math.max(0, shakeAmt - 40 * realDt);   // real time: shake must not drag on while game time runs slow
   const room = G.state === 'title' || G.state === 'browse';   // the docking bay
+  edgeTone(GATE.hidden === false ? 'gate' : room ? 'room' : 'space');
   camX = lerp(camX, (P.x - W / 2) * 0.035 + (room && !reduceMotion ? Math.sin(G.time * BAY.swayRate) * BAY.sway : 0), Math.min(1, 4 * dt));   // in the bay, a slow sway: the outside moves against the windows
   camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase);
   if (room !== bay.visible) { bay.visible = room; const f = $('bayFade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }   // into or out of the bay: a quick fade from dark
@@ -5006,7 +5036,7 @@ function introPlace() {
   const e = IN.e; if (!e) return;
   const cx = e.hub ? e.hub.x : e.x, cy = e.hub ? e.hub.y : e.y;
   introV.set(TX(cx), TY(cy), 0).project(camera);
-  const vw = winW(), vh = winH(), px = (introV.x * 0.5 + 0.5) * vw, py = (0.5 - introV.y * 0.5) * vh;
+  const vw = winW(), vh = winH(), px = (introV.x * 0.5 + 0.5) * vw, py = (0.5 - introV.y * 0.5) * (BGH.h || vh);
   const r = Math.round(((e.hub ? TRIAD.orbit : 0) + (e.rad || 12) + 14) / unitsPerPx), ring = $('introRing'), card = $('introCard');
   ring.style.left = px + 'px'; ring.style.top = py + 'px'; ring.style.width = ring.style.height = r * 2 + 'px';
   $('intro').style.background = 'radial-gradient(circle at ' + px + 'px ' + py + 'px, rgba(8,11,31,0) ' + r + 'px, rgba(8,11,31,.66) ' + (r + 46) + 'px)';
@@ -5088,7 +5118,7 @@ function dbgDisplay() {
     'drawn ' + WIN.w + ' x ' + WIN.h + ' from ' + WIN.src + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%',
   ].join('\n');
 }
-function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
+function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + (BGH.h > FIELD.vh ? ' · background ' + BGH.h : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
