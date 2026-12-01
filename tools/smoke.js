@@ -2235,6 +2235,11 @@ const GROUPS = {
     await page.tap('#btnPlay'); s = await waitFor(x => x.state === 'play', 60000);
     await page.waitForFunction(() => window.__swarmfall.G.enemies.some(e => !e.dead && e.def && !e.def.boss && e.z > -60), null, { timeout: 20000 });
     await page.waitForTimeout(2500);
+    // land a real shot first (the field is tall and a formation takes a while to come into reach): sit under the lowest enemy until one hits
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9;
+      window.__statsAim = setInterval(() => { let b = null; for (const e of s.G.enemies) if (!e.dead && e.def && !e.def.boss && e.z > -60 && (!b || e.y > b.y)) b = e; if (b) s.P.x = b.x; s.P.inv = 9; }, 30); });
+    await page.waitForFunction(() => window.__swarmfall.G.run.hits > 0, null, { timeout: 20000 });
+    await page.evaluate(() => clearInterval(window.__statsAim));
     const run = await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9;
       let k = 0; for (const e of s.G.enemies) if (!e.dead && k < 3) { s.damageEnemy(e, 1e6); k++; }
       s.G.run.bosses++;   // as the last body of a boss fight does (G.bossDown)
@@ -2244,8 +2249,9 @@ const GROUPS = {
     // the bare ship of the simulation counts no shots
     const sim = await page.evaluate(() => new Promise(r => { const s = window.__swarmfall, n0 = s.G.run.shots; s.G.sim = true; setTimeout(() => { const n1 = s.G.run.shots; s.G.sim = false; r({ n0, n1 }); }, 800); }));
     check(sim.n0 > 0 && sim.n1 === sim.n0, 'shots are counted in play, and none while the simulation\'s bare ship fires', JSON.stringify(sim));
+    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200);   // pause first so no shot is fired after the count is taken
     const r0 = await page.evaluate(() => { const s = window.__swarmfall; return JSON.parse(JSON.stringify(s.G.run)); });
-    await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200); await page.tap('#btnQuit'); s = await waitFor(x => x.state === 'dead', 10000);
+    await page.tap('#btnQuit'); s = await waitFor(x => x.state === 'dead', 10000);
     t = await stats(); const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('swarmfall.v1')).stats);
     const kindSum = Object.values(t.kinds).reduce((a, b) => a + b, 0);
     check(r0.kills >= 3 && t.kills === r0.kills && kindSum === Object.values(r0.kinds).reduce((a, b) => a + b, 0) && kindSum >= 3 && t.shots === r0.shots && t.hits === r0.hits && t.hits > 0 && t.hits <= t.shots && t.bosses === 1,
