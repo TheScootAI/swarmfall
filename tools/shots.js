@@ -237,10 +237,10 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await page.waitForFunction(() => { const s = window.__swarmfall; return s.SIEGES.wraps >= 1 && s.G.enemies.some(o => !o.dead && o.pack && o.pass > 0 && o.y > 80 && o.y < 400); }, null, { timeout: 180000 }); await snap(page, '18c-siege-beetles-wrapped');
   await mode('open', 'late'); await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; for (let i = 0; i < 4; i++) s.damageEnemy(e, 1); }); await page.waitForTimeout(40); await snap(page, '18b-siege-core-hit');
 
-  // the Triad: its pinwheel of shots, then with one core left
+  // the Triad: its downward spiral of shots, then with one core left
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); });
-  await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel > 0 && b.hub.wheel < 0.5; }, null, { timeout: 180000 }); await snap(page, '19-triad-pinwheel');
+  await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel > 0 && b.hub.wheel < 0.5; }, null, { timeout: 180000 }); await snap(page, '19-triad-spiral');
   await page.evaluate(() => { const s = window.__swarmfall, o = s.G.enemies.filter(e => e.def.boss).slice(0, 2); for (const e of o) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
   await bodies(page, 1);
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel > 0 && b.hub.wheel < 0.5; }, null, { timeout: 180000 }); await snap(page, '20-triad-last-core');
