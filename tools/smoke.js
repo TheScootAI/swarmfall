@@ -2731,7 +2731,7 @@ const GROUPS = {
       const centred = near(p.x, (f.vw - p.w) / 2) && near(p.y, (f.vh - p.h) / 2) && near(p.x, r.x) && near(p.y, r.y) && near(p.w, r.w) && near(p.h, r.h);
       const bar = Math.max(0, (f.vh - r.h) / 2), masks = near(f.mt, bar) && near(f.mb, bar) && (bar < 0.5 || near(f.mbBot, f.vh));
       check(r.H === 727 && shape && fills && centred && masks, name + ': the field is 727 units high, 402:812 on screen, as large as fits and centred; the bars above and below are covered exactly', JSON.stringify({ H: r.H, field: [r.x, r.y, r.w, r.h].map(Math.round), proj: [p.x, p.y, p.w, p.h].map(v => +v.toFixed(1)), masks: [f.mt, f.mb].map(v => +v.toFixed(1)), bar: +bar.toFixed(1) }));
-      const wantLines = !['402 by 874', '402 by 812', '360 by 800', '300 by 800', 'iPhone SE', '390 by 664'].includes(name);   // (360 and 300 wide, and 402 by 874: the field fills the width, bars only above and below; an iPhone SE and 390 by 664: thin side bars)
+      const wantLines = !['402 by 874', '402 by 812', '360 by 800', '300 by 800'].includes(name);   // (360 and 300 wide, and 402 by 874: the field fills the width, bars only above and below)
       const seen2 = await page.evaluate(() => { const s = window.__swarmfall, w = s.scene.children.filter(c => c.material === s.M.wall); return w.map(c => c.visible); });
       check(r.lines === wantLines && seen2.length === 2 && seen2.every(v => v === wantLines), name + ': the side lines are ' + (wantLines ? 'shown (the bars are wide enough to need the field\'s edge marked)' : 'hidden (thin bars or none: the nebula runs to the edges)'), JSON.stringify({ lines: r.lines, visible: seen2, bar: +((r.vw - r.w) / 2 / r.vw * 100).toFixed(1) + '%' }));
       if (name === '402 by 812') check(Math.abs(r.h - 812) < 1 && Math.abs(r.w - 402) < 1, name + ': the owner\'s phone below its status bar (402 by 812) is the field\'s own shape: 100%, no bars', JSON.stringify({ w: r.w, h: r.h }));
@@ -2832,8 +2832,8 @@ const GROUPS = {
     // screen with ?pwa=standalone: the game must size itself from the screen, not from innerHeight. ----
     const QS = '?gfx=low&intro=off&sim=off&pwa=standalone&safe=' + T + ',' + B, SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
     const tall = page => page.evaluate(() => { const r = window.__swarmfall.fieldRect(), b = id => { const q = document.getElementById(id).getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(v => Math.round(v)).join(); };
-      return { r, stage: b('stage'), ui: b('ui'), col: b('col'), html: Math.round(document.documentElement.getBoundingClientRect().height), sh: getComputedStyle(document.documentElement).getPropertyValue('--sh').trim(), ih: innerHeight }; });
-    const full = t => t.ih === 812 && t.r.tall && t.r.vh === 874 && t.r.screenH === 874 && Math.abs(t.r.w - 402) < 0.5 && Math.abs(t.r.h - 812) < 0.5 && Math.abs(t.r.y - 62) < 0.5 && !t.r.bars && !t.r.lines && t.stage === '0,0,402,874' && t.ui === '0,0,402,874' && t.col === '0,62,402,778' && t.html === 874 && t.sh === '874px';
+      return { r, stage: b('stage'), ui: b('ui'), col: b('col'), html: Math.round(document.documentElement.getBoundingClientRect().height), sy: (document.scrollingElement.scrollTop = 99, document.scrollingElement.scrollTop) + scrollY, sh: getComputedStyle(document.documentElement).getPropertyValue('--sh').trim(), ih: innerHeight }; });
+    const full = t => t.ih === 812 && t.r.tall && t.r.vh === 874 && t.r.screenH === 874 && Math.abs(t.r.w - 402) < 0.5 && Math.abs(t.r.h - 812) < 0.5 && Math.abs(t.r.y - 62) < 0.5 && !t.r.bars && !t.r.lines && t.stage === '0,0,402,874' && t.ui === '0,0,402,874' && t.col === '0,62,402,778' && t.html === 812 && t.sh === '874px' && t.sy === 0;
     for (const [name, q, dev] of [['the real screen (402 by 874)', QS, SHORT], ['?screen=402x874', QS + '&screen=402x874', { ...SHORT, screen: { width: 402, height: 812 } }]]) {
       ({ page, st, waitFor, shot } = await open(q, dev));
       let t = await tall(page);
@@ -2869,9 +2869,17 @@ const GROUPS = {
       }
       await page.context().close();
     }
-    ({ page } = await open(QS + '&screen=402x874&debug', SHORT)); await page.waitForTimeout(300);
-    const qline = await page.textContent('#dbgField');
+    ({ page, waitFor } = await open(QS + '&screen=402x874&debug', SHORT)); await page.waitForTimeout(300);
+    const qline = await page.textContent('#dbgField'); e = await edges(page, 'scrDebug');
+    const dbar = await page.evaluate(() => +document.querySelector('#scrDebug .dockbar').getBoundingClientRect().bottom.toFixed(1));
+    check(clear(e) && Math.abs(e.bottom - (874 - B)) <= 2 && Math.abs(dbar - (874 - B)) <= 2 && e.barBottom > 812, 'home-screen quirk: the test bench (scrolling) keeps its bottom bar at the home indicator (840)', JSON.stringify({ ...e, bar: dbar }));
     check(qline === 'Window 402 x 812 · screen 402 x 874 · standalone · drawn 402 x 874 · field 100% · safe 62/34', 'the bench names the window, the screen, standalone and the height drawn to', qline);
+    await page.context().close();
+    ({ page, waitFor } = await open(QS + '&screen=402x874', SHORT));   // the booster choice, after swarm 1
+    await page.tap('#btnPlay').catch(() => page.click('#btnPlay')); await waitFor(x => x.state === 'play', 15000);
+    await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 99; s.G.queue.length = 0; s.G.flights = 0; for (const e of s.G.enemies) e.hp = 0; });
+    await page.waitForFunction(() => window.__swarmfall.G.state === 'draft', null, { timeout: 60000 }); await page.waitForTimeout(300);
+    e = await edges(page, 'scrDraft'); check(clear(e) && Math.abs(e.bottom - (874 - B)) <= 2, 'home-screen quirk: the booster choice\'s screen runs down to the home indicator (840)', JSON.stringify(e));
     await page.context().close();
     // the same short window outside a home-screen app (a browser): nothing changes, the field fits the window (93%)
     ({ page } = await open(Q, SHORT)); await page.waitForTimeout(200);

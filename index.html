@@ -54,10 +54,10 @@ if (location.hostname === 'thescootai.github.io') {
   --chamfer:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
   color-scheme:dark;
 }
-html{box-sizing:border-box;height:var(--sh)}   /* --sh: the window's real height (resize, winH): an iPhone home-screen app reports 100% and innerHeight short of the screen */
+html{box-sizing:border-box;height:100%}   /* left at the window's height: everything lives in fixed boxes sized by --sh (the real height, winH), and a taller root could be scrolled */
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
-body{height:var(--sh);margin:0;overflow:hidden;background:var(--void);color:var(--ink);
+body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink);
   font:400 16px/1.4 var(--body);touch-action:none;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #stage{position:fixed;inset:0;width:100%;height:var(--sh);display:block;touch-action:none}
@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.0442';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.3d0e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -880,7 +880,7 @@ catch (e) { ambient.intensity = 2.2; }
 
 // FIELD: where the playfield is on screen, in px (resize); bars: a window (below its safe top) taller than 402:812 has a bar above and below it,
 // covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
-const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, fy: 0, bars: false, shown: null, st: 0, sb: 0, lineMin: 0.08, lines: false };   // lineMin: the side lines mark the field's edge only where each bar is wider than this share of the window's width (a thin bar has no line: the owner's phone)   // st, sb: the safe areas at the top and bottom, in px (resize)
+const FIELD = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0, fy: 0, bars: false, shown: null, st: 0, sb: 0, lineMin: 0.05, lines: false };   // lineMin: the side lines mark the field's edge only where each bar is wider than this share of the window's width (a thin bar has no line: the owner's phone)   // st, sb: the safe areas at the top and bottom, in px (resize)
 // The window's real size. An iPhone home-screen app with a see-through status bar (black-translucent) draws the page
 // over the whole screen (402 by 874 on the iPhone 18 Pro), yet reports innerHeight, 100% and 100vh short by the status
 // bar's height (812): sized from those, the canvas, the field and every screen ended 62 points above the bottom, over a
@@ -5209,7 +5209,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let drag = null;
-const worldX = cx => clamp((cx - winW() / 2) * unitsPerPx + W / 2, 14, W - 14);
+const worldX = cx => clamp((cx - FIELD.vw / 2) * unitsPerPx + W / 2, 14, W - 14);
 addEventListener('pointerdown', e => {
   audioInit(); padTouch();   // touch (or the mouse) puts away a controller's ring
   if (IN.on && !(e.target.closest && e.target.closest('#fb'))) introDone();   // a fresh touch carries on from an introduction, and then steers as usual
