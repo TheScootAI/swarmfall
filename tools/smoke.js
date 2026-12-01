@@ -2797,8 +2797,8 @@ const ABOUT = {
   const t0 = Date.now();
   for (const n of want) {
     const g0 = Date.now(), f0 = failures; console.log('--- ' + n + ': ' + ABOUT[n]);
-    let stuck = null;   // a group that stops dead (a check waiting on something that never comes) fails after 7 minutes, and the run goes on
-    try { await Promise.race([GROUPS[n](), new Promise((_, no) => { stuck = setTimeout(() => no(new Error('no result after 7 minutes: a check stopped dead')), 420000); })]); clearTimeout(stuck); } catch (e) { clearTimeout(stuck); check(false, n + ': the group ran to its end', String(e && e.message || e).split('\n')[0]); }   // one group breaking does not stop the rest
+    let stuck = null;   // a group that stops dead (a check waiting on something that never comes) fails after 15 minutes, and the run goes on (warden and siege take 6 to 8 minutes alone on the 402 by 874 phone in software rendering, more beside another run)
+    try { await Promise.race([GROUPS[n](), new Promise((_, no) => { stuck = setTimeout(() => no(new Error('no result after 15 minutes: a check stopped dead')), 900000); })]); clearTimeout(stuck); } catch (e) { clearTimeout(stuck); check(false, n + ': the group ran to its end', String(e && e.message || e).split('\n')[0]); }   // one group breaking does not stop the rest
     console.log('    (' + n + ': ' + Math.round((Date.now() - g0) / 1000) + ' s' + (failures > f0 ? ', ' + (failures - f0) + ' failed' : '') + ')');
   }
   check(errors.length === 0, 'no page errors', errors.slice(0, 5).join(' | '));
