@@ -2544,7 +2544,7 @@ const GROUPS = {
       await r1.o.shot('pwa-card-402x874');
       await page.tap('#btnPwaOk'); await page.waitForTimeout(200); const c2 = await card();
       await page.tap('#btnPwa'); await page.waitForTimeout(200); await page.touchscreen.tap(8, 8); await page.waitForTimeout(200); const c3 = await card();
-      await page.tap('#btnPwa'); await page.waitForTimeout(200); await page.tap('.pwacard h2'); await page.waitForTimeout(150); const c4 = await card(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); const c5 = await card();
+      await page.tap('#btnPwa'); await page.waitForTimeout(200); await page.tap('#scrPwa .pwacard h2'); await page.waitForTimeout(150); const c4 = await card(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); const c5 = await card();
       check(c1.up && !c1.title && steps && fits && !c2.up && c2.title && !c3.up && c3.title && c4.up && !c5.up && c5.title && c5.state === 'title', '"Play full screen" opens a card with the steps for an iPhone (first, on an iPhone) and Android and the line about other apps; Got it, a tap outside the card and Escape close it, a tap on the card does not', JSON.stringify({ c1: { up: c1.up, steps, fits }, got: c2.up, outside: c3.up, onCard: c4.up, esc: c5.up }));
       await page.context().close();
       const an = await open(q + '&pwa=show', { ...devices['Pixel 5'] }); await an.page.tap('#btnPwa'); await an.page.waitForTimeout(200);
