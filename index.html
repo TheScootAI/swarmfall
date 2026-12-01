@@ -576,7 +576,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.d17e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.ab6c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1553,14 +1553,17 @@ const SIEGE = { armour: 0.4, rest: 2, restLess: 0.25, restMin: 1.2, aim: 1.3, fo
 const SIEGES = { smoke: 0, slams: 0, weak: 0, kids: 0, wraps: 0, kidMissiles: 0, mites: 0, latchers: 0, leaps: 0 };   // counts, for the tests: puffs of smoke while mad, slams, hits on the open core, beetles let loose, passes they came round for, and the mites and latchers let loose with them (and those latchers' leaps)
 const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new THREE.Color(0xfff1c0);   // the core: white-hot with a warm tint. Not red, gold, green, a blue halo, or the beetle's teal
 // Triad. orbit: how far its cores circle from the centre. spin: how fast, in radians a second, and spinMore: how
-// much faster for each core destroyed. gap: seconds between its attacks (the spiral, then the triplets). Its one attack
-// of its own is the spiral (the owner: "the spiral shooting is cool but 2/3 of it goes up and to the sides. Find a good
-// pattern for all three to shoot down. And stop those other shots it does"): for `wheel` seconds every core fires a
-// ball down into a cone `cone` radians either side of straight down, its aim swinging across the cone and back (a
-// steady sweep, `sweep` radians of phase a second), the cores a third of a sweep apart, so three curling arms fall
-// together. wheelGap: seconds between one core's balls, by how many cores are left (one, two, three): the fewer, the
-// faster each fires. speed: the balls' speed, of ebSpeed(). triplets: triplets it releases. All for the first time it is met.
-const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, wheel: 3.5, cone: 0.6, sweep: 1.2, wheelGap: [0.25, 0.34, 0.45], speed: 0.7, triplets: 2 };
+// much faster for each core destroyed. gap: seconds between its attacks (the triangles, then the triplets). Its one
+// attack of its own is triangles of bullets (the owner: "Can they fire in such a way they form triangles of bullets?"):
+// for `volley` seconds the live cores take turns, one triangle every `tri.every` seconds by how many cores are left
+// (one, two, three), never one core more often than every `tri.floor` seconds. A triangle (tri) is a solid block of
+// ordinary red balls in rows of 1, 2, 3 ... `rows`, `gap` apart, pointing down (the single ball leads), let go out of
+// the core's body with one shared velocity at `speed` of ebSpeed(), so it falls as one rigid shape. Successive
+// triangles go to different lanes: at the ship, `lane` to one side of it, then the other (2 lanes over on the open
+// side where the field ends). 4 rows at 16 apart is as big as fits inside a core (radius 20). triplets: triplets it
+// releases. All for the first time it is met; only the rest between attacks shortens on later visits.
+const TRIAD = { orbit: 46, spin: 0.9, spinMore: 0.45, gap: 1.5, volley: 4.5, triplets: 2,
+  tri: { rows: 4, gap: 16, speed: 0.8, every: [1.2, 0.8, 1.0], floor: 1.2, lane: 70 } };
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
 // its fire. No darts, no missiles, no lasers; it still dives, and latchers still leap. A boss wave is never one.
@@ -2007,8 +2010,8 @@ const CODEX = {
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
     triad: { where: 'Three cores circling one centre, which sways across the top. Each core is a body of its own, and the fight ends with the last one.', stats: ['Hits to destroy 222 each core', 'Scrap 30', 'Repair always'],
-      threat: ['The spiral: for three and a half seconds every core fires slow balls down at you, its aim swinging across and back, so three curling arms fall at once. It shoots nothing up or out to the sides.', 'Two triplets released. Each breaks into three at once, so six small ones dive.', 'It fires nothing else.'],
-      beat: 'The bar shows all three cores together. Each core you destroy makes the others spin faster and fire their spiral more often, though fewer cores send fewer balls in all. The balls are slow: watch where an arm is heading and step through the gaps, and shoot the triplets as they come.',
+      threat: ['Triangles of bullets: for four and a half seconds the cores take turns, about one a second, each letting go a solid triangle of ten slow balls, point down, that falls as one shape. The first is aimed at you, the next to one side of you, the next to the other.', 'Two triplets released. Each breaks into three at once, so six small ones dive.', 'It fires nothing else.'],
+      beat: 'The bar shows all three cores together. A triangle is about 50 units wide and slow: step out of its path to either side, and watch the next one, which comes down a lane beside you. Each core you destroy makes the others spin faster and fire a little more often, though never one core more than once every 1.2 seconds. Shoot the triplets as they come.',
       later: 'Each later visit gives a shorter rest between its attacks and one more triplet.' },
   },
   up: {
@@ -2588,10 +2591,10 @@ function spawnBoss(tier) {
 // The Triad is three bodies around one centre. The centre (hub) is a plain record they share: it carries the
 // position, the spin and the attack timers, and is moved once a frame by whichever core is updated first.
 function spawnTriad(tier, mul) {
-  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 1.4, atk: 0, wheel: 0, wheelT: 0, swp: rand(TAU), alive: 3, stamp: -1, lv: 0 };
+  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 1.4, atk: 0, volley: 0, triT: 0, triN: 0, last: 2, alive: 3, stamp: -1, lv: 0 };
   for (let k = 0; k < 3; k++) {
     const e = spawnEnemy('triad', null, null, { boss: true, hpMul: mul / 3, x: W / 2, y: -90 });
-    e.state = 'boss'; e.tier = tier; e.intro = 0; e.after = 0; e.hub = hub; e.slot = k; e.oa = 0; e.z = -420; G.boss = e;
+    e.state = 'boss'; e.tier = tier; e.intro = 0; e.after = 0; e.hub = hub; e.slot = k; e.oa = 0; e.z = -420; e.triAt = -9; e.tri = { x: 0, y: 0, vx: 0, vy: 0, n: 0, at: -1, aim: 0 }; G.boss = e;
   }
   hub.lv = bossLv(G.boss);
 }
@@ -2768,31 +2771,44 @@ function siegeWeak(e) {
 }
 
 // ---- Triad ----
-// Three cores circle one centre, which sways across the top. Its one attack is the spiral: every core fires down into
-// a cone, its aim sweeping across and back, the cores a third of a sweep apart, while they spin. Then it releases
-// triplets. Each core destroyed makes the others spin faster and fire more often.
-const TRIADS = { volleys: 0, balls: 0, slots: [0, 0, 0], lean: 0, minVy: Infinity };   // spiral volleys and balls fired, balls per core, the largest lean from straight down and the slowest fall, for the tests
-function triadSpiral(h, dt) {
-  const T = TRIAD;
-  h.wheel -= dt; h.wheelT -= dt; h.swp += T.sweep * dt;
-  if (h.wheelT > 0) return;
-  h.wheelT = T.wheelGap[Math.max(0, h.alive - 1)];
-  if (G.eb.length + h.alive > EB_MAX) return;   // a volley that does not fit is skipped whole
-  let rank = 0; const v = ebSpeed() * T.speed;
-  for (let slot = 0; slot < 3; slot++) for (const o of G.enemies) if (!o.dead && o.hub === h && o.slot === slot) {
-    const p = h.swp + rank++ * TAU / h.alive, a = Math.PI / 2 + T.cone * (2 / Math.PI) * Math.asin(Math.sin(p));   // a triangle wave: an even sweep across the cone and back; the live cores share it out evenly
-    fireE(o.x, o.y, a, v);
-    TRIADS.balls++; TRIADS.slots[slot]++; TRIADS.lean = Math.max(TRIADS.lean, Math.abs(a - Math.PI / 2)); TRIADS.minVy = Math.min(TRIADS.minVy, Math.sin(a) * v);
+// Three cores circle one centre, which sways across the top. Its one attack is triangles of bullets: the cores take
+// turns letting go a solid triangle of balls, point down, each to its own lane. Then it releases triplets. Each core
+// destroyed makes the others spin faster and fire more often.
+const TRIADS = { tris: 0, balls: 0, slots: [0, 0, 0] };   // triangles and balls fired, triangles per core, for the tests
+// The block's centre in a body: the leading part at its underside if the block is short enough, else centred (as cubeSquare).
+const blockY = (e, h) => e.y + Math.max(0, e.rad * 0.7 - h / 2);
+// A triangle out of core o, aimed so its centre crosses the ship's height at ax. Every ball has the same velocity.
+// Not fired at all if the field has no room for every ball of it. o.tri keeps its start and velocity, for the tests.
+function triadTri(o, ax) {
+  const Q = TRIAD.tri, R = Q.rows, n = R * (R + 1) / 2, dy = Q.gap * 0.866, h = (R - 1) * dy;
+  if (G.eb.length + n > EB_MAX) return false;
+  const cy = blockY(o, h), a = Math.atan2(P.y - cy, ax - o.x), v = ebSpeed() * Q.speed;
+  for (let r = 0; r < R; r++) for (let i = 0; i <= r; i++) fireE(o.x + (i - r / 2) * Q.gap, cy + h / 2 - r * dy, a, v, 5);   // row 0 is the apex, lowest
+  const t = o.tri; t.x = o.x; t.y = cy; t.vx = Math.cos(a) * v; t.vy = Math.sin(a) * v; t.n = n; t.at = G.time; t.aim = ax;
+  o.triAt = G.time; TRIADS.tris++; TRIADS.balls += n; TRIADS.slots[o.slot]++; SFX.eshoot();
+  return true;
+}
+function triadVolley(h, dt) {
+  const Q = TRIAD.tri;
+  h.volley -= dt; h.triT -= dt;
+  if (h.triT > 0) return;
+  for (let k = 1; k <= 3; k++) {   // the next live core round from the last that fired, if it has rested long enough
+    const slot = (h.last + k) % 3;
+    for (const o of G.enemies) if (!o.dead && o.hub === h && o.slot === slot && G.time - o.triAt >= Q.floor - 1e-6) {
+      const m = h.triN % 3; let off = m === 0 ? 0 : m === 1 ? Q.lane : -Q.lane;
+      if (P.x + off < 24 || P.x + off > W - 24) off = (P.x < W / 2 ? 2 : -2) * Q.lane;   // no room that side: two lanes over on the open side
+      if (triadTri(o, clamp(P.x + off, 14, W - 14))) { h.triN++; h.last = slot; h.triT = Q.every[Math.max(0, h.alive - 1)]; }
+      return;
+    }
   }
-  TRIADS.volleys++; SFX.eshoot();
 }
 function triadAttack(h, dt) {
   const T = TRIAD;
-  if (h.wheel > 0) { triadSpiral(h, dt); return; }
+  if (h.volley > 0) { triadVolley(h, dt); return; }
   h.atkT -= dt;
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
-  if (h.atk++ % 2 === 0) { h.wheel = T.wheel; h.wheelT = 0; }
+  if (h.atk++ % 2 === 0) { h.volley = T.volley; h.triT = 0; h.triN = 0; }
   else { const n = Math.max(0, Math.min(T.triplets + h.lv, Math.floor((18 - G.enemies.length) / 3))); for (let i = 0; i < n; i++) launchDive(spawnEnemy('triplet', null, null, { x: h.x + (i - (n - 1) / 2) * 40, y: h.y })); }   // launchDive is what breaks a triplet into three
 }
 function updateTriad(e, dt) {
@@ -5592,7 +5608,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadTri, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow };
 requestAnimationFrame(frame);
 })();
 </script>
