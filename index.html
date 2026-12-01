@@ -556,7 +556,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.1c99';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-01.1f96';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1533,7 +1533,7 @@ const SKIP_SCRAP = 10;   // scrap for passing up a booster
 // stops to launch its missiles). So the rest arrive as
 // reinforcements: when the formation is down to `thin` of its places, a fresh flight fills empty places, up to
 // `refill` of the formation. flights: the wave from which there is one such flight, then two, and so on.
-const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer: 0.25, maxRows: 5, flights: [2, 10], thin: 0.35, refill: 0.5 };
+const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer: 0.25, maxRows: 5, flights: [2, 10], thin: 0.35, refill: 0.5, cols: { 3: 5 } };   // cols: per-swarm column count in place of the formula (the owner: "wave three needs a few less mites")
 // Elites (the red ring). share: the part of a wave's enemies that are elite on the wave they first appear
 // (UNLOCK.elite); more: added each wave after, until every enemy is one (wave 40). hp: times the health.
 // scrap: what its ring is worth; it drops as often as the enemy underneath drops one (it used to drop every
@@ -3024,7 +3024,7 @@ function buildWave(n) {
   G.queue = []; G.waveT = 0; G.diveT = 2.6; G.shootT = 3; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(n / BOSS_EVERY) }); return; }
   // extra rows of mites screen the stronger enemies behind them
-  const Z = SWARM, cols = Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
+  const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
   if (n >= UNLOCK.gaps) shapes.push((c, r) => r <= (rows - 1) * (1 - Math.abs(c - mid) / (mid + 0.5)) + 0.5, c => c % 3 !== 2);
   if (n >= UNLOCK.gaps && rows >= 3) shapes.push((c, r) => (c + r) % 2 === 0 || r === 0);

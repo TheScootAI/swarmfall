@@ -271,6 +271,7 @@ const GROUPS = {
       const build = w => { wipe(); G.enemies.length = 0; G.wave = w - 1; s.nextWave(); }, fire = () => { for (const q of G.queue) q.fn(); G.queue.length = 0; };
       const holders = () => G.enemies.filter(e => e.c != null && !e.dead);
       for (const w of [1, 2, 6, 9, 10, 20]) { build(w); out.flights[w] = G.flights; out.expect[w] = w % 6 ? SWARM.flights.filter(x => w >= x).length : 0; }
+      out.sizes = {}; for (const w of [1, 2, 3, 4]) { build(w); fire(); const h = holders(); out.sizes[w] = [G.form.cols, G.form.rows, G.form.size, h.length, h.filter(e => e.type === 'wasp').length, h.filter(e => e.type === 'mite').length, h.filter(e => e.r >= G.form.rows - 2).every(e => e.type === 'mite')].join(' '); }
       // wave 8: thin the formation to the trigger, and see one flight fill half of it
       build(8); fire(); const size = G.form.size, rows = G.form.rows, keep = Math.floor(size * SWARM.thin); out.size = size; out.built = holders().length;
       holders().slice(keep + 1).forEach(gone);   // one too many left: nothing must come yet
@@ -293,6 +294,7 @@ const GROUPS = {
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick); }));
     check(JSON.stringify(rf.flights) === JSON.stringify(rf.expect) && rf.flights[1] === 0 && rf.flights[2] === 1 && rf.flights[10] === 2 && rf.flights[6] === 0, 'reinforcement flights: none on wave 1 or a boss wave, one from wave 2, two from wave 10', JSON.stringify(rf.flights));
+    check(rf.sizes[1].startsWith('5 2 10 10 ') && rf.sizes[2].startsWith('5 3 15 15 3 12 ') && rf.sizes[3].startsWith('5 3 15 15 3 12 ') && rf.sizes[4].startsWith('6 4 24 24 ') && Object.values(rf.sizes).every(v => v.endsWith('true')), 'swarm 3 holds 15 places (3 wasps, 12 mites, mites in the front two rows: SWARM.cols), swarms 1, 2 and 4 are unchanged (10, 15, 24)', JSON.stringify(rf.sizes));
     check(rf.built === rf.size && rf.early === false, 'no reinforcements while more than ' + '35% of the formation is left', JSON.stringify({ size: rf.size, built: rf.built, early: rf.early }));
     check(rf.sent === rf.want && rf.left === 0 && rf.toast.includes('Reinforcements') && rf.state === 'play', 'thinned to 35%, a flight half the size of the formation sets off', JSON.stringify({ size: rf.size, sent: rf.sent, want: rf.want, left: rf.left, toast: rf.toast, timeout: rf.timeout }));
     check(rf.unique === true && rf.frontMites === true, 'reinforcements take empty places only, and mites still hold the front two rows');
