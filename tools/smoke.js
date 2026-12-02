@@ -300,7 +300,7 @@ const GROUPS = {
     check(rf.unique === true && rf.frontMites === true, 'reinforcements take empty places only, and mites still hold the front two rows');
     check(rf.flights13 === 2 && rf.total13 === rf.size13 + 2 * Math.round(rf.size13 * 0.5) && rf.clearedEarly === false, 'wave 13 sends its formation and two flights before it counts as cleared', JSON.stringify({ size: rf.size13, total: rf.total13, timeout: rf.timeout }));
     const first = await page.evaluate(() => { const s = window.__swarmfall, first = {};
-      for (let w = 1; w <= 31; w++) for (let k = 0; k < 30; k++) {
+      for (let w = 1; w <= 37; w++) for (let k = 0; k < 30; k++) {
         for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0;
         for (const e of s.G.enemies) for (const t of [e.type, e.elite && 'elite']) if (t && !(t in first)) first[t] = w;
         if (k === 0) (first.flight || (first.flight = {}))[w] = +(s.G.enemies.find(e => e.type === 'mite') || { dur: 0 }).dur.toFixed(3);   // seconds a mite takes to fly into its place
@@ -328,7 +328,7 @@ const GROUPS = {
     const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.5) < 0.002 && Math.abs(fl[2] - 2.3 / 1.05) < 0.002 && Math.abs(fl[31] - 0.92) < 0.002 && fl[29] > fl[31], 'enemies fly into the formation 5% faster each wave, up to 2.5 times', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
     // the bosses take turns, in the order of the BOSSES table: one every 6th wave
     const order = await page.evaluate(() => window.__swarmfall.BOSSES.map(b => b.type));
-    check(order.every((type, i) => first[type] === 6 * (i + 1)) && order.length === 5, 'bosses arrive in turn on waves 6, 12, 18, 24 and 30', order.map(type => type + ' ' + first[type]).join(', '));
+    check(order.every((type, i) => first[type] === 6 * (i + 1)) && order.length === 6, 'bosses arrive in turn on waves 6, 12, 18, 24, 30 and 36', order.map(type => type + ' ' + first[type]).join(', '));
     // A boss's sweep across the top: not the same line every time. Three sweeps are run a minute and a half each.
     const sw = await page.evaluate(() => { const s = window.__swarmfall, run = () => { const o = {}, xs = []; let fast = 0, last = null, min = 1e9, max = -1e9, first = 0;
         for (let i = 0; i < 5400; i++) { const x = s.bossSway(o, 1 / 60, 0.55, 116); if (last === null) first = x; else fast = Math.max(fast, Math.abs(x - last) * 60); last = x; min = Math.min(min, x); max = Math.max(max, x); if (i % 30 === 0) xs.push(x); }
@@ -546,8 +546,8 @@ const GROUPS = {
     // ---- a bot that steers at the ship's own speed (240 a second) with no protection: it keeps under the lowest enemy in
     // flight to shoot it, sidesteps what is about to reach it, and never crosses a beam that is aimed or on. Its gun does
     // three times a bare ship's damage (a ship this far in has upgrades), as in the cube group's bot.
-    // Then again with its lancers kept alive and coming quickly, so two (swarm 18) or three (swarm 48) are out at once.
-    for (const [wave, keep] of [[18, false], [48, false], [18, true], [48, true]]) {
+    // Then again with its lancers kept alive and coming quickly, so two (swarm 18) or three (swarm 54) are out at once.
+    for (const [wave, keep] of [[18, false], [54, false], [18, true], [54, true]]) {
       await begin(wave);
       const bot = await page.evaluate(keep => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, g0 = G.time; let hits = 0, hp = 99, caught = 0, last = G.time;
         P.inv = 0; P.hp = 99; G.revive = 0; s.S.dmg *= 3;
@@ -581,7 +581,7 @@ const GROUPS = {
           else requestAnimationFrame(f); })(); }), keep);
       // With lancers firing whenever they like (the owner's word) on top of the Warden's pair, the bot can be left with no way
       // out (trapped). These runs are measured and reported, not judged: the owner decides whether that is too much.
-      if (keep || wave === 48) { check(bot.most >= 1 && bot.most <= bot.caps[wave === 18 ? 0 : 1], 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': never more than ' + (wave === 18 ? 'two' : 'three') + ' lancers out at once (the table\'s WARDEN.lancer.most)', JSON.stringify({ most: bot.most, caps: bot.caps })); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
+      if (keep || wave === 54) { check(bot.most >= 1 && bot.most <= bot.caps[wave === 18 ? 0 : 1], 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': never more than ' + (wave === 18 ? 'two' : 'three') + ' lancers out at once (the table\'s WARDEN.lancer.most)', JSON.stringify({ most: bot.most, caps: bot.caps })); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
       else if (wave === 18) { check(bot.trapped <= 3 && bot.hits <= 6, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is not left with no way out of a beam more than 3 times and takes at most 6 hits in a minute (the bot is simple and the lancers fire freely: trapped 0 to 2 and hits 0 to 4 are usual; the numbers are reported)', JSON.stringify(bot)); console.log('INFO the bot on swarm 18, ' + bot.secs + ' s: ' + bot.hits + ' hits, left with no way out ' + bot.trapped + ' times'); }
     }
     await page.context().close();
@@ -694,7 +694,7 @@ const GROUPS = {
           if (sq || o.atk !== atk.get(o)) out.times[i].push(G.time);
           if (relNow.includes(o)) {   // an attack that was not a square: its splitters (the ones that came out of this half)
             const kids = newKids.filter(k => relNow.reduce((b, r) => (k.x - r.x) ** 2 + (k.y - r.y) ** 2 < (k.x - b.x) ** 2 + (k.y - b.y) ** 2 ? r : b, relNow[0]) === o);
-            out.releases.push({ n: kids.length, lanes: kids.map(k => Math.round(k.lane)).sort((p, q) => p - q), lv: Math.min(4, Math.floor((o.tier - 1) / 5)), atk: o.atk });
+            out.releases.push({ n: kids.length, lanes: kids.map(k => Math.round(k.lane)).sort((p, q) => p - q), lv: Math.min(4, Math.floor((o.tier - 1) / s.BOSSES.length)), atk: o.atk });
           }
           atk.set(o, o.atk); });
         if (G.time - t0 > want) {
@@ -1945,21 +1945,6 @@ const GROUPS = {
     const st = await page.evaluate(() => window.__swarmfall.FINAL.p1.step);
     const near = a => Math.min(...a.map(v => Math.abs(v - sp.aim)));
     check(sp.fans.length === 2 && sp.fans[0].length === 5 && near(sp.fans[0]) < 0.01 && Math.abs(near(sp.fans[1]) - st / 2) < 0.01, 'a spread: five balls round the aim at the ship, then a second fan turned half a step, so the gap stepped into is in the next one\'s way', JSON.stringify(sp));
-    // the phase lines: a hit far bigger than a third of it stops at 2/3; it breaks unhurt, its fire and helpers gone, the ship safe; then phase 2
-    const b1 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__fk; k.minions = true;
-      s.fireMissile(100, 200); for (let i = 0; i < 6; i++) s.spawnEnemy('mite', null, null, { x: 40 + i * 50, y: 300 }); s.finalSpread(e, 0);
-      const out = { eb0: G.eb.length, em0: G.em.length };
-      s.damageEnemy(e, 1e7); out.hp = e.hp / e.maxHp; out.fx = e.fx; out.fp = e.fp; out.after = { eb: G.eb.length, em: G.em.length, foes: G.enemies.filter(o => !o.dead && !o.def.boss).length };
-      s.damageEnemy(e, 1e7); out.hp2 = e.hp / e.maxHp; out.blocked = s.FINALS.blocked;
-      k.safe = false; P.inv = 0; P.shieldUp = false; P.hp = 3; s.hitPlayer(); out.shipHp = P.hp;
-      const t0 = G.time; (function f() { if (e.fx > 0) { P.inv = 0; return requestAnimationFrame(f); } k.safe = true; k.minions = false;
-        const u = e.g.userData; Object.assign(out, { took: +(G.time - t0).toFixed(2), fp2: e.fp, shipHp2: P.hp, bar: document.getElementById('bossbar').className, toast: document.getElementById('toast').textContent, plates: u.list.filter(m => m.visible).length, core: u.core.visible, phases: s.FINALS.phases.map(q => q.p).join() }); res(out); })(); }));
-    check(Math.abs(b1.hp - 2 / 3) < 1e-6 && b1.fp === 1 && b1.fx > 0 && Math.abs(b1.hp2 - 2 / 3) < 1e-6 && b1.blocked >= 1, 'a hit of ten million stops at two thirds of its health, and while it breaks it cannot be hurt', JSON.stringify(b1));
-    check(b1.eb0 > 0 && b1.em0 > 0 && b1.after.eb === 0 && b1.after.em === 0 && b1.after.foes === 0 && b1.shipHp === 3 && b1.shipHp2 === 3, 'the break sweeps away its fire, missiles and helpers, and nothing can hit the ship through it', JSON.stringify(b1));
-    check(b1.fp2 === 2 && b1.phases === '1,2' && b1.took > 2.5 && b1.took < 3.6 && b1.bar === 'final ph2' && /PHASE 2/.test(b1.toast) && b1.plates === 0 && b1.core, 'then phase 2 (Exposed): its plates blown off, its heart showing, the bar\'s colour and the phase\'s name', JSON.stringify(b1));
-    const p2 = await watch(16, true);
-    const maxN = await page.evaluate(() => window.__fk.maxN);
-    check(p2.pairs >= 2 && p2.beamFire > 10 && maxN === 2 && p2.lancers >= 1 && p2.walled >= 1 && p2.spreads === 0 && p2.squares === 0, 'phase 2: pairs of beams (never more than two), a lancer walled in by mites; no spreads or squares', JSON.stringify({ ...p2, maxN }));
     // the dodger: sidesteps at 240 a second, sees a ball or enemy only after a quarter second, never steps into a beam's line or across one, gets
     // out from under the queen when it shakes or dives, and its gun is off (a mite or splitter that comes within 180 above it counts as shot down)
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();
@@ -1989,6 +1974,22 @@ const GROUPS = {
       (function f() { e.hp = hp0; if (G.time - t0 < sec) return requestAnimationFrame(f);
         d.on = false; k.safe = true; k.minions = false; s.recalc(); G.eb.length = 0; res({ x0, phase: e.fp, hits: d.hits, stuck: d.stuck, secs: sec }); })(); }), { x0, sec });
     const runs = [];
+    runs.push(await dodge(60, 15)); runs.push(await dodge(300, 15));   // phase 1: spreads and wedges
+    // the phase lines: a hit far bigger than a third of it stops at 2/3; it breaks unhurt, its fire and helpers gone, the ship safe; then phase 2
+    const b1 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__fk; k.minions = true;
+      s.fireMissile(100, 200); for (let i = 0; i < 6; i++) s.spawnEnemy('mite', null, null, { x: 40 + i * 50, y: 300 }); s.finalSpread(e, 0);
+      const out = { eb0: G.eb.length, em0: G.em.length };
+      s.damageEnemy(e, 1e7); out.hp = e.hp / e.maxHp; out.fx = e.fx; out.fp = e.fp; out.after = { eb: G.eb.filter(b => !b.dead).length, em: G.em.filter(m => !m.dead).length, foes: G.enemies.filter(o => !o.dead && !o.def.boss).length };
+      s.damageEnemy(e, 1e7); out.hp2 = e.hp / e.maxHp; out.blocked = s.FINALS.blocked;
+      k.safe = false; P.inv = 0; P.shieldUp = false; P.hp = 3; s.hitPlayer(); out.shipHp = P.hp;
+      const t0 = G.time; (function f() { if (e.fx > 0) { P.inv = 0; return requestAnimationFrame(f); } k.safe = true; k.minions = false;
+        const u = e.g.userData; Object.assign(out, { took: +(G.time - t0).toFixed(2), fp2: e.fp, shipHp2: P.hp, bar: document.getElementById('bossbar').className, toast: document.getElementById('toast').textContent, plates: u.list.filter(m => m.visible).length, core: u.core.visible, phases: s.FINALS.phases.map(q => q.p).join() }); res(out); })(); }));
+    check(Math.abs(b1.hp - 2 / 3) < 1e-6 && b1.fp === 1 && b1.fx > 0 && Math.abs(b1.hp2 - 2 / 3) < 1e-6 && b1.blocked >= 1, 'a hit of ten million stops at two thirds of its health, and while it breaks it cannot be hurt', JSON.stringify(b1));
+    check(b1.eb0 > 0 && b1.em0 > 0 && b1.after.eb === 0 && b1.after.em === 0 && b1.after.foes === 0 && b1.shipHp === 3 && b1.shipHp2 === 3, 'the break sweeps away its fire, missiles and helpers, and nothing can hit the ship through it', JSON.stringify(b1));
+    check(b1.fp2 === 2 && b1.phases === '1,2' && b1.took > 2.5 && b1.took < 3.6 && b1.bar === 'final ph2' && /PHASE 2/.test(b1.toast) && b1.plates === 0 && b1.core, 'then phase 2 (Exposed): its plates blown off, its heart showing, the bar\'s colour and the phase\'s name', JSON.stringify(b1));
+    const p2 = await watch(16, true);
+    const maxN = await page.evaluate(() => window.__fk.maxN);
+    check(p2.pairs >= 2 && p2.beamFire > 10 && maxN === 2 && p2.lancers >= 1 && p2.walled >= 1 && p2.spreads === 0 && p2.squares === 0, 'phase 2: pairs of beams (never more than two), a lancer walled in by mites; no spreads or squares', JSON.stringify({ ...p2, maxN }));
     runs.push(await dodge(60, 15)); runs.push(await dodge(300, 15));   // phase 2: beams, lancers and mites
     // the second line: on to phase 3 (Berserk)
     const b2 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; s.damageEnemy(e, 1e7); const out = { hp: e.hp / e.maxHp, fx: e.fx > 0 };
@@ -2008,7 +2009,7 @@ const GROUPS = {
     // the dodger's runs, reported and loosely bounded
     const bad = runs.filter(r => r.hits > 3 || r.stuck > 30);
     console.log('  dodger runs: ' + JSON.stringify(runs));
-    check(bad.length === 0, 'a dodger at the ship\'s own speed (gun off) gets through 15 seconds of phase 2 and of phase 3 from either side with at most 3 hits a run (reported, not judged)', JSON.stringify(runs));
+    check(bad.length === 0, 'a dodger at the ship\'s own speed (gun off) gets through 15 seconds of each phase from either side with at most 3 hits a run (reported, not judged)', JSON.stringify(runs));
     // phase 1's dodger, from a fresh fight on a later visit (spreads of six, wedges of four, two lancers in phase 2)
     const lv = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; e.tier = 12; return { lv: Math.min(4, Math.floor((e.tier - 1) / s.BOSSES.length)) }; });
     // death: the scene runs longer than another boss's, the shower is bigger, and the ship docks
@@ -2648,7 +2649,7 @@ const GROUPS = {
       f = await fly(page, 40);
       check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
-      check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
+      check(labels[0][0] === 'Console' && /^\d+ \/ 62 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
       const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
       check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));
@@ -2775,7 +2776,7 @@ const GROUPS = {
     { const sus0 = await page.evaluate(() => window.__sus); for (const id of ['#cxTabU', '#cxTabE', '#cxTabU', '#cxTabE']) { await page.tap(id); await page.waitForTimeout(120); }
       const sus = await page.evaluate(() => window.__sus) - sus0; check(sus === 0, 'taps in the Console do not suspend and resume the audio (no gap in the music)', 'suspends: ' + sus); }
     const hidE = leaks(c.html, names.foe);
-    check(c.locked === 17 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 17/.test(c.note), 'fresh save: all 17 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
+    check(c.locked === 18 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 18/.test(c.note), 'fresh save: all 18 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
@@ -2789,7 +2790,7 @@ const GROUPS = {
     // ---- seen: an enemy and a boss show their words; the rest stay hidden ----
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.cube = true; s.save(); s.CX.tab = 'e'; s.drawConsole(); });
     c = await cx();
-    check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 15 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
+    check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 16 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
     await page.tap('#cxBody [data-id="e:wasp"]'); await page.waitForTimeout(150); c = await cx();
     const waspA = await page.evaluate(() => window.__swarmfall.INTRO_TEXT.wasp[0]);
     check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 2(?!\d)/.test(c.text) && /Scrap 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
@@ -2809,7 +2810,7 @@ const GROUPS = {
         if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
-    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '18,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 44 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
