@@ -2599,7 +2599,7 @@ const GROUPS = {
   },
   // Lifetime stats on the title's stats panel (meta.stats): zeros on a fresh save, the kinds met only, accuracy, an old
   // save, a real run's kills, shots, hits, bosses and scrap added in at its end and saved; a test run and the bare ship of
-  // the simulation add nothing; Start over clears them.
+  // the simulation add nothing; Start over keeps them.
   stats: async () => {
     const { page, st, waitFor } = await open(); let s;
     const panel = () => page.evaluate(() => document.getElementById('bayStats').innerText.replace(/\s+/g, ' '));
@@ -2607,7 +2607,7 @@ const GROUPS = {
     let p = await panel(), t = await stats();
     check(t.kills === 0 && t.shots === 0 && t.hits === 0 && t.bosses === 0 && t.bestKills === 0 && t.scrapTotal === 0 && !Object.keys(t.kinds).length && /Nothing destroyed yet/.test(p) && /ACCURACY –/i.test(p),
       'a fresh save: every stat is zero, accuracy shows a dash and the panel says nothing has been destroyed yet', p);
-    await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = { mite: true, wasp: true, boss: true }; Object.assign(s.meta.stats, { kills: 151, bosses: 2, shots: 1000, hits: 250, bestKills: 90, bestScrap: 44, scrapTotal: 321, kinds: { mite: 120, wasp: 31, weaver: 7 } }); s.meta.runs = 6; s.meta.best = 13; s.save(); s.bayRefresh(); });
+    await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = { mite: true, wasp: true, boss: true }; Object.assign(s.meta.stats, { kills: 151, bosses: 2, shots: 1000, hits: 250, bestKills: 90, bestScrap: 44, scrapTotal: 321, kinds: { mite: 120, wasp: 31 } }); s.meta.runs = 6; s.meta.best = 13; s.save(); s.bayRefresh(); });
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
     p = await panel();
     check(/DESTROYED 151/i.test(p) && /ACCURACY 25%/i.test(p) && /BOSSES 2/i.test(p) && /BEST RUN 90/i.test(p) && /BEST HAUL ◆ 44/i.test(p) && /SCRAP EARNED ◆ 321/i.test(p) && /RUNS FLOWN 6/i.test(p) && /DEEPEST Swarm 13/i.test(p) && /SHOTS FIRED 1,000/i.test(p) && /Mites 120/.test(p) && /Wasps 31/.test(p) && !/Weaver/i.test(p),
@@ -2652,11 +2652,12 @@ const GROUPS = {
     await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 10000);
     const after = await stats();
     check(tr.test && tr.kills >= 2 && tr.shots > 0 && JSON.stringify(before) === JSON.stringify(after), 'a test run from the bench adds nothing to the stats', JSON.stringify({ tr, before, after }));
-    // Start over clears them
+    // Start over keeps them
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off'); await page.waitForTimeout(700);
-    await page.tap('#btnReset'); await page.tap('#btnReset'); await page.waitForTimeout(300);
     t = await stats(); p = await panel();
-    check(t.kills === 0 && t.shots === 0 && t.bosses === 0 && t.bestKills === 0 && !Object.keys(t.kinds).length && /Nothing destroyed yet/.test(p) && /RUNS FLOWN 0/i.test(p), 'Start over clears the stats', JSON.stringify(t) + ' ' + p);
+    await page.tap('#btnReset'); await page.tap('#btnReset'); await page.waitForTimeout(300);
+    const t2 = await stats(), p2 = await panel();
+    check(JSON.stringify(t2) === JSON.stringify(t) && t2.kills > 0 && t2.shots > 0 && p2 === p, 'Start over keeps the stats (the owner: they should not reset)', JSON.stringify({ t, t2 }) + ' ' + p2);
     await page.context().close();
   },
   // The docking bay: the title is the inside of the station, with three stations (the title's three buttons), harmless
@@ -3401,7 +3402,7 @@ const ABOUT = {
   bench: 'the test bench and test runs',
   intro: 'enemy introductions, and the same for the first scrap ring, repair cross and missile',
   version: 'the version check: a newer build stops Launch with a card (Refresh now, the only button), the same build or no answer launches at once, a folder address, never in a copy inside another page, with ?version=off or on a test run; the controller; the build stamp on the title',
-  stats: 'lifetime stats on the title: zeros on a fresh save, the panel\'s numbers and accuracy, only met kinds named, saved and loaded, an older save, a real run added in at its end, none from the simulation\'s bare ship or a test run, Start over clears them',
+  stats: 'lifetime stats on the title: zeros on a fresh save, the panel\'s numbers and accuracy, only met kinds named, saved and loaded, an older save, a real run added in at its end, none from the simulation\'s bare ship or a test run, Start over keeps them',
   bay: 'the docking bay (the title): three stations on screen on narrow phones, the "Play full screen" link and its card, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, no tag line, the stations a clear 10 to 12 px under the windows and the stats panel the same gap below them, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
   console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',

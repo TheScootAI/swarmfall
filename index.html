@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.5139';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.6199';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4966,7 +4966,7 @@ const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'],
 function bayStats() {
   const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b>' + val + '</b></div>';
   const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
-  const kinds = STAT_KINDS.filter(([k]) => meta.seen[k]).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
+  const kinds = STAT_KINDS.filter(([k]) => meta.seen[k] || t.kinds[k] > 0).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
   $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' +
     '<div class="sr">' + cell('Destroyed', n(t.kills)) + cell('Accuracy', acc) + cell('Bosses', n(t.bosses)) + '</div>' +
     '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Scrap earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
@@ -5379,13 +5379,13 @@ $('btnUndock').onclick = () => { if (G.state === 'station') { $('hud').hidden = 
 $('btnQuit').onclick = () => { if (G.state === 'pause') { show(null); endRun(); } };
 // Restart: the run ends as usual (its scrap is banked) and a new one launches straight away.
 $('btnRestart').onclick = () => { if (G.state === 'pause') { const z = G.zone; endRun(); startRun(G.test, false, z); } };
-// Start over: wipes scrap, modules and records. Asks for a second tap, since page dialogs are not available everywhere.
+// Start over: wipes scrap, modules and progress (the service record on the title, its stats, deepest swarm and runs flown, is kept: the owner). Asks for a second tap, since page dialogs are not available everywhere.
 let resetArmed = 0;
 const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ? 'Erase all progress? Tap again' : 'Start over'; b.classList.toggle('warn', !!resetArmed); };
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; save();
+  meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
