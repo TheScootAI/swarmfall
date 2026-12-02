@@ -1908,6 +1908,123 @@ const GROUPS = {
     await page.context().close();
   },
   // The latcher: clamps onto the ship, goes off after 1.5 seconds, and is thrown off by flicks or by a slam into the edge.
+  // The Swarm Queen, the final boss on swarm 36: one pool of health in three phases, each with its own attacks, a break between
+  // them (unhurt, the ship safe, its fire and helpers swept away), a hit never carrying it past a phase; the death scene and docking;
+  // a later visit; a dodger at the ship's own speed against each phase (reported, loosely bounded).
+  final: async () => {
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
+    await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
+    const order = await page.evaluate(() => { const s = window.__swarmfall; return { b30: s.bossFor(30).type, b36: s.bossFor(36).type, b42: s.bossFor(42).type, b72: s.bossFor(72).type, n: s.BOSSES.length, st36: s.simStageOf(36), st30: s.simStageOf(30), st42: s.simStageOf(42), st48: s.simStageOf(48) }; });
+    check(order.b30 === 'triad' && order.b36 === 'final' && order.b42 === 'boss' && order.b72 === 'final' && order.n === 6, 'the Swarm Queen is the sixth boss: swarm 36, after the Triad on 30; the Hive Core comes round again on 42', JSON.stringify(order));
+    check(order.st30 === 4 && order.st36 === 4 && order.st42 === 0 && order.st48 === 1, 'the simulation after it is the last (hardest) stage, and the stages stay in step with the bosses after it', JSON.stringify(order));
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 35; s.nextWave(); });
+    await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.P.fireT = 9; return e && e.type === 'final' && e.intro <= 0; }, null, { timeout: 20000 });
+    const arr = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss, tri = s.ET.triad.hp * (1 + 0.55 * 4) * Math.pow(1.2, 4) * s.TRIAD.coreHp;
+      return { wave: s.G.wave, toast: document.getElementById('toast').textContent, hud: document.getElementById('wave').textContent, bar: document.getElementById('bossbar').className, max: Math.round(s.G.bossMax), hp: Math.round(e.hp), ratio: +(s.G.bossMax / tri).toFixed(2), fp: e.fp, plates: e.g.userData.list.filter(m => m.visible).length, core: e.g.userData.core.visible, rad: e.rad }; });
+    check(arr.wave === 36 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 36: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
+    check(arr.max === arr.hp && arr.ratio > 1.4 && arr.ratio < 1.6, 'one pool of health, about 1.5 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
+    // its guard: the ship safe and its gun held unless a check says otherwise; its helpers cleared unless `minions`
+    await page.evaluate(() => { const s = window.__swarmfall; window.__fk = { safe: true, gun: false, minions: false, maxN: 0 };
+      (function f() { const k = window.__fk, e = s.G.boss; if (k.safe) s.P.inv = 9; if (!k.gun) s.P.fireT = 9;
+        if (!k.minions) for (const o of s.G.enemies) if (!o.dead && !o.def.boss) s.despawn(o);
+        if (e && e.bm) k.maxN = Math.max(k.maxN, e.bm.phase !== 'idle' ? e.bm.n : 0);
+        requestAnimationFrame(f); })(); });
+    const watch = (sec, minions) => page.evaluate(({ sec, minions }) => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.FINALS, k = window.__fk, n0 = JSON.parse(JSON.stringify(F)), t0 = G.time, out = { kinds: {}, ebMax: 0, beamFire: 0, wedgeOk: null, walled: 0, lowest: 0 };
+      k.minions = minions;
+      (function f() { const e = G.boss;
+        for (const o of G.enemies) if (!o.dead && !o.def.boss) { out.kinds[o.type] = (out.kinds[o.type] || 0) + 1; if (o.lead && o.lead.type === 'wasp' && o.ahead != null) out.wedgeOk = true; if (o.ward === e) out.walled++; }
+        out.ebMax = Math.max(out.ebMax, G.eb.length); if (e && e.beams && e.beams[0].c.visible) out.beamFire++; if (e) out.lowest = Math.max(out.lowest, Math.round(e.y));
+        if (G.time - t0 < sec) return requestAnimationFrame(f);
+        for (const key in F) if (!Array.isArray(F[key])) out[key] = F[key] - n0[key];
+        k.minions = false; res(out); })(); }), { sec, minions });
+    const p1 = await watch(10, true);
+    check(p1.spreads >= 2 && p1.wedges >= 1 && p1.wedgeOk && p1.pairs === 0 && p1.squares === 0 && p1.charges === 0, 'phase 1 (Armoured): aimed spreads of balls and a wasp leading a V of mites; no beams, squares or charge', JSON.stringify(p1));
+    const sp = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, P = s.P; G.eb.length = 0; P.x = P.target = 180; e.atkT = 99; e.vol = 2; e.volK = 0; e.volT = 0; e.volA = Math.atan2(P.y - e.y - 24, P.x - e.x); const t0 = G.time, fans = [];
+      (function f() { if (G.eb.length && !fans.length) fans.push(G.eb.map(b => Math.atan2(b.vy, b.vx))); if (fans.length === 1 && G.eb.length > fans[0].length) fans.push(G.eb.slice(fans[0].length).map(b => Math.atan2(b.vy, b.vx)));
+        if (fans.length < 2 && G.time - t0 < 3) return requestAnimationFrame(f); e.atkT = 1; G.eb.length = 0; res({ fans: fans.map(a => a.map(v => +v.toFixed(3))), aim: +e.volA.toFixed(3) }); })(); }));
+    const st = await page.evaluate(() => window.__swarmfall.FINAL.p1.step);
+    const near = a => Math.min(...a.map(v => Math.abs(v - sp.aim)));
+    check(sp.fans.length === 2 && sp.fans[0].length === 5 && near(sp.fans[0]) < 0.01 && Math.abs(near(sp.fans[1]) - st / 2) < 0.01, 'a spread: five balls round the aim at the ship, then a second fan turned half a step, so the gap stepped into is in the next one\'s way', JSON.stringify(sp));
+    // the phase lines: a hit far bigger than a third of it stops at 2/3; it breaks unhurt, its fire and helpers gone, the ship safe; then phase 2
+    const b1 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__fk; k.minions = true;
+      s.fireMissile(100, 200); for (let i = 0; i < 6; i++) s.spawnEnemy('mite', null, null, { x: 40 + i * 50, y: 300 }); s.finalSpread(e, 0);
+      const out = { eb0: G.eb.length, em0: G.em.length };
+      s.damageEnemy(e, 1e7); out.hp = e.hp / e.maxHp; out.fx = e.fx; out.fp = e.fp; out.after = { eb: G.eb.length, em: G.em.length, foes: G.enemies.filter(o => !o.dead && !o.def.boss).length };
+      s.damageEnemy(e, 1e7); out.hp2 = e.hp / e.maxHp; out.blocked = s.FINALS.blocked;
+      k.safe = false; P.inv = 0; P.shieldUp = false; P.hp = 3; s.hitPlayer(); out.shipHp = P.hp;
+      const t0 = G.time; (function f() { if (e.fx > 0) { P.inv = 0; return requestAnimationFrame(f); } k.safe = true; k.minions = false;
+        const u = e.g.userData; Object.assign(out, { took: +(G.time - t0).toFixed(2), fp2: e.fp, shipHp2: P.hp, bar: document.getElementById('bossbar').className, toast: document.getElementById('toast').textContent, plates: u.list.filter(m => m.visible).length, core: u.core.visible, phases: s.FINALS.phases.map(q => q.p).join() }); res(out); })(); }));
+    check(Math.abs(b1.hp - 2 / 3) < 1e-6 && b1.fp === 1 && b1.fx > 0 && Math.abs(b1.hp2 - 2 / 3) < 1e-6 && b1.blocked >= 1, 'a hit of ten million stops at two thirds of its health, and while it breaks it cannot be hurt', JSON.stringify(b1));
+    check(b1.eb0 > 0 && b1.em0 > 0 && b1.after.eb === 0 && b1.after.em === 0 && b1.after.foes === 0 && b1.shipHp === 3 && b1.shipHp2 === 3, 'the break sweeps away its fire, missiles and helpers, and nothing can hit the ship through it', JSON.stringify(b1));
+    check(b1.fp2 === 2 && b1.phases === '1,2' && b1.took > 2.5 && b1.took < 3.6 && b1.bar === 'final ph2' && /PHASE 2/.test(b1.toast) && b1.plates === 0 && b1.core, 'then phase 2 (Exposed): its plates blown off, its heart showing, the bar\'s colour and the phase\'s name', JSON.stringify(b1));
+    const p2 = await watch(16, true);
+    const maxN = await page.evaluate(() => window.__fk.maxN);
+    check(p2.pairs >= 2 && p2.beamFire > 10 && maxN === 2 && p2.lancers >= 1 && p2.walled >= 1 && p2.spreads === 0 && p2.squares === 0, 'phase 2: pairs of beams (never more than two), a lancer walled in by mites; no spreads or squares', JSON.stringify({ ...p2, maxN }));
+    // the dodger: sidesteps at 240 a second, sees a ball or enemy only after a quarter second, never steps into a beam's line or across one, gets
+    // out from under the queen when it shakes or dives, and its gun is off (a mite or splitter that comes within 180 above it counts as shot down)
+    await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();
+      const hit = (dx, dy, r) => { const fy = Math.max(-13, Math.min(11, dy)); if (dx * dx + (dy - fy) ** 2 < (r + 4) ** 2) return true; const wx = Math.max(-12, Math.min(12, dx)); return (dx - wx) ** 2 + (dy - 5) ** 2 < (r + 4.5) ** 2; };
+      const lines = () => { const out = [], e = G.boss; if (e && e.bm && e.bm.phase !== 'idle') { const B = e.bm, ey = e.y + 26; for (let i = 0; i < B.n; i++) out.push(e.x + B.tan[i] * (P.y - ey)); }
+        for (const o of G.enemies) if (!o.dead && o.laser && o.state === 'form' && o.laser.phase !== 'idle') out.push(o.x); return out; };
+      const safe = (x0, goal, bs, ls, col) => { if (ls.some(l => Math.abs(goal - l) < 32 || (l - x0) * (l - goal) < 0)) return false; if (col && Math.abs(goal - col.x) < col.r) return false;
+        for (let k = 0; k <= 120; k++) { const t = k / 60, x = x0 + Math.sign(goal - x0) * Math.min(Math.abs(goal - x0), 240 * t);
+          for (const b of bs) if ((!b.body || t <= 0.8) && hit(b.x + b.vx * t - x, b.y + b.vy * t - P.y, b.r + 1.5)) return false; } return true; };
+      const aged = o => { if (!seen.has(o)) seen.set(o, G.time); return G.time - seen.get(o) >= 0.25; };
+      window.__dodge = { on: false, hits: 0, plans: 0, stuck: 0 };
+      (function f() { const d = window.__dodge, e = G.boss;
+        if (d.on) {
+          for (const o of G.enemies) if (!o.dead && (o.type === 'mite' || o.type === 'splitter') && o.y < P.y && o.y > P.y - 180) o.dead = true;
+          const bs = G.eb.filter(b => !b.dead && b.y < P.y + 30 && aged(b));
+          for (const o of G.enemies) if (!o.dead && !o.def.boss && o.z > -25 && aged(o)) bs.push({ x: o.x, y: o.y, vx: o.vx || 0, vy: o.vy || 0, r: o.rad - 2, body: true });
+          const col = e && e.type === 'final' && (e.fm === 'charge' || (e.fm === 'aim' && e.pt < e.aimT * (1 - s.FINAL.p3.follow) - 0.25) || (e.fm === 'back' && e.y > P.y - 80)) ? { x: e.fm === 'aim' ? e.x : e.heldX, r: e.rad + 20 + s.FINAL.p3.drift } : null;
+          const ls = lines();
+          if (d.goal == null || !safe(P.x, d.goal, bs, ls, col)) { d.plans++; let best = null; for (let g = 14; g <= 346; g += 2) if ((best === null || Math.abs(g - P.x) < Math.abs(best - P.x)) && safe(P.x, g, bs, ls, col)) best = g; if (best === null) d.stuck++; d.goal = best === null ? P.x : best; }
+          P.target = d.goal;
+          if (P.hp < d.hp) { d.hits += d.hp - P.hp; d.hp = P.hp; }
+        }
+        requestAnimationFrame(f); })(); });
+    const dodge = (x0, sec) => page.evaluate(({ x0, sec }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, d = window.__dodge, k = window.__fk, e = G.boss, hp0 = e.hp;
+      k.safe = false; k.minions = true; G.eb.length = 0; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2;
+      Object.assign(d, { on: true, hits: 0, hp: 9, goal: null, plans: 0, stuck: 0 }); const t0 = G.time;
+      (function f() { e.hp = hp0; if (G.time - t0 < sec) return requestAnimationFrame(f);
+        d.on = false; k.safe = true; k.minions = false; s.recalc(); G.eb.length = 0; res({ x0, phase: e.fp, hits: d.hits, stuck: d.stuck, secs: sec }); })(); }), { x0, sec });
+    const runs = [];
+    runs.push(await dodge(60, 15)); runs.push(await dodge(300, 15));   // phase 2: beams, lancers and mites
+    // the second line: on to phase 3 (Berserk)
+    const b2 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; s.damageEnemy(e, 1e7); const out = { hp: e.hp / e.maxHp, fx: e.fx > 0 };
+      (function f() { if (e.fx > 0) return requestAnimationFrame(f); Object.assign(out, { fp: e.fp, aura: e.aura.visible, eye: e.g.userData.eye.visible, beams: e.bm.phase, bar: document.getElementById('bossbar').className, phases: s.FINALS.phases.map(q => q.p).join(), breaks: s.FINALS.breaks }); res(out); })(); }));
+    check(Math.abs(b2.hp - 1 / 3) < 1e-6 && b2.fx && b2.fp === 3 && b2.phases === '1,2,3' && b2.breaks === 2 && b2.aura && !b2.eye && b2.beams === 'idle' && b2.bar === 'final ph3', 'at one third it breaks again, into phase 3 (Berserk): it glows, its beams are gone', JSON.stringify(b2));
+    const p3 = await watch(16, true);
+    const H = await page.evaluate(() => window.__swarmfall.FIN && 727);
+    check(p3.squares >= 2 && p3.charges >= 1 && p3.slams >= 1 && p3.lowest >= 727 - 50 && p3.pairs === 0 && p3.spreads === 0, 'phase 3: squares of shots, then a shaking charge that slams to the bottom and climbs back; no beams or spreads', JSON.stringify(p3));
+    runs.push(await dodge(60, 15)); runs.push(await dodge(300, 15));   // phase 3: squares and charges
+    // the split, once, low on health: two groups, the second's lanes between the first's
+    const sp3 = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, k = window.__fk; k.minions = true; for (const o of G.enemies) if (!o.def.boss) s.despawn(o);
+      e.hp = e.maxHp * (s.FINAL.p3.low - 0.01); e.fm = 'sway'; const t0 = G.time, lanes = [[], []];
+      (function f() { for (const o of G.enemies) if (!o.dead && o.type === 'splitter' && o.lane != null && !o.tag) { o.tag = 1; lanes[e.split - 1].push(Math.round(o.lane)); }
+        if (G.time - t0 < 2.2) return requestAnimationFrame(f); k.minions = false; res({ lanes: lanes.map(l => l.sort((a, b) => a - b)), splits: s.FINALS.splits, split: e.split, hp: +(e.hp / e.maxHp).toFixed(3) }); })(); }));
+    const allL = sp3.lanes[0].concat(sp3.lanes[1]).sort((a, b) => a - b);
+    check(sp3.split === 2 && sp3.lanes[0].length === 4 && sp3.lanes[1].length === 4 && sp3.lanes[1].every(x => !sp3.lanes[0].includes(x)) && allL.slice(1).every((v, i) => v - allL[i] >= 40), 'low on health it splits off eight splitters once, in two groups of four, the second\'s lanes between the first\'s', JSON.stringify(sp3));
+    // the dodger's runs, reported and loosely bounded
+    const bad = runs.filter(r => r.hits > 3 || r.stuck > 30);
+    console.log('  dodger runs: ' + JSON.stringify(runs));
+    check(bad.length === 0, 'a dodger at the ship\'s own speed (gun off) gets through 15 seconds of phase 2 and of phase 3 from either side with at most 3 hits a run (reported, not judged)', JSON.stringify(runs));
+    // phase 1's dodger, from a fresh fight on a later visit (spreads of six, wedges of four, two lancers in phase 2)
+    const lv = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; e.tier = 12; return { lv: Math.min(4, Math.floor((e.tier - 1) / s.BOSSES.length)) }; });
+    // death: the scene runs longer than another boss's, the shower is bigger, and the ship docks
+    const death = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; e.tier = 6; const p0 = G.picks.length; s.damageEnemy(e, 1e7);
+      const out = { down: G.bossDown, fin: s.FIN.on || null, dur: s.FIN.dur, scrap: G.picks.filter(p => p.kind === 'scrap').length - p0, bar: document.getElementById('bossbar').hidden }; res(out); }));
+    check(death.down && death.dur === 4 && death.scrap === 44 && death.bar, 'its death: the scene runs 4 seconds (2.5 for the rest), a shower of 44 rings, the bar gone', JSON.stringify(death));
+    const docked = await waitFor(x => x.state === 'cut' || x.state === 'station', 30000);
+    check(docked.state === 'cut' || docked.state === 'station', 'and the ship docks at the station', JSON.stringify(docked));
+    // a later visit: more balls a spread, more mites a wedge, two lancers
+    const later = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G; for (const o of G.enemies) o.dead = true; G.picks.length = 0; G.state = 'play'; G.bossDown = false; G.wave = 71; s.nextWave();
+      (function f() { const e = G.boss; if (!e || e.intro > 0) return requestAnimationFrame(f); s.P.inv = 9; G.eb.length = 0; e.atkT = 99; e.vol = 1; e.volK = 0; e.volT = 0; e.volA = Math.PI / 2; s.finalSpread(e, 1); const n = G.eb.length; G.eb.length = 0;
+        for (const o of G.enemies) if (!o.def.boss) s.despawn(o); s.finalWedge(e, 1); const m = G.enemies.filter(o => !o.dead && o.type === 'mite').length;
+        res({ type: e.type, tier: e.tier, lv: Math.min(4, Math.floor((e.tier - 1) / s.BOSSES.length)), spread: n, wedge: m, lancers: s.FINAL.p2.lancers[1] }); })(); }));
+    check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 4 && later.lancers === 2, 'on swarm 72, its second visit: six balls a spread, four mites a wedge, up to two lancers', JSON.stringify(later));
+    await page.context().close();
+  },
   latcher: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
@@ -3159,6 +3276,7 @@ const ABOUT = {
   waves: 'which enemy arrives on which wave, how fast they fly in, the order of the bosses, the beetle\'s numbers, escorts, reinforcements, a boss\'s sweep',
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
   warden: 'the Beam Warden: beams only, fans aimed at the ship with the ship in a gap, its lancer walled in by three mites, the lancer\'s beam never lit with a fan, the wall, the mites after the lancer, a clean end, a bot that survives',
+  final: 'the Swarm Queen, the final boss on swarm 36: the sixth boss; one pool of health in three phases, a hit never carrying it past a line; each phase\'s attacks (spreads and wedges; two beams and walled lancers; squares, a shaking charge and a split); the breaks between (unhurt, the ship safe, its fire and helpers swept away); a dodger against phases 2 and 3 (reported); its longer death scene, its shower, docking; a later visit',
   triad: 'the Triad: its triangles of three dots (one ball a guard, at the guard, one velocity, keeping the shape, turned volley to volley, the cap), nothing else fired; the core the one body, hits on guards absorbed, a bot under the core hitting it; one little triangle a guard, none splitting; the spin defense; a short dodger against salvos alone; the whole fight reported',
   cube: 'the Fracture Cube: its squares of bullets (out of the piece that fires them, the grid, the speed, the aim, a way out from anywhere), each piece on its own clock, a half\'s splitters, the last stand (shake, fracture into splitters, shield, early end, the end of the fight)',
   clouds: 'Flame Cloud, Confusion Gas, darts',

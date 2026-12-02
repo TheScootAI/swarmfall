@@ -80,6 +80,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   font:700 .9rem/1 var(--display);cursor:pointer}
 #bossbar{grid-column:1/-1;height:6px;margin-right:-46px;background:var(--panel)}
 #bossbar i{display:block;height:100%;width:100%;background:var(--hot);transform-origin:left}
+#bossbar.final{position:relative}
+#bossbar.final::before,#bossbar.final::after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink,#fff);opacity:.7;left:33.33%}
+#bossbar.final::after{left:66.67%}
+#bossbar.ph2 i{background:#c77dff}
+#bossbar.ph3 i{background:#f6dcff}
 #toast{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 1.9rem/1.1 var(--display);letter-spacing:.14em;
   color:var(--ink);text-shadow:0 0 18px rgba(95,232,255,.55);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
@@ -737,6 +742,7 @@ const HITSND = {
   siege: { w: 'sine', f: 215, drop: 0.55, dur: 0.07, vol: 0.14, tap: 0.05, lp: 1300 },   // its shut shell's tick (its glint and its open core's hit have their own behaviour)
   triad: { w: 'sine', f: 285, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
   triadGuard: { w: 'sine', f: 285, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
+  final: { w: 'sine', f: 230, drop: 0.55, dur: 0.075, vol: 0.15, tap: 0.05, lp: 1400 },
   other: { w: 'sine', f: 880, drop: 0.6, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3400 }   // a hologram or anything not listed
 };
 // ctx and dest are the audio context and where to send the sound, so the bench's test and the offline check can use it too.
@@ -1029,7 +1035,8 @@ const M = {
  
   cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
   triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
-  siegeCore: glowing(basic(0xfff1c0)), eye: basic(0xffffff), elite: basic(ENEMY_RED), flash: basic(0xffffff), 
+  siegeCore: glowing(basic(0xfff1c0)), finalCore: glowing(basic(0xfff1c0)), finalAura: glowMat(0xf6dcff, 0),   // the Swarm Queen's open heart (white-hot, as the Siege Beetle's) and its berserk glow, a thin pale pink-white ring: never red, gold, green or a blue halo
+  eye: basic(0xffffff), elite: basic(ENEMY_RED), flash: basic(0xffffff), 
   scrap: pbr(0xffd257, 0x9a6a00, 0.9, 0.25), heart: pbr(0x35f06e, 0x0c6a2c, 0.3, 0.4), halo: glowMat(0x5fe8ff, 0.85), haloRepair: glowMat(0x4dff8a, 0.85),   // a pickup's ring: blue round scrap, green round a repair cross, so the two are told apart at a glance
   drone: pbr(0xc7b0ff, 0x2a1a5a), laserOn: glowMat(0xffd23f, 0.5), laserCore: addMat(0xfff3c4, 0.9),
   // the shield: an energy bubble that is bright at its rim, with bands rising through it
@@ -1539,6 +1546,7 @@ const ET = {
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
   triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
+  final: { hp: 375, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 375 x its tier (9.3 on swarm 36) is about 1.5 times the Triad's
 };
 const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];
@@ -1565,7 +1573,7 @@ const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
 const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; return k; };   // 0 when the shuttle comes after wave n
 // The bosses, in the order they are met: one on every BOSS_EVERY-th wave, round and round, tougher each time
-// (waves 6, 12, 18, 24, 30, then the Hive Core again on 36). tip is the line under the name when it arrives, for players who have
+// (waves 6, 12, 18, 24, 30 and 36, then the Hive Core again on 42). tip is the line under the name when it arrives, for players who have
 // already seen its introduction. short is the name on the HUD
 // of a narrow phone, where the full one would run into the scrap count.
 const BOSSES = [
@@ -1574,6 +1582,7 @@ const BOSSES = [
   { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Hit the core in the middle. Below half, its triangles spin to shield it.' },
+  { type: 'final', name: 'Swarm Queen', short: 'Queen', down: 'QUEEN DESTROYED', tip: 'Three phases: armour, then beams, then a berserk last stand.', final: true },
 ];
 const bossFor = n => BOSSES[(Math.max(1, Math.ceil(n / BOSS_EVERY)) - 1) % BOSSES.length];
 // Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
@@ -1701,6 +1710,37 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74 },
   wheel: { below: 0.5, every: 10, first: 1, warn: 0.6, dur: 3.5, rate: 6, orbit: 30, fade: 0.8 },
   dots: { speed: 0.8, salvo: 4, gap: 1.0, lean: 0.6, align: true } };
+// The Swarm Queen, the final boss (the owner: "we need to add a new boss so we have two in each zone. The Final Boss! A 3
+// phased boss for sure. Nintendo like."). The sixth boss, on swarm 36: the mite writ large, the queen of the swarm. One pool
+// of health in three phases, each with its own look and its own attacks; it changes phase at `cut` shares of its health
+// (2/3 and 1/3), and a hit can never carry it past one (its health stops there).
+// brk: the phase break. For t seconds it glides to the middle, shakes and throws off sparks, unhurt; then it bursts into
+// its new phase (a flash, a ring, a name on screen). Its fire and everything it let loose go at the start, and the ship
+// cannot be hit from the start until `grace` seconds after the burst.
+// p1, 'Armoured': `plates` plates circle it (they fall away one by one as the phase's health goes, the rest blow off at the
+// break). Its attacks take turns, gap seconds apart (gapLess less each later visit): a spread, `volleys` fans of n balls
+// (more each later visit) `step` radians apart, aimed at the ship, `apart` seconds apart, the second turned half a step so a
+// ship that kept still is in a ball's way and must step into a gap; then a wedge: a wasp leading a V of mites (n, more a
+// visit, up to most) down the ship's lane, never past `room` enemies on the field.
+// p2, 'Exposed': its core shows. Two beams and only two (the Beam Warden's pairs, wardenPair: a pen, then a side pair, aimed by
+// the ship, its thin red lines first), each with `mites` mites down the lanes beside the ship; between pairs its minions,
+// rest seconds before the next pair: a lancer walled in by mites (wardenLancer) while fewer than lancers[visit] are out,
+// otherwise a pack of `pack` mites (more a visit) down the ship's lane.
+// p3, 'Berserk': it glows and sweeps wider and faster (sway: pace, reach). Its attacks take turns, gap seconds apart:
+// a square (the Fracture Cube's, n by n balls `sq.gap` apart at `sq.speed` of a ball's pace), another, then a charge like the
+// Siege Beetle's: it shakes for `aim` seconds (following the ship for the first `follow` of that, then holding still over
+// its lane), dives at `speed`, drifting toward the ship at most `drift` from where it held, and climbs straight back
+// (`backFast` while level with the ship's rows, then `back`). Below `rage` of its whole health its clock runs `fast` times as
+// fast. Once, below `low` of its whole health, it splits: `splitters` splitters (more a visit) in two groups `groupGap` apart,
+// each to its own lane, the second's lanes between the first's, never past `cap` enemies on the field.
+// finale: its death scene's length in seconds (every other boss's is FINALE.dur), and bonus: scrap rings added to its shower.
+const FINAL = { cut: [2 / 3, 1 / 3], brk: { t: 2.4, grace: 0.8 }, plates: 4, orbit: 52,
+  p1: { gap: 1.7, gapLess: 0.15, volleys: 2, n: 5, more: 1, step: 0.24, speed: 0.8, apart: 0.6, wedge: { n: 3, more: 1, most: 5, room: 18 } },
+  p2: { gap: 1.2, rest: 2.2, restLess: 0.2, mites: 2, lancers: [1, 2], pack: 2, room: 18 },
+  p3: { gap: 1.9, gapLess: 0.15, sway: { pace: 0.8, reach: 0.82 }, sq: { n: 3, gap: 22, speed: 0.85 }, aim: 1.4, follow: 0.5, speed: 700, steer: 60, drift: 30,
+    back: 160, backFast: 230, rage: 1 / 6, fast: 1.35, low: 0.12, splitters: 8, more: 2, groupGap: 1.3, cap: 24 },
+  finale: 4, bonus: 10 };
+const FINALS = { phases: [], breaks: 0, blocked: 0, spreads: 0, wedges: 0, pairs: 0, lancers: 0, packs: 0, squares: 0, charges: 0, slams: 0, splits: 0 };   // counts, for the tests
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
 // its fire. No darts, no missiles, no lasers; it still dives, and latchers still leap. A boss wave is never one.
@@ -2150,6 +2190,10 @@ const CODEX = {
       threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls fall as a triangle about 80 units across. It fires four in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Little triangles: each guard lets out one small triangle that dives at you and does not split. After every round the missing ones are replaced, so there are always three flying.', 'Spin defense: once the core is at half health or less, every 10 seconds the guards shake for a moment, then spin fast close round the core for 3.5 seconds. A pale ring shows the core cannot be hurt, and no dots fall while they spin.'],
       beat: 'Stay under the core and keep shooting: the guards swing in front of it now and then and take those shots, but most get through. The dots are far apart and slow, but the tunnel turns, so step out of its line to either side before it arrives. Shoot the little triangles as they come, and use the spin defense, when the ring is up, to clear them.',
       later: 'Each later visit fires one more triangle a salvo and rests less between its attacks.' },
+    final: { where: 'The final boss: the queen of the swarm, a mite grown huge. One bar of health in three phases, marked in thirds on the bar. As each third goes it stops in the middle, shakes and bursts into its next phase; while it does it cannot be hurt and nothing can hit you, and all its shots and ships are swept away.', stats: ['Hits to destroy 350 (about 117 a phase)', 'Scrap 44', 'Repair always'],
+      threat: ['Phase 1, Armoured: four plates circle it and fall away as you hurt it. It fires a spread of five balls aimed at you, then a second spread turned half a gap, so the gap you stepped into is in the next one\'s way. Then a wasp leads a V of three mites down your lane.', 'Phase 2, Exposed: its armour is off and its heart glows. It fires two beams, as the Beam Warden does: a pen either side of you, then a pair on one side, each shown by thin red lines first, with two mites down your lane. Between pairs it lets out a lancer walled in by three mites, or a pack of mites.', 'Phase 3, Berserk: it glows and sweeps wider and faster. Two squares of shots, three by three, then it shakes for a second and a half, following you, then holding still, and dives to the bottom, drifting a little toward you, and climbs back. Low on health it attacks faster, and once it splits off eight splitters in two groups.'],
+      beat: 'Phase 1: keep moving between the spreads: step into a gap, then step back. Shoot the wedge\'s wasp and its mites fly on alone. Phase 2: stay still in a pen and shoot the mites in your lane; step off the open side of a side pair. Shoot through a lancer\'s wall before it lines you up. Phase 3: step round the squares, and when it starts to shake, get out from under it; it stops following before it dives. Stay under it as it climbs back: your shots catch it on the way up.',
+      later: 'Each later visit fires one more ball a spread and one more mite a wedge, two lancers can be out at once, it rests less between its attacks, and it splits off two more splitters. Never more than two beams.' },
   },
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
@@ -2326,6 +2370,17 @@ const BOSSKIT = (() => {
       ['box', 0x1c0a1e, 11, 4, 10.6, -21, 11, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, 21, 11, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, -21, -9, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, 21, -9, 0.4],
       ['cone', 0x1c0a1e, 4, 9.4, 4, -21, -21.6, 0, P], ['cone', 0x1c0a1e, 4, 9.4, 4, 21, -21.6, 0, P], ['box', 0x1c0a1e, 9, 3.4, 6, 0, -19, 6]],
     ring: [['hoop', 0x2a2f66, 38, 38, 38], ...[0, 1, 2, 3, 4, 5].map(k => ['oct', 0x6a3a68, 3.6, 3.6, 3.6, Math.cos(k * T / 6) * 38, Math.sin(k * T / 6) * 38, 0])] };
+  // the Swarm Queen: the mite grown into a queen. A violet abdomen banded dark, under a crown of three spikes; a thorax; the mite's dark
+  // head with its mandibles, one pale eye; two pairs of pale wings. Its plates (phase 1) are a kit of their own, hung on a ring round it
+  const V = 0xb04dff, VD = 0x4a1670, VP = 0xe6c2ff, VM = 0x7d2fc9;
+  out.final = { body: [['ico', V, 19, 17, 14, 0, 15, 0], ['box', VD, 30, 2.6, 20, 0, 10, 1], ['box', VD, 26, 2.6, 18, 0, 19, 1], ['box', VD, 16, 2.4, 12, 0, 27, 1],
+      ['cone', VM, 2.6, 7, 2.6, -9, 31, 2, 0.35], ['cone', VM, 3, 9, 3, 0, 33, 2], ['cone', VM, 2.6, 7, 2.6, 9, 31, 2, -0.35],
+      ['oct', VM, 15, 12, 12, 0, -4, 2], ['oct', VD, 10, 9, 9.5, 0, -18, 4],
+      ['cone', VD, 2.4, 9, 2.4, -5, -28.5, 3, P - 0.28], ['cone', VD, 2.4, 9, 2.4, 5, -28.5, 3, P + 0.28],
+      ['cone', VP, 6, 22, 1.6, -21, 9, -2, H + 0.45], ['cone', VP, 6, 22, 1.6, 21, 9, -2, -H - 0.45], ['cone', 0xc9a3f5, 4.4, 16, 1.4, -18, -6, -2, H - 0.3], ['cone', 0xc9a3f5, 4.4, 16, 1.4, 18, -6, -2, -H + 0.3],
+      ['box', VD, 4, 6, 3, -10, -2, 8], ['box', VD, 4, 6, 3, 10, -2, 8]],
+    glow: [['oct', 0xf3e2ff, 2.2, 2.2, 2.2, 0, -16, 13], ['oct', 0xf3e2ff, 1.2, 1.2, 1.2, -9, 31, 4.5], ['oct', 0xf3e2ff, 1.2, 1.2, 1.2, 9, 31, 4.5]],
+    plate: [['box', 0x5a6290, 17, 9, 5], ['box', 0x2a2f66, 18, 2, 5.6], ['oct', 0xb9c3ea, 1.8, 1.8, 1.8, -5, 2.6, 3], ['oct', 0xb9c3ea, 1.8, 1.8, 1.8, 5, 2.6, 3]] };
   return out;
 })();
 const hives = {};
@@ -2355,6 +2410,13 @@ function buildEnemy(type, tint) {
   }
   else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
     g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
+  } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
+    const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
+    const core = part(geo.sph, M.finalCore, 8, 8, 6, 0, 3, 12); core.visible = false; body.add(core);
+    const plates = new THREE.Group(), list = [];
+    for (let i = 0; i < FINAL.plates; i++) { const a = i * TAU / FINAL.plates, m = kitMesh('final-plate', B.plate, M.foe); m.position.set(Math.cos(a) * FINAL.orbit, Math.sin(a) * FINAL.orbit, 0); m.rotation.z = a + Math.PI / 2; plates.add(m); list.push(m); }
+    g.add(body, plates); Object.assign(g.userData, { body, core, plates, list });
+    g.userData.eye = add(geo.sph, M.eye, 4, 4, 4, 0, -WARDEN_EYE, 8); g.userData.eye.visible = false;
   } else if (type === 'warden') {   // the Beam Warden: a great lancer inside a ring. The group itself never turns, so its beams stay true
     const body = new THREE.Group(), B = BOSSKIT.warden; body.add(kitMesh('warden', B.body, M.foe));
     const ring = kitMesh('warden-ring', B.ring, M.foe); g.add(body, ring); g.userData.body = body; g.userData.ring = ring;
@@ -2724,10 +2786,10 @@ function spawnBoss(tier) {
   e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
-    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, kind: 'pen', ang: [0, 0], tan: [0, 0], cos: [1, 1] };
-    e.beams = [];   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves the beams alone
-    for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
+    e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; addBeams(e);
   }
+  if (B.type === 'final') finalSetup(e);
+  $('bossbar').className = B.final ? 'final ph1' : '';   // the Swarm Queen's bar is marked in thirds and changes colour with each phase
   if (B.type === 'siege') {
     e.mode = 'guard'; e.pt = 0; e.aimT = 1; e.mad = 0; e.puff = 0; e.quake = 0; e.open = 0; e.openT = 0; e.weakAt = -9; e.weakFx = -9; e.again = false;
   }
@@ -2749,11 +2811,17 @@ function spawnTriad(tier, mul) {
   G.boss = c; hub.lv = bossLv(c);
 }
 // Health left in the whole boss fight: every body still alive, plus the pieces they have yet to break into.
+// The Beam Warden's (and the Swarm Queen's) pair of beams: its state (e.bm) and its two lines and beams, added after spawnEnemy listed the
+// model's meshes, so the hit-flash leaves the beams alone.
+function addBeams(e) {
+  e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, kind: 'pen', ang: [0, 0], tan: [0, 0], cos: [1, 1] }; e.beams = [];
+  for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
+}
 function bossLeft() { let h = 0; for (const e of G.enemies) if (!e.dead && e.def.boss && !e.def.guard) h += Math.max(0, e.hp) + (e.after || 0); return h; }
 function updateBoss(e, dt) {
   // every boss glides in from the top the same way. The sway clock starts only once the entrance is over, so it glides out from the centre instead of jumping sideways
   if (e.intro > 0) { e.intro -= dt; const k = smooth(clamp(1 - e.intro / 2.6, 0, 1)); e.x = W / 2; e.y = lerp(-90, 130, k); e.z = lerp(-420, 0, k); e.t = 0; return; }
-  if (e.type === 'cube') updateCube(e, dt); else if (e.type === 'warden') updateWarden(e, dt); else if (e.type === 'siege') updateSiege(e, dt); else if (e.type === 'triad' || e.type === 'triadGuard') updateTriad(e, dt); else updateCore(e, dt);
+  if (e.type === 'cube') updateCube(e, dt); else if (e.type === 'warden') updateWarden(e, dt); else if (e.type === 'siege') updateSiege(e, dt); else if (e.type === 'triad' || e.type === 'triadGuard') updateTriad(e, dt); else if (e.type === 'final') updateFinal(e, dt); else updateCore(e, dt);
 }
 
 // ---- Siege Beetle ----
@@ -3011,7 +3079,7 @@ const CUBES = { squares: 0, stands: 0, released: 0 };   // squares fired, last s
 const STAND_RGB = [0.93, 0.87, 1], STAND_HEX = 0xeee4ff;   // the last stand's glow: pale violet-white, never red, blue, gold or green
 const bossBodies = () => { let n = 0; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) n++; return n; };   // a Triad guard is no body of the fight
 const triadGuarded = e => !!e.def.guard || !!(e.hub && e.hub.wheel.on > 0);   // a Triad guard, or its core while the guards spin
-const cubeGuard = e => e.fin === 1 || e.fin === 2 || triadGuarded(e);   // shaking or shielded (or a guarded part of the Triad): nothing can hurt it
+const cubeGuard = e => e.fin === 1 || e.fin === 2 || triadGuarded(e) || e.fx > 0;   // (e.fx: the Swarm Queen between phases)   // shaking or shielded (or a guarded part of the Triad): nothing can hurt it
 // A square of n × n balls, let go all at once out of the piece's body: the leading row at its underside, the rest
 // stacked above it inside the body's outline. Every ball has the same velocity, aimed from the block's centre at the ship, so
 // the block stays an exact grid on a straight line. Not fired at all if the field has no room for every ball of it.
@@ -3160,6 +3228,12 @@ function wardenLancer(e) {
   for (let i = 0; i < Q.mites; i++) { const m = spawnEnemy('mite', null, null, { x: e.x + (i - (Q.mites - 1) / 2) * Q.gap, y: e.y + 26 }); startDive(m); m.vx = m.vy = 0; m.lead = l; m.off = (i - (Q.mites - 1) / 2) * Q.gap; m.wall = e; }
   e.lnc = l; e.lncN++; e.lncAt = G.time; WARDENS.lancers++; SFX.dive();
 }
+// Does one of its two beams (e.bm, on) touch the ship? Then the ship is hit.
+function beamHits(e) {
+  const B = e.bm, ey = e.y + WARDEN_EYE, reach = BEAM_HALF + (P.shieldUp ? SHIELD_R : 16);
+  if (P.alive && P.y > ey) for (let i = 0; i < B.n; i++) if (Math.abs(P.x - e.x - B.tan[i] * (P.y - ey)) * B.cos[i] < reach) { hitPlayer(); return true; }
+  return false;
+}
 const WARDENS = { lancers: 0, packs: 0, fans: 0 };   // counts for the tests
 const fieldCount = () => { let n = 0; for (const o of G.enemies) if (!o.dead) n++; return n; };
 function updateWarden(e, dt) {
@@ -3183,8 +3257,7 @@ function updateWarden(e, dt) {
     B.t -= dt;
     if (B.phase === 'charge') { if (B.t <= 0) { B.phase = 'fire'; B.t = WARDEN.fire; WARDENS.fans++; SFX.beam(); rumble('beam'); shake(4); } }
     else {
-      const ey = e.y + WARDEN_EYE, reach = BEAM_HALF + (P.shieldUp ? SHIELD_R : 16);
-      if (P.alive && P.y > ey) for (let i = 0; i < B.n; i++) if (Math.abs(P.x - e.x - B.tan[i] * (P.y - ey)) * B.cos[i] < reach) { hitPlayer(); break; }
+      beamHits(e);
       if (B.t <= 0) {
         // badly hurt, it follows a fan straight away with the other one, aimed afresh
         if (rage && !B.again) { B.again = true; wardenPair(e, B.kind === 'pen' ? 'side' : 'pen'); }
@@ -3235,6 +3308,161 @@ function updateCore(e, dt) {
   else if (k === 2) {
     e.sumN = e.sum = Math.max(0, Math.min(4 + t, 18 - G.enemies.length)); e.sumT = 0;   // 5 ships from the first core, one more per later core
   } else { const n = 12 + 2 * t, o = rand(TAU); for (let i = 0; i < n; i++) fireE(e.x, e.y, o + i * TAU / n, ebSpeed() * 0.7); SFX.eshoot(); }
+}
+
+// ---- Swarm Queen (the final boss) ----
+// One pool of health in three phases (FINAL): 'Armoured' (plates circle it; aimed spreads of balls and wedges of mites),
+// 'Exposed' (its heart shows; the Beam Warden's pair of beams, and lancers walled in by mites), 'Berserk' (it glows and sweeps
+// faster; the Fracture Cube's squares, and a Siege Beetle's shaking charge; once, low, a split into splitters). Between phases
+// it breaks: it glides to the middle, shakes and sparks, unhurt, and bursts into the next (finalBreak, finalPhase). e.fp is the
+// phase, e.fx the time left in a break (with its grace), e.fq the phase it is breaking into, e.fm its mode in phase 3.
+const FINAL_RGB = [0.96, 0.86, 1], FINAL_HEX = 0xf6dcff;   // its sparks, rings and glow: pale pink-white, never red, gold, green or a blue halo
+function finalSetup(e) {
+  e.fp = 1; e.fx = 0; e.fq = 0; e.fm = 'sway'; e.pv = 1; e.pt = 0; e.aimT = 1; e.mad = 0; e.heldX = e.x; e.quake = 0; e.split = 0; e.splitT = 0; e.splitN = 0; e.plN = FINAL.plates;
+  e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; e.vol = 0; e.volT = 0; e.volA = 0; e.volK = 0;
+  e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; addBeams(e);
+  e.aura = part(geo.hoop, M.finalAura, 1, 1, 1); e.aura.visible = false; e.g.add(e.aura);   // added after spawnEnemy listed the model's meshes, so the hit-flash leaves it alone
+  for (const k in FINALS) FINALS[k] = Array.isArray(FINALS[k]) ? [] : 0;
+  FINALS.phases.push({ p: 1, at: G.time });
+}
+const finalLine = e => e.fp < 3 ? e.maxHp * FINAL.cut[e.fp - 1] : -Infinity;   // the health at which it breaks into its next phase
+// Its health has fallen: at the next phase's line it stops there and breaks, so no hit (a Cluster Bomb, a burn) can skip a phase or finish it early.
+function finalCut(e) {
+  if (e.fp >= 3 || e.fx > 0 || e.hp > finalLine(e)) return;
+  e.hp = finalLine(e); finalBreak(e);
+}
+function finalBreak(e) {
+  e.fq = e.fp + 1; e.fx = FINAL.brk.t + FINAL.brk.grace; FINALS.breaks++;
+  e.bm.phase = 'idle'; e.bm.again = false; e.sum = 0; e.fm = 'sway'; e.vol = 0; e.mad = 0; e.quake = 0;   // a pair of beams, a spread or a charge under way is dropped
+  for (const b of G.eb) if (!b.dead) burst(b.x, b.y, ENEMY_RED_RGB, 2, 80, 0.3);
+  clearEnemyFire();   // its fire is gone, and so is everything it let loose (no kill, no scrap): a clean slate for the next phase
+  for (const o of G.enemies) if (!o.dead && !o.def.boss) { burst(o.x, o.y, o.def.col, 10, 150, 0.4); despawn(o); }
+  SFX.charge(); rumble('boss'); ringFx(e.x, e.y, 10, 90, FINAL_HEX, 0.4);
+}
+// It bursts into phase p: a flash, a ring, its new look and the phase's name on screen.
+function finalPhase(e, p) {
+  const u = e.g.userData; e.fp = p; e.fq = 0; e.atkT = 1; e.atk = 0; e.fm = 'sway'; e.sw = 0; e.t = 0; FINALS.phases.push({ p, at: G.time });
+  flash(e.x, e.y, 420000); shake(12); SFX.big(); rumble('standBlast'); ringFx(e.x, e.y, 14, 190, FINAL_HEX, 0.6); burst(e.x, e.y, FINAL_RGB, 50, 260, 0.8); burst(e.x, e.y, e.def.col, 40, 240, 0.7);
+  if (p === 2) { while (e.plN > 0) finalPlate(e); u.core.visible = true; u.eye.visible = true; }   // its armour blows off and its heart shows
+  else { u.eye.visible = false; e.aura.visible = true; }
+  toast(p === 2 ? 'PHASE 2 · EXPOSED' : 'PHASE 3 · BERSERK', p === 2 ? 'Its armour is off. Mind the beams.' : 'It shakes before it dives. Get out from under it.', true);
+  $('bossbar').className = 'final ph' + p;
+}
+// One of its plates is blown off (phase 1, as its health goes; the rest at the break).
+function finalPlate(e) {
+  const u = e.g.userData, i = --e.plN, m = u.list[i], a = u.plates.rotation.z + i * TAU / FINAL.plates, x = e.x + Math.cos(a) * FINAL.orbit, y = e.y - Math.sin(a) * FINAL.orbit;
+  m.visible = false; burst(x, y, GLINT_RGB, 14, 160, 0.45); burst(x, y, FINAL_RGB, 6, 120, 0.35); SFX.boom(); shake(4);
+}
+function updateFinal(e, dt) {
+  if (e.fx > 0) {   // a phase break: it glides to the middle and shakes, unhurt, then bursts into the next phase; the grace runs on after
+    e.fx -= dt;
+    if (e.fq > e.fp) {
+      const k = clamp(1 - (e.fx - FINAL.brk.grace) / FINAL.brk.t, 0, 1);
+      e.x += (W / 2 - e.x) * Math.min(1, 2.5 * dt); e.y += (130 - e.y) * Math.min(1, 3 * dt);
+      if (Math.random() < 22 * dt * k) burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, FINAL_RGB, 1, 80, 0.35);
+      if (dt > 0) rumble('stand', k);
+      if (e.fx <= FINAL.brk.grace) finalPhase(e, e.fq);
+    }
+    return;
+  }
+  const lv = bossLv(e);
+  if (e.fp === 1) finalArmoured(e, dt, lv); else if (e.fp === 2) finalExposed(e, dt, lv); else finalBerserk(e, dt, lv);
+}
+// Phase 1: spreads of balls and wedges of mites, by turns. Its plates fall away as the phase's health goes.
+function finalArmoured(e, dt, lv) {
+  const Q = FINAL.p1; e.t += dt;
+  e.x = bossSway(e, dt, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.1) * 12;
+  const f = (e.hp - finalLine(e)) / (e.maxHp - finalLine(e)); while (e.plN > Math.max(1, Math.ceil(FINAL.plates * f))) finalPlate(e);
+  if (e.vol > 0 && (e.volT -= dt) <= 0) finalSpread(e, lv);
+  e.atkT -= dt; if (e.atkT > 0 || e.vol > 0) return;
+  e.atkT = Q.gap - Q.gapLess * lv;
+  if (e.atk++ % 2 === 0) { e.vol = Q.volleys; e.volK = 0; e.volT = 0; e.volA = clamp(aimAt(e.x, e.y + 24), Math.PI / 2 - 0.6, Math.PI / 2 + 0.6); }   // aimed once, as the spread begins
+  else finalWedge(e, lv);
+}
+// One fan of a spread: n balls `step` apart round the aim, every other fan turned half a step, so the gap a ship stepped into is the next fan's line.
+function finalSpread(e, lv) {
+  const Q = FINAL.p1, n = Q.n + Q.more * lv, off = (e.volK % 2) * Q.step / 2, v = ebSpeed() * Q.speed;
+  if (G.eb.length + n <= EB_MAX) { for (let i = 0; i < n; i++) fireE(e.x, e.y + 24, e.volA + off + (i - (n - 1) / 2) * Q.step, v, 5); SFX.eshoot(); FINALS.spreads++; }
+  e.volK++; e.vol--; e.volT = Q.apart;
+}
+// A wasp leading a V of mites (the attack groups' wedge) out of its body, down the ship's lane.
+function finalWedge(e, lv) {
+  const Q = FINAL.p1.wedge, n = Math.min(Q.most, Q.n + Q.more * lv);
+  if (fieldCount() + n + 1 > Q.room) return;
+  const lead = spawnEnemy('wasp', null, null, { x: e.x, y: e.y + 24 }), spots = wedgeSpots(n);
+  diveToLane(lead, clamp(P.x, 40, W - 40), -40);
+  for (let i = 0; i < n; i++) { const m = spawnEnemy('mite', null, null, { x: e.x + spots[i][0], y: e.y + 24 }); startDive(m); m.vx = m.vy = 0; m.lead = lead; m.off = spots[i][0]; m.ahead = spots[i][1]; }
+  FINALS.wedges++; SFX.dive();
+}
+// Phase 2: the Beam Warden's pairs of beams (a pen, then a side pair), and between them its minions.
+function finalExposed(e, dt, lv) {
+  const Q = FINAL.p2, B = e.bm;
+  e.pv = B.phase === 'idle' ? Math.min(1, e.pv + 2.5 * dt) : 0; e.t += dt * e.pv;
+  e.x = bossSway(e, dt * e.pv, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.2) * 10;   // it stops dead while its beams are aimed or on, so they stay where their lines showed
+  if (e.sum > 0 && (e.sumT -= dt) <= 0) { const j = e.sumN - e.sum, lane = clamp(B.cx + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * WARDEN.lane, 20, W - 20); diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), lane, -50); e.sum--; e.sumT = 0.25; }   // as the Warden's: down the lane the beams leave open, then the lanes beside it
+  if (B.phase !== 'idle') {
+    B.t -= dt;
+    if (B.phase === 'charge') { if (B.t <= 0) { B.phase = 'fire'; B.t = WARDEN.fire; SFX.beam(); rumble('beam'); shake(4); } }
+    else { beamHits(e); if (B.t <= 0) B.phase = 'idle'; }
+    return;
+  }
+  e.atkT -= dt; if (e.atkT > 0) return;
+  const k = e.atk++ % 4;
+  if (k === 0 || k === 2) {
+    wardenPair(e, k === 0 ? 'pen' : 'side'); e.sumN = e.sum = Math.min(e.sum, Q.mites + lv); FINALS.pairs++;
+    e.atkT = Q.gap;
+  } else {   // its minions: a lancer walled in by mites while it has fewer than its share out, else a pack of mites down the ship's lane
+    let out = 0; for (const o of G.enemies) if (!o.dead && o.ward === e) out++;
+    if (out < Q.lancers[Math.min(lv, Q.lancers.length - 1)] && fieldCount() + 1 + WARDEN.lancer.mites <= Q.room) { wardenLancer(e); FINALS.lancers++; }
+    else {
+      const n = Math.max(0, Math.min(Q.pack + lv, Q.room - fieldCount()));
+      for (let j = 0; j < n; j++) diveToLane(spawnEnemy('mite', null, null, { x: e.x, y: e.y + 20 }), clamp(P.x + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * WARDEN.lane, 20, W - 20), -50);
+      if (n) FINALS.packs++;
+    }
+    e.atkT = Q.rest - Q.restLess * lv;
+  }
+}
+// Phase 3: it sweeps faster and wider; squares, a square, then a charge. Badly hurt its clock runs faster, and once it splits into splitters.
+function finalBerserk(e, dt, lv) {
+  const Q = FINAL.p3, clock = e.hp < e.maxHp * Q.rage ? Q.fast : 1;
+  if (e.split === 1 && (e.splitT -= dt) <= 0) finalSplit(e, lv);
+  else if (!e.split && e.hp < e.maxHp * Q.low && e.fm === 'sway') finalSplit(e, lv);
+  if (e.fm === 'sway') {
+    e.t += dt; e.x = bossSway(e, dt, Q.sway.pace, (W / 2 - 50) * Q.sway.reach); e.y += (140 + Math.sin(e.t * 1.6) * 20 - e.y) * Math.min(1, 6 * dt);
+    e.atkT -= dt * clock; if (e.atkT > 0) return;
+    e.atkT = Q.gap - Q.gapLess * lv;
+    if (e.atk++ % 3 < 2) { if (cubeSquare(e, Q.sq.n, Q.sq.gap, Q.sq.speed)) FINALS.squares++; }
+    else { e.fm = 'aim'; e.pt = e.aimT = Q.aim; e.mad = 0; SFX.rage(Q.aim); FINALS.charges++; }
+  } else if (e.fm === 'aim') {   // it shakes harder and harder: it follows the ship, then holds still over its lane so the ship can leave it
+    e.pt -= dt; e.mad = clamp(1 - e.pt / e.aimT, 0, 1); if (dt > 0) rumble('mad', e.mad);
+    if (e.pt > e.aimT * (1 - Q.follow)) e.x = clamp(e.x + clamp(P.x - e.x, -260 * dt, 260 * dt), e.rad, W - e.rad);
+    if (Math.random() < 30 * dt * e.mad) burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, FINAL_RGB, 1, 70, 0.3);
+    if (e.pt <= 0) { e.fm = 'charge'; e.mad = 0; e.heldX = e.x; SFX.dive(); }
+  } else if (e.fm === 'charge') {   // down it comes, drifting a little toward the ship
+    e.y += Q.speed * dt;
+    const dx = clamp(clamp(P.x - e.x, -Q.steer * dt, Q.steer * dt), e.heldX - Q.drift - e.x, e.heldX + Q.drift - e.x); e.x = clamp(e.x + dx, e.rad, W - e.rad);
+    if (e.y >= H - 44) {
+      e.y = H - 44; e.fm = 'back'; e.quake = SIEGE.slam.quake; FINALS.slams++;
+      shake(14); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, FINAL_HEX, 0.5); burst(e.x, e.y + 24, FINAL_RGB, 22, 200, 0.45); burst(e.x, e.y + 24, DUST_RGB, 16, 240, 0.6);
+      SFX.slam(); rumble('slam');
+    }
+  } else {   // it climbs straight back, slower than a shot, so a ship under it hits it on the way up
+    if (e.quake > 0) { e.quake -= dt; shake(5 * Math.max(0, e.quake / SIEGE.slam.quake)); }
+    e.y -= (e.y > siegeClear() ? Q.backFast : Q.back) * dt;
+    if (e.y <= 140) {
+      e.y = 140; e.fm = 'sway'; e.atkT = Q.gap - Q.gapLess * lv;
+      const reach = (W / 2 - 50) * Q.sway.reach; e.swR = e.swRTo = Math.max(e.swR, Math.abs(e.x - W / 2) / reach); e.sw = Math.asin(clamp((e.x - W / 2) / (reach * e.swR), -1, 1));   // its sweep picks up from where it is
+    }
+  }
+}
+// Once, badly hurt: splitters in two groups, each to its own lane, the second's lanes between the first's, so there is always a way through.
+function finalSplit(e, lv) {
+  const Q = FINAL.p3;
+  if (!e.split) { e.splitN = Q.splitters + Q.more * lv; e.split = 1; e.splitT = Q.groupGap; flash(e.x, e.y, 200000); shake(6); ringFx(e.x, e.y, 8, 110, FINAL_HEX, 0.4); }
+  else e.split = 2;
+  const j = e.split - 1, per = Math.ceil(e.splitN / 2), k = j ? e.splitN - per : per;
+  for (let i = 0; i < k && G.enemies.length < Q.cap; i++) diveToLane(spawnEnemy('splitter', null, null, { x: e.x, y: e.y + 12 }), W * (i + (j + 0.5) / 2) / k, -50);
+  FINALS.splits++; SFX.split();
 }
 
 // What sits in a formation slot before the weaver/splitter/triplet roll. Mites are the pawns: they fill every
@@ -3308,15 +3536,17 @@ function reinforce() {
 
 function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
-function clearBoss() { G.boss = null; $('bossbar').hidden = true; bossFrac = -1; }
+function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud
   if (e.dead || e.born > 0) return;   // a piece of the Fracture Cube cannot be hurt for a moment after it breaks off
   if (e.fin === 1 || e.fin === 2) { if (G.time - (e.blinkAt || 0) > 0.12) { e.blinkAt = G.time; burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 2, 70, 0.25); } return; }   // the last stand: its glow takes the hit
   if (triadGuarded(e)) { if (!quiet) { TRIADS.blocked++; if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.6, TRI_RGB, 2, 70, 0.22); SFX.hit('triad'); } } return; }   // a Triad guard, or the core in its spin defense: a spark, and no harm
+  if (e.type === 'final' && e.fx > 0) { if (!quiet) { FINALS.blocked++; if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.5, FINAL_RGB, 2, 70, 0.22); SFX.hit('final'); } } return; }   // the Swarm Queen between phases: a spark, and no harm
   let weak = false;
   if (e.type === 'triad' && !quiet) TRIADS.coreHits++;
   if (e.type === 'siege') { if (e.open < 0.5) d *= SIEGE.armour; else weak = !quiet; }   // the Siege Beetle's shell is shut, or its core is open to the hit
   e.hp -= d;
+  if (e.type === 'final') finalCut(e);   // its health stops at the next phase's line, however big the hit
   // a boss is under constant fire, so it only blinks now and then instead of staying white
   if (!quiet) {
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
@@ -3362,7 +3592,7 @@ function killEnemy(e) {
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
     // is left on the field for them to get in the way of. Each flies to the ship at its own speed, so they arrive
     // one after another in a line and not all at once.
-    for (let i = 0, n = 10 + 4 * e.tier; i < n; i++) spawnPick('scrap', e.x + rand(-40, 40), e.y + rand(-30, 30)).sp = 1 - 0.45 * i / (n - 1);
+    for (let i = 0, n = 10 + 4 * e.tier + (e.type === 'final' ? FINAL.bonus : 0); i < n; i++) spawnPick('scrap', e.x + rand(-40, 40), e.y + rand(-30, 30)).sp = 1 - 0.45 * i / (n - 1);
     spawnPick('heart', e.x, e.y);
     return;
   }
@@ -3390,14 +3620,14 @@ function areaDamage(x, y, r, d, skip) {
 // ---------- player ----------
 function shake(a) { if (!reduceMotion) shakeAmt = Math.max(shakeAmt, a); }
 // ---- a boss's death scene (numbers in FINALE) ----
-const FIN = { on: false, t: 0, x: 0, y: 0, next: 0, col: FLASH_RGB, toast: false };
+const FIN = { on: false, t: 0, x: 0, y: 0, next: 0, col: FLASH_RGB, toast: false, dur: 2.5 };   // dur: this scene's length (FINALE.dur, longer for the Swarm Queen)
 const CORE_TOAST = () => toast(bossFor(G.wave).down, 'Returning to the station');
-function finaleStart(e) { if (reduceMotion) return; FIN.on = true; FIN.t = 0; FIN.x = e.x; FIN.y = e.y; FIN.next = FINALE.blastEvery; FIN.col = e.def.col; }
+function finaleStart(e) { if (reduceMotion) return; FIN.on = true; FIN.t = 0; FIN.x = e.x; FIN.y = e.y; FIN.next = FINALE.blastEvery; FIN.col = e.def.col; FIN.dur = e.type === 'final' ? FINAL.finale : FINALE.dur; }
 // Moves the scene on by real time and returns how fast game time runs this frame (1 is normal speed).
 function finaleStep(real) {
   if (!FIN.on) return 1;
-  FIN.t += real; if (FIN.t >= FINALE.dur) { FIN.on = false; P.inv = Math.max(P.inv, FINALE.grace); if (FIN.toast) { FIN.toast = false; CORE_TOAST(); } return 1; }
-  const out = FINALE.dur - FINALE.easeOut;
+  FIN.t += real; if (FIN.t >= FIN.dur) { FIN.on = false; P.inv = Math.max(P.inv, FINALE.grace); if (FIN.toast) { FIN.toast = false; CORE_TOAST(); } return 1; }
+  const out = FIN.dur - FINALE.easeOut;
   if (FIN.t >= out) return lerp(FINALE.slow, 1, smooth((FIN.t - out) / FINALE.easeOut));
   if (FIN.t >= FIN.next) {   // the core keeps going up: smaller blasts around where it was
     FIN.next += FINALE.blastEvery;
@@ -3424,7 +3654,7 @@ function shipHit(x, y, r) {
 }
 function hitPlayer() {
   if (G.god) return;   // the test bench's "ship cannot be hit"
-  if (P.inv > 0 || !P.alive || FIN.on) return;   // nothing can hit the ship during a boss's death scene: time is slow, so the ship is too slow to dodge
+  if (P.inv > 0 || !P.alive || FIN.on || (G.boss && G.boss.fx > 0)) return;   // nor while the Swarm Queen breaks into a new phase (FINAL.brk). Nothing can hit the ship during a boss's death scene: time is slow, so the ship is too slow to dodge
   if (P.shieldUp) {   // the shield takes the hit and is gone until it recharges
     P.shieldUp = false; P.shieldT = S.shieldCD; P.inv = 0.7; ringFx(P.x, P.y, SHIELD_R, 70, 0xc79bff); burst(P.x, P.y, [0.78, 0.6, 1], 26, 190, 0.5);
     SFX.shield(); rumble('shield'); clearShotsNear(P.x, P.y, 70); drawHud(); return;
@@ -3887,7 +4117,7 @@ function afflicted(e, dt) {
     if (e.burnT <= 0) {
       e.burnT = 0.25;
       const C = CLOUD, floor = e.maxHp * C.burnFloor, d = e.maxHp * (C.burnShare + C.burnMore * (e.burnLv - 1)) * (e.def.boss ? C.burnBoss : 1) * 0.25;
-      if (e.hp > floor && !cubeGuard(e)) e.hp = Math.max(floor, e.hp - d);   // straight off its health: no blink, no sound, and never the last of it
+      if (e.hp > floor && !cubeGuard(e)) { e.hp = Math.max(floor, e.hp - d); if (e.type === 'final') finalCut(e); }   // straight off its health: no blink, no sound, and never the last of it (nor past the Swarm Queen's next phase)
     }
   }
   if (e.confRest > 0) e.confRest -= dt;
@@ -4062,6 +4292,18 @@ function updatePicks(dt) {
   if (got) drawHud();   // once a frame, however many were collected
   if (gotScrap) popScrap();
 }
+// The Beam Warden's (or the Swarm Queen's) two beams as they are drawn: thin lines while aimed (k: how far the charge has gone), then the beams.
+function drawBeams(e, on, fire, k) {
+  const B = e.bm;
+  for (let i = 0; i < 2; i++) {
+    const bm = e.beams[i], show = on && i < B.n; bm.a.visible = show; bm.c.visible = show && fire;
+    if (!show) continue;
+    const a = B.ang[i], len = (H + 90 - e.y) / B.cos[i], w = fire ? BEAM_HALF * 2 + 2 + Math.sin(G.time * 45) * 2 : 1 + clamp(k, 0, 1) * 2.5 + (Math.random() < 0.4 ? 1.5 : 0);
+    const cx = Math.sin(a) * len / 2, cy = -WARDEN_EYE - Math.cos(a) * len / 2;
+    bm.a.material = fire ? M.beamOn : M.beamAim; bm.a.scale.set(w, len, 1); bm.a.rotation.z = a; bm.a.position.set(cx, cy, 0);
+    bm.c.scale.set(4.5, len, 1); bm.c.rotation.z = a; bm.c.position.set(cx, cy, 0.5);
+  }
+}
 const formed = [];   // enemies sitting in the formation this frame (reused every frame)
 function updateEnemies(dt) {
   while (G.queue.length && G.queue[0].t <= G.waveT) G.queue.shift().fn();
@@ -4147,14 +4389,20 @@ function updateEnemies(dt) {
       const B = e.bm, on = !!B && B.phase !== 'idle', fire = on && B.phase === 'fire', k = on && !fire ? 1 - B.t / Math.max(WARDEN.chargeMin, WARDEN.charge - WARDEN.chargeLess * bossLv(e)) : 1, eye = g.userData.eye;
       g.userData.body.rotation.y = Math.sin(t * 1.1) * 0.35; g.userData.ring.rotation.z = t * (B && e.hp < e.maxHp * 0.35 ? 2 : 0.7); g.userData.ring.rotation.x = Math.sin(t * 0.7) * 0.35;
       const es = !on ? 5 : fire ? 11 + Math.sin(G.time * 45) : 5 + clamp(k, 0, 1) * 6; eye.scale.set(es, es, es);
-      if (B) for (let i = 0; i < 2; i++) {
-        const bm = e.beams[i], show = on && i < B.n; bm.a.visible = show; bm.c.visible = show && fire;
-        if (!show) continue;
-        const a = B.ang[i], len = (H + 90 - e.y) / B.cos[i], w = fire ? BEAM_HALF * 2 + 2 + Math.sin(G.time * 45) * 2 : 1 + clamp(k, 0, 1) * 2.5 + (Math.random() < 0.4 ? 1.5 : 0);
-        const cx = Math.sin(a) * len / 2, cy = -WARDEN_EYE - Math.cos(a) * len / 2;
-        bm.a.material = fire ? M.beamOn : M.beamAim; bm.a.scale.set(w, len, 1); bm.a.rotation.z = a; bm.a.position.set(cx, cy, 0);
-        bm.c.scale.set(4.5, len, 1); bm.c.rotation.z = a; bm.c.position.set(cx, cy, 0.5);
-      }
+      if (B) drawBeams(e, on, fire, k);
+    }
+    else if (e.type === 'final') {   // the Swarm Queen: its body rocks (it never turns its back: its eye is a light), its plates circle it, its heart glows once
+      // its armour is off, its eye swells as the beams charge, and in its berserk phase a pale ring glows round it. It shakes before a charge and in a break
+      const u = g.userData, B = e.bm, on = e.fp === 2 && B.phase !== 'idle', fire = on && B.phase === 'fire', k = on && !fire ? 1 - B.t / Math.max(WARDEN.chargeMin, WARDEN.charge - WARDEN.chargeLess * bossLv(e)) : 1;
+      const brk = e.fx > 0 && e.fq > e.fp, bk = brk ? clamp(1 - (e.fx - FINAL.brk.grace) / FINAL.brk.t, 0, 1) : 0;
+      u.body.rotation.y = Math.sin(t * 1.2) * 0.22; u.body.rotation.x = Math.sin(t * 0.9) * 0.1; u.plates.rotation.z = G.time * 0.9;
+      const j = brk ? 1 + 3 * bk : e.fm === 'aim' ? lerp(0.6, 3.6, e.mad) : 0;
+      if (j > 0 && !reduceMotion) { g.position.x += rand(-j, j); g.position.y += rand(-j, j) * 0.7; }   // only where it is drawn: its hit circle holds still over its lane
+      if (u.core.visible) { const p = Math.sin(G.time * (e.fp === 3 ? 11 : 6)), cs = 8 * (1 + 0.1 * p); u.core.scale.set(cs, cs, cs * 0.75); M.finalCore.color.copy(CORE_C).multiplyScalar(1 + 0.3 * p + (e.fp === 3 ? 0.4 : 0)); }
+      const a = brk ? bk * (0.5 + 0.5 * Math.abs(Math.sin(G.time * 19))) : e.fp === 3 ? 0.6 + 0.3 * Math.sin(G.time * 5) + (e.fm === 'aim' ? 0.3 * e.mad : 0) : 0;
+      e.aura.visible = a > 0.01; M.finalAura.opacity = Math.min(1, a); const r = (e.rad + 6 + Math.sin(G.time * 7) * 1.5) / g.scale.x; e.aura.scale.set(r, r, r);
+      u.eye.visible = e.fp === 2; const es = !on ? 4 : fire ? 10 + Math.sin(G.time * 45) : 4 + clamp(k, 0, 1) * 6; u.eye.scale.set(es, es, es);
+      drawBeams(e, on, fire, k);
     }
     else { g.userData.core.rotation.y = t * 0.6; g.userData.core.rotation.x = t * 0.25; g.userData.ring.rotation.z = -t * (e.hp < e.maxHp * 0.35 ? 2.4 : 0.9); g.userData.ring.rotation.x = Math.sin(t * 0.8) * 0.5; }
     if (e.halo) { e.halo.rotation.x = t * 2; e.halo.rotation.y = t * 1.3; }
@@ -4292,7 +4540,7 @@ function simYAt(f) {
   const base = shipY() - SIM.clear;
   return f >= SIM.split ? base - (SIM_LOW - f) * SIM.span : lerp(-SIM.over, base - (SIM_LOW - SIM.split) * SIM.span, (f - SIM_TOP) / (SIM.split - SIM_TOP));
 }
-const simStageOf = wave => Math.max(0, Math.ceil(wave / BOSS_EVERY) - 1) % SIM.stages.length;
+const simStageOf = wave => Math.min((Math.max(1, Math.ceil(wave / BOSS_EVERY)) - 1) % BOSSES.length, SIM.stages.length - 1);   // each boss's own stage; the Swarm Queen (the sixth) has no stage of its own and gets the last, hardest one
 // The swap into the simulation, made while the screen is at its waviest: the station, the nebula, the stars and the
 // far rocks go, and a neon grid takes their place; the ship turns to light and stands at its usual flying height.
 function simScene(on) {
@@ -4825,7 +5073,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 }
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
-  if (isBossWave(G.wave)) { const b = bossFor(G.wave); toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
+  if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
   if (zi > 0 && !isBossWave(G.wave)) toast('ZONE ' + (zi + 1), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · quiet: they hold their fire' : ''), true);
   else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
@@ -5185,6 +5433,7 @@ const INTRO_TEXT = {
   warden: ['Two beams close in on you, while its ships come at you.', 'Stay clear of the thin red lines and shoot your way out.'],
   siege: ['Its shell stops most shots. It shakes and smokes, then slams down, and beetles pop out of its back.', 'Step aside, then shoot its glowing core while the shell is open.'],
   triad: ['Hit the glowing core in the middle.', 'Its triangles guard it, and spin to shield it when it is hurt.'],
+  final: ['The final boss: three phases, armour, then beams, then a berserk charge.', 'Each third of its bar it breaks: catch your breath, then adapt.'],
   // not enemies, but introduced the same way, at the owner's request: the first scrap ring, repair cross and missile
   scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
@@ -5222,7 +5471,7 @@ function introPlace() {
   const cx = e.hub ? e.hub.x : e.x, cy = e.hub ? e.hub.y : e.y;
   introV.set(TX(cx), TY(cy), 0).project(camera);
   const vw = winW(), vh = winH(), px = (introV.x * 0.5 + 0.5) * vw, py = (0.5 - introV.y * 0.5) * (BGH.h || vh);
-  const r = Math.round(((e.hub ? TRIAD.orbit : 0) + (e.rad || 12) + 14) / unitsPerPx), ring = $('introRing'), card = $('introCard');
+  const r = Math.round(((e.hub ? TRIAD.orbit : 0) + (e.type === 'final' ? FINAL.orbit + 10 - e.rad : 0) + (e.rad || 12) + 14) / unitsPerPx), ring = $('introRing'), card = $('introCard');
   ring.style.left = px + 'px'; ring.style.top = py + 'px'; ring.style.width = ring.style.height = r * 2 + 'px';
   $('intro').style.background = 'radial-gradient(circle at ' + px + 'px ' + py + 'px, rgba(8,11,31,0) ' + r + 'px, rgba(8,11,31,.66) ' + (r + 46) + 'px)';
   const h = card.offsetHeight, below = py + r + 22;
@@ -5886,7 +6135,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun };
 requestAnimationFrame(frame);
 })();
 </script>
