@@ -55,7 +55,7 @@ node smoke.js --changed                 # the usual run: quick tier + the groups
 node smoke.js                           # quick tier only: core, small, arc, burst, latcher (~100 s)
 node smoke.js --only cube,boss-cube     # while iterating on one thing
 node smoke.js --only cube --slow        # its slow bot/fairness checks too, when that is what you changed
-node smoke.js --all                     # every group, fast checks (~20 min): shared code the rules cannot judge, big merges
+node smoke.js --all                     # every group, fast checks (~18 min): shared code the rules cannot judge, big merges
 node smoke.js --full                    # the full regression: ONLY when the owner asks
 node smoke.js --list                    # groups, tiers, times
 ```
