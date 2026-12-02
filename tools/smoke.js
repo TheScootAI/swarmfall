@@ -1706,7 +1706,7 @@ const GROUPS = {
         setTimeout(() => { out.coreDmg = Math.round(hp1 - c.hp); k.wear = false; res(out); }, 250); }, 250); }));
     check(hits.guardHp && hits.guardAlive && hits.blocked >= 1 && hits.coreAfterGuard === 0 && hits.coreDmg >= 9, 'Triad: a shot on a guard is absorbed (a spark, no harm to it or the core); a shot on the core hurts it', JSON.stringify(hits));
     const kids = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep; k.minions = true;
-      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; const l0 = s.TRIADS.little; let most = 0, split = false;
+      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; const l0 = s.TRIADS.little; let most = 0, split = false;
       const t0 = G.time; (function f() { const ts = G.enemies.filter(o => !o.dead && o.type === 'triplet'); most = Math.max(most, ts.length); if (ts.some(o => !o.noSplit)) split = true;
         if (G.time - t0 < 2.5) return requestAnimationFrame(f); for (const o of ts) s.despawn(o); k.minions = false; res({ let: s.TRIADS.little - l0, most, split }); })(); }));
     check(kids.let === 3 && kids.most === 3 && !kids.split, 'Triad: each guard lets out one little triangle (3 in all), and none breaks into three', JSON.stringify(kids));
@@ -1716,19 +1716,56 @@ const GROUPS = {
       (function f() { const h = c.hub; h.swR = h.swRTo = 0; P.x = P.target = c.x; P.vx = 0;   /* its sway held at the middle, so every shot goes straight up under the core */
         if (G.time - t0 < 15) return requestAnimationFrame(f); k.gun = false; const blocked = s.TRIADS.blocked - b0, core = s.TRIADS.coreHits - c0; res({ core, blocked, share: +(core / Math.max(1, core + blocked)).toFixed(2) }); })(); }));
     check(bot.core >= 10 && bot.share >= 0.4, 'Triad: a ship right under the core, firing straight up, lands ' + Math.round(bot.share * 100) + '% of its hits on the core (at least 40%); the guards take the rest', JSON.stringify(bot));
-    // the spin defense: at half health it starts within a couple of seconds; while it is on the guards pull in and spin fast, the core cannot be hurt, its ring shows, no dots fall
-    const spin = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, c = G.boss, h = c.hub, Q = s.TRIAD.wheel, k = window.__keep; k.wear = true; k.gun = false;
-      c.hp = c.maxHp * 0.45; h.wheel.next = -1; h.wheel.warn = h.wheel.on = 0; const sp0 = s.TRIADS.spins, t0 = G.time, out = { minR: 99, maxRate: 0, ring: false, volsOn: 0, startAt: null, onFor: 0 };
-      let shotHp = null, v0 = null, endHp = null;
+    // the fling: at half health, after its warning, it flies at the wall away from the ship, bounces down at where the ship was,
+    // off the floor (its centre `floor` above the ship's row) and back up to the top; the core cannot be hurt and nothing is fired until it is home
+    check(Q.dots.salvo === 3, 'Triad: a salvo is three triangles, on every visit (everything in threes)', JSON.stringify(Q.dots));
+    const fl = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, c = G.boss, h = c.hub, Q = s.TRIAD.fling, k = window.__keep; k.wear = true; k.gun = false;
+      P.x = P.target = 100; P.vx = 0; c.hp = c.maxHp * 0.45; const w = h.wheel; w.next = -1; w.warn = 0; w.on = 0; w.mode = '';
+      const lo = Q.orbit + s.ET.triadGuard.r + Q.margin, floorY = s.shipY() - Q.floor, f0 = { ...s.TRIADS }, t0 = G.time;
+      const out = { modes: [], startAt: null, warnFor: 0, wallX: null, aimX: null, shipX: null, maxY: 0, minR: 99, maxRate: 0, ring: false, vols: 0, little: 0, follow: 0, maxStep: 0, settleStep: 0, lo, floorY: Math.round(floorY) };
+      let last = '', lx = h.x, v0 = s.TRIADS.vols, l0 = s.TRIADS.little, hitHp = null, warnAt = null;
       const shot = () => G.pb.push({ x: c.x, y: c.y, vx: 0, vy: 0, dmg: 10, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false, scored: false });
-      (function f() { const w = h.wheel; c.hp = Math.min(c.hp, c.maxHp * 0.45);
-        if (w.on > 0) { if (out.startAt === null) { out.startAt = +(G.time - t0).toFixed(2); v0 = s.TRIADS.vols; } out.onFor += 1; out.minR = Math.min(out.minR, h.r); out.maxRate = Math.max(out.maxRate, h.rate); if (c.shield.visible) out.ring = true;
-          if (shotHp === null && w.on < Q.dur - 1) { shotHp = c.hp; shot(); setTimeout(() => { out.spinDmg = Math.round(shotHp - c.hp); }, 200); } out.volsOn = s.TRIADS.vols - v0; }
-        else if (out.startAt !== null && endHp === null && G.time - t0 > out.startAt + Q.dur + 0.5) { endHp = c.hp; shot(); setTimeout(() => { out.afterDmg = Math.round(endHp - c.hp); out.next = +h.wheel.next.toFixed(1); out.spins = s.TRIADS.spins - sp0; out.ringAfter = c.shield.visible; out.rAfter = +h.r.toFixed(1); k.wear = false; res(out); }, 250); return; }
-        if (G.time - t0 > 12) { k.wear = false; out.timeout = true; return res(out); } requestAnimationFrame(f); })(); }));
-    check(!spin.timeout && spin.startAt !== null && spin.startAt <= Q.wheel.first + Q.wheel.warn + 0.3 && spin.spins === 1, 'Triad: at half health or less the spin defense starts (after a ' + Q.wheel.warn + ' s warning)', JSON.stringify(spin));
-    check(spin.minR < Q.orbit - 10 && spin.maxRate > Q.spin * 3 && spin.ring && spin.spinDmg === 0 && spin.volsOn === 0, 'Triad: while it spins the guards pull in and spin fast, the core\'s ring shows, a shot on the core does nothing, and no dots fall', JSON.stringify(spin));
-    check(spin.afterDmg >= 9 && !spin.ringAfter && spin.next > Q.wheel.every - Q.wheel.dur - Q.wheel.warn - 2, 'Triad: once the spin is over the core can be hurt again, the ring is gone and the next spin is about ' + Q.wheel.every + ' s after the last began', JSON.stringify(spin));
+      (function f() { c.hp = Math.min(c.hp, c.maxHp * 0.45);
+        if (w.mode !== last) { out.modes.push(w.mode || 'free'); if (w.mode === 'warn') { out.startAt = +(G.time - t0).toFixed(2); warnAt = G.time; v0 = s.TRIADS.vols; l0 = s.TRIADS.little; }
+          if (last === 'warn') out.warnFor = +(G.time - warnAt).toFixed(2);
+          if (w.mode === 'down') { out.wallX = Math.round(h.x); out.aimX = Math.round(w.aimX); out.shipX = Math.round(P.x); }
+          if (last === 'up') { out.homeY = Math.round(h.y); out.homeR = +h.r.toFixed(1); }
+          last = w.mode; }
+        const step = Math.abs(h.x - lx); lx = h.x; if (w.mode === 'settle' || (out.modes.length > 5 && !w.mode)) out.settleStep = Math.max(out.settleStep, step); else out.maxStep = Math.max(out.maxStep, step);
+        if (w.mode && w.mode !== 'settle') { out.minR = Math.min(out.minR, h.r); out.maxRate = Math.max(out.maxRate, h.rate); if (c.shield.visible) out.ring = true; out.maxY = Math.max(out.maxY, h.y);
+          out.vols = s.TRIADS.vols - v0; out.little = s.TRIADS.little - l0;
+          for (const o of G.enemies) if (!o.dead && o.hub === h) { const d = o.def.guard ? Math.abs(Math.hypot(o.x - h.x, o.y - h.y) - h.r) : Math.hypot(o.x - h.x, o.y - h.y); out.follow = Math.max(out.follow, d); }
+          if (w.mode === 'down' && hitHp === null) { hitHp = c.hp; shot(); setTimeout(() => { out.downDmg = Math.round(hitHp - c.hp); }, 200); } }
+        if (out.modes.length > 5 && !w.mode && out.afterDmg === undefined) { out.afterDmg = null; const hp1 = c.hp; shot(); setTimeout(() => { out.afterDmg = Math.round(hp1 - c.hp); out.ringAfter = c.shield.visible; out.rAfter = +h.r.toFixed(1); out.next = +w.next.toFixed(1);
+          for (const n of ['flings', 'walls', 'floors', 'homes']) out[n] = s.TRIADS[n] - f0[n]; k.wear = false; res(out); }, 300); return; }
+        if (G.time - t0 > 14) { out.timeout = true; k.wear = false; return res(out); } requestAnimationFrame(f); })(); }));
+    check(!fl.timeout && fl.modes.join() === 'warn,wall,down,up,settle,free' && fl.startAt <= Q.fling.first + 0.3 && Math.abs(fl.warnFor - Q.fling.warn) < 0.1 && fl.flings === 1 && fl.walls === 1 && fl.floors === 1 && fl.homes === 1, 'Triad: at half health it shakes for ' + Q.fling.warn + ' s, flings itself at the wall, bounces down, off the floor and back up to the top', JSON.stringify(fl));
+    check(fl.wallX >= 360 - fl.lo - 1 && Math.abs(fl.aimX - fl.shipX) <= 1 && Math.abs(fl.maxY - fl.floorY) < 1 && Math.abs(fl.homeY - Q.fling.home) < 1, 'Triad: it goes to the wall away from the ship (ship at 100, right wall), comes off it aimed at the ship\'s column, turns at the floor (' + fl.floorY + ', ' + Q.fling.floor + ' above the ship\'s row) and comes home to ' + Q.fling.home, JSON.stringify({ wallX: fl.wallX, aimX: fl.aimX, shipX: fl.shipX, maxY: fl.maxY, floorY: fl.floorY, homeY: fl.homeY }));
+    check(fl.minR < Q.orbit - 10 && fl.maxRate > Q.spin * 3 && fl.ring && fl.downDmg === 0 && fl.vols === 0 && fl.little === 0 && fl.follow < 0.5, 'Triad: through the fling its guards are tight and spinning, its ring shows, a shot on the core does nothing, nothing is fired or let out, and the core and guards travel with it', JSON.stringify({ minR: fl.minR, maxRate: fl.maxRate, ring: fl.ring, downDmg: fl.downDmg, vols: fl.vols, little: fl.little, follow: fl.follow }));
+    check(fl.afterDmg >= 9 && !fl.ringAfter && fl.rAfter > Q.orbit - 3 && fl.settleStep < 6 && fl.next > 0, 'Triad: home at the top it opens out again, can be hurt, the ring is gone, and its sway eases back in with no jump', JSON.stringify({ afterDmg: fl.afterDmg, ringAfter: fl.ringAfter, rAfter: fl.rAfter, settleStep: fl.settleStep, next: fl.next }));
+    // a dodger at the base steering speed (240 a second), a quarter of a second to react once it comes off the wall, predicting its straight
+    // path (with the bounces) for 3 seconds, is never hit, from either wall or the middle
+    const flingDodge = (x0, still) => page.evaluate(({ x0, still }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, c = G.boss, h = c.hub, Q = s.TRIAD.fling, k = window.__keep, w = h.wheel;
+      Object.assign(k, { safe: false, gun: false, minions: false, wear: true }); G.eb.length = 0;
+      P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2;
+      c.hp = c.maxHp * 0.45; w.next = 0.05; w.warn = 0; w.on = 0; w.mode = '';
+      const lo = Q.orbit + s.ET.triadGuard.r + Q.margin, hi = 360 - lo, floorY = s.shipY() - Q.floor, R = Q.orbit + s.ET.triadGuard.r + 2;
+      const hit = (dx, dy, r) => { const fy = Math.max(-13, Math.min(11, dy)); if (dx * dx + (dy - fy) ** 2 < (r + 4) ** 2) return true; const wx = Math.max(-12, Math.min(12, dx)); return (dx - wx) ** 2 + (dy - 5) ** 2 < (r + 4.5) ** 2; };
+      const path = []; const plan = () => { path.length = 0; let x = h.x, y = h.y, vx = w.vx, vy = w.vy, m = w.mode; for (let i = 0; i <= 180; i++) { path.push([x, y]); x += vx / 60; y += vy / 60;
+        if (x < lo || x > hi) { x = Math.max(lo, Math.min(hi, x)); vx = -vx; } if (m === 'down' && y >= floorY) { y = floorY; vx *= Q.up / Q.down; vy = -vy * Q.up / Q.down; m = 'up'; } } };
+      const safe = (goal) => { for (let i = 0; i < path.length; i++) { const t = i / 60, x = P.x + Math.sign(goal - P.x) * Math.min(Math.abs(goal - P.x), 240 * t); if (hit(path[i][0] - x, path[i][1] - P.y, R)) return false; } return true; };
+      const out = { x0, hits: 0, stuck: 0, gap: 999 }; let hp = 9, offAt = null, goal = null; const t0 = G.time, f0 = s.TRIADS.homes;
+      (function f() { c.hp = Math.min(c.hp, c.maxHp * 0.45);
+        if (w.mode === 'down' || w.mode === 'up') { if (offAt === null) offAt = G.time;
+          if (!still && G.time - offAt >= 0.25) { plan(); if (goal === null || !safe(goal)) { let best = null; for (let g = 14; g <= 346; g += 2) if ((best === null || Math.abs(g - P.x) < Math.abs(best - P.x)) && safe(g)) best = g; if (best === null) out.stuck++; goal = best === null ? P.x : best; } P.target = goal; }
+          if (Math.abs(h.y - P.y) < 80) out.gap = Math.min(out.gap, Math.abs(h.x - P.x)); }
+        if (P.hp < hp) { out.hits += hp - P.hp; hp = P.hp = 9; P.inv = 0; }
+        if (s.TRIADS.homes > f0 || G.time - t0 > 12) { out.timeout = s.TRIADS.homes === f0; out.gap = Math.round(out.gap); Object.assign(k, { safe: true, wear: false }); s.recalc(); c.hp = c.maxHp; return res(out); }
+        requestAnimationFrame(f); })(); }), { x0, still });
+    const fd = []; for (const x0 of [20, 180, 340]) fd.push(await flingDodge(x0));
+    const sit = await flingDodge(120, true);
+    check(!sit.timeout && sit.hits >= 1, 'Triad: and it is a real threat: a ship that keeps still where it was aimed at is hit', JSON.stringify(sit));
+    check(fd.every(r => !r.timeout && r.hits === 0), 'Triad: a ship at the base steering speed that waits a quarter of a second after it comes off the wall gets out of its way, from either wall or the middle', JSON.stringify(fd));
   },
   // The Siege Beetle's charge and its weak spot, on the field (727 high everywhere now; it was
   // played on the shortest, 560, where the charge had the least way to come): no lane lines; it shakes and smokes, holding still over its lane before it slams; the slam;
@@ -3324,7 +3361,7 @@ const ABOUT = {
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
   warden: 'the Beam Warden: beams only, fans aimed at the ship with the ship in a gap, its lancer walled in by three mites, the lancer\'s beam never lit with a fan, the wall, the mites after the lancer, a clean end, a bot that survives',
   final: 'the Swarm Queen, the final boss on swarm 36: the sixth boss; one pool of health in three phases, a hit never carrying it past a line; each phase\'s attacks (spreads and wedges; two beams and walled lancers; squares, a shaking charge and a split); the breaks between (unhurt, the ship safe, its fire and helpers swept away); a dodger against each phase (reported); its longer death scene, its shower, docking; a later visit',
-  triad: 'the Triad: its triangles of three dots (one ball a guard, at the guard, one velocity, keeping the shape, turned volley to volley, the cap), nothing else fired; the core the one body, hits on guards absorbed, a bot under the core hitting it; one little triangle a guard, none splitting; the spin defense; a short dodger against salvos alone; the whole fight reported',
+  triad: 'the Triad: its triangles of three dots (one ball a guard, at the guard, one velocity, keeping the shape, turned volley to volley, the cap), nothing else fired; the core the one body, hits on guards absorbed, a bot under the core hitting it; one little triangle a guard, none splitting; three triangles a salvo; the fling (warning, wall, down at the ship, floor, home; unhurt and firing nothing until home; no jump after) and a dodger against it; a short dodger against salvos alone; the whole fight reported',
   cube: 'the Fracture Cube: its squares of bullets (out of the piece that fires them, the grid, the speed, the aim, a way out from anywhere), each piece on its own clock, a half\'s splitters, the last stand (shake, fracture into splitters, shield, early end, the end of the fight)',
   clouds: 'Flame Cloud, Confusion Gas, darts',
   released: 'ships a boss releases',
@@ -3365,7 +3402,7 @@ for (const [t, name] of [['cube', 'the Fracture Cube'], ['warden', 'the Beam War
 // --slow or --full run. A group missing here is taken as 60 s.
 const EST = {
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 }, final: { s: 200 },
-  warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 79, full: 160, slow: true }, sim: { s: 165, full: 395, slow: true },
+  warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
   burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 41 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
   stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },

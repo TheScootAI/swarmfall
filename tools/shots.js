@@ -255,12 +255,12 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await page.waitForFunction(() => { const s = window.__swarmfall; return s.SIEGES.wraps >= 1 && s.G.enemies.some(o => !o.dead && o.pack && o.pass > 0 && o.y > 80 && o.y < 400); }, null, { timeout: 180000 }); await snap(page, '18c-siege-beetles-wrapped');
   await mode('open', 'late'); await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss; for (let i = 0; i < 4; i++) s.damageEnemy(e, 1); }); await page.waitForTimeout(40); await snap(page, '18b-siege-core-hit');
 
-  // the Triad: a salvo of triangles of dots in flight (three out, turning) from its guards round the core, then its spin defense
+  // the Triad: a salvo of triangles of dots in flight (three out, turning) from its guards round the core, then its fling (coming down off the wall)
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); });
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.shots === 1 && b.hub.dot.at > 0; }, null, { timeout: 180000 }); await page.waitForTimeout(250); await snap(page, '19-triad-triangles');
   await page.evaluate(() => { const c = window.__swarmfall.G.boss; c.hp = c.maxHp * 0.45; });
-  await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel.on > 1.5; }, null, { timeout: 180000 }); await snap(page, '20-triad-spin');
+  await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel.mode === 'down' && b.hub.y > 400; }, null, { timeout: 180000 }); await snap(page, '20-triad-fling');
 
   // the Swarm Queen (the final boss): phase 1 with its plates and a spread in flight, a phase break, phase 2 with its beams on,
   // phase 3 glowing with a square in flight, then shaking before a charge and low in its charge
