@@ -1,15 +1,19 @@
 // End-to-end tests for Swarmfall in a phone-sized headless browser, in named groups.
 //   cd tools && npm install
-//   node smoke.js                          every group: about 10 minutes
-//   node smoke.js --only core,intro        only these groups
-//   node smoke.js --list                   the groups and what each covers
-//   node smoke.js /tmp/shots [--only ...]  also save screenshots there
-// Exits 1 if any check fails. Each group opens its own fresh browser (a new save) and drives the real game through
-// its debug handle (window.__swarmfall), so groups can be run alone and in any order.
+//   node smoke.js                      the quick tier (about a minute): the whole loop, the screens' structure, the stamp
+//   node smoke.js --changed            quick, plus the groups that the change (git diff of index.html and smoke.js) can reach
+//   node smoke.js --only cube,warden   only these groups (their fast checks)
+//   node smoke.js --all                every group, fast checks only
+//   node smoke.js --full               every group with its slow bot and fairness checks: the full regression, only when the owner asks
+//   node smoke.js --list               the groups, their tier and what each covers
+// More: --slow (the slow checks in the groups chosen), -j N (groups at once; default below), --no-rerun, -v (every check
+// line as it comes), --serial (the old way: one process, one group after another), a directory (screenshots land there).
+// Groups run in parallel, each in its own process with its own fresh browser (a new save); a group that fails is run once
+// more alone, and reported FLAKY if it then passes. Each group's whole output is in tools/out/smoke/<group>.log.
+// Exits 1 if any check fails. Groups drive the real game through its debug handle (window.__swarmfall), so they can be run
+// alone and in any order.
 //
-// Which to run: see "Testing" in CLAUDE.md. In short: `core` plus the groups for what you touched after a small,
-// contained change; every group after a change to shared code (the loop, enemies, saving, the screens) and
-// before anything is merged.
+// Which to run: see "Testing" in CLAUDE.md. In short: --changed after an ordinary change; --full only when the owner asks.
 //
 // The game loads three.js from vendor/three.min.js, so nothing is fetched. WebGL runs on SwiftShader, so it
 // works without a GPU.
@@ -18,11 +22,16 @@ const fs = require('fs'), path = require('path');
 const GAME = path.join(__dirname, '..', 'index.html');
 const FAKE_PAD = require('./fakepad.js');   // a pretend game controller (the pad and rumble groups)
 const ARGS = process.argv.slice(2), flag = name => { const i = ARGS.findIndex(a => a === name || a.startsWith(name + '=')); if (i < 0) return null; const a = ARGS[i]; return a.includes('=') ? a.split('=')[1] : ARGS[i + 1] || ''; };
-const ONLY = flag('--only'), OUT = ARGS.find((a, i) => !a.startsWith('--') && ARGS[i - 1] !== '--only');
+const VALUED = ['--only', '-j', '--jobs'], ONLY = flag('--only'), OUT = ARGS.find((a, i) => !a.startsWith('-') && !VALUED.includes(ARGS[i - 1]));
+// The slow checks (bots that play a fight for a minute, fairness sweeps from many places, every stage of the simulation):
+// a group runs them only with --slow or --full. A group wraps each in `if (slow('what it is')) { ... }`, which says SKIP otherwise.
+const SLOW = ARGS.includes('--slow') || ARGS.includes('--full');
+const T0 = Date.now(), stamp = () => '[' + String(Math.round((Date.now() - T0) / 1000)).padStart(3) + 's] ';
 
 let failures = 0, browser = null;
 const errors = [];
-const check = (ok, label, detail = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? '  — ' + detail : '')); if (!ok) failures++; };
+const check = (ok, label, detail = '') => { console.log(stamp() + (ok ? 'PASS ' : 'FAIL ') + label + (detail ? '  — ' + detail : '')); if (!ok) failures++; };
+const slow = label => { if (!SLOW) console.log(stamp() + 'SKIP ' + label + '  (slow: --full or --slow runs it)'); return SLOW; };
 
 // A fresh phone-sized browser with a new save, on the game with the effects and the enemy introductions off
 // (software rendering is slow, and an introduction would stop the game mid-test), and the helpers that drive it.
@@ -3220,24 +3229,126 @@ const ABOUT = {
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 
-(async () => {
-  const names = Object.keys(GROUPS);
-  if (ARGS.includes('--list')) { for (const n of names) console.log(n.padEnd(9) + ABOUT[n]); return; }
-  const want = ONLY ? ONLY.split(',').map(s => s.trim()).filter(Boolean) : names, unknown = want.filter(n => !GROUPS[n]);
-  if (unknown.length) { console.error('no such group: ' + unknown.join(', ') + '. Groups: ' + names.join(', ')); process.exit(1); }
+// How long each group takes on its own (seconds, measured on the 4-CPU sandbox; `full`: with its slow checks), so the
+// longest start first and each gets a time limit (4 times this, at least 4 minutes). `slow`: it has checks that only
+// --slow or --full run. A group missing here is taken as 60 s.
+const EST = {
+};
+const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
+
+// ---------- the runner ----------
+// A child (--child) runs its groups in this process, one after another, and prints a line a check. The parent (every
+// other way of calling this script) picks the groups, runs each in a child of its own, several at once, and sums up.
+const PLAN = require('./smoke-plan.js');
+const { spawn, execFileSync } = require('child_process');
+
+async function runHere(want) {   // the old way: this process, one group after another
   browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const t0 = Date.now();
   for (const n of want) {
     const g0 = Date.now(), f0 = failures; console.log('--- ' + n + ': ' + ABOUT[n]);
-    let stuck = null;   // a group that stops dead (a check waiting on something that never comes) fails after 15 minutes, and the run goes on (warden and siege take 6 to 8 minutes alone on the 402 by 874 phone in software rendering, more beside another run)
+    let stuck = null;   // a group that stops dead (a check waiting on something that never comes) fails after 15 minutes, and the run goes on
     try { await Promise.race([GROUPS[n](), new Promise((_, no) => { stuck = setTimeout(() => no(new Error('no result after 15 minutes: a check stopped dead')), 900000); })]); clearTimeout(stuck); } catch (e) { clearTimeout(stuck); check(false, n + ': the group ran to its end', String(e && e.message || e).split('\n')[0]); }   // one group breaking does not stop the rest
     console.log('    (' + n + ': ' + Math.round((Date.now() - g0) / 1000) + ' s' + (failures > f0 ? ', ' + (failures - f0) + ' failed' : '') + ')');
   }
   check(errors.length === 0, 'no page errors', errors.slice(0, 5).join(' | '));
-  // every run, whatever groups: the build stamp must match the page, or a push would leave old phones unasked (the version check)
-  let stampOk = true, stampMsg = ''; try { stampMsg = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'stamp.js'), '--check'], { encoding: 'utf8' }); } catch (e) { stampOk = false; stampMsg = String(e.stderr || e.message); }
-  check(stampOk, 'the build stamp in index.html matches the page (if not: run node tools/stamp.js)', stampMsg.trim());
   await browser.close();
-  console.log((failures ? failures + ' check(s) failed' : 'all checks passed') + ' · ' + (ONLY ? 'groups: ' + want.join(', ') : 'every group') + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s');
-  process.exit(failures ? 1 : 0);
+}
+
+function stampCheck() {   // every run, whatever groups: the build stamp must match the page, or a push would leave old phones unasked
+  try { return { ok: true, msg: execFileSync(process.execPath, [path.join(__dirname, 'stamp.js'), '--check'], { encoding: 'utf8' }).trim() }; }
+  catch (e) { return { ok: false, msg: String(e.stderr || e.message).trim() }; }
+}
+
+// One group in a child process of its own, its output in tools/out/smoke/<group>.log. Resolves to what happened.
+const LOGS = path.join(__dirname, 'out', 'smoke');
+function runChild(g, { slowOn, limit, verbose, tag = '' }) {
+  return new Promise(done => {
+    fs.mkdirSync(LOGS, { recursive: true });
+    const file = path.join(LOGS, g + tag + '.log'), log = fs.createWriteStream(file), t0 = Date.now();
+    const args = [__filename, '--child', '--only', g].concat(slowOn ? ['--slow'] : [], OUT ? [OUT] : []);
+    const kid = spawn(process.execPath, args, { cwd: __dirname, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const res = { g, pass: 0, fail: [], skip: 0, secs: 0, code: null, timedOut: false, file };
+    let buf = '';
+    const line = l => { if (/^\[\s*\d+s\] PASS /.test(l)) res.pass++; else if (/^\[\s*\d+s\] FAIL /.test(l)) res.fail.push(l.replace(/^\[\s*\d+s\] FAIL /, '')); else if (/^\[\s*\d+s\] SKIP /.test(l)) res.skip++;
+      if (verbose) console.log(g.padEnd(9) + ' ' + l); };
+    const eat = d => { log.write(d); buf += d; const parts = buf.split('\n'); buf = parts.pop(); parts.forEach(line); };
+    kid.stdout.on('data', eat); kid.stderr.on('data', eat);
+    const timer = setTimeout(() => { res.timedOut = true; try { process.kill(-kid.pid, 'SIGKILL'); } catch (e) { /* gone */ } }, limit * 1000);
+    kid.on('close', code => { clearTimeout(timer); if (buf) line(buf); res.code = code; res.secs = Math.round((Date.now() - t0) / 1000);
+      if (res.timedOut) res.fail.push(g + ': no result after ' + limit + ' s (killed; raise it with --timeout)');
+      else if (code !== 0 && !res.fail.length) res.fail.push(g + ': the process ended with code ' + code + ' (see ' + path.relative(process.cwd(), file) + ')');
+      log.end(); done(res); });
+  });
+}
+
+async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs` at once, longest first
+  const out = new Array(items.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } }));
+  return out;
+}
+
+(async () => {
+  const names = Object.keys(GROUPS);
+  if (ARGS.includes('--child') || ARGS.includes('--serial')) {   // in this process
+    const want = ONLY ? ONLY.split(',').map(s => s.trim()).filter(Boolean) : names, unknown = want.filter(n => !GROUPS[n]);
+    if (unknown.length) { console.error('no such group: ' + unknown.join(', ') + '. Groups: ' + names.join(', ')); process.exit(1); }
+    await runHere(want);
+    if (ARGS.includes('--serial')) { const st = stampCheck(); check(st.ok, 'the build stamp in index.html matches the page (if not: run node tools/stamp.js)', st.msg);
+      console.log((failures ? failures + ' check(s) failed' : 'all checks passed') + ' · ' + want.join(', ') + ' · ' + Math.round((Date.now() - T0) / 1000) + ' s'); }
+    process.exit(failures ? 1 : 0);
+  }
+
+  const tierOf = n => PLAN.QUICK.includes(n) ? 'quick' : (EST[n] && EST[n].slow ? 'normal, slow checks' : 'normal');
+  if (ARGS.includes('--list')) {
+    for (const n of names) console.log(n.padEnd(9) + (tierOf(n)).padEnd(21) + ((EST[n] ? EST[n].s + ' s' : '?').padStart(6) + (EST[n] && EST[n].full ? ' (' + EST[n].full + ' s --full)' : '')).padEnd(22) + ABOUT[n]);
+    const missing = PLAN.QUICK.concat(Object.keys(EST)).filter(n => !GROUPS[n]); if (missing.length) console.log('named in smoke-plan.js or EST but not a group: ' + missing.join(', '));
+    return;
+  }
+
+  // which groups
+  let want, how;
+  const changedArg = ARGS.find(a => a === '--changed' || a.startsWith('--changed='));
+  if (ARGS.includes('--full') || ARGS.includes('--all')) { want = names.slice(); how = ARGS.includes('--full') ? 'every group with its slow checks (--full)' : 'every group, fast checks (--all)'; }
+  else if (ONLY) { want = ONLY.split(',').map(s => s.trim()).filter(Boolean); how = 'groups named with --only'; }
+  else if (changedArg) {
+    const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); src.forEach((l, i) => { const m = l.match(/^  (\w+): async \(\) => \{/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }
+    const c = PLAN.changedGroups(changedArg.includes('=') ? changedArg.split('=')[1] : null, starts);
+    want = PLAN.QUICK.concat([...c.groups].filter(g => GROUPS[g] && !PLAN.QUICK.includes(g)));
+    how = 'quick + what the change can reach (against ' + c.base.slice(0, 10) + ': ' + (c.files.join(', ') || 'nothing changed') + ')';
+    for (const [g, r] of c.why) if (GROUPS[g]) console.log('  + ' + g.padEnd(9) + [...r].slice(0, 4).join('; '));
+    if (c.shared.length) console.log('  ! shared code changed (' + c.shared.join(', ') + '): these groups are a guess; --all is the safe choice');
+  } else { want = PLAN.QUICK.slice(); how = 'the quick tier'; }
+  const unknown = want.filter(n => !GROUPS[n]);
+  if (unknown.length) { console.error('no such group: ' + unknown.join(', ') + '. Groups: ' + names.join(', ')); process.exit(1); }
+
+  const slowOn = SLOW, cpus = require('os').cpus().length;
+  const jobs = Math.max(1, +(flag('-j') || flag('--jobs') || Math.min(JOBS, cpus)));
+  const est = n => (EST[n] ? (slowOn && EST[n].full ? EST[n].full : EST[n].s) : 60);
+  want.sort((a, b) => est(b) - est(a));
+  const limitOf = n => +(flag('--timeout') || Math.max(240, Math.round(est(n) * 4)));
+  console.log('smoke: ' + how + ' · ' + want.length + ' group(s), ' + Math.min(jobs, want.length) + ' at a time' + (slowOn ? ' · slow checks ON' : ''));
+
+  const verbose = ARGS.includes('-v') || ARGS.includes('--verbose');
+  const results = await pool(want, jobs, g => runChild(g, { slowOn, limit: limitOf(g), verbose }).then(r => { report(r); return r; }));
+  function report(r, label) {
+    const st = label || (r.fail.length ? 'FAIL' : 'pass');
+    console.log(st.padEnd(5) + ' ' + r.g.padEnd(9) + String(r.secs).padStart(4) + ' s  ' + r.pass + ' passed' + (r.fail.length ? ', ' + r.fail.length + ' failed' : '') + (r.skip ? ', ' + r.skip + ' slow skipped' : ''));
+    if (r.fail.length && label !== 'FLAKY') for (const f of r.fail) console.log('        FAIL ' + f.slice(0, 400));
+  }
+  // a group that failed beside others runs once more on its own: if it passes then, it is FLAKY (load), not broken
+  const failed = results.filter(r => r.fail.length), flaky = [];
+  if (failed.length && !ARGS.includes('--no-rerun')) {
+    console.log('rerunning ' + failed.map(r => r.g).join(', ') + ' alone, one at a time');
+    for (const r of failed) {
+      const again = await runChild(r.g, { slowOn, limit: limitOf(r.g), verbose, tag: '.rerun' });
+      if (!again.fail.length) { flaky.push(r); r.flakyFail = r.fail; r.fail = []; report(again, 'FLAKY'); for (const f of r.flakyFail) console.log('        (failed beside others) ' + f.slice(0, 300)); }
+      else { Object.assign(r, { fail: again.fail }); report(again, 'FAIL'); }
+    }
+  }
+  const st = stampCheck(); if (!st.ok) console.log('FAIL  the build stamp in index.html does not match the page: run node tools/stamp.js  (' + st.msg + ')');
+  const bad = results.filter(r => r.fail.length), skipped = results.reduce((n, r) => n + r.skip, 0);
+  console.log((bad.length || !st.ok ? 'FAILED: ' + (bad.map(r => r.g).join(', ') || 'stamp') : 'all passed') + (flaky.length ? ' · flaky (passed alone): ' + flaky.map(r => r.g).join(', ') : '') +
+    ' · ' + want.length + ' group(s) · ' + Math.round((Date.now() - T0) / 1000) + ' s' + (skipped ? ' · ' + skipped + ' slow check(s) skipped' : '') + ' · logs in ' + path.relative(process.cwd(), LOGS));
+  if (!slowOn) { const notRun = names.filter(n => !want.includes(n)); if (notRun.length && notRun.length < names.length) console.log('not run: ' + notRun.join(', ')); }
+  process.exit(bad.length || !st.ok ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
