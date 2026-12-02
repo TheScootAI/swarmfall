@@ -87,7 +87,8 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); for (const e of [...s.G.enemies]) s.despawn(e); s.G.eb.length = 0; s.G.em.length = 0; s.G.queue.length = 0; s.G.flights = 0; s.G.wave = 11; s.nextWave(); });
     await hold(page, 9000, 180); await snap(page, 'safe-' + tag + '-cube');
   }
-  if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['402', PHONE], ['390', devices['iPhone 13']], ['375x667', { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } }], ['390x844', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 720 } }]]) {
+  if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['402', PHONE], ['390', devices['iPhone 13']], ['375x667', { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } }], ['390x844', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 720 } }], ['2000', { viewport: { width: 2000, height: 1136 } }]]) {
+    if (process.env.BAY_SIZES && !process.env.BAY_SIZES.split(',').includes(tag)) continue;   // BAY_SIZES=wide,2000 takes only those
     if (ctx) await ctx.close(); ctx = await browser.newContext(dev); page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message)); await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     await page.goto(GAME); await page.waitForTimeout(700);

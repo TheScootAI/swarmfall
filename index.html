@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.b842';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.5139';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1333,6 +1333,15 @@ const ST = { on: false, y: 0 }, SH = { on: false, x: 0, y: 0, rot: 0, pod: true,
 // it stays on its buttons; outside (the station's ring and the fliers, bayOut) does not, which gives the parallax.
 // The wall is matte (M.bay, plain Phong): M.craft mirrors the environment and big flat panels in it read as white glare, and it costs more to draw over most of the screen.
 M.bay = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 10, specular: 0x14182e });
+// The room stays inside the page's column (#col, where the stations and the panel are), not the whole window. The owner,
+// of a wide computer window: "The window goes full width. Everything should stay within the playable area I think."
+// Two planes through the camera, standing on the column's edges on screen (bayClipAt, every frame in the room), cut the
+// wall, the windows, the deck, the station's ring and the fliers outside there, so the plain nebula shows either side,
+// as in play. In a phone's window the column is the whole width and they are put far away: nothing is cut.
+const BAYCLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6)], BAYMATS = new Map();
+if (renderer) renderer.localClippingEnabled = true;
+M.bay.clippingPlanes = BAYCLIP;
+const bayClip = m => { let c = BAYMATS.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.clippingPlanes = BAYCLIP; BAYMATS.set(m, c); } return c; };   // a copy of a shared material that the planes cut (made once a material)
 const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Group(), BAY_KIT = (() => {
   const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, LT = 0x9ff3ff, ARC = 0x5fe8ff;
   const WA = 0x1b2252, WB = 0x222b62, WC = 0x161c46, R = Math.PI / 2, SPAN = 1800;   // wall shades: dark navy, so the words over it stay legible
@@ -1388,9 +1397,9 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
   shopGlow.push(['oct', LT, 2, 2, 2, 7, 34, 5]);
   return { top, topA, topB, pillar, mull, glass, floor, deck, deckGlow, box, con, conGlow, conUp, conUpGlow, gate, gateGlow, gateUp, gateUpGlow, shop, shopGlow, shopUp, shopUpGlow };
 })();
-const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, M.foeGlow), topB: kitMesh('bay-top-b', BAY_KIT.topB, M.foeGlow),
-  floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, M.foeGlow),
-  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.009, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })),
+const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, bayClip(M.foeGlow)), topB: kitMesh('bay-top-b', BAY_KIT.topB, bayClip(M.foeGlow)),
+  floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, bayClip(M.foeGlow)),
+  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.009, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, clippingPlanes: BAYCLIP })),
   pillars: [0, 1].map(() => kitMesh('bay-pillar', BAY_KIT.pillar, M.bay)), mulls: [0, 1].map(() => kitMesh('bay-mull', BAY_KIT.mull, M.bay)),
   // each station: box (stretched over the button), up (stretched over the part above its words) and kit (its furniture, kept to shape)
   st: ['con', 'gate', 'shop'].map(k => { const box = kitMesh('bay-box', BAY_KIT.box, M.bay), up = new THREE.Group(), kt = new THREE.Group();
@@ -1401,7 +1410,7 @@ const bayDeck = new THREE.Group(); bayDeck.add(BAYM.deck, BAYM.deckGlow);
 bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mulls, ...BAYM.st.flatMap(s => [s.box, s.up, s.kit]));
 // outside: a second copy of the station's ring turning by, and the fliers (bayStep). Neither glows: the glow pass draws
 // glowing things alone, so a halo out there would shine through the wall.
-const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, M.craft); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
+const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, bayClip(M.craft)); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
 bay.add(bayIn, bayRingG, bayOut); bay.visible = false; scene.add(bay);
 const droneMeshes = [0, 1, 2].map(() => { const m = part(geo.oct, M.drone, 5, 7, 5); m.visible = false; scene.add(m); return m; });
 // The Laser Drone: a small drone off the ship's wing, with its beam (thin and yellow with a pale core, never red: it is yours).
@@ -4764,6 +4773,7 @@ function syncScene(dt) {
   wallL.visible = wallR.visible = BAYS.walls && !room;
   const masks = FIELD.bars && !room; if (masks !== FIELD.shown) { FIELD.shown = masks; $('maskT').hidden = $('maskB').hidden = !masks; }   // the docking bay fills the window
   bayIn.position.x = camX;   // the inside sways with the camera, so it stays on its buttons
+  if (room) bayClipAt();
   // ship
   if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
   else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
@@ -4881,7 +4891,7 @@ function syncScene(dt) {
 // docking station." The room is drawn by the stage (bay, BAY_KIT); bayLayout() places it from the page (the window
 // band #bayWin and the three buttons, which are the stations), and bayStep() flies what passes outside. Nothing out
 // there is an enemy: it is not in G.enemies, cannot be hit and hits nothing.
-const BAYS = { sill: -1, f: [], models: {}, kinds: Object.keys(BAY.types), weight: 0, next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
+const BAYS = { clip: false, colL: 0, colR: 0, colPx: [0, 0], sill: -1, f: [], models: {}, kinds: Object.keys(BAY.types), weight: 0, next: 0.3, top: 120, bot: -60, visW: W, ship: null, layouts: 0, flights: 0, room: false, group: bay, ring: bayRing, ringG: bayRingG, outside: bayOut, deck: bayDeck, line: 0 };
 for (const t of BAYS.kinds) BAYS.weight += BAY.types[t];
 for (let i = 0; i < Math.max(BAY.most, BAY.mostLow, BAY.mostCalm); i++) BAYS.f.push({ on: false, i, type: '', key: '', g: null, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, dur: 0, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, ph: 0, bob: 0, lead: null, ox: 0, oy: 0 });
 const bayK = z => (camBase - z) / camBase;   // a thing at depth z is placed this much further out, to sit where the page says on screen
@@ -4892,7 +4902,10 @@ function bayLayout() {
   bayFitStats();
   const win = $('bayWin').getBoundingClientRect(); if (!win.width || !win.height) return;
   const vw = winW(), vh = winH(), u = unitsPerPx, sx = px => (px - vw / 2) * u, sy = py => (vh / 2 - py) * u, k = bayK(10), ks = bayK(14);
-  const vis = vw * u; BAYS.visW = vis; BAYS.top = sy(win.top); BAYS.bot = sy(win.bottom); BAYS.layouts++;
+  // the room is as wide as the page's column (#col), centred; on a phone that is the whole window (see BAYCLIP)
+  const col = $('col').getBoundingClientRect(), cl = Math.max(0, col.left), cr = Math.min(vw, col.right);
+  BAYS.clip = cl > 0.5 || cr < vw - 0.5; BAYS.colL = sx(cl); BAYS.colR = sx(cr); BAYS.colPx = [cl, cr];
+  const vis = (cr - cl) * u, cc = (BAYS.colL + BAYS.colR) / 2; BAYS.visW = vis; BAYS.top = sy(win.top); BAYS.bot = sy(win.bottom); BAYS.layouts++;
   bayTop.position.set(0, BAYS.top * k, 10); BAYM.floor.position.set(0, BAYS.bot * k, 10);
   // The sill's bright strip (the lower wall's top 6 units, nearest the eye) shows below the window band's bottom edge, so
   // the gap under it is that much narrower than the page's. The owner: "make spacing even on the top and bottom of the
@@ -4901,8 +4914,8 @@ function bayLayout() {
   const sill = Math.max(0, Math.round((vh / 2 - (BAYS.bot * k - 6) / bayK(15) / u - win.bottom) * 4) / 4);   // a point at depth z shows 1 / bayK(z) as far out
   if (sill !== BAYS.sill) { BAYS.sill = sill; scr.style.setProperty('--sill', sill + 'px'); }
   const hh = (BAYS.top - BAYS.bot) * k + 6, my = (BAYS.top + BAYS.bot) / 2 * k;
-  BAYM.pillars.forEach((m, i) => { m.position.set((i ? 1 : -1) * (vis / 2 - 8) * k, my, 10); m.scale.y = hh; });
-  BAYM.mulls.forEach((m, i) => { m.position.set((i ? 1 : -1) * vis / 6 * k, my, 10); m.scale.y = hh; });
+  BAYM.pillars.forEach((m, i) => { m.position.set((cc + (i ? 1 : -1) * (vis / 2 - 8)) * k, my, 10); m.scale.y = hh; });
+  BAYM.mulls.forEach((m, i) => { m.position.set((cc + (i ? 1 : -1) * vis / 6) * k, my, 10); m.scale.y = hh; });
   BAYM.glass.position.set(0, my, 6);
   // the stations: the floor they stand on is level, just above the highest of their words (a Range finds the words' top)
   const ids = ['btnConsole', 'btnPlay', 'btnStation'], rs = ids.map(id => $(id).getBoundingClientRect());
@@ -4922,7 +4935,16 @@ function bayLayout() {
   const rr = $('btnReset').getBoundingClientRect(), ds = BAY.stripePx * u * k / BAY.stripe;
   bayDeck.scale.setScalar(ds); bayDeck.position.set(0, sy(rr.top - BAY.stripeGap - BAY.stripePx) * k, 10);
   BAYS.line = rr.top - BAY.stripeGap - BAY.stripePx;   // the deck's top edge on screen, in px (the tests read it)
-  const kr = bayK(BAY.ringZ); bayRingG.position.set(-vis * 0.22 * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
+  const kr = bayK(BAY.ringZ); bayRingG.position.set((cc - vis * 0.22) * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
+}
+// The planes that keep the room inside the column: each passes through the camera and the column's edge on screen, so it
+// cuts at that edge at every depth (the wall, and the fliers and the ring far behind it). Every frame in the room, as the camera sways.
+function bayClipAt() {
+  const [l, r] = BAYCLIP;
+  if (!BAYS.clip) { l.normal.set(1, 0, 0); l.constant = 1e6; r.normal.set(-1, 0, 0); r.constant = 1e6; return; }
+  const cx = camera.position.x, cz = camera.position.z, a = BAYS.colL / camBase, b = BAYS.colR / camBase;
+  l.normal.set(1, 0, a); l.constant = -(cx + a * cz); l.normalize();
+  r.normal.set(-1, 0, -b); r.constant = cx + b * cz; r.normalize();
 }
 // The ship in the room: on the Launch bay's pad.
 function bayPose() { ST.on = false; const s = BAYS.ship; P.x = s ? s.x : W / 2; P.y = s ? s.y : H * 0.8; P.vx = 0; }
@@ -4970,7 +4992,7 @@ function bayModel(key) {   // a model from that kind's spares, or a new one (bui
     const elite = key.endsWith('!'), type = elite ? key.slice(0, -1) : key, def = ET[type];
     g = buildEnemy(type);
     if (elite) { const hr = Math.min(def.r + 4, ELITE.ring), h = part(geo.hoop, M.elite, hr, hr, hr); g.add(h); g.userData.halo = h; }
-    g.traverse(o => o.layers.disable(GLOW)); g.scale.setScalar(BAY.scale * (BAY.size[type] || 1) * (elite && type !== 'lancer' ? ELITE.size : 1)); bayOut.add(g);
+    g.traverse(o => { o.layers.disable(GLOW); if (o.material) o.material = bayClip(o.material); }); g.scale.setScalar(BAY.scale * (BAY.size[type] || 1) * (elite && type !== 'lancer' ? ELITE.size : 1)); bayOut.add(g);
   }
   g.visible = true; g.rotation.set(0, 0, 0); return g;
 }
@@ -6200,7 +6222,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

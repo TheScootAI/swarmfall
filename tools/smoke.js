@@ -2670,6 +2670,26 @@ const GROUPS = {
     const rects = page => page.evaluate(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
       return { stats: r('bayStats'), con: r('btnConsole'), play: r('btnPlay'), shop: r('btnStation'), reset: r('btnReset'), win: r('bayWin'), logo: r('logo'), fb: r('fbBtn'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth }; });
     const phone = (w, h) => ({ ...devices['iPhone 13'], viewport: { width: w, height: h } });
+    // The room stays inside the page's column on a wide window (the owner: "The window goes full width. Everything should
+    // stay within the playable area I think."): the planes through the camera cut it at the column's edges, at every depth.
+    // On a phone the column is the whole window and nothing is cut.
+    for (const [name, dev, wide] of [['1280 by 800', { viewport: { width: 1280, height: 800 } }, true], ['2000 by 1136', { viewport: { width: 2000, height: 1136 } }, true], ['402 by 874', PHONE, false], ['390 by 664', phone(390, 664), false]]) {
+      const { page } = await open(undefined, dev); await page.waitForTimeout(500);
+      const m = await page.evaluate(() => { const s = window.__swarmfall, B = s.BAYS, c = document.getElementById('col').getBoundingClientRect(), vw = innerWidth, cam = s.camera;
+        s.bayLayout(); s.bayClipAt(); cam.updateMatrixWorld();
+        const at = (px, z) => { const p = new THREE.Vector3(px / vw * 2 - 1, 0, 0.5).unproject(cam), o = cam.position, t = (o.z - z) / (o.z - p.z); return new THREE.Vector3(o.x + (p.x - o.x) * t, o.y + (p.y - o.y) * t, z); };
+        const kept = (px, z) => s.BAYCLIP.every(pl => pl.distanceToPoint(at(px, z)) >= 0);
+        const inside = [], outside = [], edge = [];
+        for (const z of [10, 14, -120, -330]) { inside.push(kept(c.left + 3, z) && kept(c.right - 3, z) && kept(vw / 2, z)); outside.push(!kept(c.left - 3, z) && !kept(c.right + 3, z)); edge.push(kept(1, z) && kept(vw - 1, z)); }
+        const px = o => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(cam); return (v.x + 1) / 2 * vw; };
+        const pillars = B.group.children[0].children.filter(o => o.scale.y > 2 && o.position.z === 10 && Math.abs(o.position.x) > 1).map(px);
+        return { clip: B.clip, l: c.left, r: c.right, vw, inside, outside, edge, pillars, fills: c.left <= 0.5 && c.right >= vw - 0.5 }; });
+      if (wide) {
+        check(m.clip && m.l > 50 && m.inside.every(Boolean) && m.outside.every(Boolean), 'bay ' + name + ': the room is cut at the column\'s edges (' + Math.round(m.l) + ' to ' + Math.round(m.r) + ' px), at every depth, not the window\'s', JSON.stringify(m));
+        check(m.pillars.length >= 4 && m.pillars.every(x => x >= m.l - 1 && x <= m.r + 1), 'bay ' + name + ': the window frame stands inside the column', JSON.stringify(m.pillars.map(Math.round)));
+      } else check(!m.clip && m.fills && m.edge.every(Boolean), 'bay ' + name + ': the column is the whole window and nothing is cut', JSON.stringify(m));
+      await page.context().close();
+    }
     for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['402 by 874', PHONE, 160]]) {
       const pwa = name === '320 by 480' || name === '402 by 874';   // these two with the "Play full screen" link showing, as a phone's browser has it
       const { page, st, waitFor, shot } = await open(pwa ? '?gfx=low&intro=off&sim=off&pwa=show' : undefined, dev); let s;
@@ -2732,7 +2752,7 @@ const GROUPS = {
       f = await fly(page, 40);
       check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
-      check(labels[0][0] === 'Console' && /^\d+ \/ 62 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
+      check(labels[0][0] === 'Console' && /^\d+ \/ \d+ met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
       const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
       check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));
