@@ -601,7 +601,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.d06d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.b17f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2596,7 +2596,7 @@ function diveFire(e, dt) {
 }
 function updateDive(e, dt) {
   e.t += dt;
-  const sp = e.def.speed * (1 + Math.min(0.5, G.wave * 0.02)) * (e.pace || 1), steer = e.y < H * 0.58;
+  const sp = e.def.speed * (1 + Math.min(0.25, G.wave * 0.01)) * (e.pace || 1), steer = e.y < H * 0.58;
   if (e.emp > 0) { if (e.pin || e.ahead != null) { if (e.pin && e.t < e.pinAt && e.c != null) e.state = 'form'; e.lead = null; e.ahead = null; e.pin = null; } }   /* knocked out by an EMP: no steering and no fire. It keeps the heading and the pace it had, and drops out of a wedge or a pincer (a plain escort picks up again when it comes round) */
   else if (e.pin) {
     // a pincer file: each member flies the file's line, a little behind the one before it. Until its turn comes it sits in its place.
