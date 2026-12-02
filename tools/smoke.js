@@ -22,7 +22,7 @@ const fs = require('fs'), path = require('path');
 const GAME = path.join(__dirname, '..', 'index.html');
 const FAKE_PAD = require('./fakepad.js');   // a pretend game controller (the pad and rumble groups)
 const ARGS = process.argv.slice(2), flag = name => { const i = ARGS.findIndex(a => a === name || a.startsWith(name + '=')); if (i < 0) return null; const a = ARGS[i]; return a.includes('=') ? a.split('=')[1] : ARGS[i + 1] || ''; };
-const VALUED = ['--only', '-j', '--jobs'], ONLY = flag('--only'), OUT = ARGS.find((a, i) => !a.startsWith('-') && !VALUED.includes(ARGS[i - 1]));
+const VALUED = ['--only', '-j', '--jobs', '--timeout'], ONLY = flag('--only'), OUT = ARGS.find((a, i) => !a.startsWith('-') && !VALUED.includes(ARGS[i - 1]));
 // The slow checks (bots that play a fight for a minute, fairness sweeps from many places, every stage of the simulation):
 // a group runs them only with --slow or --full. A group wraps each in `if (slow('what it is')) { ... }`, which says SKIP otherwise.
 const SLOW = ARGS.includes('--slow') || ARGS.includes('--full');
@@ -349,12 +349,13 @@ const GROUPS = {
     await page.context().close();
   },
   // The Fracture Cube, Beam Warden, Siege Beetle and Triad: every attack, their special rules, docking after each; the station's bottom bar.
-  bosses: async () => {
+  bosses: async only => {   // only: one boss's type (the boss-cube, boss-warden, boss-siege and boss-triad groups)
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     // ---- the four bosses after the Hive Core ----
     // Each fight is watched for about 20 seconds of game time with the ship safe, to see every attack happen.
     // Then the boss is destroyed, which must end in the death scene, docking and a new module.
     for (const b of [{ wave: 12, type: 'cube', name: 'FRACTURE CUBE' }, { wave: 18, type: 'warden', name: 'BEAM WARDEN' }, { wave: 24, type: 'siege', name: 'SIEGE BEETLE' }, { wave: 30, type: 'triad', name: 'TRIAD' }]) {
+      if (only && b.type !== only) continue;
       await page.reload(); await page.waitForTimeout(500);
       await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
       const mods0 = await page.evaluate(n => { const s = window.__swarmfall; s.meta.bossBeaten = n - 1; s.meta.mods = ['dmg', 'hull'].concat(s.UNLOCK_ORDER.slice(0, n - 1)); s.save(); return s.meta.mods.length; }, b.wave / 6);   // as if every boss before this one was beaten: only a new boss fits a module
@@ -723,7 +724,7 @@ const GROUPS = {
     check(rel.length >= 1 && rel.every(r => r.atk % CG.every === 0 && r.n === 2 + r.lv && Math.min(...r.lanes.slice(1).map((v, i) => v - r.lanes[i])) > 60), 'a half releases splitters on the last attack of its cycle (every 4th), 2 and one more each later visit, each to its own lane', JSON.stringify(rel));
     check(ownGaps(halves, 1, 2), 'each half keeps its own clock: about 2.5 seconds between its attacks (2.1 on a third visit), whatever the other does', JSON.stringify(halves.gaps));
     const hd = []; if (slow('Fracture Cube: the dodger against both halves, 45 seconds')) { for (const x0 of [20, 180, 340]) hd.push(await swarmDodge(x0, 15));
-    check(hd.every(r => !r.hits), 'with both halves firing on their own clocks and their splitters out (those near the ship taken as shot), the dodger finds a way out', JSON.stringify(hd)); }
+    check(hd.every(r => !r.hits), 'with both halves firing on their own clocks and their splitters out (those near the ship taken as shot), the dodger finds a way out', JSON.stringify(hd)); } else await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });   // as the dodger leaves the field
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
     const quarters = await pieces(7, 2);
@@ -731,7 +732,7 @@ const GROUPS = {
     check(quarters.looks.length >= 3 && quarters.looks.every(q => q.gen === 2 && sqOk(q, 2, 18)) && darts === 0, 'quarters fire 2 by 2 squares, 18 apart, out of their own bodies, and no darts', JSON.stringify(quarters.looks.slice(0, 2)));
     check(ownGaps(quarters, 2, 0) && quarters.together, 'each quarter keeps its own clock, about 2 seconds between its squares, so two may fire in the same second', JSON.stringify({ gaps: quarters.gaps, together: quarters.together }));
     const qd = []; if (slow('Fracture Cube: the dodger against four quarters, 45 seconds')) { for (const x0 of [20, 180, 340]) qd.push(await swarmDodge(x0, 15));
-    check(qd.reduce((n, r) => n + r.hits, 0) <= 1 && qd.every(r => r.hits <= 1), 'with all four quarters firing on their own clocks, the dodger finds a way out (a simple bot: at most one hit in three 15-second runs; it sometimes takes one at the wall, where four unthrottled quarters can leave it no time)', JSON.stringify(qd)); }
+    check(qd.reduce((n, r) => n + r.hits, 0) <= 1 && qd.every(r => r.hits <= 1), 'with all four quarters firing on their own clocks, the dodger finds a way out (a simple bot: at most one hit in three 15-second runs; it sometimes takes one at the wall, where four unthrottled quarters can leave it no time)', JSON.stringify(qd)); } else await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.def.boss) o.dead = true; s.G.eb.length = 0; });   // as the dodger leaves the field
 
     // ---- the last stand ----
     const stand = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.CUBE.fin, out = {};
@@ -3233,8 +3234,13 @@ const ABOUT = {
   rumble: 'haptics: a phone\'s buzz unchanged without a controller; hit, latcher, rate limit, pause, the switch, the simulation, the Siege Beetle, a boss\'s death; none for firing',
 };
 
+// The later bosses one at a time, so they can run side by side: `bosses` is the four of them in one browser, one after another.
+for (const [t, name] of [['cube', 'the Fracture Cube'], ['warden', 'the Beam Warden'], ['siege', 'the Siege Beetle'], ['triad', 'the Triad']]) {
+  GROUPS['boss-' + t] = () => GROUPS.bosses(t); ABOUT['boss-' + t] = 'the bosses group for ' + name + ' alone: it arrives, its attacks happen, its special rules, docking and a new module';
+}
+
 // How long each group takes on its own (seconds, measured on the 4-CPU sandbox; `full`: with its slow checks), so the
-// longest start first and each gets a time limit (4 times this, at least 4 minutes). `slow`: it has checks that only
+// longest start first and each gets a time limit (3 times this, at least 5 minutes). `slow`: it has checks that only
 // --slow or --full run. A group missing here is taken as 60 s.
 const EST = {
 };
@@ -3312,14 +3318,16 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   // which groups
   let want, how;
   const changedArg = ARGS.find(a => a === '--changed' || a.startsWith('--changed='));
-  if (ARGS.includes('--full') || ARGS.includes('--all')) { want = names.slice(); how = ARGS.includes('--full') ? 'every group with its slow checks (--full)' : 'every group, fast checks (--all)'; }
+  if (ARGS.includes('--full') || ARGS.includes('--all')) { want = names.filter(n => n !== 'bosses');   // its four boss-… groups run instead
+    how = ARGS.includes('--full') ? 'every group with its slow checks (--full)' : 'every group, fast checks (--all)'; }
   else if (ONLY) { want = ONLY.split(',').map(s => s.trim()).filter(Boolean); how = 'groups named with --only'; }
   else if (changedArg) {
-    const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); src.forEach((l, i) => { const m = l.match(/^  (\w+): async \(\) => \{/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }
+    const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); let open = false; src.forEach((l, i) => { if (/^const GROUPS = \{/.test(l)) open = true; else if (open && /^\};/.test(l)) { open = false; starts.push([null, i + 1]); } const m = open && l.match(/^  (\w+): async \(\) => \{/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }   // [group, first line]; null: past the groups
     const c = PLAN.changedGroups(changedArg.includes('=') ? changedArg.split('=')[1] : null, starts);
     want = PLAN.QUICK.concat([...c.groups].filter(g => GROUPS[g] && !PLAN.QUICK.includes(g)));
     how = 'quick + what the change can reach (against ' + c.base.slice(0, 10) + ': ' + (c.files.join(', ') || 'nothing changed') + ')';
     for (const [g, r] of c.why) if (GROUPS[g]) console.log('  + ' + g.padEnd(9) + [...r].slice(0, 4).join('; '));
+    if (c.unmatched.length) console.log('  ? no rule for ' + c.unmatched.slice(0, 6).join(', ') + ': added ' + PLAN.BROAD.join(', ') + ' (add a rule in smoke-plan.js)');
     if (c.shared.length) console.log('  ! shared code changed (' + c.shared.join(', ') + '): these groups are a guess; --all is the safe choice');
   } else { want = PLAN.QUICK.slice(); how = 'the quick tier'; }
   const unknown = want.filter(n => !GROUPS[n]);
@@ -3329,7 +3337,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   const jobs = Math.max(1, +(flag('-j') || flag('--jobs') || Math.min(JOBS, cpus)));
   const est = n => (EST[n] ? (slowOn && EST[n].full ? EST[n].full : EST[n].s) : 60);
   want.sort((a, b) => est(b) - est(a));
-  const limitOf = n => +(flag('--timeout') || Math.max(240, Math.round(est(n) * 4)));
+  const limitOf = n => +(flag('--timeout') || Math.max(300, Math.round(est(n) * 3)));
   console.log('smoke: ' + how + ' · ' + want.length + ' group(s), ' + Math.min(jobs, want.length) + ' at a time' + (slowOn ? ' · slow checks ON' : ''));
 
   const verbose = ARGS.includes('-v') || ARGS.includes('--verbose');

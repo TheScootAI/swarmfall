@@ -12,12 +12,12 @@ const QUICK = ['core', 'small', 'field'];
 // Rules for --changed: a changed line of index.html (its text, the top-level function or table it sits in, and its
 // section) that matches a pattern brings in those groups. Several rules may match one line.
 const RULES = [
-  [/\bCUBES?\b|[cC]ube|splitCube/, ['cube']],
-  [/\bWARDENS?\b|[wW]arden/, ['warden']],
-  [/\bSIEGES?\b|[sS]iege|\bBROOD\b|brood/, ['siege']],
-  [/\bTRIADS?\b|[tT]riad/, ['triad']],
+  [/\bCUBES?\b|[cC]ube|splitCube/, ['cube', 'boss-cube']],
+  [/\bWARDENS?\b|[wW]arden/, ['warden', 'boss-warden']],
+  [/\bSIEGES?\b|[sS]iege|\bBROOD\b|brood/, ['siege', 'boss-siege']],
+  [/\bTRIADS?\b|[tT]riad/, ['triad', 'boss-triad']],
   [/\bHIVE\b|[hH]ive|updateCore/, ['core']],
-  [/\bBOSSES\b|BOSSKIT|spawnBoss|updateBoss|bossSway|\bSWAY\b|bossLv|bossLeft|bossBodies/, ['bosses']],
+  [/\bBOSSES\b|BOSSKIT|spawnBoss|updateBoss|bossSway|\bSWAY\b|bossLv|bossLeft|bossBodies/, ['boss-cube', 'boss-warden', 'boss-siege', 'boss-triad']],
   [/\bFINALE\b|finale|\bFIN\b/, ['core']],
   [/\bSIMS?\b|sim[A-Z]|[hH]olo|\bWARP\b|startSim|G\.sim/, ['sim']],
   [/\bEMP\b|emp[A-Z]|launchEmp/, ['emp']],
@@ -30,17 +30,17 @@ const RULES = [
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],
   [/\bCLOUD\b|[cC]loud|confuse|updateRam|afflicted|\bDART\b/, ['clouds']],
-  [/looseFlight|released/, ['released']],
+  [/looseFlight|\.loose\b/, ['released']],
   [/\bSENTRY\b|\bsats\b|updateSats|PLATFORM_PAID|\bLASER\b|updateLaser|\bDRONES?\b|[dD]rone/, ['sentry']],
   [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|drawDraft/, ['stress']],
-  [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['bosses']],
+  [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['boss-triad']],
   [/\bGFX\b|gfxWatch|MIX_SHADER|glowMat|glowing|bloom|\bdraw\(\)/, ['gfx']],
-  [/\bDBG\b|drawDebug|openDebug|G\.test|testMods|ZONES?|zone/, ['bench']],
+  [/\bDBG\b|drawDebug|openDebug|G\.test|testMods|\bZONES?\b|zone[A-Z]|G\.zone|meta\.zone/, ['bench']],
   [/\bINTRO|intro[A-Z]|meta\.seen\b/, ['intro']],
   [/\bBUILD\b|\bVER\b|newRun|latestBuild|newerBuild|askRefresh|refreshTo|scrNew|buildtag/, ['version']],
   [/meta\.stats|STAT_KEYS|freshStats|addStats|bayStats|G\.run\.(kills|kinds|shots|hits|got)/, ['stats']],
   [/\bBAYS?\b|[bB]ay[A-Z]|bayLayout|\.bay|#bay|\bPWA\b|pwa/, ['bay']],
-  [/\bCODEX\b|\bCX\b|cx[A-Z]|[cC]onsole|seenUp/, ['console']],
+  [/\bCODEX\b|\bCX\b|cx[A-Z]|openConsole|drawConsole|scrConsole|btnConsole|seenUp/, ['console']],
   [/\bPADS?\b|pad[A-Z]|padfocus|\.padonly|[gG]amepad/, ['pad']],
   [/\bRUM\b|[rR]umble|vibrate/, ['rumble']],
   [/fieldRect|\bFIELD\b|maskT|maskB|unitsPerPx|visH|camBase|--fw|--fh|--ftop|--colw/, ['field']],
@@ -57,7 +57,7 @@ const SECTIONS = {
 const SHARED = /^(frame|updateGame|updateEnemies|damageEnemy|killEnemy|sweepDead|show|save|load|resize|syncScene|launchDive|updateDive|shot|onHit)$/;
 const BROAD = ['waves', 'bosses', 'stress', 'intro'];
 // Other files.
-const FILES = { 'tools/fakepad.js': ['pad', 'rumble'], 'vendor/three.min.js': ['gfx', 'bosses'], 'tools/smoke-plan.js': [] };
+const FILES = { 'tools/fakepad.js': ['pad', 'rumble'], 'vendor/three.min.js': ['gfx', 'boss-cube'], 'tools/smoke-plan.js': [] };
 
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
@@ -86,7 +86,7 @@ function hunks(base, file) {
 
 // What a change can reach: { base, groups, why (group -> reasons), shared (names of shared code touched), files }.
 function changedGroups(ref, groupStarts) {
-  const base = baseOf(ref), groups = new Set(), why = new Map(), shared = new Set();
+  const base = baseOf(ref), groups = new Set(), why = new Map(), shared = new Set(); let unmatched = [];
   const add = (gs, reason) => { for (const g of gs) { groups.add(g); if (!why.has(g)) why.set(g, new Set()); why.get(g).add(reason); } };
   let files = [];
   try { files = git('diff', '--name-only', base).split('\n').filter(Boolean); } catch (e) { /* no git: nothing changed */ }
@@ -105,23 +105,30 @@ function changedGroups(ref, groupStarts) {
       }
       return { section, name };
     };
+    const before = groups.size, quiet = new Set();
     for (const n of h.lines) {
       const i = n - 1, bit = i > styleAt && i < styleEnd ? 'style' : (scriptAt >= 0 && i > scriptAt ? 'script' : 'page');
       if (bit !== 'script') { add(['small'], bit === 'style' ? 'the styles' : 'the page\'s HTML'); }
       const w = bit === 'script' ? where(n) : { section: null, name: null };
       if (w.section && SECTIONS[w.section]) add(SECTIONS[w.section], 'section ' + w.section);
       if (w.name && SHARED.test(w.name)) shared.add(w.name);
-      if (w.name) for (const [re, gs] of RULES) if (re.test(w.name)) add(gs, 'in ' + w.name);
+      let hit = false;
+      if (w.section && SECTIONS[w.section]) hit = true;
+      if (w.name) for (const [re, gs] of RULES) if (re.test(w.name)) { add(gs, 'in ' + w.name); hit = true; }
+      for (const t of h.text) if (t.at === n) for (const [re] of RULES) if (re.test(t.s)) hit = true;
+      if (!hit && bit === 'script' && !(w.name && SHARED.test(w.name))) quiet.add((w.name || 'line ' + n) + (w.section ? ' (' + w.section + ')' : ''));
     }
+    unmatched = [...quiet];
+    if (unmatched.length) add(BROAD, 'no rule for ' + unmatched.slice(0, 3).join(', '));
     for (const t of h.text) for (const [re, gs] of RULES) { const m = t.s.match(re); if (m) add(gs, 'mentions ' + m[0]); }
   }
   if (files.includes('tools/smoke.js') && groupStarts) {   // a group whose checks changed runs
     const h = hunks(base, 'tools/smoke.js');
-    for (const n of (h ? h.lines : [])) { let g = null; for (const [name, at] of groupStarts) if (at <= n) g = name; if (g) add([g], 'its checks changed'); }
+    for (const n of (h ? h.lines : [])) { let g = null; for (const [name, at] of groupStarts) if (at <= n) g = name; if (g) add([g], 'its checks changed'); }   // a null entry ends the groups
   }
   for (const f of files) if (FILES[f]) add(FILES[f], f);
   if (shared.size) add(BROAD, 'shared code: ' + [...shared].join(', '));
-  return { base, groups, why, shared: [...shared], files };
+  return { base, groups, why, shared: [...shared], unmatched, files };
 }
 
 module.exports = { QUICK, RULES, SECTIONS, BROAD, changedGroups };
