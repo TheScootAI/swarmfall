@@ -1088,6 +1088,24 @@ const GROUPS = {
     check(e1.state === 'station' && e1.cardGone && e1.undock && e1.warp === 0 && e1.ms > 1500, 'then the station opens', JSON.stringify({ state: e1.state, warp: e1.warp, ms: e1.ms }));
     check(d1.topHit >= 30 && d1.topHit < 1e9, 'no hologram is shot before it has been seen: each was well inside the top edge when it was hit', 'the highest was hit ' + Math.round(d1.topHit) + ' units down');
     check(d1.paused === 'Training simulation' && d1.resumedTo === 'sim', 'pausing in the simulation and resuming goes back into it', JSON.stringify({ paused: d1.paused, resumedTo: d1.resumedTo }));
+    // A second round in the same page (the owner: on the second training stage the card "did not do the score counting
+    // up, it just showed it"): a part score this time, with a touch the moment the round ends, before the card is up.
+    // The card must still count up from 0 to this round's own figures, its rows coming on one after another.
+    await page.evaluate(() => window.__swarmfall.startSim()); await waitFor(x => x.state === 'sim'); await begin();
+    const r2 = await page.evaluate(() => new Promise(res => { const w = window.__swarmfall, { G, SIMS } = w, g = id => document.getElementById(id), out = { seen: [], rows: [], step0: SIMS.step, t0: performance.now() }; let tapped = false;
+      (function f() {
+        if (performance.now() - out.t0 > 90000) { out.timeout = true; return res(out); }
+        if (!SIMS.ended) { for (const e of G.enemies) if (e.holo && !e.dead && e.y > 60) { if (SIMS.hits < 20) w.damageEnemy(e, 1e6); else w.despawn(e); }
+          if (SIMS.hits >= 20) { G.queue.length = 0; for (const e of G.enemies) if (e.holo && !e.dead) w.despawn(e); } }
+        else {
+          if (!tapped) { tapped = true; out.tapStep = SIMS.step; const c = g('stage'); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: 200, clientY: 420 })); }
+          if (!g('simEnd').hidden && g('simEnd').classList.contains('on')) { const v = +g('simHits').textContent; if (out.seen[out.seen.length - 1] !== v) out.seen.push(v); const r = ['simLines', 'simPay', 'simMiss', 'simGo'].filter(id => g(id).classList.contains('on')).length; if (out.rows[out.rows.length - 1] !== r) out.rows.push(r); }
+          if (SIMS.step === 5) { Object.assign(out, { hits: SIMS.hits, lines: SIMS.lines, shown: g('simHits').textContent, kind: g('simKind').textContent, perf: g('simPerf').classList.contains('on'), lineN: g('simLineN').textContent }); return res(out); }
+        }
+        requestAnimationFrame(f); })(); }));
+    check(r2.step0 === 0 && r2.tapStep === 0 && r2.seen.length >= 3 && r2.seen[0] < r2.hits && r2.seen.every((v, i) => !i || v > r2.seen[i - 1]) && r2.rows.join() === '0,1,2,3,4'
+      && r2.hits > 0 && r2.hits < 40 && r2.shown === '' + r2.hits && r2.kind === 'Training results' && !r2.perf && r2.lineN === (r2.lines === 1 ? '1 whole line' : r2.lines + ' whole lines'),
+      'a second round in the same page: its card counts up from 0 to its own hits (a touch as it ended did not skip the count), its rows come on one by one, and nothing of the first round\'s perfect score shows', JSON.stringify(r2));
     // A perfect score must be possible on every stage: the other four. (Every window plays the same field now, so there is
     // no tall phone to try it on as well.)
     const others = [];
