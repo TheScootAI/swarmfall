@@ -601,7 +601,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.7a0d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.1812';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1914,7 +1914,7 @@ const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 9
   types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
   size: { beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
-const ENTER = { faster: 0.03, max: 2 };
+const ENTER = { faster: 0.01, max: 1.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
 // second (a missile turns some thirty times as fast). total: all the turning one dart may ever do, about 6 degrees,
 // so a sidestep still clears it.
@@ -4180,7 +4180,7 @@ function updateEnemies(dt) {
     let e = pick(formed);
     if (forcedAttack()) { let n = 0; for (const o of formed) if (ATTACK.lead[o.type] && Math.random() * ++n < 1) e = o; }   // the bench's "Attack groups": a leader whenever there is one
     const rest = launchFromFormation(e, maxDive - diving);   // lancers are not in this list: they never dive
-    G.diveT = Math.max(0.75, 2.3 - G.wave * 0.09) * rand(0.6, 1.3) + rest;   // a wedge or a pincer: the next waits a little longer
+    G.diveT = Math.max(1, 2.3 - G.wave * 0.075) * rand(0.6, 1.3) + rest;   // a wedge or a pincer: the next waits a little longer
   }
   // Shots from the formation. On the early waves only wasps fire from their place (the owner: "we let wasps shoot from
   // the formation but only wasps"). From UNLOCK.formationFire the rest join in with slow balls: on wave 9 the owner

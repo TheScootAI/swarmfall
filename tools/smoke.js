@@ -324,8 +324,8 @@ const GROUPS = {
     check(el[7].share === 0 && el[8].share > 0 && el[8].share < 0.12 && Math.abs(el[20].share - 0.4) < 0.08 && el[40].share === 1 && el[40].want === 1, 'elites: none before wave 8, about 4% then, 40% on wave 20, every enemy on wave 40', JSON.stringify({ 7: el[7].share, 8: el[8].share, 20: el[20].share, 40: el[40].share }));
     check(el[40].kinds === 'beetle,lancer,latcher,mite,splitter,triplet,wasp,weaver', 'on wave 40 every kind of enemy is an elite, triplets and lancers too', el[40].kinds);
     check(el.after.join() === '1,4,9,14,19,29,34,39', 'the booster shuttle comes after waves 1, 4 and 9, then every 5th wave, but never after a boss wave (24)', el.after.join());
-    // enemies fly into the formation 3% faster each wave: wave 1 takes 2.3 seconds, wave 11 1/1.3 of that, and it levels off at 2 times the pace
-    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.3) < 0.002 && Math.abs(fl[2] - 2.3 / 1.03) < 0.002 && Math.abs(fl[31] - 2.3 / 1.9) < 0.002 && fl[11] > fl[31], 'enemies fly into the formation 3% faster each wave (the 2x cap comes at wave 35)', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
+    // enemies fly into the formation 1% faster each wave: wave 1 takes 2.3 seconds, wave 11 1/1.1 of that, and it levels off at 1.5 times the pace
+    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.1) < 0.002 && Math.abs(fl[2] - 2.3 / 1.01) < 0.002 && Math.abs(fl[31] - 2.3 / 1.3) < 0.002 && fl[11] > fl[31], 'enemies fly into the formation 1% faster each wave (the 1.5x cap comes at wave 51)', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
     // the bosses take turns, in the order of the BOSSES table: one every 6th wave
     const order = await page.evaluate(() => window.__swarmfall.BOSSES.map(b => b.type));
     check(order.every((type, i) => first[type] === 6 * (i + 1)) && order.length === 5, 'bosses arrive in turn on waves 6, 12, 18, 24 and 30', order.map(type => type + ' ' + first[type]).join(', '));
