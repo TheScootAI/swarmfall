@@ -1,6 +1,6 @@
 // End-to-end tests for Swarmfall in a phone-sized headless browser, in named groups.
 //   cd tools && npm install
-//   node smoke.js                      the quick tier (about a minute): the whole loop, the screens' structure, the stamp
+//   node smoke.js                      the quick tier (about 100 s): the whole loop (core), the screens' bottom bars, three cheap mechanics, the stamp
 //   node smoke.js --changed            quick, plus the groups that the change (git diff of index.html and smoke.js) can reach
 //   node smoke.js --only cube,warden   only these groups (their fast checks)
 //   node smoke.js --all                every group, fast checks only
@@ -3309,7 +3309,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
 (async () => {
   const names = Object.keys(GROUPS);
   if (ARGS.includes('--child') || ARGS.includes('--serial')) {   // in this process
-    const want = ONLY ? ONLY.split(',').map(s => s.trim()).filter(Boolean) : names, unknown = want.filter(n => !GROUPS[n]);
+    const want = ONLY ? ONLY.split(',').map(s => s.trim()).filter(Boolean) : names.filter(n => !n.startsWith('boss-')), unknown = want.filter(n => !GROUPS[n]);
     if (unknown.length) { console.error('no such group: ' + unknown.join(', ') + '. Groups: ' + names.join(', ')); process.exit(1); }
     await runHere(want);
     if (ARGS.includes('--serial')) { const st = stampCheck(); check(st.ok, 'the build stamp in index.html matches the page (if not: run node tools/stamp.js)', st.msg);
@@ -3320,7 +3320,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   const tierOf = n => PLAN.QUICK.includes(n) ? 'quick' : (EST[n] && EST[n].slow ? 'normal, slow checks' : 'normal');
   if (ARGS.includes('--list')) {
     for (const n of names) console.log(n.padEnd(12) + (tierOf(n)).padEnd(21) + ((EST[n] ? EST[n].s + ' s' : '?').padStart(6) + (EST[n] && EST[n].full ? ' (' + EST[n].full + ' s --full)' : '')).padEnd(22) + ABOUT[n]);
-    const missing = PLAN.QUICK.concat(Object.keys(EST)).filter(n => !GROUPS[n]); if (missing.length) console.log('named in smoke-plan.js or EST but not a group: ' + missing.join(', '));
+    const missing = [...new Set(PLAN.QUICK.concat(Object.keys(EST), PLAN.BROAD, PLAN.RULES.flatMap(r => r[1]), Object.values(PLAN.SECTIONS).flat()))].filter(n => !GROUPS[n]); if (missing.length) console.log('named in smoke-plan.js or EST but not a group: ' + missing.join(', '));
     return;
   }
 
@@ -3333,6 +3333,8 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   else if (changedArg) {
     const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); let open = false; src.forEach((l, i) => { if (/^const GROUPS = \{/.test(l)) open = true; else if (open && /^\};/.test(l)) { open = false; starts.push([null, i + 1]); } const m = open && l.match(/^  (\w+): async \(\) => \{/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }   // [group, first line]; null: past the groups
     const c = PLAN.changedGroups(changedArg.includes('=') ? changedArg.split('=')[1] : null, starts);
+    if (c.groups.delete('bosses')) for (const t of ['cube', 'warden', 'siege', 'triad']) { c.groups.add('boss-' + t); c.why.set('boss-' + t, c.why.get('bosses')); }   // its checks changed: the four that hold them
+    c.why.delete('bosses');
     want = PLAN.QUICK.concat([...c.groups].filter(g => GROUPS[g] && !PLAN.QUICK.includes(g)));
     how = 'quick + what the change can reach (against ' + c.base.slice(0, 10) + ': ' + (c.files.join(', ') || 'nothing changed') + ')';
     for (const [g, r] of c.why) if (GROUPS[g]) console.log('  + ' + g.padEnd(12) + [...r].slice(0, 4).join('; '));
