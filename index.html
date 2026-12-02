@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.3b6f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.b842';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1717,7 +1717,7 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // climb), nothing is fired meanwhile (one attack to read at a time), and its sway eases back in over `settle` seconds. `margin`: how
 // far its guards' edge stays from a wall.
 const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74 },
-  fling: { below: 0.5, every: 10, first: 1, warn: 1.0, rate: 6, orbit: 30, wall: 420, down: 330, up: 280, floor: 30, home: 150, margin: 4, fade: 120, settle: 1.0 },
+  fling: { below: 0.5, every: 10, first: 1, warn: 1.0, rate: 6, orbit: 30, wall: 560, down: 440, up: 372, floor: 30, home: 150, margin: 4, fade: 120, settle: 1.0 },
   dots: { speed: 0.8, salvo: 3, gap: 1.0, lean: 0.6, align: true } };
 // The Swarm Queen, the final boss (the owner: "we need to add a new boss so we have two in each zone. The Final Boss! A 3
 // phased boss for sure. Nintendo like."). The sixth boss, on swarm 36: the mite writ large, the queen of the swarm. One pool
