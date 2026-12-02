@@ -2097,6 +2097,10 @@ const GROUPS = {
     await page.waitForFunction(() => window.__swarmfall.G.boss, null, { timeout: 20000 });
     const run = await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, turn: 0, dead: false });
       return { wave: s.G.wave, boss: s.G.boss.type, up: JSON.stringify(s.G.up), gas: s.S.gas, flame: s.S.flame, test: s.G.test, rate: s.S.rate, maxHp: s.S.maxHp, shield: s.S.shield }; });
+    const amp = await page.evaluate(() => { const s = window.__swarmfall, U = id => s.UP.find(u => u.id === id), was = s.DBG.mod.amp, out = {};   // Booster Amp, set for this test run (the bench's module levels are the run's)
+      for (const lv of [0, 1, 2]) { s.DBG.mod.amp = lv; out[lv] = ['pierce', 'dash', 'gas', 'plate'].map(id => s.upNext(U(id))).join(); }
+      if (was) s.DBG.mod.amp = was; else delete s.DBG.mod.amp; return out; });
+    check(amp[0] === '1,1,2,1' && amp[1] === '2,1,2,1' && amp[2] === '3,1,2,1', 'Booster Amp: a first pick starts at level 1, 2 or 3 with the module at 0, 1 or 2; Burst Thrusters stays 1, a booster already held adds 1, Hull Plate stops at the hull upgrades left', JSON.stringify(amp));
     await page.waitForTimeout(500);
     const hitless = await page.evaluate(() => { const s = window.__swarmfall; return s.P.alive && s.P.hp === s.S.maxHp && s.G.state === 'play'; });
     check(run.wave === 12 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
@@ -2531,7 +2535,7 @@ const GROUPS = {
       f = await fly(page, 40);
       check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
-      check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
+      check(labels[0][0] === 'Console' && /^\d+ \/ 62 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
       const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
       check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));

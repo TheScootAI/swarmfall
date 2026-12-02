@@ -601,7 +601,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-01.d06d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.ce2d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2060,7 +2060,7 @@ const GROUPS = [
 ];
 // The station starts with two modules fitted. Each boss destroyed earns the next one, in this order.
 const START_MODS = ['dmg', 'hull'];
-const UNLOCK_ORDER = ['shield', 'rate', 'speed', 'drone', 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive'];
+const UNLOCK_ORDER = ['shield', 'rate', 'speed', 'drone', 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
   { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [15, 35, 70, 120, 200] },
   { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [15, 35, 70, 120, 200] },
@@ -2076,6 +2076,10 @@ const SHOP = [
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run.', cost: [30, 70, 130] },
   { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [150] },
+  // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
+  // twice and four times the dearest module's top level (Emergency Reboot, 300). The owner: "add a new ship upgrade that will
+  // allow you to get boosters that start at level 2 and then level 3. This is probably the last one you unlock and it costly."
+  { g: 'salvage', id: 'amp', n: 'Booster Amp', d: ['Boosters start at level 2.', 'Boosters start at level 3.'], cost: [600, 1200] },
 ];
 
 // older saves had every module available: keep whatever was already bought
@@ -2088,6 +2092,9 @@ if (meta.mods.includes('sentry') || meta.up.sentry) {
   meta.mods = meta.mods.filter(id => id !== 'sentry'); const id = had && UNLOCK_ORDER.find(x => !meta.mods.includes(x)); if (id) meta.mods.push(id); save();
 }
 const SHOPBY = {}; SHOP.forEach(m => SHOPBY[m.id] = m);
+// A module's words: one line, or (a list, as Booster Amp's) one line a level: the shop shows the next level's (the last once
+// bought out), and with no level given every level's, for the Console.
+const modText = (m, lv) => !Array.isArray(m.d) ? m.d : lv == null ? m.d.map((t, i) => 'Level ' + (i + 1) + ': ' + t).join(' ') : m.d[Math.min(lv, m.d.length - 1)];
 const nextMod = () => UNLOCK_ORDER.find(id => !meta.mods.includes(id));
 // The Console (the title screen's button): the same information as the two guide artifacts (artifacts/enemy-guide and
 // artifacts/upgrade-guide), but only for what this save has met; the rest shows as question marks. Names, the two
@@ -2196,6 +2203,7 @@ const CODEX = {
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
+    'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades.',
   },
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
@@ -4878,7 +4886,7 @@ function afterDraft(fitted) {
 const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone || 1 : Math.max(G.zone || 1, zoneOf(Math.max(1, G.wave)))) - 1] || 1
   : G.state === 'draft' && G.draftKind === 'start' ? ZONES.boost[(G.zone || 1) - 1] || 1 : 1;
 function upNext(u) {
-  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base);
+  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base, lv ? 1 : 1 + mlv('amp'));   // Booster Amp: a first pick starts 1 or 2 levels up (the higher of it and the zone's)
   to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
   return to;
 }
@@ -4933,7 +4941,7 @@ function drawShop() {
       if (s.g !== key || !meta.mods.includes(s.id)) return '';
       const lv = mlv(s.id), max = s.cost.length, cost = s.cost[lv];
       let pips = ''; for (let k = 0; k < max; k++) pips += '<i' + (k < lv ? ' class="on"' : '') + '></i>';
-      return '<div class="item' + (docked && s.id === G.newMod ? ' fresh' : '') + '"><div><div class="nm">' + s.n + (docked && s.id === G.newMod ? ' <em>New</em>' : '') + '</div><div class="ds">' + s.d + '</div><div class="pips" aria-label="Level ' + lv + ' of ' + max + '">' + pips + '</div></div>' +
+      return '<div class="item' + (docked && s.id === G.newMod ? ' fresh' : '') + '"><div><div class="nm">' + s.n + (docked && s.id === G.newMod ? ' <em>New</em>' : '') + '</div><div class="ds">' + modText(s, lv) + '</div><div class="pips" aria-label="Level ' + lv + ' of ' + max + '">' + pips + '</div></div>' +
         '<button class="btn" data-i="' + i + '"' + (lv >= max || cost > meta.scrap ? ' disabled' : '') + '>' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</button></div>';
     }).join('');
     return rows ? '<h3 class="grp">' + name + ' <span>' + blurb + '</span></h3>' + rows : '';
@@ -5121,7 +5129,7 @@ function cxDetail(key) {
   }
   const m = SHOPBY[id], at = START_MODS.indexOf(id) >= 0 ? 'Fitted on a new ship' : 'Fitted after your ' + cxOrd(UNLOCK_ORDER.indexOf(id) + 1) + ' boss';
   const g = GROUPS.find(x => x[0] === m.g), total = m.cost.reduce((a, b) => a + b, 0);
-  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(m.d) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
+  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
     cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
 }
 function drawConsole() {
