@@ -172,7 +172,7 @@ const GROUPS = {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     // When each enemy first appears: build every wave 1-20 many times and record the first wave each type shows up.
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
-    // The beetle: 9 hits on the wave it arrives in normal mode (13 in hard), and its two missiles leave 0.8 seconds apart (ET.beetle).
+    // The beetle: 9 hits on the wave it arrives in normal mode (13 in hard), and it launches one missile (ET.beetle).
     // This comes first: the wave-building below leaves thousands of models in the scene, and game time crawls after it.
     const bt = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s;
       for (const e of G.enemies) e.dead = true; G.queue.length = 0; G.eb.length = 0; G.em.length = 0; G.wave = s.UNLOCK.beetle; G.state = 'play'; P.inv = 99;
@@ -187,7 +187,7 @@ const GROUPS = {
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick); }));
     check(bt.hits === 9, 'a beetle takes 9 hits on the wave it arrives (normal mode: its base 85 health; 13 in hard mode)', bt.hits + ' hits');
-    check(bt.fired === 2 && bt.set === 0.8 && bt.gap > 0.7 && bt.gap <= 0.8, 'a beetle launches two missiles 0.8 seconds apart', JSON.stringify(bt));
+    check(bt.fired === 1 && bt.started === 0, 'a beetle launches one missile (owner: "have beetles only launch 1 missle, not 2")', JSON.stringify(bt));
     check(bt.aside >= 55 && bt.slope > 0.5 && bt.slope < 1.1 && bt.toward === true, 'after its missiles a beetle slides to one side, then dives on a diagonal, not straight down over them', JSON.stringify({ aside: bt.aside, slope: bt.slope, toward: bt.toward }));
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
     // make a wall in front of it while it stops to launch its missiles. With the beetle gone they carry on as ordinary divers.
@@ -324,8 +324,8 @@ const GROUPS = {
     check(el[7].share === 0 && el[8].share > 0 && el[8].share < 0.12 && Math.abs(el[20].share - 0.4) < 0.08 && el[40].share === 1 && el[40].want === 1, 'elites: none before wave 8, about 4% then, 40% on wave 20, every enemy on wave 40', JSON.stringify({ 7: el[7].share, 8: el[8].share, 20: el[20].share, 40: el[40].share }));
     check(el[40].kinds === 'beetle,lancer,latcher,mite,splitter,triplet,wasp,weaver', 'on wave 40 every kind of enemy is an elite, triplets and lancers too', el[40].kinds);
     check(el.after.join() === '1,4,9,14,19,29,34,39', 'the booster shuttle comes after waves 1, 4 and 9, then every 5th wave, but never after a boss wave (24)', el.after.join());
-    // enemies fly into the formation 5% faster each wave: wave 1 takes 2.3 seconds, wave 11 two thirds of that, and it levels off at 2.5 times the pace
-    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.5) < 0.002 && Math.abs(fl[2] - 2.3 / 1.05) < 0.002 && Math.abs(fl[31] - 0.92) < 0.002 && fl[29] > fl[31], 'enemies fly into the formation 5% faster each wave, up to 2.5 times', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
+    // enemies fly into the formation 3% faster each wave: wave 1 takes 2.3 seconds, wave 11 1/1.3 of that, and it levels off at 2 times the pace
+    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.3) < 0.002 && Math.abs(fl[2] - 2.3 / 1.03) < 0.002 && Math.abs(fl[31] - 2.3 / 1.9) < 0.002 && fl[11] > fl[31], 'enemies fly into the formation 3% faster each wave (the 2x cap comes at wave 35)', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
     // the bosses take turns, in the order of the BOSSES table: one every 6th wave
     const order = await page.evaluate(() => window.__swarmfall.BOSSES.map(b => b.type));
     check(order.every((type, i) => first[type] === 6 * (i + 1)) && order.length === 5, 'bosses arrive in turn on waves 6, 12, 18, 24 and 30', order.map(type => type + ' ' + first[type]).join(', '));
