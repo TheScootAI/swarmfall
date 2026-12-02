@@ -262,6 +262,21 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await page.evaluate(() => { const c = window.__swarmfall.G.boss; c.hp = c.maxHp * 0.45; });
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel.on > 1.5; }, null, { timeout: 180000 }); await snap(page, '20-triad-spin');
 
+  // the Swarm Queen (the final boss): phase 1 with its plates and a spread in flight, a phase break, phase 2 with its beams on,
+  // phase 3 glowing with a square in flight, then shaking before a charge and low in its charge
+  page = await open(); await start(page); await safe(page);
+  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 35; s.nextWave(); });
+  const fq = fn => page.waitForFunction(fn, null, { timeout: 180000 });
+  await fq(() => { const s = window.__swarmfall, b = s.G.boss; return b && b.type === 'final' && b.intro <= 0 && s.FINALS.spreads >= 2 && s.G.eb.length > 6; }); await page.waitForTimeout(300); await snap(page, '20b-queen-armoured');
+  await page.evaluate(() => { const s = window.__swarmfall; s.damageEnemy(s.G.boss, 1e7); });
+  await fq(() => { const b = window.__swarmfall.G.boss; return b && b.fx > 0 && b.fx < 1.6; }); await snap(page, '20c-queen-break');
+  await fq(() => { const b = window.__swarmfall.G.boss; return b && b.fp === 2 && b.bm.phase === 'fire' && b.bm.t < 0.9; }); await snap(page, '20d-queen-beams');
+  await fq(() => { const b = window.__swarmfall.G.boss, l = b && b.lnc; return l && !l.dead && l.state === 'form'; }); await page.waitForTimeout(300); await snap(page, '20e-queen-lancer');
+  await page.evaluate(() => { const s = window.__swarmfall; s.damageEnemy(s.G.boss, 1e7); });
+  await fq(() => { const s = window.__swarmfall, b = s.G.boss; return b && b.fp === 3 && b.fx <= 0 && b.sq.at > 0 && s.G.time - b.sq.at > 0.6; }); await snap(page, '20f-queen-berserk');
+  await fq(() => { const b = window.__swarmfall.G.boss; return b && b.fm === 'aim' && b.pt < 0.45; }); await snap(page, '20g-queen-shaking');
+  await fq(() => { const b = window.__swarmfall.G.boss; return b && b.fm === 'charge' && b.y > 420; }); await snap(page, '20h-queen-charge');
+
   // the cloud boosters: a flame cloud and a gas cloud on the formation, then burning and confused enemies
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 8; s.nextWave(); (function k() { s.G.diveT = 9; s.P.fireT = 9; requestAnimationFrame(k); })(); });

@@ -17,6 +17,7 @@ const RULES = [
   [/\bWARDENS?\b|[wW]arden/, ['warden', 'boss-warden']],
   [/\bSIEGES?\b|[sS]iege|\bBROOD\b|brood/, ['siege', 'boss-siege']],
   [/\bTRIADS?\b|[tT]riad/, ['triad', 'boss-triad']],
+  [/\bFINALS?\b|final[A-Z]\w*|Swarm Queen|simStageOf|bossFor/, ['final']],
   [/\bHIVE\b|[hH]ive|updateCore/, ['core']],
   [/\bBOSSES\b|BOSSKIT|spawnBoss|updateBoss|bossSway|\bSWAY\b|bossLv|bossLeft|bossBodies/, ['boss-cube', 'boss-warden', 'boss-siege', 'boss-triad']],
   [/\bFINALE\b|finale|\bFIN\b/, ['core']],
