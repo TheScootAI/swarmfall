@@ -2112,7 +2112,7 @@ const GROUPS = {
         if (performance.now() - t0 > 90000) { out.timeout = step; return res(out); }
         if (step === 0 && since() > 0.4 && Math.abs(P.x - 180) < 2) { fresh(); drop(6); go(1); }
         else if (step === 1 && (was || since() > 3)) { out.latched = e.state === 'latch'; out.side = e.side; out.toast = document.getElementById('toast').textContent; out.noHitYet = P.hp === hp0; go(2); }
-        else if (step === 2 && (e.dead || since() > 4)) { out.fuse = +since().toFixed(2); out.hurt = hp0 - P.hp; out.noCredit = G.run.kills === kills0; go(3); }   // left alone: it goes off
+        else if (step === 2 && (e.dead || since() > 4)) { out.fuse = +since().toFixed(2); out.hurt = hp0 - P.hp; out.noCredit = G.run.kills === kills0; out.blast = { blasts: s.LATS.blasts, parts: s.LATS.parts, ring: s.LATS.ring, kills: s.LATS.kills }; go(3); }   // left alone: it goes off
         else if (step === 3 && since() > 2) { fresh(); drop(-6); go(4); }
         else if (step === 4 && (was || since() > 3)) { seq = [P.x + 20, P.x - 20, P.x + 20, P.x - 20, P.x + 20, P.x - 20, P.x + 40, P.x - 40, P.x + 40, P.x - 40, P.x + 40]; si = 0; P.target = seq[0]; go(5); }   // six narrow flicks (40 units each: too small), then wide ones (80 units)
         else if (step === 5) {   // shaken: the ship flicked from side to side
@@ -2123,7 +2123,7 @@ const GROUPS = {
         else if (step === 7 && (was || since() > 3)) { P.target = 14; go(8); }   // slammed: one run into the left edge
         else if (step === 8 && (e.dead || since() > 3)) { out.slamTime = +since().toFixed(2); out.slamHurt = hp0 - P.hp; out.slamAtEdge = P.x < 16; out.slamKill = G.run.kills - kills0; P.target = 180; go(9); }
         else if (step === 9 && since() > 0.6 && Math.abs(P.x - 180) < 2) { fresh(); P.shieldUp = true; drop(6); go(10); }   // with the shield up it clamps on all the same, and the shield takes the blast
-        else if (step === 10 && (e.dead || since() > 4)) { out.shield = { latched: was, popped: !P.shieldUp, hurt: hp0 - P.hp }; P.target = 346; go(11); }
+        else if (step === 10) { out.shieldSlow = Math.min(out.shieldSlow || 1, G.speed); if (e.dead || since() > 4) { out.shield = { latched: was, popped: !P.shieldUp, hurt: hp0 - P.hp, slowest: out.shieldSlow, scene: s.LK.on }; P.target = 346; go(11); } }
         else if (step === 11 && since() > 0.8 && P.x > 345) { fresh(); drop(-6); go(12); }
         else if (step === 12 && (was || since() > 3)) { go(13); }
         else if (step === 13) {   // pinned against the edge, a wiggling finger moves the ship nowhere and earns nothing
@@ -2142,11 +2142,41 @@ const GROUPS = {
     check(lt.narrowHeld === true && lt.shakeHurt === 0 && lt.shakeKill === 1 && lt.shakeTime < 1.45 && lt.turns >= 8, 'narrow flicks do not shift it; wide ones (50 units or more, three times) throw it off and destroy it, inside its 1.5 seconds', JSON.stringify({ narrowHeld: lt.narrowHeld, seconds: lt.shakeTime, turns: lt.turns, hurt: lt.shakeHurt, kills: lt.shakeKill }));
     check(lt.slamHurt === 0 && lt.slamKill === 1 && lt.slamAtEdge === true && lt.slamTime < 1.5, 'so does one run into the edge of the field', JSON.stringify({ seconds: lt.slamTime, hurt: lt.slamHurt, kills: lt.slamKill }));
     check(lt.shield && lt.shield.latched === true && lt.shield.popped === true && lt.shield.hurt === 0, 'with a shield up it clamps on all the same, and if it goes off the shield takes the blast', JSON.stringify(lt.shield));
+    check(lt.blast && lt.blast.blasts === 1 && lt.blast.parts > 60 && lt.blast.ring >= 100 && lt.blast.kills === 0, 'its blast is big (well over the old 18 sparks and 46-unit ring), and one that only hurts the ship plays no killer-blow scene', JSON.stringify(lt.blast));
+    check(lt.shield && lt.shield.slowest === 1 && lt.shield.scene === false, 'a blast the shield takes does not slow time', JSON.stringify(lt.shield));
     check(lt.blink && lt.blink.latched === false && lt.blink.hurt === 0 && lt.blink.flewOn === true, 'touching the ship never hurts by itself: a latcher that cannot clamp on flies on by', JSON.stringify(lt.blink));
     check(lt.leapAfter >= 1.4 && lt.leapAfter <= 5.2 && lt.leap && lt.leap.latched === true && lt.leap.flight < 3 && lt.leap.hurtByTouch === 0, 'a latcher in the formation leaps by itself within 5 seconds, fast, and catches a ship that stands still', JSON.stringify({ leapAfter: lt.leapAfter, ...lt.leap }));
     check(lt.leap && lt.leap.lane >= 55 && lt.leap.sideways === true, 'it stays out of the ship\'s line of fire on the way down, and comes in from the side', JSON.stringify({ lane: lt.leap && lt.leap.lane, sideways: lt.leap && lt.leap.sideways }));
     check(lt.pinned && lt.pinned.still === true && lt.pinned.flicks === 0, 'a ship pinned at the edge shakes nothing off', JSON.stringify(lt.pinned));
     await shot('17-latcher');
+    // A swarm cleared with a missile still in flight: the missile goes off there and then (the ship holds its fire in the wait).
+    const ms = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P } = s, out = {}, t0 = performance.now();
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; P.inv = 99; P.fireT = 9;
+      const keep = s.spawnEnemy('mite', 0, 0); keep.hp = keep.maxHp = 1e12; G.em.length = 0; s.fireMissile(60, 80); s.fireMissile(300, 60); const p0 = s.LATS.popped;
+      let step = 0;
+      (function f() { P.fireT = 9; G.diveT = 99; G.shootT = 99;
+        if (performance.now() - t0 > 20000) { out.timeout = step; out.state = G.state; return res(out); }
+        if (step === 0 && G.time > 0 && G.em.filter(m => !m.dead).length === 2) { out.before = 2; keep.dead = true; s.scene.remove(keep.g); step = 1; }
+        else if (step === 1 && G.state === 'clear') { out.cleared = true; out.left = G.em.filter(m => !m.dead).length; out.popped = s.LATS.popped - p0; return res(out); }
+        requestAnimationFrame(f); })(); }));
+    check(ms.cleared === true && ms.before === 2 && ms.left === 0 && ms.popped === 2, 'when a swarm is cleared, every enemy missile still in flight goes off', JSON.stringify(ms));
+    // The killer blow: a latcher's blast that destroys the ship slows game time right down while it goes up, then the death screen.
+    await waitFor(x => x.state === 'play', 15000);
+    const kb = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P } = s, out = { runs0: s.meta.runs }, t0 = performance.now();
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.em.length = 0; G.eb.length = 0;
+      const keep = s.spawnEnemy('mite', 0, 0); keep.hp = keep.maxHp = 1e12;
+      P.hp = 1; P.inv = 0; P.shieldUp = false; G.revive = 0; G.god = false;
+      const e = s.spawnEnemy('latcher', null, null, { x: P.x + 15, y: P.y }); e.state = 'latch'; e.side = 1; e.fuse = 0.25; e.tick = 9;
+      let boom = 0, slowest = 1, dyingSlow = 0;
+      (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; if (!keep.dead) keep.hp = 1e12;
+        if (performance.now() - t0 > 20000) { out.timeout = G.state; return res(out); }
+        if (!boom && G.state === 'dying') { boom = performance.now(); out.scene = s.LK.on; out.toast = document.getElementById('toast').textContent; }
+        if (G.state === 'dying') { slowest = Math.min(slowest, G.speed); if (G.speed < 0.5) dyingSlow++; }
+        if (G.state === 'dead') { out.dead = true; out.realMs = Math.round(performance.now() - boom); out.slowest = +slowest.toFixed(3); out.slowFrames = dyingSlow; out.sceneAfter = s.LK.on; out.runs = s.meta.runs - out.runs0;
+          out.screen = !document.getElementById('scrDead').hidden; out.kills = s.LATS.kills; requestAnimationFrame(() => requestAnimationFrame(() => { out.speedAfter = G.speed; res(out); })); return; }   // G.speed is set at the top of the next frame
+        requestAnimationFrame(f); })(); }));
+    check(kb.dead === true && kb.scene === true && kb.slowest < 0.3 && kb.slowFrames > 10 && kb.toast.includes('LATCHER'), 'a latcher that destroys the ship slows game time right down while its blast goes up, and says it was the latcher', JSON.stringify(kb));
+    check(kb.realMs > 1500 && kb.realMs < 6000 && kb.speedAfter === 1 && kb.sceneAfter === false && kb.screen === true && kb.runs === 1, 'then the death screen, at normal speed, after about two real seconds; the run ends once', JSON.stringify(kb));
     await page.context().close();
   },
   // Every booster at once on late waves; pause; the Graphics button.

@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.6199';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.a08a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -816,6 +816,7 @@ const SFX = {
   // explosion of cluster bombs in helldivers 2." The first blast is a low thump, heavier than an ordinary boom. Then each
   // small bomb has a crack of its own: none is dropped (they are spaced out by CLUSTER.stagger, not rate-limited), and k
   // shifts each one's pitch so that no two in a salvo sound alike.
+  latchBlast(big) { deepBoom(big ? 1 : 0.55, big ? 0.42 : 0.3); noise(0.4, 0.42, 1600, 0.004); tone('sine', 140, 40, 0.45, 0.32); },   // a latcher going off on the ship: a short heavy thump, bigger than the ordinary boom (and longer when it is the killer blow)
   cluster() { noise(0.34, 0.34, 1300, 0.006); tone('sine', 150, 42, 0.36, 0.34); tone('square', 92, 40, 0.18, 0.07); },
   pop(k = 1) { noise(0.13, 0.2, 1900 * k, 0.003); tone('triangle', 300 * k, 80, 0.13, 0.15); },
   toot() { for (let i = 0; i < 6; i++) tone('sawtooth', 104 - i * 7, 62 - i * 3, 0.05, 0.17, i * 0.042); noise(0.3, 0.06, 500, 0.04); },   // the Toxic Toot: six quick low buzzes, falling, a third of a second in all. Uncle Bob's
@@ -1845,6 +1846,7 @@ const PAD = { dead: 0.2, curve: 1.5, used: 0.5, nav: 0.55, repeat: [0.4, 0.14], 
     latch:      { weak: 0.55, strong: 0.75, ms: 150, gap: 0.2, phone: 40 },     // it clamps on
     fuse:       { weak: [0.18, 0.65], strong: [0, 0.35], ms: 45, gap: 0.08 },  // its fuse pips, stronger as time runs out
     shook:      { weak: 0.45, strong: 0.45, ms: 110, gap: 0.2 },                // thrown off
+    latchBlast: { weak: 0.85, strong: 1,    ms: 320, gap: 0.3 },                // it goes off on the ship (no phone buzz of its own: the hit or shield buzz covers it)
     alarm:      { weak: 0.16, strong: 0,    ms: 40,  gap: 0.45 },               // a missile homing in
     pick:       { weak: 0.12, strong: 0,    ms: 22,  gap: 0.06 },               // a scrap ring collected
     heal:       { weak: 0.25, strong: 0.05, ms: 60,  gap: 0.1 },                // a repair cross collected
@@ -1904,7 +1906,16 @@ const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.
 // off: how far out from the ship's centre it sits. turn: how hard it turns. chance, more and most: the share of the formation's back
 // rows that are latchers on the wave they arrive, how much that grows each wave, and its limit. lots: the share on
 // a test run with the bench's "Latchers: lots" on, from wave 1.
-const LATCH = { fuse: 1.5, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3 };
+const LATCH = { fuse: 1.5, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
+  // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
+  // up to sp a second), a wide ring out to `ring`, a flash and a shake. It used to be 18 sparks, a 46-unit ring, a flash of
+  // 120000 and a shake of 6. Orange-white, as the seeker rockets' and Cluster Bomb's blasts are (the fuse's pulse stays red).
+  blast: { parts: 56, sp: 300, ring: 120, flash: 380000, shake: 13 },
+  // When that blast is what destroys the ship (the owner: "Especially true if it is what killed the ship. Slow down time and
+  // show the latcher exploding when it is a killer blow so the user knows it was that"): game time drops to `slow` over
+  // `easeIn` seconds and stays there; every `every` seconds another blast goes up where it was; the death screen comes
+  // after `dur` real seconds (the ordinary loss takes 1.5). Not with "reduce motion" (no slow time then, as a boss's death).
+  kill: { dur: 1.9, slow: 0.14, easeIn: 0.12, every: 0.2, more: 5 } };
 // The simulation: the bonus stage, after Galaga's. Once the ship has docked after a boss, the station runs a holographic
 // drill before the shop opens: lines of holograms fly set paths, nose to tail, and the player shoots as many as they
 // can. Nothing in it can hurt the ship, and only the bare ship's own guns fire (no boosters, no station modules), so
@@ -2645,6 +2656,14 @@ function fireMissile(x, y) {
   if (G.em.length >= EM_MAX) return;
   G.em.push({ x, y, vx: rand(-25, 25), vy: 55, t: 0, emp: 0, empTag: 0, dead: false }); SFX.missile();   // the first one a player meets is introduced like a new enemy (INTRO_TEXT)
 }
+// A swarm is cleared: every enemy missile still in flight goes off where it is (the owner: "When a swarm wave ends blow
+// up the missiles. I stop shooting and could not kill a missile"). The ship holds its fire in the wait between swarms, so
+// one still homing in could not be shot. A boss's death does the same in killEnemy. Darts and balls finish their course.
+function popAllMissiles() {
+  let n = 0;
+  for (const m of G.em) if (!m.dead) { popMissile(m, true); if (n++ < 3) ringFx(m.x, m.y, 4, 30, 0xff9a4d, 0.3); LATS.popped++; }   // a ring for the first few only: the ring pool is small
+  if (n) { SFX.boom(); flash(G.em[0].x, G.em[0].y, 90000); }
+}
 function popMissile(m, big) { m.dead = true; burst(m.x, m.y, ENEMY_RED_RGB, big ? 12 : 8, big ? 150 : 90, big ? 0.4 : 0.35); }
 function updateMissiles(dt) {
   // warning beeps while a missile is still homing in: the closer the nearest one, the faster they come
@@ -2788,9 +2807,39 @@ function updateLatch(e, dt) {
   e.fuse -= dt; e.tick -= dt;
   if (e.tick <= 0) { const left = Math.max(0, e.fuse) / LATCH.fuse; SFX.fuse(1 - left); rumble('fuse', 1 - left); ringFx(e.x, e.y, 5, 26, 0xff4a5e, 0.22); e.tick = 0.11 + 0.3 * left; }   // two pips and a red pulse, closer together and higher as the time runs out
   if (e.fuse <= 0) {   // it goes off: no scrap and no credit, and the ship takes a hit, or its shield does (not with the bench's "cannot be hit": then it only pops)
-    despawn(e); SFX.boom(); shake(6); flash(e.x, e.y, 120000); ringFx(e.x, e.y, 6, 46, 0xff4a5e, 0.3); burst(e.x, e.y, ENEMY_RED_RGB, 18, 200, 0.45);
+    const x = e.x, y = e.y, alive = P.alive; despawn(e); latchBlast(x, y, 1);
     hitPlayer();
+    if (alive && !P.alive) latchKill(x, y);   // the ship-lost rumble covers it then
+    else rumble('latchBlast');   // after the hit's (or the shield's) own, which it outlasts   // that blast destroyed the ship: the scene that shows it (LATCH.kill)
   }
+}
+// The latcher's blast (LATCH.blast): bigger than an ordinary kill's, so a fuse running out cannot be missed. k scales it:
+// 1 when it goes off, less for the smaller blasts that follow it in the killer-blow scene. LATS counts them for the tests.
+const LATS = { blasts: 0, parts: 0, ring: 0, kills: 0, slowest: 1, popped: 0 };
+function latchBlast(x, y, k) {
+  const B = LATCH.blast, n = Math.round(B.parts * k);
+  burst(x, y, SEEKER_RGB, n, B.sp * k, 0.7); burst(x, y, FLASH_RGB, Math.round(n * 0.4), B.sp * 0.6 * k, 0.5); burst(x, y, ENEMY_RED_RGB, Math.round(n * 0.25), B.sp * 0.8 * k, 0.45);   // orange-white, with a little of its own red casing
+  ringFx(x, y, 8, B.ring * k, 0xff9a4d, 0.45); ringFx(x, y, 4, B.ring * 0.55 * k, 0xffffff, 0.3);
+  flash(x, y, B.flash * k); shake(B.shake * k);
+  if (k >= 1) { SFX.latchBlast(false); LATS.blasts++; LATS.parts = n + Math.round(n * 0.4) + Math.round(n * 0.25); LATS.ring = B.ring; }
+}
+// The killer blow (LATCH.kill): game time slows right down while the latcher's blast keeps going up over where the ship
+// was, so the player sees what destroyed them; then the death screen, after LK.dur real seconds. The camera stays put.
+const LK = { on: false, t: 0, x: 0, y: 0, next: 0, n: 0, said: false };
+function latchKill(x, y) {
+  LATS.kills++; SFX.latchBlast(true);
+  toast('LATCHER BLAST', 'It went off on your ship', true); LK.said = true;   // so the player knows what it was
+  if (reduceMotion) return;   // no slow time for a player who asked for less motion, as with a boss's death scene
+  G.dieT = LATCH.kill.dur; LK.on = true; LK.t = 0; LK.x = x; LK.y = y; LK.next = LATCH.kill.every; LK.n = 0;
+}
+// Moves the scene on by real time and returns how fast game time runs this frame (1 is normal speed).
+function latchKillStep(real) {
+  if (!LK.on) return 1;
+  if (G.state !== 'dying') { LK.on = false; return 1; }   // the run ended (or was left): never carried into the death screen or a new run
+  const K = LATCH.kill; LK.t += real;
+  flash(LK.x, LK.y, LATCH.blast.flash * Math.max(0.25, 1 - LK.t / K.dur));   // a long flash: kept lit through the scene, slowly dimming
+  if (LK.t >= LK.next && LK.n < K.more) { LK.next += K.every; LK.n++; const a = rand(TAU), d = rand(6, 26); latchBlast(LK.x + Math.cos(a) * d, LK.y + Math.sin(a) * d, 0.55); }
+  const sp = lerp(1, K.slow, smooth(Math.min(1, LK.t / K.easeIn))); LATS.slowest = Math.min(LATS.slowest, sp); return sp;
 }
 // How far round the list of bosses this one is: 0 the first time each is met, 1 the second, and so on.
 const bossLv = e => Math.min(4, Math.floor((e.tier - 1) / BOSSES.length));
@@ -4504,7 +4553,7 @@ function updateGame(dt) {
   if (G.boss) { const f = Math.round(clamp(bossLeft() / G.bossMax, 0, 1) * 400) / 400; if (f !== bossFrac) { bossFrac = f; $('bossbar').firstElementChild.style.transform = 'scaleX(' + f + ')'; } }
   if (G.state === 'play') reinforce();
   else if (G.state === 'sim') simStep(dt);
-  if (G.state === 'play' && !G.queue.length && !G.enemies.length && !G.flights) { G.state = 'clear'; G.clearT = G.bossDown ? CLEAR.boss : CLEAR.wave; clearedToast(); }
+  if (G.state === 'play' && !G.queue.length && !G.enemies.length && !G.flights) { G.state = 'clear'; G.clearT = G.bossDown ? CLEAR.boss : CLEAR.wave; if (!G.bossDown) popAllMissiles(); clearedToast(); }
   else if (G.state === 'clear') {
     G.clearT -= dt;
     if (G.clearT <= 0 && P.alive) {
@@ -4514,7 +4563,7 @@ function updateGame(dt) {
       else if (!G.eb.length && !G.em.length && !(G.bossDown && G.picks.length)) { if (G.bossDown) startCut('dock', simOff ? arriveStation : () => startCut('simIn', startSim)); else startCut('shuttle', () => openDraft('wave')); }
     }
   }
-  else if (G.state === 'dying') { G.dieT -= dt / 0.45; if (G.dieT <= 0) endRun(); }
+  else if (G.state === 'dying') { G.dieT -= LK.on ? realDt : dt / 0.45; if (G.dieT <= 0) { if (LK.said) { LK.said = false; $('toast').classList.remove('go'); } LK.on = false; endRun(); } }   // its words go with the scene, not over the death screen   // a latcher's killer blow runs on real time (its slow time would stretch it ten times over)
 }
 
 // ---------- cutscenes ----------
@@ -4531,7 +4580,7 @@ const WARP = { k: 0, was: -1 };   // how wavy the screen is, from 0 to 1. The sc
 function dockedBelow() { ST.on = true; ST.y = H * 0.4; P.x = W / 2; P.y = ST.y + DOCK_BOTTOM; P.vx = 0; }   // where the docking scene leaves the ship: at the station's lower port
 function dockPose() { ST.on = true; ST.y = dockY(); P.x = W / 2; P.y = ST.y - DOCK_TOP; P.vx = 0; }   // docked on top, ready to leave
 function startCut(kind, done) {
-  FIN.on = FIN.toast = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
+  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
   G.state = 'cut'; G.cut = { kind, t: 0, dur: CUTS[kind].dur, done, x0: P.x, y0: P.y, fx: false }; P.target = null; drag = null; show(null);
   P.dy = 0; P.bPhase = 0;   // a scene takes the ship from wherever a burst had it
   if (kind === 'launch') { dockPose(); SH.on = false; toast('LAUNCH'); }
@@ -5120,7 +5169,7 @@ function toggleMute() {
 }
 
 function resetField() {
-  FIN.on = FIN.toast = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); introEnd(); simOver(); WARP.k = 0;
+  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); introEnd(); simOver(); WARP.k = 0;
   for (const e of G.enemies) scene.remove(e.g);
   for (const p of G.picks) scene.remove(p.mesh);
   G.enemies = []; G.picks = []; G.pb = []; G.eb = []; G.em = []; G.queue = []; G.blastQ = []; G.flights = 0; clearBoss();
@@ -5242,7 +5291,7 @@ function addStats() {
   t.bestKills = Math.max(t.bestKills, r.kills); t.bestScrap = Math.max(t.bestScrap, got);
 }
 function endRun() {
-  testMods = null;   // the screens after a run show the real station again
+  testMods = null; LK.on = false;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
@@ -6173,7 +6222,7 @@ function frame(now) {
   drewPaused = paused;
   const frozen = G.state === 'pause' || G.state === 'draft' || G.state === 'station';
   realDt = paused ? 0 : real;
-  G.speed = frozen ? 1 : Math.min(finaleStep(real), introStep(real));   // below 1 during a boss's death scene, and around a new enemy's introduction
+  G.speed = frozen ? 1 : Math.min(finaleStep(real), introStep(real), latchKillStep(real));   // and after a latcher's killer blow (LATCH.kill)   // below 1 during a boss's death scene, and around a new enemy's introduction
   const dt = real * G.speed;
   if (!frozen) G.time += dt;
   if (inPlay() || G.state === 'dying') updateGame(dt);
@@ -6222,7 +6271,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
