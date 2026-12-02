@@ -3275,13 +3275,15 @@ function stampCheck() {   // every run, whatever groups: the build stamp must ma
 }
 
 // One group in a child process of its own, its output in tools/out/smoke/<group>.log. Resolves to what happened.
-const LOGS = path.join(__dirname, 'out', 'smoke');
+const LOGS = path.join(__dirname, 'out', 'smoke'), KIDS = new Set();
+const killKids = () => { for (const k of KIDS) try { process.kill(-k.pid, 'SIGKILL'); } catch (e) { /* gone */ } };
+process.on('SIGINT', () => { killKids(); process.exit(130); }); process.on('SIGTERM', () => { killKids(); process.exit(143); });   // the children have process groups of their own: take them down too
 function runChild(g, { slowOn, limit, verbose, tag = '' }) {
   return new Promise(done => {
     fs.mkdirSync(LOGS, { recursive: true });
     const file = path.join(LOGS, g + tag + '.log'), log = fs.createWriteStream(file), t0 = Date.now();
     const args = [__filename, '--child', '--only', g].concat(slowOn ? ['--slow'] : [], OUT ? [OUT] : []);
-    const kid = spawn(process.execPath, args, { cwd: __dirname, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const kid = spawn(process.execPath, args, { cwd: __dirname, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); KIDS.add(kid);
     const res = { g, pass: 0, fail: [], skip: 0, secs: 0, code: null, timedOut: false, file };
     let buf = '';
     const line = l => { if (/^\[\s*\d+s\] PASS /.test(l)) res.pass++; else if (/^\[\s*\d+s\] FAIL /.test(l)) res.fail.push(l.replace(/^\[\s*\d+s\] FAIL /, '')); else if (/^\[\s*\d+s\] SKIP /.test(l)) res.skip++;
@@ -3289,7 +3291,7 @@ function runChild(g, { slowOn, limit, verbose, tag = '' }) {
     const eat = d => { log.write(d); buf += d; const parts = buf.split('\n'); buf = parts.pop(); parts.forEach(line); };
     kid.stdout.on('data', eat); kid.stderr.on('data', eat);
     const timer = setTimeout(() => { res.timedOut = true; try { process.kill(-kid.pid, 'SIGKILL'); } catch (e) { /* gone */ } }, limit * 1000);
-    kid.on('close', code => { clearTimeout(timer); if (buf) line(buf); res.code = code; res.secs = Math.round((Date.now() - t0) / 1000);
+    kid.on('close', code => { clearTimeout(timer); KIDS.delete(kid); if (buf) line(buf); res.code = code; res.secs = Math.round((Date.now() - t0) / 1000);
       if (res.timedOut) res.fail.push(g + ': no result after ' + limit + ' s (killed; raise it with --timeout)');
       else if (code !== 0 && !res.fail.length) res.fail.push(g + ': the process ended with code ' + code + ' (see ' + path.relative(process.cwd(), file) + ')');
       log.end(); done(res); });
@@ -3355,7 +3357,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   }
   // a group that failed beside others runs once more on its own: if it passes then, it is FLAKY (load), not broken
   const failed = results.filter(r => r.fail.length), flaky = [];
-  if (failed.length && !ARGS.includes('--no-rerun')) {
+  if (failed.length && jobs > 1 && want.length > 1 && !ARGS.includes('--no-rerun')) {   // (a group that already ran alone is not run again)
     console.log('rerunning ' + failed.map(r => r.g).join(', ') + ' alone, one at a time');
     for (const r of failed) {
       const again = await runChild(r.g, { slowOn, limit: limitOf(r.g), verbose, tag: '.rerun' });
