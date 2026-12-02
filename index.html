@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.a08a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-02.1f3a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4464,7 +4464,7 @@ function updateEnemies(dt) {
     else if (e.type === 'latcher') {
       const on = e.state === 'latch';   // clamped on: claws turned in toward the ship, and the fuse light blinking faster as the time runs out
       g.rotation.set(0, on ? 0 : Math.sin(t * 2.4) * 0.5, on ? -e.side * Math.PI / 2 : tilt);
-      const el = LATCH.fuse - e.fuse, lit = on && Math.sin(el * el * 9 + el * 8) > -0.2, fs = on ? (lit ? 6 : 2) : 2.6;   // its light: small and steady until it clamps on, then big and blinking
+      const el = LATCH.fuse - e.fuse, lit = on && Math.sin(el * el * 9 + el * 8) > -0.2, prog = on ? clamp(el / LATCH.fuse, 0, 1) : 0, fs = on ? (lit ? 8 + 4 * prog : 2.4 + 1.2 * prog) : 2.6;   // its light: small and steady until it clamps on, then big and blinking, brighter (bigger) as the fuse runs down (the owner: "a bit brighter when it is latched and brighter as it counts down"; was 6 and 2)
       g.userData.fuse.scale.set(fs, fs, fs);
     }
     else if (e.type === 'splitter') { g.rotation.z = t * 2.5; g.rotation.y = Math.sin(t * 2) * 0.6; }
