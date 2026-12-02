@@ -78,6 +78,7 @@ function hunks(base, file) {
     const m = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
     if (m) { start = cur = +m[1]; const n = m[2] === undefined ? 1 : +m[2]; if (n === 0) lines.push(start); for (let i = 0; i < n; i++) lines.push(start + i); continue; }
     if (l.startsWith('+++') || l.startsWith('---')) continue;
+    if (/^[+-]const BUILD = '/.test(l)) { if (l[0] === '+') { lines.splice(lines.indexOf(cur), 1); cur++; } continue; }   // the build stamp changes with every change
     if (l[0] === '+') text.push({ at: cur++, s: l.slice(1) }); else if (l[0] === '-') text.push({ at: start, s: l.slice(1) });
   }
   return { lines, text };

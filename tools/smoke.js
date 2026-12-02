@@ -552,6 +552,7 @@ const GROUPS = {
     const s1 = await waitFor(x => x.state === 'station', 40000), left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
     check(out >= 4 && s1.state === 'station' && left === 0, 'destroyed with its lancer and its wall still out, the fight ends and docks with nothing left on the field', 'out at the end: ' + out + ', then ' + s1.state + ', enemies left ' + left);
 
+    if (!slow('Beam Warden: a bot plays about four minutes of the fight (swarms 18 and 48, lancers left alone and kept out)')) return page.context().close();
     // ---- a bot that steers at the ship's own speed (240 a second) with no protection: it keeps under the lowest enemy in
     // flight to shoot it, sidesteps what is about to reach it, and never crosses a beam that is aimed or on. Its gun does
     // three times a bare ship's damage (a ship this far in has upgrades), as in the cube group's bot.
@@ -674,11 +675,11 @@ const GROUPS = {
       s.cubeSquare(e, Q.n[0], Q.gap[0], Q.speed[0]);
       const t0 = G.time; (function f() { if (G.time - t0 < 3.2) return requestAnimationFrame(f);
         d.on = false; window.__hold.safe = true; window.__hold.x = 180; s.recalc(); s.S.ebMul = 1; G.eb.length = 0; res({ x0, cx, fast, hits: d.hits, stuck: d.stuck, end: Math.round(P.x) }); })(); }), { x0, fast, cx });
-    const runs = [];
-    for (const cx of [70, 180, 290]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, false, cx));
-    for (const x0 of [20, 340]) runs.push(await dodge(x0, true, x0 < 180 ? 290 : 70));   // a later visit's faster shots, coming in on the long slant
+    const runs = [], dodgeOn = slow('Fracture Cube: the dodger against single squares from 14 places');
+    if (dodgeOn) for (const cx of [70, 180, 290]) for (const x0 of [20, 100, 180, 340]) runs.push(await dodge(x0, false, cx));
+    if (dodgeOn) for (const x0 of [20, 340]) runs.push(await dodge(x0, true, x0 < 180 ? 290 : 70));   // a later visit's faster shots, coming in on the long slant
     const bad = runs.filter(r => r.hits || r.stuck);
-    check(bad.length === 0, 'a square leaves a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, fired from either side or the middle, on the field (' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
+    if (dodgeOn) check(bad.length === 0, 'a square leaves a way out at the base steering speed after a quarter-second\'s pause, from either wall or the middle, fired from either side or the middle, on the field (' + Math.round(H) + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit');
     // the same dodger, for a while, with every piece of a size alive and firing on its own clock (and the halves' splitters)
     const swarmDodge = (x0, sec) => page.evaluate(({ x0, sec }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, d = window.__dodge;
       window.__hold.safe = false; P.x = P.target = x0; P.vx = 0; P.inv = 0; P.shieldUp = false; P.hp = 9; G.revive = 0; s.S.move = 240 / 2.2;
@@ -721,16 +722,16 @@ const GROUPS = {
     const rel = halves.releases;
     check(rel.length >= 1 && rel.every(r => r.atk % CG.every === 0 && r.n === 2 + r.lv && Math.min(...r.lanes.slice(1).map((v, i) => v - r.lanes[i])) > 60), 'a half releases splitters on the last attack of its cycle (every 4th), 2 and one more each later visit, each to its own lane', JSON.stringify(rel));
     check(ownGaps(halves, 1, 2), 'each half keeps its own clock: about 2.5 seconds between its attacks (2.1 on a third visit), whatever the other does', JSON.stringify(halves.gaps));
-    const hd = []; for (const x0 of [20, 180, 340]) hd.push(await swarmDodge(x0, 15));
-    check(hd.every(r => !r.hits), 'with both halves firing on their own clocks and their splitters out (those near the ship taken as shot), the dodger finds a way out', JSON.stringify(hd));
+    const hd = []; if (slow('Fracture Cube: the dodger against both halves, 45 seconds')) { for (const x0 of [20, 180, 340]) hd.push(await swarmDodge(x0, 15));
+    check(hd.every(r => !r.hits), 'with both halves firing on their own clocks and their splitters out (those near the ship taken as shot), the dodger finds a way out', JSON.stringify(hd)); }
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 4, null, { timeout: 10000 });
     const quarters = await pieces(7, 2);
     const darts = await page.evaluate(() => window.__swarmfall.G.eb.filter(b => b.kind === 1).length);
     check(quarters.looks.length >= 3 && quarters.looks.every(q => q.gen === 2 && sqOk(q, 2, 18)) && darts === 0, 'quarters fire 2 by 2 squares, 18 apart, out of their own bodies, and no darts', JSON.stringify(quarters.looks.slice(0, 2)));
     check(ownGaps(quarters, 2, 0) && quarters.together, 'each quarter keeps its own clock, about 2 seconds between its squares, so two may fire in the same second', JSON.stringify({ gaps: quarters.gaps, together: quarters.together }));
-    const qd = []; for (const x0 of [20, 180, 340]) qd.push(await swarmDodge(x0, 15));
-    check(qd.reduce((n, r) => n + r.hits, 0) <= 1 && qd.every(r => r.hits <= 1), 'with all four quarters firing on their own clocks, the dodger finds a way out (a simple bot: at most one hit in three 15-second runs; it sometimes takes one at the wall, where four unthrottled quarters can leave it no time)', JSON.stringify(qd));
+    const qd = []; if (slow('Fracture Cube: the dodger against four quarters, 45 seconds')) { for (const x0 of [20, 180, 340]) qd.push(await swarmDodge(x0, 15));
+    check(qd.reduce((n, r) => n + r.hits, 0) <= 1 && qd.every(r => r.hits <= 1), 'with all four quarters firing on their own clocks, the dodger finds a way out (a simple bot: at most one hit in three 15-second runs; it sometimes takes one at the wall, where four unthrottled quarters can leave it no time)', JSON.stringify(qd)); }
 
     // ---- the last stand ----
     const stand = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, F = s.CUBE.fin, out = {};
@@ -1663,6 +1664,7 @@ const GROUPS = {
       for (let i = 0; i < 239; i++) G.eb.push({ x: -500, y: -500, vx: 0, vy: 0, r: 1, kind: 0, turn: 0, dead: false });
       const n0 = s.TRIADS.vols, ok = s.triadDots(h), out = { fired: ok, len: G.eb.length, vols: s.TRIADS.vols - n0 }; G.eb.length = 0; return out; });
     check(full.fired === false && full.len === 239 && full.vols === 0, 'Triad: a volley with no room under the bullet cap is skipped whole, not part-fired', JSON.stringify(full));
+    const dodgeOn = slow('Triad: the dodger against salvos and the whole fight, 44 seconds');
     // ---- the dodger: it only sidesteps, at 240 a second, sees a ball (or a triplet) a quarter of a second after it appears and plans 3 seconds ahead
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();
       const hit = (dx, dy, r) => { const fy = Math.max(-13, Math.min(11, dy)); if (dx * dx + (dy - fy) ** 2 < (r + 4) ** 2) return true; const wx = Math.max(-12, Math.min(12, dx)); return (dx - wx) ** 2 + (dy - 5) ** 2 < (r + 4.5) ** 2; };
@@ -1685,10 +1687,10 @@ const GROUPS = {
       const t0 = G.time, b0 = s.TRIADS.vols, cores = G.enemies.filter(o => !o.dead && o.def.boss).length;
       (function f() { if (G.time - t0 < sec) return requestAnimationFrame(f);
         d.on = false; Object.assign(k, { safe: true, gun: false, minions: false, tris: false }); s.recalc(); G.eb.length = 0; res({ x0, cores, hits: d.hits, byTriplet: d.body, stuck: d.stuck, tris: s.TRIADS.vols - b0 }); })(); }), { x0, sec, whole });
-    const alone = []; for (const x0 of [20, 340]) alone.push(await run(x0, 12, false));
-    check(alone.every(r => r.hits === 0 && r.tris >= 6), 'Triad: salvos of triangles of dots alone, every attack a salvo, three cores, leave a way out for a ship at the base steering speed after a quarter-second\'s pause, from either wall (12 seconds each)', JSON.stringify(alone));
-    const whole = [await run(180, 20, true)];
-    check(whole.every(r => r.tris >= 6), 'Triad: the whole fight, salvos and triplets, three cores, 20 seconds from the middle, against the dodger (its gun firing; a triplet in sight treated as a threat): ' + whole[0].hits + ' hits (' + whole[0].byTriplet + ' of them a triplet running into it), trapped ' + whole[0].stuck + ' frames (reported, not judged)', JSON.stringify(whole));
+    const alone = []; if (dodgeOn) for (const x0 of [20, 340]) alone.push(await run(x0, 12, false));
+    if (dodgeOn) check(alone.every(r => r.hits === 0 && r.tris >= 6), 'Triad: salvos of triangles of dots alone, every attack a salvo, three cores, leave a way out for a ship at the base steering speed after a quarter-second\'s pause, from either wall (12 seconds each)', JSON.stringify(alone));
+    const whole = dodgeOn ? [await run(180, 20, true)] : [];
+    if (dodgeOn) check(whole.every(r => r.tris >= 6), 'Triad: the whole fight, salvos and triplets, three cores, 20 seconds from the middle, against the dodger (its gun firing; a triplet in sight treated as a threat): ' + whole[0].hits + ' hits (' + whole[0].byTriplet + ' of them a triplet running into it), trapped ' + whole[0].stuck + ' frames (reported, not judged)', JSON.stringify(whole));
     // the structure: one body (the core, at the centre), three guards; the bar is the core's health
     const st = await page.evaluate(() => { const s = window.__swarmfall, G = s.G, c = G.boss, h = c.hub, gs = G.enemies.filter(o => !o.dead && o.def.guard);
       return { type: c.type, centre: Math.hypot(c.x - h.x, c.y - h.y) < 0.01, guards: gs.length, bodies: s.bossBodies(), left: Math.round(s.bossLeft()), hp: Math.round(c.hp), max: Math.round(G.bossMax), coreMax: Math.round(c.maxHp) }; });
@@ -1776,6 +1778,7 @@ const GROUPS = {
         setTimeout(() => { e.open = 0; shot(); setTimeout(() => { out.shut = s.SIEGES.weak - w1; out.shutDmg = Math.round(hp1 - e.hp); out.coreShut = e.g.userData.core.visible; res(out); }, 300); }, 300); }, 300); }));
     check(weak.open === 1 && weak.openDmg === 10 && weak.flare, 'Siege Beetle: a shot on the open core is a hit on its weak spot (its own sparks, flare and sound) and does full damage', JSON.stringify(weak));
     check(weak.shut === 0 && weak.shutDmg === 4 && weak.coreShut === false, 'Siege Beetle: a shot on the shut shell is not: it does 0.4 of its damage, with the ordinary small hit', JSON.stringify(weak));
+    const chargeOn = slow('Siege Beetle: a dodger gets out of the charge from five places, whole and badly hurt');
     // ---- fairness: the ship stays right under it while it follows, and only starts to move a quarter of a second after
     // it holds still; then it steers at the base speed (240 a second) to the side with more room. Badly hurt, it charges twice.
     const dodge = (x0, hurt) => page.evaluate(({ x0, hurt }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, Q = s.SIEGE, keep = window.__keep;
@@ -1792,9 +1795,9 @@ const GROUPS = {
         if (e.mode === 'open' || G.time - t0 > 14) { out.charges = s.SIEGES.slams; keep.safe = true; s.recalc(); e.hp = e.maxHp; out.end = Math.round(P.x); return res(out); }
         requestAnimationFrame(f); })(); }), { x0, hurt });
     const runs = [];
-    for (const hurt of [false, true]) for (const x0 of [14, 60, 180, 300, 346]) { const n0 = await page.evaluate(() => window.__swarmfall.SIEGES.slams); const r = await dodge(x0, hurt); r.charges -= n0; runs.push(r); }
+    if (chargeOn) for (const hurt of [false, true]) for (const x0 of [14, 60, 180, 300, 346]) { const n0 = await page.evaluate(() => window.__swarmfall.SIEGES.slams); const r = await dodge(x0, hurt); r.charges -= n0; runs.push(r); }
     const bad = runs.filter(r => r.hits || r.charges !== (r.hurt ? 2 : 1));
-    check(bad.length === 0, 'Siege Beetle: a ship right under it that waits a quarter of a second after it holds still, then steers away at the base speed, always gets out of its lane, from either wall or the middle, and from both charges when it is badly hurt, on the field (' + fieldH + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit, gaps ' + runs.map(r => Math.round(r.gap)).join(' '));
+    if (chargeOn) check(bad.length === 0, 'Siege Beetle: a ship right under it that waits a quarter of a second after it holds still, then steers away at the base speed, always gets out of its lane, from either wall or the middle, and from both charges when it is badly hurt, on the field (' + fieldH + ' high)', bad.length ? JSON.stringify(bad) : runs.length + ' runs, none hit, gaps ' + runs.map(r => Math.round(r.gap)).join(' '));
     // ---- it climbs back slower than a shot flies, so a ship under it, firing, hits it on the way up
     const climb = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, out = { hits: 0, frames: 0 };
       e.hp = e.maxHp; e.again = false; e.x = 180; e.y = 130; e.open = 0; P.x = P.target = 330; let hp0 = null; s.siegeMad(e, s.SIEGE.aim);
@@ -1888,6 +1891,7 @@ const GROUPS = {
     const lanesOk = brood.lanes.length === X.mites && brood.lanes.every((x, i) => !i || x - brood.lanes[i - 1] >= 80);
     check(brood.first[0] === X.mites && brood.first[1] === 0 && brood.rising && brood.bare && lanesOk && brood.latchX.length === 0, 'Siege Beetle: a slam lets out ' + X.mites + ' mites, spread across the field, and no latcher; they rise out of its back first, and its mites drop nothing', JSON.stringify(brood));
     check(brood.second[0] === X.mostMites && brood.second[1] === 0 && brood.third[0] === X.mostMites && brood.third[1] === 0 && brood.full[1] === 0 && brood.full[0] === 1 && brood.field === Q.kids.room, 'Siege Beetle: never more than ' + X.mostMites + ' of its mites alive and never a latcher, and short of room on the field (' + Q.kids.room + ') the mites are cut first', JSON.stringify({ second: brood.second, third: brood.third, full: brood.full, field: brood.field }));
+    const fightOn = slow('Siege Beetle: the whole fight against a dodger bot, 30 seconds from five places');
     // ---- fairness with the beetles out: the fight as it runs, with a dodger that only steers (240 a second), sees a beetle a
     // quarter of a second after it comes into view, and treats the Siege Beetle as coming down its lane once it holds still
     await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P, seen = new WeakMap();
@@ -1920,12 +1924,12 @@ const GROUPS = {
       const t0 = G.time, s0 = s.SIEGES.slams, w0 = s.SIEGES.wraps, m0 = s.SIEGES.kidMissiles;
       (function f() { if (G.time - t0 < 30) return requestAnimationFrame(f);
         d.on = false; Object.assign(k, { free: false, safe: true, gun: false }); G.em.length = 0; s.recalc(); res({ x0, four, hits: d.hits, boss: d.boss, lat: d.lat, raw: d.raw, rawBoss: d.rawBoss, log: (d.log || []).slice(0, 4), stuck: d.stuck, slams: s.SIEGES.slams - s0, wraps: s.SIEGES.wraps - w0, missiles: s.SIEGES.kidMissiles - m0 }); })(); }), { x0, four });
-    const fights = []; for (const [x0, four] of [[20, false], [180, false], [340, false], [100, true], [260, true]]) fights.push(await fight(x0, four));
+    const fights = []; if (fightOn) for (const [x0, four] of [[20, false], [180, false], [340, false], [100, true], [260, true]]) fights.push(await fight(x0, four));
     // what the whole fight, with up to two beetles and their missiles, does to this simple bot (which cannot read a homing
     // missile's turn and plans only a second ahead) is reported, not judged, as with the Beam Warden's lancers: with the
     // beetles out it can be boxed in, and its charge then sometimes catches the bot too. The charge alone is judged above.
     const sum = key => fights.reduce((n, r) => n + r[key], 0), bossHits = sum('boss'), all = sum('hits');
-    check(fights.every(r => r.slams >= 2 && r.wraps >= 1 && r.missiles >= 2), 'Siege Beetle: the whole fight, 30 seconds from five places (two of them with both beetles out from the start), its mites included, against a dodger at the base speed with its gun firing: ' + all + ' hits in ' + fights.length * 30 + ' seconds, ' + bossHits + ' of them by its charge, and ' + sum('lat') + ' latcher blasts besides (reported, not judged; counted once each: ' + sum('raw') + ' and ' + sum('rawBoss') + ' counting every frame, as it used to)', JSON.stringify(fights.map(r => ({ x0: r.x0, four: r.four, hits: r.hits, charge: r.boss, latcher: r.lat, frames: r.raw, stuck: r.stuck, slams: r.slams, missiles: r.missiles }))));
+    if (fightOn) check(fights.every(r => r.slams >= 2 && r.wraps >= 1 && r.missiles >= 2), 'Siege Beetle: the whole fight, 30 seconds from five places (two of them with both beetles out from the start), its mites included, against a dodger at the base speed with its gun firing: ' + all + ' hits in ' + fights.length * 30 + ' seconds, ' + bossHits + ' of them by its charge, and ' + sum('lat') + ' latcher blasts besides (reported, not judged; counted once each: ' + sum('raw') + ' and ' + sum('rawBoss') + ' counting every frame, as it used to)', JSON.stringify(fights.map(r => ({ x0: r.x0, four: r.four, hits: r.hits, charge: r.boss, latcher: r.lat, frames: r.raw, stuck: r.stuck, slams: r.slams, missiles: r.missiles }))));
     // ---- its beetles go with it
     const gone = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss, k = window.__keep; k.free = true; k.safe = true; s.siegeKids(e);
       s.siegeBrood(e); const before = G.enemies.filter(o => !o.dead && o.pack).length, broodBefore = G.enemies.filter(o => !o.dead && o.brood).length;
