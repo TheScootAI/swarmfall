@@ -222,7 +222,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} station modules, with what each one really does in numbers.</p>
     <div class="kinds">
       <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after waves ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} wave (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy has the next one fitted. You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
+      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
     </div>
   </header>
 

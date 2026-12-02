@@ -348,7 +348,7 @@ const GROUPS = {
     for (const b of [{ wave: 12, type: 'cube', name: 'FRACTURE CUBE' }, { wave: 18, type: 'warden', name: 'BEAM WARDEN' }, { wave: 24, type: 'siege', name: 'SIEGE BEETLE' }, { wave: 30, type: 'triad', name: 'TRIAD' }]) {
       await page.reload(); await page.waitForTimeout(500);
       await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
-      const mods0 = (await st()).mods.split(',').length;
+      const mods0 = await page.evaluate(n => { const s = window.__swarmfall; s.meta.bossBeaten = n - 1; s.meta.mods = ['dmg', 'hull'].concat(s.UNLOCK_ORDER.slice(0, n - 1)); s.save(); return s.meta.mods.length; }, b.wave / 6);   // as if every boss before this one was beaten: only a new boss fits a module
       const seen = await page.evaluate(wave => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P; G.wave = wave - 1; s.nextWave();
         const w = { type: null, hud: '', balls: 0, darts: false, missiles: false, helpers: {}, beamFrames: 0, gapSafe: null, beamHurts: null, fans: {}, modes: {} }, g0 = G.time, t0 = performance.now(); let test = 0, hp0 = 0;
         (function f() {
@@ -2187,6 +2187,14 @@ const GROUPS = {
     const hc3 = await hc.page.evaluate(() => window.__swarmfall.G.hard);
     check(!hc0.hard && hc1.shown && hc1.row && hc1.btn === 'Hard mode: Off' && hc2.btn === 'Hard mode: On' && hc2.last && hc3, 'hard mode: locked on a fresh save; once unlocked, Launch shows the card even with one zone, and its switch starts a hard run and is remembered', JSON.stringify({ hc0, hc1, hc2, hc3 }));
     await hc.page.context().close();
+    // ---- modules come only from a boss not beaten before (meta.bossBeaten); a jump ahead catches up ----
+    const nb = await open('?gfx=low&intro=off&sim=off');
+    const nbr = await nb.page.evaluate(() => { const s = window.__swarmfall, G = s.G, m = s.meta, out = []; G.test = false; m.bossBeaten = 0; m.mods = ['dmg', 'hull'];
+      const dock = w => { G.wave = w; s.arriveStation(); out.push({ w, mods: m.mods.slice(2).join(), nm: G.newMod, beaten: m.bossBeaten, title: document.getElementById('stTitle').textContent }); };
+      dock(6); dock(6); dock(18); return out; });
+    check(nbr[0].mods === 'shield' && nbr[0].nm === 'shield' && nbr[0].beaten === 1 && nbr[1].mods === 'shield' && nbr[1].nm === null && nbr[1].title === 'Nothing new this time' && nbr[2].mods === 'shield,rate,speed' && nbr[2].beaten === 3,
+      'modules: the swarm 6 boss fits one the first time and none the second; a first win on swarm 18 catches up to three', JSON.stringify(nbr));
+    await nb.page.context().close();
   },
   // Enemy introductions.
   intro: async () => {
