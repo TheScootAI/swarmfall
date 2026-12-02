@@ -210,7 +210,7 @@ const GROUPS = {
         const formed = G.enemies.filter(e => !e.dead && e.state === 'form');
         if (step === 0 && formed.length >= G.form.size) { b = formed.filter(e => e.type === 'beetle').sort((p, q) => Math.abs(p.x - 180) - Math.abs(q.x - 180))[0] || s.spawnEnemy('beetle', null, null, { x: 180, y: 100 });   // the roll does not always leave a beetle in the formation: then the check brings its own
           s.launchDive(b); out.sent = s.sendEscort(b, E.beetle.n); esc = G.enemies.filter(e => e.lead === b); out.mites = esc.length === out.sent && esc.every(e => e.type === 'mite' && e.state === 'dive'); step = 1; }
-        else if (step === 1 && b.shots === 1) {   // the beetle has stopped and launched its first missile: where is its escort?
+        else if (step === 1 && b.shots < b.def.missiles) {   // the beetle has stopped and launched its first missile (it has one since the pacing change: `b.shots === 1` then held at the launch from the formation): where is its escort?
           out.ahead = esc.map(m => Math.round(m.y - b.y)); out.across = esc.map(m => Math.round(m.x - b.x)).sort((p, q) => p - q); out.alive = esc.every(m => !m.dead && m.state === 'dive');
           b.dead = true; s.scene.remove(b.g); step = 2; }
         else if (step === 2 && ++frames > 5) { out.released = esc.every(m => m.lead === null && (m.dead || m.state === 'dive')); for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } return done(out); }
