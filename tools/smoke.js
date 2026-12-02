@@ -3331,7 +3331,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
     how = ARGS.includes('--full') ? 'every group with its slow checks (--full)' : 'every group, fast checks (--all)'; }
   else if (ONLY) { want = ONLY.split(',').map(s => s.trim()).filter(Boolean); how = 'groups named with --only'; }
   else if (changedArg) {
-    const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); let open = false; src.forEach((l, i) => { if (/^const GROUPS = \{/.test(l)) open = true; else if (open && /^\};/.test(l)) { open = false; starts.push([null, i + 1]); } const m = open && l.match(/^  (\w+): async \(\) => \{/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }   // [group, first line]; null: past the groups
+    const starts = []; { const src = fs.readFileSync(__filename, 'utf8').split('\n'); let open = false; src.forEach((l, i) => { if (/^const GROUPS = \{/.test(l)) open = true; else if (open && /^\};/.test(l)) { open = false; starts.push([null, i + 1]); } const m = open && l.match(/^  (\w+): async\b/); if (m && GROUPS[m[1]]) starts.push([m[1], i + 1]); }); }   // [group, first line]; null: past the groups
     const c = PLAN.changedGroups(changedArg.includes('=') ? changedArg.split('=')[1] : null, starts);
     if (c.groups.delete('bosses')) for (const t of ['cube', 'warden', 'siege', 'triad']) { c.groups.add('boss-' + t); c.why.set('boss-' + t, c.why.get('bosses')); }   // its checks changed: the four that hold them
     c.why.delete('bosses');
