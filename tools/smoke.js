@@ -198,6 +198,13 @@ const GROUPS = {
     check(bt.hits === 9, 'a beetle takes 9 hits on the wave it arrives (normal mode: its base 85 health; 13 in hard mode)', bt.hits + ' hits');
     check(bt.fired === 1 && bt.started === 0, 'a beetle launches one missile (owner: "have beetles only launch 1 missle, not 2")', JSON.stringify(bt));
     check(bt.aside >= 55 && bt.slope > 0.5 && bt.slope < 1.1 && bt.toward === true, 'after its missiles a beetle slides to one side, then dives on a diagonal, not straight down over them', JSON.stringify({ aside: bt.aside, slope: bt.slope, toward: bt.toward }));
+    // Beetles have 20 missiles a run: the count is kept in G.run.bm, and a beetle that leaves with none left has no missile and dives straight on
+    const bud = await page.evaluate(() => { const s = window.__swarmfall, { G } = s; G.state = 'play'; G.wave = s.UNLOCK.beetle; G.em.length = 0;
+      const out = { budget: s.ET.beetle.budget }; G.run.bm = 0; const a = s.spawnEnemy('beetle', 0, 0, { x: 70, y: 140 }); s.launchDive(a); out.fresh = a.shots;
+      G.run.bm = out.budget - 1; const b = s.spawnEnemy('beetle', 0, 0, { x: 90, y: 140 }); s.launchDive(b); out.last = b.shots;
+      s.beetleFire(100, 100); out.count = G.run.bm; out.left = s.beetleMissiles();
+      const c = s.spawnEnemy('beetle', 0, 0, { x: 110, y: 140 }); s.launchDive(c); out.none = c.shots; out.diag = c.diag; G.run.bm = 0; for (const e of [a, b, c]) e.dead = true; G.em.length = 0; return out; });
+    check(bud.budget === 20 && bud.fresh === 1 && bud.last === 1 && bud.count === 20 && bud.left === 0 && bud.none === 0 && bud.diag !== 0, 'beetles have 20 missiles a run: counted as they launch, and with none left a beetle leaves with none and goes straight into its diagonal dive', JSON.stringify(bud));
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
     // make a wall in front of it while it stops to launch its missiles. With the beetle gone they carry on as ordinary divers.
     const es = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, E = s.ESCORT, out = { table: E.beetle.n + ' ' + E.beetle.chance + ' ' + E.wasp.n + ' ' + E.wasp.chance + ' from ' + E.from + ' ' + !!E.mite + !!E.triplet + !!E.lancer }, t0 = performance.now();
