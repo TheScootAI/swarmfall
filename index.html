@@ -627,7 +627,7 @@ const SAVE_KEY = 'swarmfall.v1';
 // an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
 const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
 const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false };   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false, bossBeaten: 0 };   // bossBeaten: the deepest boss destroyed in a real run, by number (boss n is on swarm 6n); only a boss beyond it fits a module   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -639,6 +639,7 @@ try {
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
     meta.zone = s.zone >= 1 && s.zone <= 3 ? s.zone | 0 : meta.best >= 25 ? 3 : meta.best >= 13 ? 2 : 1;   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
+    meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
     meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
@@ -2060,7 +2061,7 @@ const GROUPS = [
 ];
 // The station starts with two modules fitted. Each boss destroyed earns the next one, in this order.
 const START_MODS = ['dmg', 'hull'];
-const UNLOCK_ORDER = ['shield', 'rate', 'speed', 'drone', 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive'];
+const UNLOCK_ORDER = ['shield', 'rate', 'speed', 'drone', 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
   { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [15, 35, 70, 120, 200] },
   { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [15, 35, 70, 120, 200] },
@@ -2076,6 +2077,10 @@ const SHOP = [
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run.', cost: [30, 70, 130] },
   { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [150] },
+  // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
+  // twice and four times the dearest module's top level (Emergency Reboot, 300). The owner: "add a new ship upgrade that will
+  // allow you to get boosters that start at level 2 and then level 3. This is probably the last one you unlock and it costly."
+  { g: 'salvage', id: 'amp', n: 'Booster Amp', d: ['Boosters start at level 2.', 'Boosters start at level 3.'], cost: [600, 1200] },
 ];
 
 // older saves had every module available: keep whatever was already bought
@@ -2088,7 +2093,14 @@ if (meta.mods.includes('sentry') || meta.up.sentry) {
   meta.mods = meta.mods.filter(id => id !== 'sentry'); const id = had && UNLOCK_ORDER.find(x => !meta.mods.includes(x)); if (id) meta.mods.push(id); save();
 }
 const SHOPBY = {}; SHOP.forEach(m => SHOPBY[m.id] = m);
+// A module's words: one line, or (a list, as Booster Amp's) one line a level: the shop shows the next level's (the last once
+// bought out), and with no level given every level's, for the Console.
+const modText = (m, lv) => !Array.isArray(m.d) ? m.d : lv == null ? m.d.map((t, i) => 'Level ' + (i + 1) + ': ' + t).join(' ') : m.d[Math.min(lv, m.d.length - 1)];
 const nextMod = () => UNLOCK_ORDER.find(id => !meta.mods.includes(id));
+// Modules per NEW boss destroyed. The owner: "yes, the modules should only unlock after each new boss is defeated." A boss
+// already beaten in an earlier run fits nothing; a new one (meta.bossBeaten) fits modules until UNLOCK_ORDER's fitted count
+// reaches its number times BOSS_MODS, so a run that jumps ahead (a zone start) skips none.
+const BOSS_MODS = 1;
 // The Console (the title screen's button): the same information as the two guide artifacts (artifacts/enemy-guide and
 // artifacts/upgrade-guide), but only for what this save has met; the rest shows as question marks. Names, the two
 // short lines, arrival swarms, health, scrap, levels and costs come from the tables above and INTRO_TEXT; what the
@@ -2196,6 +2208,7 @@ const CODEX = {
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
+    'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades.',
   },
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
@@ -2204,7 +2217,7 @@ const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the s
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0 },
-  form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null };
+  form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null, newMods: [] };
 const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height, and the station's when the ship sits on it
 const P = { x: W / 2, y: shipY(), dy: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
   shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, target: null, alive: true };
@@ -4416,9 +4429,14 @@ function simOver() {
   G.pb.length = 0; P.x = W / 2; P.vx = 0; P.target = null; drawHud();
 }
 function arriveStation() {
-  if (G.test) G.newMod = null;   // a test run fits no module and banks no scrap
-  else {
-    const id = nextMod(); G.newMod = id || null; if (id) meta.mods.push(id);
+  G.newMod = null; G.newMods = [];
+  if (!G.test) {   // a test run fits no module and banks no scrap
+    const n = Math.floor(G.wave / BOSS_EVERY);
+    if (n > (meta.bossBeaten | 0)) {   // only a boss not beaten before fits modules
+      meta.bossBeaten = n;
+      for (let k = UNLOCK_ORDER.filter(id => meta.mods.includes(id)).length; k < n * BOSS_MODS; k++) { const id = nextMod(); if (!id) break; meta.mods.push(id); G.newMods.push(id); }
+      G.newMod = G.newMods[0] || null;
+    }
     const add = unbanked(); if (add > 0) { meta.scrap += add; G.run.banked += add; }
     save();
   }
@@ -4878,7 +4896,7 @@ function afterDraft(fitted) {
 const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone || 1 : Math.max(G.zone || 1, zoneOf(Math.max(1, G.wave)))) - 1] || 1
   : G.state === 'draft' && G.draftKind === 'start' ? ZONES.boost[(G.zone || 1) - 1] || 1 : 1;
 function upNext(u) {
-  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base);
+  const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base, lv ? 1 : 1 + mlv('amp'));   // Booster Amp: a first pick starts 1 or 2 levels up (the higher of it and the zone's)
   to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
   return to;
 }
@@ -4924,8 +4942,9 @@ function drawShop() {
   const docked = G.state === 'station', next = nextMod(), nm = G.newMod && SHOPBY[G.newMod];
   $('stEyebrow').textContent = docked ? 'Docked · ' + bossFor(G.wave).name + ' down' : 'Upgrade bay';   // short enough to clear the feedback button at phone width
   const test = docked && G.test;
-  $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? 'New module installed' : 'All modules installed') : 'Upgrade your modules';
-  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? nm.n + ' is fitted and ready to upgrade.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Spend scrap on the modules your ship carries.\nEach boss you destroy earns a new module.';
+  const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
+  $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (more ? 'New modules installed' : 'New module installed') : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
+  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted and ready to upgrade.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
   $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
   $('shop').innerHTML = GROUPS.map(([key, name, blurb]) => {
@@ -4933,11 +4952,11 @@ function drawShop() {
       if (s.g !== key || !meta.mods.includes(s.id)) return '';
       const lv = mlv(s.id), max = s.cost.length, cost = s.cost[lv];
       let pips = ''; for (let k = 0; k < max; k++) pips += '<i' + (k < lv ? ' class="on"' : '') + '></i>';
-      return '<div class="item' + (docked && s.id === G.newMod ? ' fresh' : '') + '"><div><div class="nm">' + s.n + (docked && s.id === G.newMod ? ' <em>New</em>' : '') + '</div><div class="ds">' + s.d + '</div><div class="pips" aria-label="Level ' + lv + ' of ' + max + '">' + pips + '</div></div>' +
+      return '<div class="item' + (fresh(s.id) ? ' fresh' : '') + '"><div><div class="nm">' + s.n + (fresh(s.id) ? ' <em>New</em>' : '') + '</div><div class="ds">' + modText(s, lv) + '</div><div class="pips" aria-label="Level ' + lv + ' of ' + max + '">' + pips + '</div></div>' +
         '<button class="btn" data-i="' + i + '"' + (lv >= max || cost > meta.scrap ? ' disabled' : '') + '>' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</button></div>';
     }).join('');
     return rows ? '<h3 class="grp">' + name + ' <span>' + blurb + '</span></h3>' + rows : '';
-  }).join('') + '<p class="fine locked">' + (next ? 'Next module: ' + SHOPBY[next].n + '. Destroy a boss and the station will fit it. ' + (SHOP.length - meta.mods.length) + ' still to earn.' : 'Every module is fitted.') + '</p>';
+  }).join('') + '<p class="fine locked">' + (next ? 'Next module: ' + SHOPBY[next].n + '. Destroy a boss you have not beaten before and the station will fit it. ' + (SHOP.length - meta.mods.length) + ' still to earn.' : 'Every module is fitted.') + '</p>';
   fitScreens();
 }
 // The station between runs: browsing and upgrading modules ('browse'), as opposed to docking mid-run ('station').
@@ -5050,7 +5069,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; save();
+  meta.scrap = 0; meta.best = 0; meta.runs = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.stats = freshStats(); meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; save();
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
@@ -5121,7 +5140,7 @@ function cxDetail(key) {
   }
   const m = SHOPBY[id], at = START_MODS.indexOf(id) >= 0 ? 'Fitted on a new ship' : 'Fitted after your ' + cxOrd(UNLOCK_ORDER.indexOf(id) + 1) + ' boss';
   const g = GROUPS.find(x => x[0] === m.g), total = m.cost.reduce((a, b) => a + b, 0);
-  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(m.d) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
+  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
     cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
 }
 function drawConsole() {
@@ -5886,7 +5905,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun };
+window.__swarmfall = { HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

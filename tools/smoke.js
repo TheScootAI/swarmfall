@@ -348,7 +348,7 @@ const GROUPS = {
     for (const b of [{ wave: 12, type: 'cube', name: 'FRACTURE CUBE' }, { wave: 18, type: 'warden', name: 'BEAM WARDEN' }, { wave: 24, type: 'siege', name: 'SIEGE BEETLE' }, { wave: 30, type: 'triad', name: 'TRIAD' }]) {
       await page.reload(); await page.waitForTimeout(500);
       await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
-      const mods0 = (await st()).mods.split(',').length;
+      const mods0 = await page.evaluate(n => { const s = window.__swarmfall; s.meta.bossBeaten = n - 1; s.meta.mods = ['dmg', 'hull'].concat(s.UNLOCK_ORDER.slice(0, n - 1)); s.save(); return s.meta.mods.length; }, b.wave / 6);   // as if every boss before this one was beaten: only a new boss fits a module
       const seen = await page.evaluate(wave => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P; G.wave = wave - 1; s.nextWave();
         const w = { type: null, hud: '', balls: 0, darts: false, missiles: false, helpers: {}, beamFrames: 0, gapSafe: null, beamHurts: null, fans: {}, modes: {} }, g0 = G.time, t0 = performance.now(); let test = 0, hp0 = 0;
         (function f() {
@@ -2097,6 +2097,10 @@ const GROUPS = {
     await page.waitForFunction(() => window.__swarmfall.G.boss, null, { timeout: 20000 });
     const run = await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, turn: 0, dead: false });
       return { wave: s.G.wave, boss: s.G.boss.type, up: JSON.stringify(s.G.up), gas: s.S.gas, flame: s.S.flame, test: s.G.test, rate: s.S.rate, maxHp: s.S.maxHp, shield: s.S.shield }; });
+    const amp = await page.evaluate(() => { const s = window.__swarmfall, U = id => s.UP.find(u => u.id === id), was = s.DBG.mod.amp, out = {};   // Booster Amp, set for this test run (the bench's module levels are the run's)
+      for (const lv of [0, 1, 2]) { s.DBG.mod.amp = lv; out[lv] = ['pierce', 'dash', 'gas', 'plate'].map(id => s.upNext(U(id))).join(); }
+      if (was) s.DBG.mod.amp = was; else delete s.DBG.mod.amp; return out; });
+    check(amp[0] === '1,1,2,1' && amp[1] === '2,1,2,1' && amp[2] === '3,1,2,1', 'Booster Amp: a first pick starts at level 1, 2 or 3 with the module at 0, 1 or 2; Burst Thrusters stays 1, a booster already held adds 1, Hull Plate stops at the hull upgrades left', JSON.stringify(amp));
     await page.waitForTimeout(500);
     const hitless = await page.evaluate(() => { const s = window.__swarmfall; return s.P.alive && s.P.hp === s.S.maxHp && s.G.state === 'play'; });
     check(run.wave === 12 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
@@ -2183,6 +2187,14 @@ const GROUPS = {
     const hc3 = await hc.page.evaluate(() => window.__swarmfall.G.hard);
     check(!hc0.hard && hc1.shown && hc1.row && hc1.btn === 'Hard mode: Off' && hc2.btn === 'Hard mode: On' && hc2.last && hc3, 'hard mode: locked on a fresh save; once unlocked, Launch shows the card even with one zone, and its switch starts a hard run and is remembered', JSON.stringify({ hc0, hc1, hc2, hc3 }));
     await hc.page.context().close();
+    // ---- modules come only from a boss not beaten before (meta.bossBeaten); a jump ahead catches up ----
+    const nb = await open('?gfx=low&intro=off&sim=off');
+    const nbr = await nb.page.evaluate(() => { const s = window.__swarmfall, G = s.G, m = s.meta, out = []; G.test = false; m.bossBeaten = 0; m.mods = ['dmg', 'hull'];
+      const dock = w => { G.wave = w; s.arriveStation(); out.push({ w, mods: m.mods.slice(2).join(), nm: G.newMod, beaten: m.bossBeaten, title: document.getElementById('stTitle').textContent }); };
+      dock(6); dock(6); dock(18); return out; });
+    check(nbr[0].mods === 'shield' && nbr[0].nm === 'shield' && nbr[0].beaten === 1 && nbr[1].mods === 'shield' && nbr[1].nm === null && nbr[1].title === 'Nothing new this time' && nbr[2].mods === 'shield,rate,speed' && nbr[2].beaten === 3,
+      'modules: the swarm 6 boss fits one the first time and none the second; a first win on swarm 18 catches up to three', JSON.stringify(nbr));
+    await nb.page.context().close();
   },
   // Enemy introductions.
   intro: async () => {
@@ -2531,7 +2543,7 @@ const GROUPS = {
       f = await fly(page, 40);
       check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
       const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
-      check(labels[0][0] === 'Console' && /^\d+ \/ 61 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
+      check(labels[0][0] === 'Console' && /^\d+ \/ 62 met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
         'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
       const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
       check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));
@@ -2662,7 +2674,7 @@ const GROUPS = {
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    check(c.tab === 'u' && c.locked === 42 && c.entries.join() === 'm:dmg,m:hull' && !hidU.length && /Logged 2 of 44/.test(c.note), 'fresh save: every booster is "???"; of the modules only the two a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    check(c.tab === 'u' && c.locked === 43 && c.entries.join() === 'm:dmg,m:hull' && !hidU.length && /Logged 2 of 45/.test(c.note), 'fresh save: every booster is "???"; of the modules only the two a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
@@ -2692,7 +2704,7 @@ const GROUPS = {
         if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
-    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '17,45' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 45 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });

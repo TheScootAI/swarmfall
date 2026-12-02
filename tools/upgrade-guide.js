@@ -14,7 +14,7 @@ const num = name => +src.match(new RegExp('\\b' + name + ' = (\\d+)'))[1];
 const BOSS_EVERY = num('BOSS_EVERY'), SKIP_SCRAP = num('SKIP_SCRAP');
 const SHUTTLE = (0, eval)('(' + src.match(/const SHUTTLE = (\{[^}]*\})/)[1] + ')');   // the waves the booster shuttle follows
 // the odds line in rollCards(): [common, rare, prototype] weights for the booster after a boss, Head Start, and the shuttle
-const W = src.match(/kind === 'boss' \? \[(\d+), (\d+), (\d+)\] : kind === 'head' \? \[(\d+), (\d+), (\d+)\] : \[(\d+), (\d+), (\d+) \+ Math\.min\((\d+), G\.wave\)\]/);
+const W = src.match(/kind === 'boss' \? \[(\d+), (\d+), (\d+)\] : kind === 'head' \? \[(\d+), (\d+), (\d+)\] : (?:kind === 'start' \? \[\d+, \d+, \d+\] : )?\[(\d+), (\d+), (\d+) \+ Math\.min\((\d+), G\.wave\)\]/);
 if (!W) throw new Error('the odds line in rollCards() has changed: update the pattern in tools/upgrade-guide.js');
 const w = W.slice(1).map(Number), shuttleW = wave => [w[6], w[7], w[8] + Math.min(w[9], wave)];
 const pct = ws => { const t = ws[0] + ws[1] + ws[2]; return ws.map(x => x ? Math.round(100 * x / t) + '%' : 'never'); };
@@ -67,6 +67,7 @@ const NOTES = {
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
   'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
+  'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
 };
 for (const u of UP) if (!NOTES[u.id]) throw new Error('no note for booster ' + u.id);
 for (const m of SHOP) if (!NOTES['m:' + m.id]) throw new Error('no note for module ' + m.id);
@@ -101,7 +102,7 @@ const moduleCard = ({ id, core }) => { const m = SHOP.find(x => x.id === id), to
         <div class="body">
           <article class="item module" id="module-${m.id}">
             <div class="top"><h4>${esc(m.n)}</h4><span class="tag">${GROUP[m.g]}</span></div>
-            <p class="says">${esc(m.d)}</p>
+            <p class="says">${esc(Array.isArray(m.d) ? m.d.map((t, i) => 'Level ' + (i + 1) + ': ' + t).join(' ') : m.d)}</p>
             <div class="stats"><span>${core ? 'Fitted after your <b>' + ord(core) + '</b> boss' : 'Fitted on a <b>new ship</b>'}</span><span>${m.cost.length === 1 ? '<b>1</b> level' : '<b>' + m.cost.length + '</b> levels'}</span><span class="gold">◆ <b>${total}</b>${m.cost.length > 1 ? ' in all' : ''}</span></div>
             ${m.cost.length > 1 ? '<ol class="levels" aria-label="Cost of each level">' + m.cost.map((c, i) => '<li><small>Level ' + (i + 1) + '</small>◆ ' + c + '</li>').join('') + '</ol>' : ''}
             <p class="detail">${esc(NOTES['m:' + m.id])}</p>
@@ -221,7 +222,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} station modules, with what each one really does in numbers.</p>
     <div class="kinds">
       <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after waves ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} wave (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy has the next one fitted. You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
+      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
     </div>
   </header>
 
