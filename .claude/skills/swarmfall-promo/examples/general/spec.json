@@ -1,0 +1,457 @@
+{
+ "title": "Swarmfall",
+ "out": "swarmfall-promo.mp4",
+ "length": 31.5,
+ "voice": {
+  "style": "epic hyped movie trailer announcer, high energy, fast, booming, excited, arcade hype",
+  "gender": "male",
+  "script": "Pilots! The SWARM is coming! Wave after wave of bugs, bombs and bad attitude!\nOne hit... and you're DONE!\nSo grab BOOSTERS! Lightning! Cluster bombs! A little gas!\nWatch out for the LATCHER! It grabs on and goes BOOM! Shake it off, fast!\nThen face the BOSSES! The Hive Core! The Fracture Cube! The Beam Warden!\nBlow them up, bank the scrap, upgrade your ship, and go again!\nSWARMFALL! Play it free on your phone. Right now!"
+ },
+ "music": {
+  "style": "epic high energy electronic arcade trailer, driving synthwave, chiptune leads, huge drums, 150 bpm, hype, video game trailer",
+  "duration": 60
+ },
+ "sounds": {},
+ "audio": {
+  "vo": "vo.mp3",
+  "music": "music.mp3",
+  "align": "align.json",
+  "voDelay": 0.5,
+  "musicVol": 0.32,
+  "voVol": 1.5,
+  "sfx": []
+ },
+ "scenes": {
+  "swarm": {
+   "up": {
+    "rapid": 2
+   },
+   "wave": 16,
+   "dive": true,
+   "frames": 250
+  },
+  "fire": {
+   "up": {},
+   "wave": 22,
+   "dive": true,
+   "frames": 120
+  },
+  "boosters": {
+   "up": {
+    "orb": 3,
+    "cluster": 3,
+    "gas": 3,
+    "arc": 3,
+    "twin": 2
+   },
+   "wave": 9,
+   "dive": true,
+   "chase": true,
+   "frames": 240
+  },
+  "latcher": {
+   "up": {
+    "rapid": 2
+   },
+   "wave": 8,
+   "god": true,
+   "frames": 200,
+   "setup": "window.__extra = (s, f) => { if (f > 130 && f % 70 === 0 && s.G.state === 'play') { const e = s.spawnEnemy('latcher', null, null, { x: Math.min(330, s.P.x + 90), y: s.P.y - 220 }); s.launchDive(e); } };"
+  },
+  "hive": {
+   "up": {
+    "rapid": 3,
+    "orb": 2
+   },
+   "wave": 6,
+   "warm": 210,
+   "frames": 90
+  },
+  "cube": {
+   "up": {
+    "rapid": 3,
+    "cluster": 2
+   },
+   "wave": 12,
+   "warm": 210,
+   "frames": 90
+  },
+  "warden": {
+   "up": {
+    "rapid": 3
+   },
+   "wave": 18,
+   "warm": 260,
+   "frames": 120
+  },
+  "bossdown": {
+   "up": {
+    "rapid": 3,
+    "heavy": 3
+   },
+   "wave": 6,
+   "warm": 200,
+   "frames": 200,
+   "setup": "let done = false; window.__extra = (s, f) => { if (!done && f > 230) { const b = s.G.enemies.filter(e => e.def.boss && !e.dead); if (b.length) { b.forEach(e => e.hp = 0.5); done = true; } } };"
+  },
+  "all": {
+   "up": {
+    "sentry": 3,
+    "cluster": 3,
+    "orb": 3,
+    "arc": 3,
+    "gas": 3,
+    "rapid": 3,
+    "twin": 2,
+    "drone": 2
+   },
+   "wave": 20,
+   "dive": true,
+   "frames": 260
+  }
+ },
+ "segments": [
+  {
+   "scene": "swarm",
+   "dim": 0.5,
+   "flash": false,
+   "pops": [
+    {
+     "html": "PILOTS!",
+     "top": 280,
+     "size": 54,
+     "at": 0.55,
+     "until": {
+      "cue": "theswarm"
+     },
+     "shake": true
+    },
+    {
+     "html": "THE SWARM<br>IS COMING",
+     "cls": "pink",
+     "top": 270,
+     "size": 46,
+     "at": {
+      "cue": "theswarm"
+     },
+     "until": {
+      "cue": "waveafter"
+     },
+     "shake": true,
+     "pulse": true,
+     "from": 3,
+     "rot": -6
+    },
+    {
+     "html": "WAVE AFTER WAVE",
+     "top": 300,
+     "size": 30,
+     "at": {
+      "cue": "waveafter"
+     },
+     "from": 0.3
+    },
+    {
+     "html": "BUGS · BOMBS<br>BAD ATTITUDE",
+     "cls": "gold",
+     "top": 440,
+     "size": 26,
+     "at": {
+      "cue": "bugs"
+     },
+     "shake": true
+    }
+   ]
+  },
+  {
+   "scene": "fire",
+   "f0": 0,
+   "start": {
+    "cue": "onehit"
+   },
+   "dim": 0.25,
+   "pops": [
+    {
+     "html": "ONE HIT",
+     "cls": "pink",
+     "top": 200,
+     "size": 54,
+     "shake": true,
+     "from": 3
+    },
+    {
+     "html": "…AND YOU'RE DONE",
+     "top": 280,
+     "size": 26,
+     "at": {
+      "cue": "andyoure"
+     },
+     "shake": true,
+     "from": 0.3
+    }
+   ]
+  },
+  {
+   "scene": "boosters",
+   "f0": 20,
+   "start": {
+    "cue": "sograb"
+   },
+   "pops": [
+    {
+     "html": "GRAB BOOSTERS",
+     "cls": "gold",
+     "top": 80,
+     "size": 34,
+     "shake": true,
+     "rot": -6
+    },
+    {
+     "html": "⚡ LIGHTNING",
+     "top": 430,
+     "size": 28,
+     "at": {
+      "cue": "lightning"
+     },
+     "until": {
+      "cue": "clusterbombs"
+     },
+     "shake": true
+    },
+    {
+     "html": "💥 CLUSTER BOMBS",
+     "top": 430,
+     "size": 26,
+     "at": {
+      "cue": "clusterbombs"
+     },
+     "until": {
+      "cue": "alittle"
+     },
+     "shake": true
+    },
+    {
+     "html": "💨 A LITTLE GAS",
+     "cls": "green",
+     "top": 430,
+     "size": 28,
+     "at": {
+      "cue": "alittle"
+     },
+     "shake": true
+    }
+   ]
+  },
+  {
+   "scene": "latcher",
+   "f0": 0,
+   "start": {
+    "cue": "watchout"
+   },
+   "pops": [
+    {
+     "html": "WATCH OUT FOR",
+     "cls": "badge",
+     "top": 74,
+     "shake": true
+    },
+    {
+     "html": "THE LATCHER",
+     "top": 106,
+     "size": 38,
+     "shake": true
+    },
+    {
+     "html": "It grabs on and goes BOOM",
+     "cls": "sub",
+     "top": 152,
+     "at": {
+      "cue": "itgrabs"
+     }
+    },
+    {
+     "html": "SHAKE IT OFF!",
+     "cls": "gold",
+     "top": 470,
+     "size": 34,
+     "at": {
+      "cue": "shake"
+     },
+     "shake": true,
+     "from": 3,
+     "pulse": true
+    }
+   ]
+  },
+  {
+   "scene": "hive",
+   "f0": 0,
+   "start": {
+    "cue": "thenface"
+   },
+   "pops": [
+    {
+     "html": "FACE THE BOSSES",
+     "cls": "pink",
+     "top": 400,
+     "size": 30,
+     "shake": true,
+     "from": 3
+    },
+    {
+     "html": "HIVE CORE",
+     "cls": "gold",
+     "top": 450,
+     "size": 34,
+     "at": {
+      "cue": "hivecore"
+     },
+     "shake": true
+    }
+   ]
+  },
+  {
+   "scene": "cube",
+   "f0": 0,
+   "start": {
+    "cue": "thefracture"
+   },
+   "pops": [
+    {
+     "html": "FRACTURE CUBE",
+     "cls": "gold",
+     "top": 450,
+     "size": 34,
+     "shake": true,
+     "rot": 6
+    }
+   ]
+  },
+  {
+   "scene": "warden",
+   "f0": 0,
+   "start": {
+    "cue": "thebeam"
+   },
+   "pops": [
+    {
+     "html": "BEAM WARDEN",
+     "cls": "gold",
+     "top": 450,
+     "size": 34,
+     "shake": true,
+     "rot": -6
+    }
+   ]
+  },
+  {
+   "scene": "bossdown",
+   "f0": 50,
+   "start": {
+    "cue": "blowthem"
+   },
+   "pops": [
+    {
+     "html": "BLOW THEM UP",
+     "cls": "pink",
+     "top": 330,
+     "size": 32,
+     "shake": true,
+     "from": 3
+    },
+    {
+     "html": "BANK THE SCRAP",
+     "cls": "gold",
+     "top": 330,
+     "size": 32,
+     "at": {
+      "cue": "bank"
+     },
+     "shake": true
+    },
+    {
+     "html": "UPGRADE YOUR SHIP",
+     "top": 330,
+     "size": 28,
+     "at": {
+      "cue": "upgrade"
+     },
+     "shake": true
+    },
+    {
+     "html": "GO AGAIN!",
+     "cls": "green",
+     "top": 330,
+     "size": 40,
+     "at": {
+      "cue": "goagain"
+     },
+     "shake": true,
+     "pulse": true
+    }
+   ]
+  },
+  {
+   "scene": "all",
+   "f0": 30,
+   "start": {
+    "cue": "swarmfall"
+   },
+   "dim": 0.75,
+   "pops": [
+    {
+     "html": "ROGUELITE SWARM SHOOTER",
+     "cls": "sub",
+     "size": 16,
+     "style": "letter-spacing:3px",
+     "top": 150,
+     "at": 0.05,
+     "from": 0.3
+    },
+    {
+     "html": "SWARM<span style='color:#ff5a8c'>FALL</span>",
+     "top": 175,
+     "size": 54,
+     "style": "letter-spacing:1px",
+     "at": 0.05,
+     "shake": true,
+     "pulse": true,
+     "from": 3,
+     "rot": 6
+    },
+    {
+     "html": "FREE<br>ON YOUR<br>PHONE",
+     "cls": "stamp",
+     "top": 262,
+     "at": {
+      "cue": "free"
+     },
+     "from": 4,
+     "rot": -40,
+     "dur": 0.18
+    },
+    {
+     "html": "PLAY NOW",
+     "cls": "badge",
+     "style": "font-size:24px",
+     "top": 420,
+     "at": {
+      "cue": "rightnow"
+     },
+     "shake": true,
+     "from": 2.6
+    },
+    {
+     "html": "thescootai.github.io/swarmfall",
+     "cls": "sub",
+     "size": 15,
+     "top": 470,
+     "at": {
+      "cue": "rightnow"
+     },
+     "from": 2.6
+    }
+   ]
+  }
+ ]
+}
