@@ -3361,6 +3361,6 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   const bad = results.filter(r => r.fail.length), skipped = results.reduce((n, r) => n + r.skip, 0);
   console.log((bad.length || !st.ok ? 'FAILED: ' + (bad.map(r => r.g).join(', ') || 'stamp') : 'all passed') + (flaky.length ? ' · flaky (passed alone): ' + flaky.map(r => r.g).join(', ') : '') +
     ' · ' + want.length + ' group(s) · ' + Math.round((Date.now() - T0) / 1000) + ' s' + (skipped ? ' · ' + skipped + ' slow check(s) skipped' : '') + ' · logs in ' + path.relative(process.cwd(), LOGS));
-  if (!slowOn) { const notRun = names.filter(n => !want.includes(n)); if (notRun.length && notRun.length < names.length) console.log('not run: ' + notRun.join(', ')); }
+  { const notRun = names.filter(n => !want.includes(n) && n !== 'bosses'); if (notRun.length) console.log('not run: ' + (notRun.length > 12 ? notRun.length + ' other groups (--list names them)' : notRun.join(', '))); }
   process.exit(bad.length || !st.ok ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

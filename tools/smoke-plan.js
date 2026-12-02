@@ -4,10 +4,11 @@ const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 
-// The quick tier: what `node smoke.js` runs with no groups named, and what --changed always adds. The whole loop (core),
-// the screens' bottom bars on a short phone (small), and the field's sizes (field): about a minute side by side.
+// The quick tier: what `node smoke.js` runs with no groups named, and what --changed always adds. The whole loop (core,
+// about 95 s, which sets the pace), the screens' bottom bars on a short phone (small), and three cheap groups of the
+// ship's own mechanics (arc, burst, latcher) that run beside it for free: about 100 s in all at 3 at a time.
 // Every run also checks the build stamp and page errors.
-const QUICK = ['core', 'small', 'field'];
+const QUICK = ['core', 'small', 'arc', 'burst', 'latcher'];
 
 // Rules for --changed: a changed line of index.html (its text, the top-level function or table it sits in, and its
 // section) that matches a pattern brings in those groups. Several rules may match one line.
@@ -55,7 +56,7 @@ const SECTIONS = {
 };
 // Code every group runs through. A change here brings in a broader set, and the summary says that --all is the safe choice.
 const SHARED = /^(frame|updateGame|updateEnemies|damageEnemy|killEnemy|sweepDead|show|save|load|resize|syncScene|launchDive|updateDive|shot|onHit)$/;
-const BROAD = ['waves', 'bosses', 'stress', 'intro'];
+const BROAD = ['waves', 'stress', 'boss-cube'];
 // Other files.
 const FILES = { 'tools/fakepad.js': ['pad', 'rumble'], 'vendor/three.min.js': ['gfx', 'boss-cube'], 'tools/smoke-plan.js': [] };
 

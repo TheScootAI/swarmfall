@@ -237,15 +237,29 @@ Not done, on purpose: the WebGPU renderer and node materials. They cannot be run
 
 ## Testing
 
+The owner wants fast iteration: "we are not distributing this so we can take some risks. I can tell you when I want a full regression test." So the default is light, and the full regression runs **only when the owner asks for it**.
+
 ```
 cd tools && npm install              # three.js, esbuild; Playwright and Chromium are already on the machine
-node smoke.js --only core,intro      # only these groups
-node smoke.js                        # every group: about 14 minutes; exits 1 on any failure
-node smoke.js --list                 # the groups
+node smoke.js --changed              # the usual run: the quick tier plus the groups the change can reach (about 2 minutes)
+node smoke.js                        # the quick tier alone: core, small, arc, burst, latcher (about 100 s)
+node smoke.js --only cube,boss-cube  # only these groups (their fast checks)
+node smoke.js --all                  # every group, fast checks only (about 20 minutes, 3 at a time)
+node smoke.js --full                 # the full regression, with every slow bot and fairness check: only when the owner asks
+node smoke.js --list                 # the groups, their tier, how long each takes alone
 node shots.js <dir> "gfx=high"       # fixed pictures for judging the look by eye; add `pwa` for the title's "Play full screen" link and card at 320 by 480 and 402 by 874, `bosses` for only the boss and cloud ones, `pad` for the controller's screens beside the touch ones, `version` for the version card and the build stamp, `safe` for the safe areas (402 by 874 with `?safe=62,34`: title, swarms 4 and 15, the Fracture Cube, pause; and 390 by 664 and 320 by 480 without), `bay` for the docking bay (the title) on seven screen sizes, with a full stats panel
 node stamp.js [--check]              # the build stamp in index.html: write it, or fail if it is stale
 node sim-bot.js                      # the training simulation: an aiming bot on every stage, three times each; `draw <out.png>` draws the stages' lines
+tools/setup-worktree.sh <dir> <branch>   # a worktree for a branch, with tools/node_modules linked (never commit the link)
+tools/ship.sh "message" [--push]     # stamp, run --changed (or --tests quick|all|full|none), commit -a; pushes only with --push
+node publish.js <dir> [game] [staging] [upgrades] [enemies]   # builds the artifacts and prints each Artifact publish call
 ```
+
+**How the runner works.** Each group runs in a child process with its own browser (a new save), 3 at a time by default (`-j N`; the sandbox has 4 CPUs and each software-rendering browser keeps more than one busy, so 4 at once overloads it and slows every group), the longest first. A group gets a time limit of three times its usual length, at least 5 minutes (`EST` in `smoke.js`; `--timeout S`), and is killed past it. The terminal shows one line a group and only the failing checks; a group's whole output, each check stamped with the second it finished, is in `tools/out/smoke/<group>.log` (`-v` prints every check as it comes). **A group that fails is run once more on its own**; if it passes then, it is reported FLAKY (it failed beside others: load), and the run still passes; `--no-rerun` turns that off. The build stamp is checked once at the end of every run. `--serial` is the old way (one process, one group after another).
+
+**Slow checks.** The checks that play a fight with a bot for a minute or more, or sweep a dodger over many starting places, run only with `--slow` (in the groups chosen) or `--full`; otherwise they print `SKIP` and the summary counts them. In a group they are wrapped in `slow('what it is')`. A new check that takes more than about 20 seconds of play and judges fairness or tuning rather than a rule goes behind `slow()` too.
+
+**`--changed`** reads `git diff` of `index.html` and `tools/smoke.js` against the point where the branch left `origin/main` (so uncommitted work and the branch's commits both count; `--changed=REF` picks another base) and adds the groups that matter: by the tables and names on the changed lines (`CUBE` brings `cube` and `boss-cube`, `EMP` brings `emp`, `UNLOCK` brings `waves` and so on), by section (the Console, the docking bay, the controller…), the groups whose checks changed, and `small` for any change to the styles or the HTML. It prints why it chose each. Code every group runs through (`frame`, `updateEnemies`, `damageEnemy`, `killEnemy`, `show`, `save`…) and code no rule knows add a broad set (`waves`, `stress`, `boss-cube`), with a note that `--all` is the safe choice there. The rules are in `tools/smoke-plan.js`: when a new table or feature gets a group, add a rule.
 
 `smoke.js` uses headless Chromium in a phone viewport (402 by 874, the iPhone 18 Pro the field is made for: `PHONE`) with software WebGL. Its checks are in named groups. Each group opens its own fresh browser with a new save, so any group runs alone and in any order.
 
@@ -285,21 +299,23 @@ node sim-bot.js                      # the training simulation: an aiming bot on
 | `pad` | 60 | A game controller (a pretend one, `fakepad.js`): with none nothing changes; the start screen goes at its waking press; the title, pause, death, station, bench and booster-choice screens: the ring starts on the main control, moves the way pressed, A presses, B goes back; buying twice keeps the ring on a live control in view; the right stick scrolls; stick and D-pad at the ship's own speed, never faster, a resting stick still; Start and B; the Rumble switch; Burst from a right-stick flick and RB, not from a slow or sideways push; a latcher shaken off and slammed off by the stick; touch steers and hides the ring; a disconnect mid-run and during a cutscene pauses; an introduction's card and the simulation's cards need a fresh press; no focus outline left after touch; a page that refuses controllers (getGamepads throws) plays on; an idle device listed first does not hide the real controller. |
 | `rumble` | 30 | Haptics: a phone with no controller buzzes exactly as before (latcher, shield, hit, ship lost) and for nothing else; with one, a hit rumbles it and not the phone; none for firing; rate limits; a latcher's clamp and growing fuse pips; pausing stops a rumble; the switch silences all; only confirms in the simulation; the Siege Beetle's arrival, rage and slam; a boss's death. |
 
-**Which groups to run.** The owner asked for the tests to be chosen to fit the change, since running everything every time made every small request wait eight minutes.
+**Which groups to run.** Light by default; the owner asks for a full regression when they want one.
 
-- **Always `core`.** It is 40 seconds and plays the whole loop.
-- **A small, contained change** (wording, a number in a table, one booster, one boss, one screen's layout): `core` plus the groups for what you touched. A number in `CUBE` is `core,bosses,cube`; a booster's numbers are `core,stress` and its own group if it has one; a screen's styles are `core,small`; an enemy's arrival wave is `core,waves`.
-- **Every group**, when the change is to code everything shares: `frame()`, `updateGame()`, `updateEnemies()`, `damageEnemy()` and `killEnemy()`, saving and loading, `show()` and the screens' shared styles, input handling, the three.js stage. Also when you are not sure what a change can reach.
-- **Every group before a branch is merged**, and after any change to `smoke.js` itself.
-- When you ran only some groups, say which in your report, so the owner knows what was and was not checked.
+- **After an ordinary change: `node smoke.js --changed`** (or `tools/ship.sh`, which runs it). A typical small change is tested in about 2 minutes.
+- **Iterating on one thing** (a boss, a booster): `--only` its groups between edits, then `--changed` once before the commit.
+- **`--all`** (every group, fast checks, about 20 minutes) when a change reaches shared code in a way the rules cannot judge, or before merging a big branch. Not by habit.
+- **`--full` only when the owner asks** for a full regression (or a bot or fairness number is what the change is about: then `--only <group> --slow`).
+- **Say what ran.** The report names the command, and the summary's last lines (the groups run, flaky ones, slow checks skipped, "not run: …") are what to pass on, so the owner knows what was and was not checked.
 
-A new feature gets its checks in the group it belongs to, or a new group (add it to `GROUPS` and `ABOUT` in `smoke.js`, and to the table above). A group must not depend on another having run: start from `open()`, and set up whatever the checks need.
+A new feature gets its checks in the group it belongs to, or a new group (add it to `GROUPS` and `ABOUT` in `smoke.js`, its time to `EST`, a rule to `tools/smoke-plan.js`, and a row to the table above). A group must not depend on another having run: start from `open()`, and set up whatever the checks need.
 
 Every test page but the `intro` group's switches enemy introductions off with `?intro=off`, as `shots.js` and `portraits.js` do, and every page but the `sim` group's switches the simulation off with `?sim=off` (it would add half a minute to every docking), and all but the `gfx` group's use `?gfx=low`, because software rendering makes the effects very slow. Frame rate on a real phone cannot be measured here; say so when it matters.
 
 Passing tests cannot see colour or layout. After a change to rendering or UI, save screenshots (pass a directory) and look at them.
 
 ## Publishing
+
+The short way: `tools/ship.sh "message" --push` stamps, runs `--changed`, commits and pushes (then check the Pages deployment, step 1); `node tools/publish.js <scratchpad>/pub game [upgrades] [enemies]` builds every artifact named (`staging` for a trial on a branch, never `game`) and prints each Artifact publish call with its `url`, `file_path`, `root` and `files`, ready to make as printed. The steps it stands for:
 
 1. Run `node tools/stamp.js` as the last edit before the commit (and again after any merge into `main`, which changes the page), so the live page carries a fresh build stamp and phones on an older one are asked to refresh; every smoke run fails if it was forgotten. Commit and push to `main`. GitHub Pages redeploys within a minute. **Go back and check that the deployment ended in success** (the `pages build and deployment` run for that commit), not only that it started: twice a run was reported as under way and had failed seconds later, and the owner found the live site two merges behind. That failure was a link named `tools/node_modules` committed from a second working copy (Pages cannot pack a link that points nowhere); never link that folder inside the repository, and the ignore rule now covers a link as well as a folder.
 2. Rebuild and republish the game artifact: `node tools/artifact.js <dir>/swarmfall.html`, then publish that file to the game artifact URL above with `root` set to `<dir>` and `files` mapping `vendor/three.min.js` and each `audio/*.mp3` (the script writes them beside the page, the music in `audio/`; leave them out and the artifact has no music).
