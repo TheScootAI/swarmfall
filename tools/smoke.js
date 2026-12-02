@@ -3239,12 +3239,12 @@ for (const [t, name] of [['cube', 'the Fracture Cube'], ['warden', 'the Beam War
   GROUPS['boss-' + t] = () => GROUPS.bosses(t); ABOUT['boss-' + t] = 'the bosses group for ' + name + ' alone: it arrives, its attacks happen, its special rules, docking and a new module';
 }
 
-// How long each group takes on its own (seconds, measured on the 4-CPU sandbox; `full`: with its slow checks), so the
+// How long each group takes on its own (seconds, measured alone on the 4-CPU sandbox; `full`: with its slow checks, measured 3 at a time), so the
 // longest start first and each gets a time limit (3 times this, at least 5 minutes). `slow`: it has checks that only
 // --slow or --full run. A group missing here is taken as 60 s.
 const EST = {
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 },
-  warden: { s: 134, slow: true }, cube: { s: 110, slow: true }, siege: { s: 96, slow: true }, triad: { s: 79, slow: true }, sim: { s: 150, slow: true },
+  warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 79, full: 160, slow: true }, sim: { s: 150, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
   burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 41 }, bench: { s: 55 }, intro: { s: 78 }, version: { s: 127 },
   stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },
