@@ -2674,7 +2674,7 @@ const GROUPS = {
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    check(c.tab === 'u' && c.locked === 42 && c.entries.join() === 'm:dmg,m:hull' && !hidU.length && /Logged 2 of 44/.test(c.note), 'fresh save: every booster is "???"; of the modules only the two a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    check(c.tab === 'u' && c.locked === 43 && c.entries.join() === 'm:dmg,m:hull' && !hidU.length && /Logged 2 of 45/.test(c.note), 'fresh save: every booster is "???"; of the modules only the two a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
@@ -2704,7 +2704,7 @@ const GROUPS = {
         if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
-    check(all.shown.join() === '17,44' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 44 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '17,45' && all.locked === 0 && !all.bad.length, 'with everything met, all 17 and 45 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
