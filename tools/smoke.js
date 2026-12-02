@@ -417,7 +417,9 @@ const GROUPS = {
       const smash = () => page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
       if (b.type === 'cube') {   // one body, then two halves, then four quarters; the bar falls as the health of the whole fight does
         const steps = [];
-        for (const want of [2, 4]) { await smash(); await page.waitForFunction(n => window.__swarmfall.G.enemies.filter(e => !e.dead && e.def.boss).length === n, want, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(700); steps.push(await bodies()); }
+        // each piece of the older size is shot again until it has split (a loaded machine's long frames can carry a piece clear of a shot set down on it)
+        const smashGen = g => page.evaluate(g => { const s = window.__swarmfall; s.P.inv = 9; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (!e.dead && e.def.boss && (e.gen || 0) === g) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }, g);
+        for (const want of [2, 4]) { for (let k = 0; k < 8; k++) { await smashGen(want / 2 - 1); if (await page.waitForFunction(n => window.__swarmfall.G.enemies.filter(e => !e.dead && e.def.boss).length === n, want, { timeout: 2500 }).then(() => true, () => false)) break; } await page.waitForTimeout(700); steps.push(await bodies()); }
         check(steps[0].n === 2 && steps[1].n === 4 && !steps[1].down, b.name + ': breaks into two halves, then four quarters', JSON.stringify(steps));
         check(Math.abs(steps[0].bar - 0.6) < 0.03 && Math.abs(steps[1].bar - 0.3) < 0.03, b.name + ': the bar shows the health left in all its pieces', steps.map(x => x.bar).join(' then '));
         // destroying all four at once leaves the last one standing: it makes its last stand (the cube group covers it in detail),
