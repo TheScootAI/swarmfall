@@ -3243,6 +3243,11 @@ for (const [t, name] of [['cube', 'the Fracture Cube'], ['warden', 'the Beam War
 // longest start first and each gets a time limit (3 times this, at least 5 minutes). `slow`: it has checks that only
 // --slow or --full run. A group missing here is taken as 60 s.
 const EST = {
+  core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 },
+  warden: { s: 134, slow: true }, cube: { s: 110, slow: true }, siege: { s: 96, slow: true }, triad: { s: 79, slow: true }, sim: { s: 150, slow: true },
+  clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
+  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 41 }, bench: { s: 55 }, intro: { s: 78 }, version: { s: 127 },
+  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
 
@@ -3310,7 +3315,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
 
   const tierOf = n => PLAN.QUICK.includes(n) ? 'quick' : (EST[n] && EST[n].slow ? 'normal, slow checks' : 'normal');
   if (ARGS.includes('--list')) {
-    for (const n of names) console.log(n.padEnd(9) + (tierOf(n)).padEnd(21) + ((EST[n] ? EST[n].s + ' s' : '?').padStart(6) + (EST[n] && EST[n].full ? ' (' + EST[n].full + ' s --full)' : '')).padEnd(22) + ABOUT[n]);
+    for (const n of names) console.log(n.padEnd(12) + (tierOf(n)).padEnd(21) + ((EST[n] ? EST[n].s + ' s' : '?').padStart(6) + (EST[n] && EST[n].full ? ' (' + EST[n].full + ' s --full)' : '')).padEnd(22) + ABOUT[n]);
     const missing = PLAN.QUICK.concat(Object.keys(EST)).filter(n => !GROUPS[n]); if (missing.length) console.log('named in smoke-plan.js or EST but not a group: ' + missing.join(', '));
     return;
   }
@@ -3345,7 +3350,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   const results = await pool(want, jobs, g => runChild(g, { slowOn, limit: limitOf(g), verbose }).then(r => { report(r); return r; }));
   function report(r, label) {
     const st = label || (r.fail.length ? 'FAIL' : 'pass');
-    console.log(st.padEnd(5) + ' ' + r.g.padEnd(9) + String(r.secs).padStart(4) + ' s  ' + r.pass + ' passed' + (r.fail.length ? ', ' + r.fail.length + ' failed' : '') + (r.skip ? ', ' + r.skip + ' slow skipped' : ''));
+    console.log(st.padEnd(5) + ' ' + r.g.padEnd(11) + String(r.secs).padStart(4) + ' s  ' + r.pass + ' passed' + (r.fail.length ? ', ' + r.fail.length + ' failed' : '') + (r.skip ? ', ' + r.skip + ' slow skipped' : ''));
     if (r.fail.length && label !== 'FLAKY') for (const f of r.fail) console.log('        FAIL ' + f.slice(0, 400));
   }
   // a group that failed beside others runs once more on its own: if it passes then, it is FLAKY (load), not broken
