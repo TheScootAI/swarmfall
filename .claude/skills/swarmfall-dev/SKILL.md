@@ -15,6 +15,8 @@ cd tools && npm install
 
 This installs three.js and esbuild, which are only needed to rebuild `vendor/three.min.js`. The game and the tests load that bundled file, so nothing comes from a CDN. Playwright and Chromium are already on the machine.
 
+For a branch, `tools/setup-worktree.sh <dir> <branch>` makes the worktree and links `tools/node_modules` from the main checkout (the link is ignored; never commit it).
+
 ## 2. Find the right place to change
 
 - **When an enemy first appears:** edit the `UNLOCK` table only. `buildWave()` and the formation-fire code read it, and the smoke test checks the game follows it. Wave 6, 12, 18 and so on are boss waves with no regular enemies. If the owner asks for one of those, put the wave after it in `UNLOCK` (the smoke test checks the first wave each enemy is actually seen), and tell them why.
@@ -45,23 +47,27 @@ These are in `CLAUDE.md`. The ones that bite most often:
 
 ## 4. Test
 
-Choose the test groups to fit the change. Do not run everything for a small one: the owner asked for that, because it made every request wait eight minutes.
+Light by default. The owner: "we are not distributing this so we can take some risks. I can tell you when I want a full regression test." Never run the full regression unless they ask.
 
 ```
 cd tools
-node smoke.js --only core,bosses /tmp/shots   # the groups you need; screenshots land in /tmp/shots
-node smoke.js /tmp/shots                      # every group, about 14 minutes
-node smoke.js --list
+node smoke.js --changed                 # the usual run: quick tier + the groups your diff can reach (~2 min)
+node smoke.js                           # quick tier only: core, small, arc, burst, latcher (~100 s)
+node smoke.js --only cube,boss-cube     # while iterating on one thing
+node smoke.js --only cube --slow        # its slow bot/fairness checks too, when that is what you changed
+node smoke.js --all                     # every group, fast checks (~20 min): shared code the rules cannot judge, big merges
+node smoke.js --full                    # the full regression: ONLY when the owner asks
+node smoke.js --list                    # groups, tiers, times
 ```
 
 - **Stamp first:** `node tools/stamp.js` after your last edit to `index.html` and before the tests, since every run ends by checking the build stamp.
-- **Always `core`** (40 seconds). Add the groups for what you touched. The table and the rules for choosing are under "Testing" in `CLAUDE.md`.
-- **Every group** after a change to shared code (the loop, enemy updates, damage and kills, saving, the screens, input), whenever you are unsure what a change can reach, and before a branch is merged.
-- Say in your report which groups you ran.
-- Every check must PASS. If you changed rendering, colours, HUD or any screen, also run `node shots.js <dir> "gfx=high"` and look at the pictures; the checks cannot see colour. Compare with the pictures from before your change.
+- Groups run 3 at a time, each in its own browser. Output is one line a group plus the failing checks; each group's full log (checks stamped with seconds) is in `tools/out/smoke/<group>.log`. A failed group is rerun alone once: FLAKY means it passed then (load), and the run still passes; mention it.
+- `--changed` prints why it picked each group. If it says shared code or "no rule", it added a broad set; `--all` is the safe choice there, but use judgement and say what you ran.
+- **Say in your report what ran**: the command and the summary's last lines (groups, flaky, slow checks skipped, not run).
+- Every check must PASS. If you changed rendering, colours, HUD or any screen, also run `node shots.js <dir> "gfx=high"` and look at the pictures; the checks cannot see colour.
 - Frame rate on a phone cannot be measured in the sandbox. Tell the owner when a change could cost speed.
 - For a balance change, tell the owner it is untested by a person, and how to reach it on the test bench (five taps on the title: pick the wave and boosters, Launch test).
-- For a behaviour the tests do not cover, add a check to the right group in `smoke.js` (or a new group), not a throwaway script. Use `window.__swarmfall` (see `CLAUDE.md`) to set up the situation. A group must stand alone: it starts from `open()` with a new save.
+- For a behaviour the tests do not cover, add a check to the right group in `smoke.js` (or a new group: also `ABOUT`, `EST`, a rule in `tools/smoke-plan.js`). A check that plays a fight with a bot or sweeps many start places goes behind `slow('…')`. Use `window.__swarmfall` (see `CLAUDE.md`) to set up the situation. A group must stand alone: it starts from `open()` with a new save.
 - `node --check tools/smoke.js` catches a broken test script before a run. To check that the game's script parses without a browser:
 
 ```
@@ -80,12 +86,11 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 
 ## 6. Ship
 
-1. Run `node tools/stamp.js` (the build stamp, `const BUILD`, at the top of the script: the game compares it with the live page's and asks a player on an old copy to refresh). It does nothing if the page has not changed. Do it as the last edit before every commit that goes to `main`, and again after merging a branch into `main`; `node tools/stamp.js --check` fails if it was forgotten, and so does every smoke run.
-2. Commit on `main` with a message that says what changed for the player and why, then push. That is the deploy to https://thescootai.github.io/swarmfall/.
-3. Run `node tools/artifact.js <scratchpad>/swarmfall.html`, then publish that file to https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4 with `root` set to its folder and `files` mapping `vendor/three.min.js`.
-   - **A trial for the owner** goes on a branch and a separate artifact, never the live one: build to a different file with a title (`node tools/artifact.js <scratchpad>/staging/index.html "Swarmfall Staging"`) and publish it as its own artifact.
-4. If a booster or module changed, run `node tools/upgrade-guide.js`, copy `artifacts/upgrade-guide/index.html` to the scratchpad and publish it to https://claude.ai/artifact/EALugShxKLeMhoE6pxT3TC.
-5. If the enemy guide changed, copy `artifacts/enemy-guide/` to the scratchpad and publish its `index.html` to https://claude.ai/artifact/18YkQbSpHhSxGimJ2GmKNq. Pass `root` set to that folder and `files` mapping each `img/*.png`. Publishing reads only from the working directory or the scratchpad.
+1. `tools/ship.sh "message" --push` does steps 1 and 2 at once: stamps, runs `--changed` (`--tests quick|all|full|none` to change that), commits every tracked change (`git commit -a`; add new files first) and pushes only with `--push`. Put your session's attribution lines in the message. By hand: run `node tools/stamp.js` as the last edit before every commit that goes to `main` (and again after merging a branch into `main`; every smoke run fails if it was forgotten), commit with a message that says what changed for the player and why, push. That is the deploy to https://thescootai.github.io/swarmfall/. Then check that the Pages deployment for that commit succeeded.
+2. `node tools/publish.js <scratchpad>/pub game` builds the game artifact and prints the publish call (url https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4, `file_path`, `root`, `files` with `vendor/three.min.js` and every `audio/*.mp3`): make it as printed.
+   - **A trial for the owner** goes on a branch and the staging artifact, never the live one: `node tools/publish.js <scratchpad>/pub staging`.
+3. If a booster or module changed: add `upgrades` (it runs `tools/upgrade-guide.js`; commit the regenerated `artifacts/upgrade-guide/index.html`) and publish to https://claude.ai/artifact/EALugShxKLeMhoE6pxT3TC.
+4. If the enemy guide changed: add `enemies` and publish to https://claude.ai/artifact/18YkQbSpHhSxGimJ2GmKNq with its `img/*.png` files. Publishing reads only from the working directory or the scratchpad.
 
 ## 7. Owner comments on an artifact
 
