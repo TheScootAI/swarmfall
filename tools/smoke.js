@@ -1119,11 +1119,11 @@ const GROUPS = {
     // A perfect score must be possible on every stage: the other four. (Every window plays the same field now, so there is
     // no tall phone to try it on as well.)
     const others = [];
-    for (const w of [12, 18, 24, 30]) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="' + w + '"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
+    if (slow('the simulation: the aiming bot on the other four stages')) for (const w of [12, 18, 24, 30]) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="' + w + '"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
       const d = await drill(w !== 12); others.push({ wave: w, hits: d.hits, seconds: d.took });
       if (w === 12) { const e2 = await carryOn(e1.undockAt);   // this time the touch that carries on is put exactly where the station's Undock button will be
         check(e2.onUndock && e2.state === 'station' && e2.undock, 'the touch that carries on presses nothing at the station, even put right on Undock', JSON.stringify({ at: e2.at, onUndock: e2.onUndock, state: e2.state })); } }
-    check(others.every(o => o.hits === 40), 'the other four stages can be cleared perfectly too', JSON.stringify(others));
+    if (others.length) check(others.every(o => o.hits === 40), 'the other four stages can be cleared perfectly too', JSON.stringify(others));
     // In play, with the gun held so every hologram flies its whole line (the stage after the Fracture Cube has the
     // fastest climb out, cross): measured frame by frame, none climbs faster than SIM.upMax.
     await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
