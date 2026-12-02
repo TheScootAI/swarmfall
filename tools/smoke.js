@@ -6,7 +6,7 @@
 //   node smoke.js --all                every group, fast checks only
 //   node smoke.js --full               every group with its slow bot and fairness checks: the full regression, only when the owner asks
 //   node smoke.js --list               the groups, their tier and what each covers
-// More: --slow (the slow checks in the groups chosen), -j N (groups at once; default below), --no-rerun, -v (every check
+// More: --plan (say what would run, run nothing), --slow (the slow checks in the groups chosen), -j N (groups at once; default below), --no-rerun, -v (every check
 // line as it comes), --serial (the old way: one process, one group after another), a directory (screenshots land there).
 // Groups run in parallel, each in its own process with its own fresh browser (a new save); a group that fails is run once
 // more alone, and reported FLAKY if it then passes. Each group's whole output is in tools/out/smoke/<group>.log.
@@ -3326,7 +3326,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
     const c = PLAN.changedGroups(changedArg.includes('=') ? changedArg.split('=')[1] : null, starts);
     want = PLAN.QUICK.concat([...c.groups].filter(g => GROUPS[g] && !PLAN.QUICK.includes(g)));
     how = 'quick + what the change can reach (against ' + c.base.slice(0, 10) + ': ' + (c.files.join(', ') || 'nothing changed') + ')';
-    for (const [g, r] of c.why) if (GROUPS[g]) console.log('  + ' + g.padEnd(9) + [...r].slice(0, 4).join('; '));
+    for (const [g, r] of c.why) if (GROUPS[g]) console.log('  + ' + g.padEnd(12) + [...r].slice(0, 4).join('; '));
     if (c.unmatched.length) console.log('  ? no rule for ' + c.unmatched.slice(0, 6).join(', ') + ': added ' + PLAN.BROAD.join(', ') + ' (add a rule in smoke-plan.js)');
     if (c.shared.length) console.log('  ! shared code changed (' + c.shared.join(', ') + '): these groups are a guess; --all is the safe choice');
   } else { want = PLAN.QUICK.slice(); how = 'the quick tier'; }
@@ -3339,6 +3339,7 @@ async function pool(items, jobs, fn) {   // runs fn on every item, at most `jobs
   want.sort((a, b) => est(b) - est(a));
   const limitOf = n => +(flag('--timeout') || Math.max(300, Math.round(est(n) * 3)));
   console.log('smoke: ' + how + ' · ' + want.length + ' group(s), ' + Math.min(jobs, want.length) + ' at a time' + (slowOn ? ' · slow checks ON' : ''));
+  if (ARGS.includes('--plan')) { console.log('would run: ' + want.join(', ')); process.exit(0); }   // say what would run, run nothing
 
   const verbose = ARGS.includes('-v') || ARGS.includes('--verbose');
   const results = await pool(want, jobs, g => runChild(g, { slowOn, limit: limitOf(g), verbose }).then(r => { report(r); return r; }));
