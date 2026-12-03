@@ -245,6 +245,11 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 @media (prefers-reduced-motion:reduce){#gate span{animation:none}}
 #gate small{display:block;position:absolute;left:0;right:0;bottom:calc(32px + var(--safe-bottom,0px));margin:0 auto;padding:0 24px;max-width:21em;box-sizing:content-box;text-align:center;font-weight:500;font-size:.8rem;line-height:1.45;letter-spacing:0;text-transform:none;color:var(--dim)}
 #gate small[hidden]{display:none}
+#gate .gadd{display:inline-flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;touch-action:manipulation}
+#gate small .gadd{animation:none;text-transform:none;letter-spacing:0;line-height:1.2;color:var(--ink);font-family:var(--display)}
+#gate svg.shr,#pwaSteps svg.shr{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
+#gate small i{display:block;font-style:normal}
+#pwaSteps .gadd{display:inline-flex;align-items:center;gap:8px;margin:2px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;cursor:pointer}
 #gate small b{color:var(--ink);font:inherit;font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 /* Every screen ends in a bar holding its main buttons (.dockbar). When a screen is taller than the phone
@@ -637,7 +642,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.4cf0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.6c50';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6368,20 +6373,36 @@ const PWA = (() => { const q = (location.search.match(/[?&]pwa=(\w+)/) || [])[1]
   const android = /Android/i.test(navigator.userAgent);
   return { standalone, android, offer: q === 'show' || (!standalone && !embedded && !finePointer && (q === 'auto' || location.protocol !== 'file:')) }; })();
 function pwaSteps() {
-  const ios = '<h3>iPhone or iPad (Safari)</h3><ol><li>Tap the <b>Share</b> button</li><li>Choose <b>Add to Home Screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
+  const ios = '<h3>iPhone or iPad (Safari)</h3><ol><li>Tap the <b>Share</b> button ' + SHARE_ICON + '</li><li>Choose <b>Add to Home Screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
   const and = '<h3>Android (Chrome)</h3><ol><li>Open the <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
-  return PWA.android && !isIOS ? and + ios : ios + and;   // the phone's own first; an iPhone's first when it cannot be told
+  const btn = pwaBtn() ? '<p>' + pwaBtn() + '</p>' : '';
+  return btn + (PWA.android && !isIOS ? and + ios : ios + and);   // the phone's own first; an iPhone's first when it cannot be told
 }
 function pwaShow(on) {
   if (on) { if (G.state !== 'title') return; $('pwaSteps').innerHTML = pwaSteps(); SFX.card(); show('scrPwa', 'btnPwaOk'); }
   else if (!$('scrPwa').hidden) { SFX.pick(); show('scrTitle', 'btnPwa'); }
 }
 $('btnPwa').hidden = !PWA.offer;
-{ // the start screen's help line: how to add the game to the home screen for full screen, for the phone it is on (none on a computer, from the home screen, or inside another page)
-  const h = $('gateHelp');
-  if (h && PWA.offer) { h.innerHTML = isIOS ? 'For the best full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Swarmfall from the new icon.'
-    : PWA.android ? 'For the best full screen: open the browser <b>menu</b> (⋮), tap <b>Install app</b> or <b>Add to Home screen</b>, and open Swarmfall from the new icon.' : ''; h.hidden = !h.innerHTML; }
+// The share icon (a box with an arrow up) the iPhone's Share button wears, and the add-to-home-screen button built on it.
+const SHARE_ICON = '<svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+// What the button does: on an iPhone, open the Share sheet (it holds Add to Home Screen); on Android, the install prompt the browser
+// handed us, when it did. Where neither is there, the written steps stand. A page cannot open the "Add to Home Screen" step itself.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; gateHelpDraw(); });
+function pwaAdd() {
+  if (installEvt) { const d = installEvt; installEvt = null; try { d.prompt(); } catch (e) {} gateHelpDraw(); return; }
+  if (isIOS && navigator.share) { try { const r = navigator.share({ title: 'Swarmfall', url: location.origin + location.pathname }); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
+const pwaBtn = () => isIOS ? (navigator.share ? '<span class="gadd" role="button" tabindex="0">' + SHARE_ICON + ' Add to Home Screen</span>' : '') : installEvt ? '<span class="gadd" role="button" tabindex="0">Install Swarmfall</span>' : '';
+function gateHelpDraw() { // the start screen's help line: how to add the game to the home screen for full screen, for the phone it is on (none on a computer, from the home screen, or inside another page)
+  const h = $('gateHelp'); if (!h || !PWA.offer) return;
+  h.innerHTML = isIOS ? 'For the best full screen, add Swarmfall to your Home Screen.' + pwaBtn() + '<i>Tap ' + SHARE_ICON + ' <b>Share</b>, then <b>Add to Home Screen</b>, and open Swarmfall from the new icon.</i>'
+    : PWA.android ? 'For the best full screen, add Swarmfall to your Home screen.' + pwaBtn() + '<i>Open the browser <b>menu</b> (⋮), tap <b>Install app</b> or <b>Add to Home screen</b>, and open Swarmfall from the new icon.</i>' : '';
+  h.hidden = !h.innerHTML;
+}
+gateHelpDraw();
+$('gateHelp').addEventListener('click', e => { if (e.target.closest('.gadd')) { e.stopPropagation(); e.preventDefault(); pwaAdd(); } });
+$('pwaSteps').addEventListener('click', e => { if (e.target.closest('.gadd')) pwaAdd(); });
 $('btnPwa').onclick = () => pwaShow(true);
 $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
