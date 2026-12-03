@@ -516,6 +516,8 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="chips" id="dbgBoss"></div>
         <h3 class="grp">Zone <span>Sets the start swarm and the level new boosters start at</span></h3>
         <div class="chips" id="dbgZone"></div>
+        <h3 class="grp">Training stage <span>Which stage Run the simulation plays</span></h3>
+        <div class="chips" id="dbgSimStage"></div>
         <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button></div>
         <h3 class="grp">Boosters <span>Tap to raise a level</span></h3>
         <div class="chips" id="dbgUps"></div>
@@ -617,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.f405';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.a9c2';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4738,6 +4740,7 @@ function simYAt(f) {
   const base = shipY() - SIM.clear;
   return f >= SIM.split ? base - (SIM_LOW - f) * SIM.span : lerp(-SIM.over, base - (SIM_LOW - SIM.split) * SIM.span, (f - SIM_TOP) / (SIM.split - SIM_TOP));
 }
+const simStageNow = () => (G.test && DBG.simStage > 0 ? Math.min(DBG.simStage, SIM.stages.length) - 1 : simStageOf(G.wave));   // the bench can pick any stage (DBG.simStage 1 to 5); 0 is the boss of the swarm chosen
 const simStageOf = wave => Math.min((Math.max(1, Math.ceil(wave / BOSS_EVERY)) - 1) % BOSSES.length, SIM.stages.length - 1);   // each boss's own stage; the Swarm Queen (the sixth) has no stage of its own and gets the last, hardest one
 // The swap into the simulation, made while the screen is at its waviest: the station, the nebula, the stars and the
 // far rocks go, and a neon grid takes their place; the ship turns to light and stands at its usual flying height.
@@ -4746,7 +4749,7 @@ function simScene(on) {
   $('simFx').hidden = !on;
 }
 function startSim() {
-  const stage = SIM.stages[simStageOf(G.wave)];
+  const stage = SIM.stages[simStageNow()];
   G.state = 'sim'; G.sim = true; recalc();   // the bare ship
   SIMS.lineHits.fill(0);
   Object.assign(SIMS, { on: true, wait: true, waitT: 0, lines: 0, hits: 0, total: stage.length * SIM.n, ended: false, shield: P.shieldUp, reward: 0, perfect: false, owed: 0, leaving: false,
@@ -4767,7 +4770,7 @@ function startSim() {
 function simBegin() {
   if (!SIMS.on || !SIMS.wait || SIMS.waitT < SIM.hello) return;
   SIMS.wait = false; $('simHello').classList.remove('on'); P.fireT = 0.5; G.queue = []; G.waveT = 0; SFX.card();
-  SIM.stages[simStageOf(G.wave)].forEach(([name, mirror, form], g) => { const path = simPath(name, mirror), other = simPath(name, !mirror), kind = SIM_KINDS[g % SIM_KINDS.length], t0 = SIM.lead + g * SIM.every;
+  SIM.stages[simStageNow()].forEach(([name, mirror, form], g) => { const path = simPath(name, mirror), other = simPath(name, !mirror), kind = SIM_KINDS[g % SIM_KINDS.length], t0 = SIM.lead + g * SIM.every;
     for (let k = 0; k < SIM.n; k++) { const odd = k & 1;
       if (form === 'pair') G.queue.push({ t: t0 + (k - odd) * SIM.gap, fn: () => spawnHolo(kind, path, g, odd ? SIM.side : -SIM.side) });   // two at a time, a row every two beats
       else if (form === 'split') G.queue.push({ t: t0 + k * SIM.gap, fn: () => spawnHolo(kind, odd ? other : path, g, 0) });               // a beat apart, from one side and then the other
@@ -5733,17 +5736,18 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1, hard: false };   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
   if (!DBG.mod) DBG.mod = modsOfSave();
   try { localStorage.setItem('swarmfall.debug', JSON.stringify(DBG)); } catch (e) {}
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
+  $('dbgSimStage').innerHTML = ['By swarm'].concat(SIM.stages.map((_, i) => 'Stage ' + (i + 1))).map((t, i) => '<button class="chip' + (DBG.simStage === i ? ' on' : '') + '" data-s="' + i + '">' + t + '</button>').join('');
   $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">Zone ' + (i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
   $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
@@ -5781,6 +5785,7 @@ function dbgDisplay() {
 function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + (BGH.h > FIELD.vh ? ' · background ' + BGH.h : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
+$('dbgSimStage').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.simStage = +b.dataset.s; drawDebug(); } };
 $('dbgZone').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.zone = +b.dataset.z; DBG.wave = ZONES.start[DBG.zone - 1]; drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
 $('dbgUps').onclick = e => {   // each tap raises the booster a level; past its top level it goes back to none
