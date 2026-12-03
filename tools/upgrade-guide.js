@@ -51,7 +51,7 @@ const NOTES = {
   chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
   over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
   slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-  nova: 'When your hull takes a hit, every enemy shot on screen is wiped and every enemy takes 45 damage per level. A mite has 10 health on wave 1.',
+  nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (150 units across from the ship at level 1, 190 at level 2). A boss in the circle takes 45 damage per level.',
   // station modules
   'm:dmg': '+10% damage per level: +50% with all 5.',
   'm:rate': '+6% fire rate per level: +30% with all 5.',
@@ -67,6 +67,7 @@ const NOTES = {
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
   'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
+  'm:simrate': 'Only for the training simulation after a boss: your ship fires 15% faster there, 25% with the second level and 33% with the third. It does nothing in a run.',
   'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
 };
 for (const u of UP) if (!NOTES[u.id]) throw new Error('no note for booster ' + u.id);

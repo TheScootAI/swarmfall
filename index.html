@@ -617,7 +617,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.552f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.f405';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1952,7 +1952,7 @@ const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 6
 // top used to climb at up to 915 a second (the bare shot flies at 366); updateHolo() now slows a hologram's advance
 // along its line wherever it would climb faster, and keeps the line's pace everywhere else (across, down, the rush in).
 const SHOT_SPEED = 366;   // the bare ship's shot speed, units a second (recalc() builds S.shotSpeed on it)
-const SIM = { n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 2.5, show: 30, upMax: SHOT_SPEED / 2,
+const SIM = { rig: [0.15, 0.25, 0.33], n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 2.5, show: 30, upMax: SHOT_SPEED / 2,
   line: 2, lineHold: 1, per: 0.25, perfect: 10,   // what it pays (30 at the most, about what the first six waves pay: the owner's choice, after their first numbers, 5, 1 and 20, came to 85): for every hologram of one line (a ring that shows for lineHold seconds where the last one went, then flies to the ship), for each hologram at the end, and for all of them
   span: 620, clear: 40, split: 0.2, over: 60,   // how a path's heights are placed on the field: see simYAt(). With the lines further from the ship (740 and 70) the fifth stage was only just possible: the bot cleared it 2 times in 6
   end: { card: 0.7, count: 1.3, least: 0.8, beat: 0.55, wait: 0.35, out: 0.3, lift: 0.3 },   // the result card: seconds before it shows, the count-up for a full score (and the least it takes, so a low score still visibly counts), the beat between its lines, the least time before a touch carries on, its fade, and the wait after the finger lifts
@@ -2133,7 +2133,7 @@ const UP = [
   { id: 'over', c: 'w', n: 'Overdrive', r: 2, max: 2, d: '+40% fire rate and +20% damage, but −1 max hull.', ok: () => S.maxHp > 1 },
   { id: 'slow', c: 'h', n: 'Time Dilation', r: 2, max: 2, d: 'Enemy shots travel 20% slower.' },
   { id: 'gas', c: 's', n: 'Confusion Gas', r: 2, max: 3, d: 'Lob a gas cloud ahead of your ship. An enemy that flies through it turns and rams one of its own.' },
-  { id: 'nova', c: 'h', n: 'Reactive Nova', r: 2, max: 2, d: 'Taking a hit wipes every enemy shot and blasts the whole swarm.' },
+  { id: 'nova', c: 'h', n: 'Reactive Nova', r: 2, max: 2, d: 'Taking a hit blasts away every enemy and shot in a circle round the ship.' },
 ];
 const UPBY = {}; UP.forEach(u => UPBY[u.id] = u);
 const GROUPS = [
@@ -2144,12 +2144,15 @@ const GROUPS = [
   ['salvage', 'Salvage', 'Earn more scrap and steer your boosters.'],
 ];
 // The station starts with two modules fitted. Each boss destroyed earns the next one, in this order.
-const START_MODS = ['dmg', 'hull'];
-const UNLOCK_ORDER = ['shield', 'rate', 'speed', 'drone', 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
+const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
+const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
   { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [15, 35, 70, 120, 200] },
   { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [15, 35, 70, 120, 200] },
   { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [15, 35, 70, 120, 200] },
+  // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
+  // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
+  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+15% fire rate in the training simulation.', '+25% fire rate in the training simulation.', '+33% fire rate in the training simulation.'], cost: [30, 70, 130] },
   { g: 'weapons', id: 'twin', n: 'Twin Mount', d: 'Start each run with a second barrel.', cost: [200] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
@@ -2281,7 +2284,7 @@ const CODEX = {
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
     slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-    nova: 'When your hull takes a hit, every enemy shot on screen is wiped and every enemy takes 45 damage per level. A mite has 10 health on swarm 1.',
+    nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (150 units across from the ship at level 1, 190 at level 2). A boss in the circle takes 45 damage per level.',
     'm:dmg': '+10% damage per level: +50% with all 5.',
     'm:rate': '+6% fire rate per level: +30% with all 5.',
     'm:speed': '+8% bullet speed per level: +40% with all 5.',
@@ -2295,6 +2298,7 @@ const CODEX = {
     'm:scrap': '+20% scrap per level: +60% with all 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
+    'm:simrate': 'Only for the training simulation after a boss: your ship fires 15% faster there, 25% with the second level and 33% with the third. It does nothing in a run.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
     'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades.',
   },
@@ -2327,6 +2331,7 @@ function recalc() {
   S.ebMul = 1 - 0.2 * ulv('slow');
   S.scrapMul = (1 + 0.2 * mlv('scrap')) * (1 + 0.5 * ulv('scav'));
   S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
+  if (G.sim) { const k = modLevel('simrate'); if (k) S.rate *= 1 + SIM.rig[Math.min(k, SIM.rig.length) - 1]; }   // the Training Rig (the only module the simulation's bare ship keeps)
   if (G.sim && hull) S.maxHp = hull;
 }
 
@@ -2775,6 +2780,11 @@ function updateDive(e, dt) {
   } else if (e.lead && !e.lead.dead && (e.lead.state === 'dive' || e.lead.ward)) {
     // an escort: holds its place just ahead of the enemy it left with, matching its speed, so it is shot first (a Beam Warden's lancer is led on its patrol as well as in its dive)
     const L = e.lead;
+    if (e.wall && e.type === 'wasp' && e.stack != null && !quietWave(G.wave) && G.state === 'play' && P.alive && e.y > 40) {   // a Beam Warden's lancer's guard wasps shoot: the owner, "The wasps that are on the beam warden stage should shoot"
+      e.gT = (e.gT === undefined ? rand(0.8, 2) : e.gT) - dt;
+      if (e.gT <= 0) { fireDart(e.x, e.y + 8, aimAt(e.x, e.y)); const nb = G.eb[G.eb.length - 1]; if (nb && nb.kind === 1) nb.guard = true; SFX.eshoot();   // (marked, so the tests can tell a guard's dart from a boss's own fire)
+        e.gT = rand(2.2, 3.6); }
+    }
     e.vx = L.vx + clamp((clamp(L.x + e.off, 14, W - 14) - e.x) * 6, -260, 260); e.vy = L.vy + clamp((L.y + (e.ahead != null ? e.ahead : e.stack != null ? e.stack : ESCORT.ahead) - e.y) * 6, -260, 260);   // ahead: its place in a wedge; stack: its place in a Warden's lancer's guard
   } else {
     e.lead = null; e.ahead = null;   // nobody to escort (any more): an ordinary dive from here
@@ -3667,7 +3677,7 @@ function queueFlight(n, at, most) {
   return places.length;
 }
 function buildWave(n) {
-  G.queue = []; G.waveT = 0; G.diveT = 2.6; G.shootT = 3; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
+  G.queue = []; G.waveT = 0; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(n / BOSS_EVERY) }); return; }
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
@@ -3796,9 +3806,33 @@ function finaleStep(real) {
 function clearShotsNear(x, y, r) { for (const a of [G.eb, G.em]) for (const b of a) if ((b.x - x) ** 2 + (b.y - y) ** 2 <= r * r) b.dead = true; }
 function clearEnemyFire() { for (const b of G.eb) b.dead = true; for (const m of G.em) m.dead = true; }
 const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
-function nova(d) {
-  for (const b of G.eb) if (!b.dead) burst(b.x, b.y, ENEMY_RED_RGB, 2, 80, 0.3);
-  clearEnemyFire(); ringFx(P.x, P.y, 20, 420, 0xc79bff, 0.6); areaDamage(P.x, P.y, 2000, d);
+// Reactive Nova. The owner: "Reactive nova is to powerful. Have it just wipe out everything around the ship. A good size circle, but
+// right now is is too much. Slow time and show the blast wave wiping everything out." So a hit wipes out every enemy (not a boss: it takes
+// `boss` damage per level) and every enemy shot inside a circle round the ship, not the whole screen, and game time slows (`slow`) while a
+// wave spreads out to the circle's edge in `dur` real seconds, wiping each thing as the wave reaches it.
+const NOVA = { r: [150, 190], boss: 45, slow: 0.2, easeIn: 0.08, dur: 1.0, out: 0.3 };
+const NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0 };
+function novaWipe(rad) {
+  for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && (e.x - NV.x) ** 2 + (e.y - NV.y) ** 2 < (rad + e.rad) ** 2) {
+    e.nv = NV.n; damageEnemy(e, e.def.boss || e.def.guard ? NV.d : 1e6);
+  }
+  for (const a of [G.eb, G.em]) for (const b of a) if (!b.dead && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, ENEMY_RED_RGB, 2, 80, 0.3); }
+}
+function nova(d, lv = 1) {
+  NV.n++; NV.x = P.x; NV.y = P.y; NV.r = NOVA.r[Math.min(NOVA.r.length, Math.max(1, lv)) - 1]; NV.d = d; NV.t = 0;
+  flash(P.x, P.y, 420000); shake(8); ringFx(P.x, P.y, 10, 60, 0xffffff, 0.3);
+  if (reduceMotion) { novaWipe(NV.r); ringFx(P.x, P.y, 20, NV.r, 0xc79bff, 0.5); return; }   // no slow time for a player who asked for less motion
+  NV.on = true; novaWipe(14);
+}
+// Moves the scene on by real time and returns how fast game time runs this frame.
+function novaStep(real) {
+  if (!NV.on) return 1;
+  if (!inPlay()) { NV.on = false; return 1; }
+  NV.t += real; const k = Math.min(1, NV.t / NOVA.dur), rad = NV.r * (1 - (1 - k) * (1 - k));
+  novaWipe(rad); ringFx(NV.x, NV.y, rad, rad + 8, 0xc79bff, 0.04); if (k < 1) ringFx(NV.x, NV.y, rad * 0.8, rad * 0.8 + 4, 0xffffff, 0.03);
+  if (NV.t >= NOVA.dur + NOVA.out) { NV.on = false; return 1; }
+  const down = lerp(1, NOVA.slow, smooth(Math.min(1, NV.t / NOVA.easeIn))), up = smooth(Math.max(0, (NV.t - NOVA.dur) / NOVA.out));
+  return lerp(down, 1, up);
 }
 // Does a circle at (x, y) with radius r touch the ship? The shape follows the outline: the fuselage and the
 // wing bar. While a shield is up, the whole bubble is the target, so anything that touches it pops it.
@@ -3817,9 +3851,9 @@ function hitPlayer() {
     SFX.shield(); rumble('shield'); clearShotsNear(P.x, P.y, 70); drawHud(); return;
   }
   P.hp--; P.inv = 1.5; shake(10); SFX.hurt(); rumble('hit'); burst(P.x, P.y, [1, 0.4, 0.5], 26, 230); clearShotsNear(P.x, P.y, 90);
-  if (S.nova > 0) nova(45 * S.nova);
+  if (S.nova > 0) nova(NOVA.boss * S.nova, S.nova);
   if (P.hp <= 0) {
-    if (G.revive > 0) { G.revive--; P.hp = 1; P.inv = 2.5; nova(80); toast('REBOOTED', 'Emergency Reboot kept you alive'); }
+    if (G.revive > 0) { G.revive--; P.hp = 1; P.inv = 2.5; nova(80, 2); toast('REBOOTED', 'Emergency Reboot kept you alive'); }
     else { P.alive = false; ship.visible = false; flash(P.x, P.y, 500000); burst(P.x, P.y, [0.4, 0.9, 1], 90, 330, 1.1); ringFx(P.x, P.y, 10, 160, 0x5fe8ff, 0.6); SFX.big(); rumble('death'); shake(18); G.state = 'dying'; G.dieT = 1.5; }
   }
   drawHud();
@@ -4461,10 +4495,11 @@ function drawBeams(e, on, fire, k) {
     bm.c.scale.set(4.5, len, 1); bm.c.rotation.z = a; bm.c.position.set(cx, cy, 0.5);
   }
 }
+const entering = [];   // enemies flying in that may fire this frame
 const formed = [];   // enemies sitting in the formation this frame (reused every frame)
 function updateEnemies(dt) {
   while (G.queue.length && G.queue[0].t <= G.waveT) G.queue.shift().fn();
-  formed.length = 0; let diving = 0, latched = 0;
+  formed.length = 0; entering.length = 0; let diving = 0, latched = 0;
   shakeStep(dt);
   for (const e of G.enemies) {
     if (e.dead) continue;
@@ -4477,6 +4512,7 @@ function updateEnemies(dt) {
       const nx = w0 * e.p0.x + w1 * e.p1.x + w2 * e.p2.x + w3 * s.x; e.vx = (nx - e.x) / Math.max(dt, 0.001); e.x = nx;
       const ny = w0 * e.p0.y + w1 * e.p1.y + w2 * e.p2.y + w3 * s.y; if (e.ward) e.vy = (ny - e.y) / Math.max(dt, 0.001); e.y = ny; e.z = e.z0 * (1 - smooth(Math.min(1, u / 0.55)));   // a Beam Warden's lancer: its wall of mites reads its pace
       if (u >= 1) { e.state = 'form'; e.vx = 0; e.leap = rand(LATCH.wait[0], LATCH.wait[1]); }
+      else if (!(e.emp > 0) && !e.def.boss && !e.ward && e.y > 30 && e.y < H * 0.55 && (e.type === 'wasp' || (G.wave >= UNLOCK.formationFire && e.def.balls && !e.def.missiles))) entering.push(e);   // flying in, it may fire as the formation's own do (never a missile)
     } else if (e.state === 'form') { const s = slotPos(e); e.vx = e.ward ? (s.x - e.x) / Math.max(dt, 0.001) : 0; if (e.ward) e.vy = 0; e.x = s.x; e.y = s.y; e.z = 0;   /* a Beam Warden's lancer keeps a true pace on its patrol, so its wall of mites keeps up */
       if (e.emp > 0) { if (e.laser) { e.laser.phase = 'idle'; e.laser.t = Math.max(e.laser.t, 1); } }   // knocked out in its place: it is not picked to fire or to dive, a lancer's beam goes out, a latcher does not leap
       else { if (e.laser) updateLancer(e, dt); else formed.push(e);
@@ -4578,6 +4614,10 @@ function updateEnemies(dt) {
   // Shots from the formation. On the early waves only wasps fire from their place (the owner: "we let wasps shoot from
   // the formation but only wasps"). From UNLOCK.formationFire the rest join in with slow balls: on wave 9 the owner
   // found "only wasps are shooting still".
+  if (!G.boss && !quietWave(G.wave) && G.state === 'play' && P.alive) {   // the enemies still flying in fire too, a little less often than the formation (ENTER_FIRE), but never missiles
+    G.enterT -= dt;
+    if (G.enterT <= 0 && entering.length) { const e = pick(entering), a = lerp(Math.PI / 2, aimAt(e.x, e.y), 0.6); if (e.type === 'wasp') fireDart(e.x, e.y + 10, a); else fireE(e.x, e.y + 10, a, ebSpeed() * 0.8, 5); SFX.eshoot(); G.enterT = Math.max(0.5, 2.2 - G.wave * 0.07) * rand(0.7, 1.3); }
+  }
   if (!G.boss && !quietWave(G.wave)) {
     G.shootT -= dt;
     if (G.shootT <= 0 && formed.length) {
@@ -6270,7 +6310,7 @@ function frame(now) {
   drewPaused = paused;
   const frozen = G.state === 'pause' || G.state === 'draft' || G.state === 'station';
   realDt = paused ? 0 : real;
-  G.speed = frozen ? 1 : Math.min(finaleStep(real), introStep(real), latchKillStep(real));   // and after a latcher's killer blow (LATCH.kill)   // below 1 during a boss's death scene, and around a new enemy's introduction
+  G.speed = frozen ? 1 : Math.min(finaleStep(real), introStep(real), latchKillStep(real), novaStep(real));   // and after a latcher's killer blow (LATCH.kill)   // below 1 during a boss's death scene, and around a new enemy's introduction
   const dt = real * G.speed;
   if (!frozen) G.time += dt;
   if (inPlay() || G.state === 'dying') updateGame(dt);
