@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.c13f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.73c0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1650,13 +1650,13 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // less clear (a Burst Thrusters lunge must not reach the mites); edge: how far its patrol keeps from the sides;
 // patrol: the pace of its patrol; shot: seconds before its
 // first beam once there (each beam has a lancer's usual thin red line first); room: none of its minions is let loose past this many enemies on the field.
-const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.3, rest: 2.4, mites: 3, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
+const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.3, rest: 2.4, mites: 5, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
   // lancer: its walled-in lancers. The guard stack (the owner: "protected by two wasps and then three mites below those"):
   // wasps side by side wgap apart, wdy below it, and mites side by side gap apart, mdy below it. It drops in over the top
   // of the screen (from top, above the Warden's column) and swings out to its patrol at the side away from the ship in
   // `in` seconds, then descends there. extra: mites that pop out of the Warden as each group is let out (the owner: "have
   // 2 more mites pop out each time it spits those out").
-  lancer: { every: 12, afterKill: 8, most: [2, 3], wasps: 2, wgap: 22, wdy: 26, mites: 3, gap: 20, mdy: 48, extra: 2, top: -70, in: 1.2, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, shot: 1.6, room: 18 } };
+  lancer: { every: 12, afterKill: 8, most: [2, 3], wasps: 2, wgap: 22, wdy: 26, mites: 3, gap: 26, mdy: 48, extra: 2, top: -70, in: 1.2, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, shot: 1.6, room: 18 } };
 // Siege Beetle: a tank. It fires nothing (the owner: "he shouldn't shoot the red dots, that is not his thing. He is a
 // tank to take down!"); it charges, and lets beetles loose. armour: the share of a hit that gets through while its shell
 // is shut. rest: seconds it sways at the top between one charge and the next (restLess less each later visit, never
@@ -3366,7 +3366,7 @@ function wardenLancer(e) {
   l.ward = e; l.wy = clamp(H * Q.y, Q.lo, shipY() - Q.clear); l.pt = 0; l.ph = side * Math.PI / 2;   // its patrol starts at the side away from the ship
   // the path: out over the top and across to the side while still above the Warden, then down to its patrol there
   l.laser.t = Q.shot; l.p0 = { x: x0, y: Q.top }; l.p1 = { x: xs, y: 10 }; l.p2 = { x: xs, y: l.wy - 80 }; l.state = 'enter'; l.u = 0; l.dur = Q.in; l.z0 = 0;
-  const guard = (type, i, n, gap, dy) => { const off = (i - (n - 1) / 2) * gap, m = spawnEnemy(type, null, null, { x: x0 + off, y: Q.top + dy }); startDive(m); m.vx = m.vy = 0; m.lead = l; m.off = off; m.stack = dy; m.wall = e; };
+  const guard = (type, i, n, gap, dy) => { const off = (i - (n - 1) / 2) * gap, m = spawnEnemy(type, null, null, { x: x0 + off, y: Q.top + dy, elite: type === 'mite' }); startDive(m); m.vx = m.vy = 0; m.lead = l; m.off = off; m.stack = dy; m.wall = e; };
   for (let i = 0; i < Q.wasps; i++) guard('wasp', i, Q.wasps, Q.wgap, Q.wdy);   // the wasps first, right under it
   for (let i = 0; i < Q.mites; i++) guard('mite', i, Q.mites, Q.gap, Q.mdy);   // and the mites below them, lowest, so they take the shots first
   e.lnc = l; e.lncN = (e.lncN || 0) + 1; e.lncAt = G.time; WARDENS.lancers++; SFX.dive();
