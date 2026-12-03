@@ -516,7 +516,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="chips" id="dbgBoss"></div>
         <h3 class="grp">Zone <span>Sets the start swarm and the level new boosters start at</span></h3>
         <div class="chips" id="dbgZone"></div>
-        <h3 class="grp">Training stage <span>Which stage Run the simulation plays</span></h3>
+        <h3 class="grp">Training stage <span>Tap a stage to play it now</span></h3>
         <div class="chips" id="dbgSimStage"></div>
         <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button></div>
         <h3 class="grp">Boosters <span>Tap to raise a level</span></h3>
@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.a9c2';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.478f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5785,7 +5785,7 @@ function dbgDisplay() {
 function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + (BGH.h > FIELD.vh ? ' · background ' + BGH.h : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
 function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
-$('dbgSimStage').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.simStage = +b.dataset.s; drawDebug(); } };
+$('dbgSimStage').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.simStage = +b.dataset.s; drawDebug(); if (DBG.simStage > 0) startRun(true, true); } };   // a stage chip goes straight into that stage; By swarm only selects
 $('dbgZone').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.zone = +b.dataset.z; DBG.wave = ZONES.start[DBG.zone - 1]; drawDebug(); } };
 $('dbgBoss').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = +b.dataset.w; drawDebug(); } };
 $('dbgUps').onclick = e => {   // each tap raises the booster a level; past its top level it goes back to none
