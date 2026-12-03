@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.5ed1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.4c9f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1977,8 +1977,8 @@ const SIM = { rig: [0.10, 0.15, 0.20], n: 8, gap: 0.42, dur: 4.8, every: 4.5, he
     [['weave', 0, 'pair'], ['cross', 0, 'split'], ['arc', 1, 'file'], ['low', 0, 'file'], ['loop', 0, 'split']],
     [['rise', 1, 'file'], ['loop', 1, 'split'], ['low', 0, 'pair'], ['cross', 1, 'file'], ['weave', 1, 'split']],
     [['cross', 0, 'split'], ['drop', 1, 'pair'], ['low', 1, 'file'], ['weave', 0, 'file'], ['arc', 1, 'split']],
-    [['arc', 0, 'pair'], ['rise', 0, 'split'], ['drop', 0, 'file'], ['loop', 1, 'file'], ['low', 1, 'split']],
     [['drop', 0, 'pair'], ['low', 0, 'split'], ['arc', 0, 'file'], ['rise', 0, 'split'], ['loop', 0, 'file']],
+    [['arc', 0, 'pair'], ['rise', 0, 'split'], ['drop', 0, 'file'], ['loop', 1, 'file'], ['low', 1, 'split']],
   ] };
 const SIM_KINDS = ['mite', 'wasp', 'weaver', 'splitter', 'beetle'];   // the shapes the holograms take, one kind to a line
 const HOLO_RGB = [0.44, 0.78, 1];
