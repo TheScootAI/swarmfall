@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.478f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.4cc6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1954,7 +1954,7 @@ const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 6
 // top used to climb at up to 915 a second (the bare shot flies at 366); updateHolo() now slows a hologram's advance
 // along its line wherever it would climb faster, and keeps the line's pace everywhere else (across, down, the rush in).
 const SHOT_SPEED = 366;   // the bare ship's shot speed, units a second (recalc() builds S.shotSpeed on it)
-const SIM = { rig: [0.15, 0.25, 0.33], n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 2.5, show: 30, upMax: SHOT_SPEED / 2,
+const SIM = { rig: [0.10, 0.15, 0.20], n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 2.5, show: 30, upMax: SHOT_SPEED / 2,
   line: 2, lineHold: 1, per: 0.25, perfect: 10,   // what it pays (30 at the most, about what the first six waves pay: the owner's choice, after their first numbers, 5, 1 and 20, came to 85): for every hologram of one line (a ring that shows for lineHold seconds where the last one went, then flies to the ship), for each hologram at the end, and for all of them
   span: 620, clear: 40, split: 0.2, over: 60,   // how a path's heights are placed on the field: see simYAt(). With the lines further from the ship (740 and 70) the fifth stage was only just possible: the bot cleared it 2 times in 6
   end: { card: 0.7, count: 1.3, least: 0.8, beat: 0.55, wait: 0.35, out: 0.3, lift: 0.3 },   // the result card: seconds before it shows, the count-up for a full score (and the least it takes, so a low score still visibly counts), the beat between its lines, the least time before a touch carries on, its fade, and the wait after the finger lifts
@@ -2154,7 +2154,7 @@ const SHOP = [
   { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [15, 35, 70, 120, 200] },
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
-  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+15% fire rate in the training simulation.', '+25% fire rate in the training simulation.', '+33% fire rate in the training simulation.'], cost: [30, 70, 130] },
+  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [30, 70, 130] },
   { g: 'weapons', id: 'twin', n: 'Twin Mount', d: 'Start each run with a second barrel.', cost: [200] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
@@ -2300,7 +2300,7 @@ const CODEX = {
     'm:scrap': '+20% scrap per level: +60% with all 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
-    'm:simrate': 'Only for the training simulation after a boss: your ship fires 15% faster there, 25% with the second level and 33% with the third. It does nothing in a run.',
+    'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
     'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades.',
   },

@@ -67,7 +67,7 @@ const NOTES = {
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
   'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
-  'm:simrate': 'Only for the training simulation after a boss: your ship fires 15% faster there, 25% with the second level and 33% with the third. It does nothing in a run.',
+  'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
   'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
 };
 for (const u of UP) if (!NOTES[u.id]) throw new Error('no note for booster ' + u.id);
