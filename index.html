@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.4c9f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.37d0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2154,7 +2154,7 @@ const SHOP = [
   { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [15, 35, 70, 120, 200] },
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
-  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [30, 70, 130] },
+  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
   { g: 'weapons', id: 'twin', n: 'Twin Mount', d: 'Start each run with a second barrel.', cost: [200] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
@@ -2286,7 +2286,7 @@ const CODEX = {
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
     slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-    nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (150 units across from the ship at level 1, 190 at level 2). A boss in the circle takes 45 damage per level.',
+    nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (300 units out from the ship at level 1, 380 at level 2). A boss in the circle takes 45 damage per level.',
     'm:dmg': '+10% damage per level: +50% with all 5.',
     'm:rate': '+6% fire rate per level: +30% with all 5.',
     'm:speed': '+8% bullet speed per level: +40% with all 5.',
@@ -3812,7 +3812,7 @@ const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
 // right now is is too much. Slow time and show the blast wave wiping everything out." So a hit wipes out every enemy (not a boss: it takes
 // `boss` damage per level) and every enemy shot inside a circle round the ship, not the whole screen, and game time slows (`slow`) while a
 // wave spreads out to the circle's edge in `dur` real seconds, wiping each thing as the wave reaches it.
-const NOVA = { r: [150, 190], boss: 45, slow: 0.2, easeIn: 0.08, dur: 1.0, out: 0.3 };
+const NOVA = { r: [300, 380], boss: 45, slow: 0.2, easeIn: 0.08, dur: 1.0, out: 0.3 };
 const NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0 };
 function novaWipe(rad) {
   for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && (e.x - NV.x) ** 2 + (e.y - NV.y) ** 2 < (rad + e.rad) ** 2) {

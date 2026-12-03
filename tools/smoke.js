@@ -2257,9 +2257,9 @@ const GROUPS = {
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.enemies.length = 0; G.eb.length = 0; G.em.length = 0; G.queue = []; G.flights = 0; G.diveT = 99; G.shootT = 99; G.enterT = 99; G.up = { nova: 1 }; s.recalc();
       P.x = 180; P.y = 600; P.inv = 0; G.state = 'play'; P.fireT = 9;
       const mk = (dx, dy) => { const e = s.spawnEnemy('wasp', 3, 1); e.state = 'dive'; e.x = P.x + dx; e.y = P.y + dy; e.vx = e.vy = 0; e.z = 0; return e; };
-      const near = mk(0, -100), far = mk(0, -230), side = mk(-120, -40);
+      const near = mk(0, -100), far = mk(0, -420), side = mk(-120, -40);
       const ball = (dx, dy) => { const b = { x: P.x + dx, y: P.y + dy, vx: 0, vy: 0, dead: false, kind: 0, r: 4 }; G.eb.push(b); return b; };
-      const bn = ball(60, -60), bf = ball(0, -260);
+      const bn = ball(60, -60), bf = ball(0, -440);
       P.hp = 3; P.alive = true; P.shieldUp = false; s.hitPlayer(); P.inv = 99;
       (function f() { slow = Math.min(slow, G.speed); if (phase === 0 && performance.now() - t0 > 6000) { out.done = true; out.slow = slow; out.nearDead = near.dead; out.sideDead = side.dead; out.farDead = far.dead; out.bnDead = bn.dead; out.bfDead = bf.dead; out.speed = G.speed; out.hp = P.hp; G.eb.length = 0; G.em.length = 0; G.up = {}; s.recalc(); P.hp = s.S.maxHp; P.inv = 0; return res(out); }
         P.inv = 99; for (const e of G.enemies) if (!e.dead) { e.vx = e.vy = 0; }

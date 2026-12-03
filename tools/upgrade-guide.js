@@ -51,7 +51,7 @@ const NOTES = {
   chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
   over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
   slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-  nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (150 units across from the ship at level 1, 190 at level 2). A boss in the circle takes 45 damage per level.',
+  nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (300 units out from the ship at level 1, 380 at level 2). A boss in the circle takes 45 damage per level.',
   // station modules
   'm:dmg': '+10% damage per level: +50% with all 5.',
   'm:rate': '+6% fire rate per level: +30% with all 5.',
