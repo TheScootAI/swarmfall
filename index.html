@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.7961';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.617f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -821,7 +821,7 @@ const SFX = {
   buy() { tone('triangle', 660, 990, 0.12, 0.3); tone('triangle', 990, 1320, 0.14, 0.3, 0.1); },
   deny() { tone('square', 160, 120, 0.12, 0.2); },
   launch() { noise(1.3, 0.45, 500); tone('sawtooth', 70, 240, 1.2, 0.25); },
-  dock() { tone('sine', 120, 55, 0.35, 0.22); tone('triangle', 300, 150, 0.2, 0.06); noise(0.18, 0.07, 400, 0.01); },   // the clamps catching: a soft low thunk under the docking music (it was two square-wave buzzes and a noise burst, harsh over the music)
+  dock() { tone('sine', 120, 55, 0.35, 0.44); tone('triangle', 300, 150, 0.2, 0.12); noise(0.18, 0.14, 400, 0.01); },   // the clamps catching: a soft low thunk under the docking music (it was two square-wave buzzes and a noise burst, harsh over the music)
   arc() { noise(0.14, 0.2, 3600, 0.004); tone('sawtooth', 980, 240, 0.13, 0.09); tone('square', 1900, 700, 0.07, 0.05, 0.02); },   // the Arc Caster: a short dry crackle
   orb() { tone('sine', 210, 520, 0.32, 0.1); noise(0.22, 0.07, 3200, 0.02); },   // a ball of lightning leaving the ship: a soft rising hum
   zap() { if (limited('z', 120)) { noise(0.06, 0.09, 4400, 0.003); tone('square', 1700, 620, 0.05, 0.035); } },   // one of its arcs: a tick of static, never more than eight a second
