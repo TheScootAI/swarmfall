@@ -642,7 +642,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.6c50';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.abc2';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6355,7 +6355,7 @@ resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
 // (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
 function gateGo() { audioInit(); $('gate').hidden = true; }   // its tap (or a controller's button: padPoll)
-{ const gate = $('gate'); gate.onclick = gateGo; if (musicOff) gate.hidden = true; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
+{ const gate = $('gate'); gate.onclick = gateGo; gate.addEventListener('touchend', e => { if (!e.target.closest('.gadd')) gateGo(); }); gate.addEventListener('pointerup', e => { if (!e.target.closest('.gadd')) gateGo(); });   /* a webview that sends no click still starts it */ if (musicOff) gate.hidden = true; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
@@ -6385,18 +6385,17 @@ function pwaShow(on) {
 $('btnPwa').hidden = !PWA.offer;
 // The share icon (a box with an arrow up) the iPhone's Share button wears, and the add-to-home-screen button built on it.
 const SHARE_ICON = '<svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
-// What the button does: on an iPhone, open the Share sheet (it holds Add to Home Screen); on Android, the install prompt the browser
-// handed us, when it did. Where neither is there, the written steps stand. A page cannot open the "Add to Home Screen" step itself.
+// The button is Android's: the install prompt the browser handed us, when it did. A page cannot open an iPhone's Add to Home Screen
+// (navigator.share opens a Share sheet that does not list it: tried, the owner found it missing), so there the written steps stand.
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; gateHelpDraw(); });
 function pwaAdd() {
   if (installEvt) { const d = installEvt; installEvt = null; try { d.prompt(); } catch (e) {} gateHelpDraw(); return; }
-  if (isIOS && navigator.share) { try { const r = navigator.share({ title: 'Swarmfall', url: location.origin + location.pathname }); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
-const pwaBtn = () => isIOS ? (navigator.share ? '<span class="gadd" role="button" tabindex="0">' + SHARE_ICON + ' Add to Home Screen</span>' : '') : installEvt ? '<span class="gadd" role="button" tabindex="0">Install Swarmfall</span>' : '';
+const pwaBtn = () => !isIOS && installEvt ? '<span class="gadd" role="button" tabindex="0">Install Swarmfall</span>' : '';   // iPhone: none, a page cannot open Safari's own Add to Home Screen (the Share sheet it can open does not list it)
 function gateHelpDraw() { // the start screen's help line: how to add the game to the home screen for full screen, for the phone it is on (none on a computer, from the home screen, or inside another page)
   const h = $('gateHelp'); if (!h || !PWA.offer) return;
-  h.innerHTML = isIOS ? 'For the best full screen, add Swarmfall to your Home Screen.' + pwaBtn() + '<i>Tap ' + SHARE_ICON + ' <b>Share</b>, then <b>Add to Home Screen</b>, and open Swarmfall from the new icon.</i>'
+  h.innerHTML = isIOS ? 'For the best full screen, add Swarmfall to your Home Screen.' + pwaBtn() + '<i>In Safari, tap ' + SHARE_ICON + ' <b>Share</b> in the toolbar, then <b>Add to Home Screen</b>. Open Swarmfall from the new icon.</i>'
     : PWA.android ? 'For the best full screen, add Swarmfall to your Home screen.' + pwaBtn() + '<i>Open the browser <b>menu</b> (⋮), tap <b>Install app</b> or <b>Add to Home screen</b>, and open Swarmfall from the new icon.</i>' : '';
   h.hidden = !h.innerHTML;
 }
