@@ -458,8 +458,9 @@ const GROUPS = {
     }
     await page.context().close();
   },
-  // The Beam Warden: two beams only, aimed by the ship, a pen and a side pair; its lancers, each walled in by three mites; their
-  // beams and the Warden's two beams each light on their own clocks; the wall takes shots meant for the lancer; the mites dive
+  // The Beam Warden: two beams only, aimed by the ship, a pen and a side pair; its lancers, each guarded by two wasps and three
+  // mites below those, dropping in over the top and out to the side away from the ship, with two extra mites each release; their
+  // beams and the Warden's two beams each light on their own clocks; the guard takes shots meant for the lancer; the guards dive
   // on when the lancer goes; nothing let loose while beams are on; the fight ends cleanly with the lancer still out;
   // and a bot that steers at the ship's own speed survives the fight.
   warden: async () => {
@@ -490,22 +491,23 @@ const GROUPS = {
         o.most = Math.max(o.most || 0, lns.length); o.twoLit = Math.max(o.twoLit || 0, lit);
         if (lit) o.lancerLit++; if (B.phase !== 'idle') o.fanLit++; if (lit && B.phase !== 'idle') o.together++;
         o.lancers = s.WARDENS.lancers; o.room = Math.max(o.room, G.enemies.filter(x => !x.dead).length);
-        if (l && !l.dead && l.state === 'form') {   // the wall: its three mites side by side just below it
-          const m = G.enemies.filter(x => !x.dead && x.lead === l).sort((a, b) => a.off - b.off);
-          if (o.wall.length < 200) o.wall.push({ n: m.length, below: m.map(x => Math.round(x.y - l.y)), side: m.map(x => Math.round(x.x - l.x - x.off)) });
+        if (l && !l.dead && l.state === 'form') {   // the guard: two wasps side by side just below it, three mites side by side below those
+          const g = G.enemies.filter(x => !x.dead && x.lead === l).sort((a, b) => a.off - b.off), ws = g.filter(x => x.type === 'wasp'), ms = g.filter(x => x.type === 'mite');
+          if (o.wall.length < 200) o.wall.push({ n: g.length, wasps: ws.length, mites: ms.length, wb: ws.map(x => Math.round(x.y - l.y)), mb: ms.map(x => Math.round(x.y - l.y)), side: g.map(x => Math.round(x.x - l.x - x.off)) });
+          for (const x of ws) if (x.shots > 0 && G.eb.some(b => b.kind === 1 && Math.abs(b.x - x.x) < 12 && Math.abs(b.y - x.y) < 20)) o.guardFire = (o.guardFire || 0) + 1;
         }
         if (B.phase === 'idle' && (moveT -= 1 / 60) <= 0) { moveT = 1.5; P.x = P.target = 30 + Math.random() * 300; }
         if (G.time - g0 > 20 && !o.hurt) { o.hurt = true; e.hp = e.maxHp * 0.3; }
         if (B.again) o.again = true;
         if (G.time - g0 > 40) res(o); else requestAnimationFrame(f); })(); }));
-    const wallOk = w.wall.filter(x => x.n === 3 && x.below.every(d => d > 20 && d < 40) && x.side.every(d => Math.abs(d) <= 12));
+    const wallOk = w.wall.filter(x => x.n === 5 && x.wasps === 2 && x.mites === 3 && x.wb.every(d => d > 18 && d < 36) && x.mb.every(d => d > 38 && d < 60) && x.side.every(d => Math.abs(d) <= 12));
     check(!w.darts && !w.missiles && !w.balls, 'Beam Warden: it fires nothing but beams (no darts, balls or missiles)', JSON.stringify({ darts: w.darts, balls: w.balls, missiles: w.missiles }));
     const pens = w.fans.filter(f => f.kind === 'pen'), sides = w.fans.filter(f => f.kind === 'side');
     check(w.fans.length >= 4 && w.fans.every(f => f.n === 2 && f.aimErr < 0.01) && pens.length >= 2 && sides.length >= 2, 'it always fires exactly two beams, aimed by where the ship is as the lines appear, a pen and a side pair in turn', JSON.stringify(w.fans));
     check(pens.every(f => f.near >= 22 + 6 + 20 && f.out < 2), 'a pen: one beam either side of the ship, which is safe where it is, its shield clear by 20 or more', JSON.stringify(pens));
     check(sides.every(f => f.near < 22 && f.out > 0 && f.out <= 240 * f.t * 0.5), 'a side pair: the near beam is on the ship, and a safe place is within half the warning time at the ship\'s speed', JSON.stringify(sides));
     check(w.fans.every(f => f.lean <= 1.31) && w.again === true, 'no beam leans past its limit, and badly hurt it follows one pair at once with the other', JSON.stringify({ again: w.again }));
-    check(w.lancers >= 1 && w.wall.length > 30 && wallOk.length >= w.wall.length * 0.9, 'it lets loose a lancer with three mites side by side just below it, which keep with it on its patrol', w.lancers + ' lancers, ' + wallOk.length + ' of ' + w.wall.length + ' looks right: ' + JSON.stringify(w.wall.slice(-2)));
+    check(w.lancers >= 1 && w.wall.length > 30 && wallOk.length >= w.wall.length * 0.9 && !w.guardFire, 'it lets loose a lancer guarded by two wasps side by side just below it and three mites below those, which keep with it on its patrol (the wasps holding their fire)', w.lancers + ' lancers, ' + wallOk.length + ' of ' + w.wall.length + ' looks right, guard darts ' + (w.guardFire || 0) + ': ' + JSON.stringify(w.wall.slice(-2)));
     check(w.lancerLit > 30 && w.fanLit > 60, 'its lancers\' beams and its own fans each light (on their own clocks: the owner, "They are their own enemy")', JSON.stringify({ lancer: w.lancerLit, fan: w.fanLit, withFan: w.together, mostLit: w.twoLit }));
     check(w.most === 2 && w.lancers === 2, 'left alone, a second walled-in lancer joins the first, and no more than two on its first visit', JSON.stringify({ most: w.most, released: w.lancers }));
     check(w.bothOut > 60 && w.fired0 && w.fired1 && !w.unwarned && w.lines > 30, 'with two out, each fires on its own clock, and every lancer beam has its thin red line first', JSON.stringify({ bothOut: w.bothOut, fired0: !!w.fired0, fired1: !!w.fired1, unwarned: w.unwarned || 0 }));
@@ -515,22 +517,44 @@ const GROUPS = {
     const shotAt = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
       (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
         P.fireT = 99;   /* the ship's gun held, so it does not thin the wall */
-        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 5) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
         P.fireT = 99; for (const x of G.enemies) if (!x.dead && !x.def.boss && x !== l && x.lead !== l) x.dead = true;   /* nothing else in the shot's way */
         const hp = l.hp, mites = G.enemies.filter(x => !x.dead && x.lead === l), t0 = G.time;
         G.pb.push({ x: l.x, y: l.y + 90, vx: 0, vy: -700, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
-        (function g() { if (G.time - t0 < 0.35) return requestAnimationFrame(g); P.fireT = 0; res({ lancerHurt: l.dead || l.hp < hp, miteGone: mites.filter(x => x.dead).length }); })(); })(); }));
-    check(shotAt.lancerHurt === false && shotAt.miteGone === 1, 'a shot fired straight up at the lancer is taken by a mite of its wall', JSON.stringify(shotAt));
+        (function g() { if (G.time - t0 < 0.35) return requestAnimationFrame(g); P.fireT = 0; res({ lancerHurt: l.dead || l.hp < hp, miteGone: mites.filter(x => x.dead).length, gone: mites.filter(x => x.dead).map(x => x.type).join() }); })(); })(); }));
+    check(shotAt.lancerHurt === false && shotAt.miteGone === 1 && shotAt.gone === 'mite', 'a shot fired straight up at the lancer is taken by a mite of its guard, the lowest layer', JSON.stringify(shotAt));
 
     // ---- the lancer destroyed: its mites dive on as ordinary divers ----
     const after = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss; let tries = 0;
       (function f() { P.inv = 9; G.revive = 1; const l = e.lnc;
         P.fireT = 99;
-        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 3) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
+        if (!l || l.dead || l.state !== 'form' || G.enemies.filter(x => !x.dead && x.lead === l).length < 5) { if (++tries > 1500) return res({ none: true }); if (!l || l.dead || l.state === 'form') { for (const x of G.enemies) if (x.ward === e || x.wall === e) x.dead = true; e.lnc = null; e.lncN = 0; } if (!e.lnc) { e.lncAt = -1e6; e.lncKill = -1e9; } return requestAnimationFrame(f); }
         const mites = G.enemies.filter(x => !x.dead && x.lead === l), y0 = mites.map(x => x.y), t0 = G.time; s.damageEnemy(l, 1e7);
         (function g() { P.inv = 9; if (G.time - t0 < 0.8) return requestAnimationFrame(g); P.fireT = 0;
           res({ n: mites.length, alive: mites.filter(x => !x.dead).length, led: mites.filter(x => x.lead).length, diving: mites.filter((x, i) => !x.dead && x.state === 'dive' && x.y > y0[i] + 40).length, lancerGone: l.dead }); })(); })(); }));
-    check(after.lancerGone && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, the wall\'s mites dive on as ordinary divers', JSON.stringify(after));
+    check(after.lancerGone && after.n === 5 && after.alive > 0 && after.led === 0 && after.diving === after.alive, 'with its lancer destroyed, its guard\'s wasps and mites dive on as ordinary divers', JSON.stringify(after));
+
+    // ---- a release: the group drops in over the top and swings out to the side away from the ship, quickly; two extra mites ----
+    const entry = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, Q = s.WARDEN.lancer; let l = null, t0 = 0, tries = 0; const out = {};
+      (function f() { P.inv = 9; G.revive = 1; P.fireT = 99;
+        if (!l) {
+          if (B.phase !== 'idle' || ++tries < 2) return requestAnimationFrame(f);
+          for (const x of G.enemies) if (!x.dead && !x.def.boss) x.dead = true;   /* an empty field */
+          e.lncAt = G.time + 1e6; P.x = P.target = 90;   /* the ship on the left: its lancer goes right; no timed release meanwhile */
+          return requestAnimationFrame(() => { const n0 = G.enemies.filter(x => !x.dead).length, x0 = s.WARDENS.extra; s.wardenLancer(e); l = e.lnc; t0 = G.time;
+            const g = G.enemies.filter(x => !x.dead && x.lead === l);
+            out.startY = Math.round(l.y); out.guardsY = Math.max(...g.map(x => Math.round(x.y))); out.guards = g.map(x => x.type).sort().join(); out.added = G.enemies.filter(x => !x.dead).length - n0; out.extra = s.WARDENS.extra - x0;
+            out.extraDiving = G.enemies.filter(x => !x.dead && x.type === 'mite' && !x.lead && !x.wall && x.state === 'dive').length; out.ex = Math.round(e.x); f(); });
+        }
+        if (l.dead) { out.died = true; return res(out); }
+        if (l.y > e.y && out.belowAt == null) { out.belowAt = +(G.time - t0).toFixed(2); out.fromShip = Math.round(Math.abs(l.x - P.x)); out.fromWarden = Math.round(Math.abs(l.x - e.x)); }
+        if (l.laser.phase !== 'idle' && l.state === 'enter') out.firedEntering = true;
+        if (l.state === 'form' && out.placed == null) { out.placed = +(G.time - t0).toFixed(2); out.x = Math.round(l.x); out.y = Math.round(l.y); out.patrolX = 360 - Q.edge; }
+        if (out.placed != null && G.time - t0 > out.placed + 0.3) return res(out);
+        requestAnimationFrame(f); })(); }));
+    check(!entry.died && entry.startY < 0 && entry.guardsY < 0 && entry.guards === 'mite,mite,mite,wasp,wasp' && entry.placed <= 2 && Math.abs(entry.x - entry.patrolX) <= 3 && entry.fromShip >= 100 && !entry.firedEntering,
+      'a lancer and its guard of two wasps and three mites come in over the top of the screen and swing out quickly to their patrol at the side away from the ship, out of the ship\'s column before they are below the Warden, not firing on the way', JSON.stringify(entry));
+    check(entry.added === 8 && entry.extra === 2 && entry.extraDiving === 2, 'with each release two extra mites pop out of the Warden and dive at the ship', JSON.stringify(entry));
 
     // ---- nothing let loose while its beams are aimed or on: its minions' turn waits for them to go off ----
     const wait = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm; let forced = false, during = 0, at = null; const n0 = s.WARDENS.lancers;
@@ -3434,7 +3458,7 @@ const ABOUT = {
   core: 'a whole run: launch, shuttle, booster, Hive Core and its death scene, docking, station, death, reload',
   waves: 'which enemy arrives on which wave, how fast they fly in, the order of the bosses, the beetle\'s numbers, escorts, reinforcements, a boss\'s sweep',
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
-  warden: 'the Beam Warden: beams only, fans aimed at the ship with the ship in a gap, its lancer walled in by three mites, the lancer\'s beam never lit with a fan, the wall, the mites after the lancer, a clean end, a bot that survives',
+  warden: 'the Beam Warden: beams only, fans aimed at the ship with the ship in a gap, its lancer guarded by two wasps and three mites, dropping in over the top and out to the side, two extra mites a release, the guard taking a shot from below, the guards after the lancer, a clean end, a bot that survives',
   final: 'the Swarm Queen, the final boss on swarm 36: the sixth boss; one pool of health in three phases, a hit never carrying it past a line; each phase\'s attacks (spreads and wedges; two beams and walled lancers; squares, a shaking charge and a split); the breaks between (unhurt, the ship safe, its fire and helpers swept away); a dodger against each phase (reported); its longer death scene, its shower, docking; a later visit',
   triad: 'the Triad: its triangles of three dots (one ball a guard, at the guard, one velocity, keeping the shape, turned volley to volley, the cap), nothing else fired; the core the one body, hits on guards absorbed, a bot under the core hitting it; one little triangle a guard, none splitting; three triangles a salvo; the fling (warning, wall, down at the ship, floor, home; unhurt and firing nothing until home; no jump after) and a dodger against it; a short dodger against salvos alone; the whole fight reported',
   cube: 'the Fracture Cube: its squares of bullets (out of the piece that fires them, the grid, the speed, the aim, a way out from anywhere), each piece on its own clock, a half\'s splitters, the last stand (shake, fracture into splitters, shield, early end, the end of the fight)',
