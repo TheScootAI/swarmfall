@@ -619,7 +619,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.37d0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.8a79';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2159,13 +2159,13 @@ const SHOP = [
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [70] },
-  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [40, 90, 160] },
-  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [150] },
-  { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [220] },
+  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [100, 500, 1000] },
+  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
+  { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: '+20% scrap from every run.', cost: [40, 90, 170] },
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run.', cost: [30, 70, 130] },
-  { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [150] },
+  { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [300] },
   // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
   // twice and four times the dearest module's top level (Emergency Reboot, 300). The owner: "add a new ship upgrade that will
   // allow you to get boosters that start at level 2 and then level 3. This is probably the last one you unlock and it costly."
