@@ -244,6 +244,7 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 #gate span{font:700 .9rem/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--arc);animation:introGo 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){#gate span{animation:none}}
 #gate small{display:block;position:absolute;left:0;right:0;bottom:calc(32px + var(--safe-bottom,0px));margin:0 auto;padding:0 24px;max-width:21em;box-sizing:content-box;text-align:center;font-weight:500;font-size:.8rem;line-height:1.45;letter-spacing:0;text-transform:none;color:var(--dim)}
+#gate small[hidden]{display:none}
 #gate small b{color:var(--ink);font:inherit;font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 /* Every screen ends in a bar holding its main buttons (.dockbar). When a screen is taller than the phone
@@ -621,7 +622,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.089c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.45d6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
