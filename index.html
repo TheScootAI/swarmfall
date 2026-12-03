@@ -618,11 +618,26 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 </div>
 <div id="nogl" hidden><p>Swarmfall needs WebGL, and this browser could not start it. Try another browser or device.</p></div>
 
+<script>
+/* If the game's script dies before it finishes starting (the start screen would then ignore every tap), say why on the
+   screen, small, so a player can send a picture of it. Nothing shows when the game started normally. */
+(function () {
+  var msgs = [];
+  window.addEventListener('error', function (e) { msgs.push((e.message || 'error') + (e.lineno ? ' @' + e.lineno : '') + (e.filename && !/swarmfall|index/.test(e.filename) ? ' ' + String(e.filename).slice(-30) : '')); });
+  setTimeout(function () {
+    if (window.__swarmfall) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;padding:10px 12px;background:#300;color:#fdd;font:12px/1.4 monospace;word-break:break-word;pointer-events:none';
+    d.textContent = 'Swarmfall did not start. ' + (msgs.length ? msgs.slice(0, 3).join(' | ') : 'No error was reported' + (typeof THREE === 'undefined' ? '; THREE is missing' : '') + '.');
+    document.body.appendChild(d);
+  }, 4000);
+})();
+</script>
 <script src="vendor/three.min.js"></script>
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.45d6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.4cf0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
