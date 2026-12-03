@@ -204,7 +204,7 @@ const GROUPS = {
       G.run.bm = out.budget - 1; const b = s.spawnEnemy('beetle', 0, 0, { x: 90, y: 140 }); s.launchDive(b); out.last = b.shots;
       s.beetleFire(100, 100); out.count = G.run.bm; out.left = s.beetleMissiles();
       const c = s.spawnEnemy('beetle', 0, 0, { x: 110, y: 140 }); s.launchDive(c); out.none = c.shots; out.diag = c.diag; G.run.bm = 0; for (const e of [a, b, c]) e.dead = true; G.em.length = 0; return out; });
-    check(bud.budget === 20 && bud.fresh === 1 && bud.last === 1 && bud.count === 20 && bud.left === 0 && bud.none === 0 && bud.diag !== 0, 'beetles have 20 missiles a run: counted as they launch, and with none left a beetle leaves with none and goes straight into its diagonal dive', JSON.stringify(bud));
+    check(bud.budget === 99 && bud.fresh === 1 && bud.last === 1 && bud.count === 99 && bud.left === 0 && bud.none === 0 && bud.diag !== 0, 'beetles have 99 missiles a run: counted as they launch, and with none left a beetle leaves with none and goes straight into its diagonal dive', JSON.stringify(bud));
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
     // make a wall in front of it while it stops to launch its missiles. With the beetle gone they carry on as ordinary divers.
     const es = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, E = s.ESCORT, out = { table: E.beetle.n + ' ' + E.beetle.chance + ' ' + E.wasp.n + ' ' + E.wasp.chance + ' from ' + E.from + ' ' + !!E.mite + !!E.triplet + !!E.lancer }, t0 = performance.now();

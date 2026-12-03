@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.8ddc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.2e69';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1548,7 +1548,7 @@ const ET = {
   // The beetle stops partway down and launches its missiles, missileGap seconds apart. Then it must not fly over them
   // (the owner: "when the beetle moves it should go left or right and then diagonally"): it slides `aside` units to
   // one side at asideSpeed, then dives on a diagonal, moving `slope` sideways for every unit down.
-  beetle: { hp: 85, r: 15, speed: 75, scrap: 1, col: [0.18, 0.84, 0.71], missiles: 1, missileGap: 0.8, budget: 20, aside: 70, asideSpeed: 160, slope: 0.8 },
+  beetle: { hp: 85, r: 15, speed: 75, scrap: 1, col: [0.18, 0.84, 0.71], missiles: 1, missileGap: 0.8, budget: 99, aside: 70, asideSpeed: 160, slope: 0.8 },
   lancer: { hp: 34, r: 12, scrap: 0.7, col: [1, 0.25, 0.35] },
   latcher: { hp: 16, r: 10, speed: 420, scrap: 0.5, col: [0.86, 0.9, 1], latch: true },   // very fast: leaps at the ship, clamps on and blows up (LATCH)
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
