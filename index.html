@@ -606,7 +606,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-02.161f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-03.8ddc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1906,7 +1906,7 @@ const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.
 // off: how far out from the ship's centre it sits. turn: how hard it turns. chance, more and most: the share of the formation's back
 // rows that are latchers on the wave they arrive, how much that grows each wave, and its limit. lots: the share on
 // a test run with the bench's "Latchers: lots" on, from wave 1.
-const LATCH = { fuse: 1.5, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
+const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
   // up to sp a second), a wide ring out to `ring`, a flash and a shake. It used to be 18 sparks, a 46-unit ring, a flash of
   // 120000 and a shake of 6. Orange-white, as the seeker rockets' and Cluster Bomb's blasts are (the fuse's pulse stays red).
@@ -2792,6 +2792,17 @@ function shakeStep(dt) {
   if (dx * SHK.dir < 0) { SHK.run = 0; SHK.dir = Math.sign(dx); }
   if (dx) { if (!SHK.dir) SHK.dir = Math.sign(dx); SHK.run += dx; SHK.v = Math.abs(dx) / Math.max(dt, 0.001); }
   SHK.edge = edge;
+  if (SHK.off) shakeOne();
+}
+// A finished shake throws off ONE latcher, the one closest to going off (the owner: "If two latchers then shake the first and
+// then the other"). Another still clamped on has its fuse held for LATCH.grace seconds and the shake starts afresh, so it
+// needs a shake of its own; with none left, the next latcher to clamp on starts from nothing (the count resets in updateEnemies).
+function shakeOne() {
+  let first = null, more = 0;
+  for (const o of G.enemies) if (!o.dead && o.state === 'latch') { if (!first || o.fuse < first.fuse) { if (first) more++; first = o; } else more++; }
+  if (!first) return;
+  SFX.shook(); rumble('shook'); ringFx(first.x, first.y, 5, 30, 0xffffff, 0.25); killEnemy(first);   // thrown off: destroyed, and it counts
+  if (more) { for (const o of G.enemies) if (!o.dead && o.state === 'latch') o.hold = LATCH.grace; SHK.off = false; SHK.n = 0; SHK.run = 0; SHK.dir = 0; LATS.sequel++; }
 }
 // A latcher has touched the ship. It clamps onto the side it came in on (over the shield, if one is up), unless the
 // ship is blinking after a hit or both sides are taken already: then nothing happens and it flies on by (false).
@@ -2800,7 +2811,7 @@ function latchOn(e) {
   let side = e.x < P.x ? -1 : 1;
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
-  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
+  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.hold = 0; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
   if (sting('latch')) tone('sawtooth', 880, 620, 0.12, 0.16, 0.1); else SFX.latch();   // the recorded clamp, then the synth's falling warning note
   rumble('latch'); toast('SHAKE IT OFF', PADS.used ? 'Flick the stick left and right, or hit the edge' : finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
@@ -2808,7 +2819,7 @@ function latchOn(e) {
 function updateLatch(e, dt) {
   e.x = P.x + e.side * LATCH.off; e.y = P.y + 2; e.z = 0; e.vx = P.vx;
   if (!P.alive) { despawn(e); burst(e.x, e.y, e.def.col, 10, 150, 0.4); return; }   // the ship is gone: it goes with it
-  if (SHK.off) { SFX.shook(); rumble('shook'); ringFx(e.x, e.y, 5, 30, 0xffffff, 0.25); killEnemy(e); return; }   // thrown off: destroyed, and it counts
+  if (e.hold > 0) { e.hold -= dt; return; }   // the shake that threw off the other one: its fuse waits a moment (LATCH.grace)
   e.fuse -= dt; e.tick -= dt;
   if (e.tick <= 0) { const left = Math.max(0, e.fuse) / LATCH.fuse; SFX.fuse(1 - left); rumble('fuse', 1 - left); ringFx(e.x, e.y, 5, 26, 0xff4a5e, 0.22); e.tick = 0.11 + 0.3 * left; }   // two pips and a red pulse, closer together and higher as the time runs out
   if (e.fuse <= 0) {   // it goes off: no scrap and no credit, and the ship takes a hit, or its shield does (not with the bench's "cannot be hit": then it only pops)
@@ -2820,7 +2831,7 @@ function updateLatch(e, dt) {
 }
 // The latcher's blast (LATCH.blast): bigger than an ordinary kill's, so a fuse running out cannot be missed. k scales it:
 // 1 when it goes off, less for the smaller blasts that follow it in the killer-blow scene. LATS counts them for the tests.
-const LATS = { blasts: 0, parts: 0, ring: 0, kills: 0, slowest: 1, popped: 0 };
+const LATS = { sequel: 0, blasts: 0, parts: 0, ring: 0, kills: 0, slowest: 1, popped: 0 };
 function latchBlast(x, y, k) {
   const B = LATCH.blast, n = Math.round(B.parts * k);
   burst(x, y, SEEKER_RGB, n, B.sp * k, 0.7); burst(x, y, FLASH_RGB, Math.round(n * 0.4), B.sp * 0.6 * k, 0.5); burst(x, y, ENEMY_RED_RGB, Math.round(n * 0.25), B.sp * 0.8 * k, 0.45);   // orange-white, with a little of its own red casing

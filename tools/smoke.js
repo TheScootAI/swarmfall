@@ -2107,6 +2107,23 @@ const GROUPS = {
   latcher: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
+    // Two latchers on the ship (one each side): a finished shake throws off only the one closest to going off, the other's fuse waits
+    // LATCH.grace seconds and it needs a shake of its own (owner: "If two latchers then shake the first and then the other")
+    const two = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P, SHK, LATCH } = s, out = {};
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.wave = s.UNLOCK.latcher; G.state = 'play';
+      const guard = s.spawnEnemy('mite', 0, 0); guard.hp = guard.maxHp = 1e12;
+      const mk = (side, fuse) => { const e = s.spawnEnemy('latcher', null, null, { x: P.x + side * 15, y: P.y }); e.state = 'latch'; e.side = side; e.fuse = fuse; e.hold = 0; e.tick = 1; return e; };
+      const a = mk(-1, 1.1), b = mk(1, 1.4); let step = 0, at = G.time, f0 = 0; SHK.n = 0; SHK.off = false; const t0 = performance.now();
+      const since = () => G.time - at, go = n => { step = n; at = G.time; };
+      (function f() { P.inv = 99; guard.hp = 1e12; G.diveT = 99; G.shootT = 99; P.fireT = 9; G.eb.length = 0;
+        if (performance.now() - t0 > 20000) { out.timeout = step; return res(out); }
+        if (step === 0 && since() > 0.15) { out.bothOn = a.state === 'latch' && b.state === 'latch'; SHK.off = true; go(1); }
+        else if (step === 1 && since() > 0.1) { out.firstGone = a.dead; out.secondOn = !b.dead && b.state === 'latch'; out.held = b.hold > 0; out.reset = !SHK.off && SHK.n === 0; f0 = b.fuse; go(2); }
+        else if (step === 2 && since() > Math.min(0.5, LATCH.grace * 0.5)) { out.fuseHeld = Math.abs(b.fuse - f0) < 0.02; go(3); }
+        else if (step === 3 && since() > LATCH.grace + 0.3) { out.fuseRuns = b.fuse < f0 - 0.1; SHK.off = true; go(4); }
+        else if (step === 4 && since() > 0.1) { out.secondGone = b.dead; out.sequel = s.LATS.sequel; return res(out); }
+        requestAnimationFrame(f); })(); }));
+    check(two.bothOn && two.firstGone && two.secondOn && two.held && two.reset && two.fuseHeld && two.fuseRuns && two.secondGone && two.sequel === 1, 'two latchers: a finished shake throws off the one closest to going off, the other stays clamped with its fuse held for a moment and the shake starts afresh; a second shake throws it off too', JSON.stringify(two));
     // The ship is steered through P.target, as a finger steers it. Each latcher is dropped just above the ship.
     const lt = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P, S, SHK } = s, out = {}, t0 = performance.now();
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.wave = s.UNLOCK.latcher;
