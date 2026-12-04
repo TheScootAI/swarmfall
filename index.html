@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.1ede';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.574c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2383,7 +2383,7 @@ function recalc() {
   const od = ulv('over');
   S.dmg = 10 * (1 + 0.1 * mlv('dmg')) * (1 + 0.25 * ulv('heavy')) * (1 + 0.1 * ulv('velocity')) * (1 + 0.2 * od);
   S.shotSpeed = SHOT_SPEED * (1 + 0.08 * mlv('speed')) * (1 + 0.25 * ulv('velocity'));
-  S.shots = 1; S.split = Math.min(SPLIT.length - 1, mlv('twin') + ulv('twin'));   // Split Barrel: the station's levels and the booster's add up, to 3 S.pierce = ulv('pierce'); S.rico = ulv('rico');
+  S.shots = 1; S.split = Math.min(SPLIT.length - 1, mlv('twin') + ulv('twin')); S.pierce = ulv('pierce'); S.rico = ulv('rico');   // Split Barrel: the station's levels and the booster's add up, to 3
   S.move = 240 * (1 + 0.15 * ulv('thrust')); S.burst = ulv('dash');
   S.maxHp = Math.max(1, 1 + Math.min(HULL_UPGRADES, mlv('hull') + ulv('plate')) - od);   // a new ship has 1 hull: one hit ends the run until hull is added
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
