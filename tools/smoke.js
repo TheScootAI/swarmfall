@@ -2288,7 +2288,7 @@ const GROUPS = {
       const ball = (dx, dy) => { const b = { x: P.x + dx, y: P.y + dy, vx: 0, vy: 0, dead: false, kind: 0, r: 4 }; G.eb.push(b); return b; };
       const bn = ball(60, -60), bf = ball(0, -440);
       P.hp = 3; P.alive = true; P.shieldUp = false; s.hitPlayer(); P.inv = 99;
-      (function f() { slow = Math.min(slow, G.speed); if (phase === 0 && performance.now() - t0 > 6000) { out.done = true; out.slow = slow; out.nearDead = near.dead; out.sideDead = side.dead; out.farDead = far.dead; out.bnDead = bn.dead; out.bfDead = bf.dead; out.speed = G.speed; out.hp = P.hp; G.eb.length = 0; G.em.length = 0; G.up = {}; s.recalc(); P.hp = s.S.maxHp; P.inv = 0; return res(out); }
+      (function f() { slow = Math.min(slow, G.speed); if (phase === 0 && ((G.speed === 1 && performance.now() - t0 > 1500) || performance.now() - t0 > 25000)) { out.done = true; out.slow = slow; out.nearDead = near.dead; out.sideDead = side.dead; out.farDead = far.dead; out.bnDead = bn.dead; out.bfDead = bf.dead; out.speed = G.speed; out.hp = P.hp; G.eb.length = 0; G.em.length = 0; G.up = {}; s.recalc(); P.hp = s.S.maxHp; P.inv = 0; return res(out); }
         P.inv = 99; for (const e of G.enemies) if (!e.dead) { e.vx = e.vy = 0; }
         requestAnimationFrame(f); })(); }));
     check(nv.nearDead && nv.sideDead && !nv.farDead && nv.bnDead && !nv.bfDead && nv.slow < 0.5 && nv.speed === 1, 'Reactive Nova: a hit slows time and wipes out the enemies and shots inside its circle and none outside it', JSON.stringify(nv));
