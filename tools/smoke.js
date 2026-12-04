@@ -578,7 +578,7 @@ const GROUPS = {
         if (step === 1) { if (!alive.length) return requestAnimationFrame(f); e.lncAt = G.time - 30; for (const x of alive) x.dead = true; tk = G.time; n0 = s.WARDENS.lancers; step = 2; return requestAnimationFrame(f); }   /* long since the last came: the next waits afterKill */
         if (step === 2) { if (s.WARDENS.lancers === n0) return requestAnimationFrame(f); out.afterKill = +(G.time - tk).toFixed(2); step = 3; return requestAnimationFrame(f); }
         if (step === 3) { if (!alive.length) return requestAnimationFrame(f); e.lncAt = G.time - 2; for (const x of alive) x.dead = true; tk = G.time; n0 = s.WARDENS.lancers; step = 4; return requestAnimationFrame(f); }   /* one came 2 seconds ago: the next still comes afterKill after the kill */
-        if (step === 4) { if (s.WARDENS.lancers === n0) return requestAnimationFrame(f); out.afterRecent = +(G.time - tk).toFixed(2); out.every = Q.every; out.wait = Q.afterKill; return res(out); }
+        if (step === 4) { if (s.WARDENS.lancers === n0) return requestAnimationFrame(f); out.afterRecent = +(G.time - tk).toFixed(2); out.every = Q.every[0]; out.wait = Q.afterKill[0]; return res(out); }
       })(); }));
     check(timing.afterKill >= 7.95 && timing.afterKill <= 8 + 3.5 && timing.afterRecent >= 7.95 && timing.afterRecent <= 8 + 3.5, 'a lancer destroyed: the next comes 8 seconds after the kill, however long ago the last one came (a little later if the Warden\'s beams are on)', JSON.stringify(timing));
 

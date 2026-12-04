@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.66a7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.d577';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1620,7 +1620,7 @@ const ET = {
   latcher: { hp: 16, r: 10, speed: 420, scrap: 0.5, col: [0.86, 0.9, 1], latch: true },   // very fast: leaps at the ship, clamps on and blows up (LATCH)
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
-  warden: { hp: 1050, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
+  warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
   triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
@@ -1723,7 +1723,7 @@ const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 5
   // of the screen (from top, above the Warden's column) and swings out to its patrol at the side away from the ship in
   // `in` seconds, then descends there. extra: mites that pop out of the Warden as each group is let out (the owner: "have
   // 2 more mites pop out each time it spits those out").
-  lancer: { farMin: 40, every: 12, afterKill: 8, most: [2, 3], wasps: 2, wgap: 22, wdy: 26, mites: 3, gap: 26, mdy: 48, extra: 2, top: -70, in: 1.2, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, shot: 1.6, room: 18 } };
+  lancer: { farMin: 40, every: [12, 7], afterKill: [8, 4], most: [2, 3], wasps: 2, wgap: 22, wdy: 26, mites: 3, gap: 26, mdy: 48, extra: 2, top: -70, in: 1.2, y: 0.38, lo: 200, clear: 250, edge: 50, patrol: 0.5, shot: 1.6, room: 18 } };
 // Siege Beetle: a tank. It fires nothing (the owner: "he shouldn't shoot the red dots, that is not his thing. He is a
 // tank to take down!"); it charges, and lets beetles loose. armour: the share of a hit that gets through while its shell
 // is shut. rest: seconds it sways at the top between one charge and the next (restLess less each later visit, never
@@ -1874,7 +1874,7 @@ const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer:
 // chance of a repair cross when the hull is damaged; repairs: the most of those in one wave, so a wave full of
 // elites does not keep the hull topped up. plain: an ordinary enemy's chance of one (the owner: "the repairs should spawn half as much as they do now": all three halved, 0.03, 0.3 and 2 before).
 // size: how much bigger its model is; ring: the widest its ring may be, before that.
-const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.15, repairs: 1, plain: 0.015, size: 1.12, ring: 17 };
+const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.075, repairs: 1, plain: 0.0075, size: 1.12, ring: 17 };
 const eliteShare = n => n < UNLOCK.elite ? 0 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
 const SCRAP_RATE = 0.5;
@@ -2296,7 +2296,7 @@ const CODEX = {
       threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
       beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break adds two more guns. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
       later: 'A new piece cannot be hurt for a third of a second, so one shot never runs through all three sizes. Each later visit adds a splitter to the whole cube\'s three and two to the last stand\'s ten, and every piece fires a little faster. The squares stay the same size.' },
-    warden: { where: 'A great lancer that fires nothing but two beams. It glides across the top, stops, and fires them from its eye, aimed by where your ship is, to hem you in while its ships come at you.', stats: ['Hits to destroy 318', 'Scrap 22', 'Repair always'],
+    warden: { where: 'A great lancer that fires nothing but two beams. It glides across the top, stops, and fires them from its eye, aimed by where your ship is, to hem you in while its ships come at you.', stats: ['Hits to destroy 254', 'Scrap 22', 'Repair always'],
       threat: ['A pen: one beam either side of you, each about 56 from you. Thin red lines for 1.2 seconds, then the beams for 1.3. Keep still and you are safe, but hemmed in.', 'A side pair: both beams on one side of you, the near one right on you, so you have to move off to the open side.', 'Three mites with each pair, diving down your lane and the lanes beside it while you are hemmed in.', 'Lancers, each guarded by two wasps just below it and three mites below those. Each drops in over the top of the screen with its guard and swings out to the side away from you, then patrols part way down and fires its own beam, red line first, whenever it likes. Two more mites come at you with each one. Another joins 12 seconds after the last came, up to two at once; destroy one and the next comes 8 seconds later. Between pairs, two mites come at you too.'],
       beat: 'When a pen\'s lines appear, stay put and shoot the mites coming down your lane; when both lines are on one side, step off the other way. Shoot through a lancer\'s guard, mites then wasps, to reach it before more join. Below about a third of its health, each pair is followed at once by the other kind, aimed at you again.',
       later: 'It does more each time you meet it: shorter waits, a quicker charge and a narrower pen, but never more than two beams. On its second visit it releases five mites with each pair, sends three mites between pairs, adds two wasps, and up to three lancers can be out at once. On its third it releases seven mites with each pair.' },
@@ -3515,7 +3515,7 @@ function updateWarden(e, dt) {
   // every seconds after the last one came, or, once one has been destroyed since, afterKill seconds after the latest kill
   // (the owner: "Try the 8 second fixed time before another lancer can come out after a kill"). The first comes at its
   // minions' turn.
-  if (e.lncAt > -1e9 && e.lncN < Q.most[Math.min(lv, Q.most.length - 1)] && G.time >= (e.lncKill > e.lncAt ? e.lncKill + Q.afterKill : e.lncAt + Q.every) && B.phase === 'idle' && fieldCount() + wardGroup() <= Q.room && G.state === 'play') wardenLancer(e);
+  if (e.lncAt > -1e9 && e.lncN < Q.most[Math.min(lv, Q.most.length - 1)] && G.time >= (e.lncKill > e.lncAt ? e.lncKill + Q.afterKill[Math.min(lv, Q.afterKill.length - 1)] : e.lncAt + Q.every[Math.min(lv, Q.every.length - 1)]) && B.phase === 'idle' && fieldCount() + wardGroup() <= Q.room && G.state === 'play') wardenLancer(e);
   e.pv = B.phase === 'idle' ? Math.min(1, e.pv + 2.5 * dt) : 0; e.t += dt * e.pv;
   e.x = bossSway(e, dt * e.pv, 0.5, W / 2 - 70); e.y = 130 + Math.sin(e.t * 1.2) * 10;   // 130 is where the entrance ends, so it does not jump. It stops dead the moment a fan is set, so the beams stay exactly where their lines showed, and eases back into its sweep afterwards (e.pv)
   if (e.sum > 0) {   // mites leave one at a time, down the lane the fan hems the ship into and the lanes beside it
