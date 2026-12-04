@@ -88,6 +88,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #toast{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 1.9rem/1.1 var(--display);letter-spacing:.14em;
   color:var(--ink);text-shadow:0 0 18px rgba(95,232,255,.55);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
+#toast.go.long{animation-duration:3.7s}   /* a new swarm's words: 2 seconds longer than the rest (the owner) */
 #toast.go.slow{animation-duration:3.4s}   /* words that must be read, not glanced at: a boss's name and tip as it arrives */
 /* A new enemy's introduction: the game has stopped, the field dims but for a spotlight on the enemy, and a card says
    what it is. The ring is white: a blue one would look like the halo that marks something good to grab. */
@@ -658,7 +659,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.66db';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.1a02';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5271,7 +5272,7 @@ function show(id, focus) {
   padShown(id);   // a controller's ring starts on the screen's main control
 }
 function toast(big, small, slow) {   // slow: it stays up twice as long
-  const t = $('toast'); t.textContent = big; t.classList.toggle('slow', !!slow);
+  const t = $('toast'); t.textContent = big; t.classList.toggle('slow', slow === true); t.classList.toggle('long', slow === 'long');
   if (small) { const s = document.createElement('small'); s.textContent = small; t.appendChild(s); }
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
@@ -5346,7 +5347,7 @@ function nextWave() {
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
   if (zi > 0 && !isBossWave(G.wave)) toast('ZONE ' + (zi + 1), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · quiet: they hold their fire' : ''), true);
-  else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '');
+  else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Quiet swarm: they hold their fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '', 'long');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
