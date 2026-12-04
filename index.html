@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.d577';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.5849';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1624,7 +1624,7 @@ const ET = {
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
   triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
-  final: { hp: 375, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 375 x its tier (9.3 on swarm 36) is about 1.5 times the Triad's
+  final: { hp: 470, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 470 x its tier (9.3 on swarm 36) is about 1.9 times the Triad's
 };
 const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];
@@ -1828,12 +1828,12 @@ const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.
 // each to its own lane, the second's lanes between the first's, never past `cap` enemies on the field.
 // finale: its death scene's length in seconds (every other boss's is FINALE.dur), and bonus: scrap rings added to its shower.
 const FINAL = { cut: [2 / 3, 1 / 3], brk: { t: 2.4, grace: 0.8 }, plates: 4, orbit: 52,
-  p1: { gap: 1.7, gapLess: 0.15, volleys: 2, n: 5, more: 1, step: 0.24, speed: 0.8, apart: 0.6, wedge: { n: 3, more: 1, most: 5, room: 18 } },
-  p2: { gap: 1.2, rest: 2.2, restLess: 0.2, mites: 2, lancers: [1, 2], pack: 2, room: 18 },
-  p3: { gap: 1.9, gapLess: 0.15, sway: { pace: 0.8, reach: 0.82 }, sq: { n: 3, gap: 22, speed: 0.85 }, aim: 1.4, follow: 0.5, speed: 700, steer: 60, drift: 30,
+  p1: { gap: 1.25, gapLess: 0.12, volleys: 3, n: 5, more: 1, step: 0.24, speed: 0.8, apart: 0.6, wedge: { n: 4, more: 1, most: 6, room: 18 }, curtain: { gap: 34, hole: 58, near: 60, speed: 0.75, r: 5 } },
+  p2: { gap: 0.9, rest: 1.4, restLess: 0.15, mites: 3, lancers: [2, 3], pack: 3, room: 18 },
+  p3: { gap: 1.35, gapLess: 0.12, sway: { pace: 0.8, reach: 0.82 }, sq: { n: 4, gap: 22, speed: 0.85 }, aim: 1.4, follow: 0.5, speed: 700, steer: 60, drift: 30,
     back: 160, backFast: 230, rage: 1 / 6, fast: 1.35, low: 0.12, splitters: 8, more: 2, groupGap: 1.3, cap: 24 },
   finale: 4, bonus: 10 };
-const FINALS = { phases: [], breaks: 0, blocked: 0, spreads: 0, wedges: 0, pairs: 0, lancers: 0, packs: 0, squares: 0, charges: 0, slams: 0, splits: 0 };   // counts, for the tests
+const FINALS = { phases: [], breaks: 0, blocked: 0, spreads: 0, wedges: 0, pairs: 0, lancers: 0, packs: 0, squares: 0, charges: 0, slams: 0, splits: 0, curtains: 0 };   // counts, for the tests
 const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
 // its fire. No darts, no missiles, no lasers; it still dives, and latchers still leap. A boss wave is never one.
@@ -3645,8 +3645,17 @@ function finalArmoured(e, dt, lv) {
   if (e.vol > 0 && (e.volT -= dt) <= 0) finalSpread(e, lv);
   e.atkT -= dt; if (e.atkT > 0 || e.vol > 0) return;
   e.atkT = Q.gap - Q.gapLess * lv;
-  if (e.atk++ % 2 === 0) { e.vol = Q.volleys; e.volK = 0; e.volT = 0; e.volA = clamp(aimAt(e.x, e.y + 24), Math.PI / 2 - 0.6, Math.PI / 2 + 0.6); }   // aimed once, as the spread begins
+  const k1 = e.atk++ % 3;
+  if (k1 === 2) finalCurtain(e);
+  else if (k1 === 0) { e.vol = Q.volleys; e.volK = 0; e.volT = 0; e.volA = clamp(aimAt(e.x, e.y + 24), Math.PI / 2 - 0.6, Math.PI / 2 + 0.6); }   // aimed once, as the spread begins
   else finalWedge(e, lv);
+}
+// A curtain: a whole row of balls across the field, falling together, with one hole near the ship wide enough for it and its shield.
+function finalCurtain(e) {
+  const Q = FINAL.p1.curtain, v = ebSpeed() * Q.speed, c = clamp(P.x + rand(-Q.near, Q.near), Q.hole + 12, W - Q.hole - 12), xs = [];
+  for (let x = 14; x <= W - 14; x += Q.gap) if (Math.abs(x - c) > Q.hole / 2) xs.push(x);
+  if (G.eb.length + xs.length > EB_MAX) return;
+  for (const x of xs) fireE(x, e.y + 24, Math.PI / 2, v, Q.r); SFX.eshoot(); FINALS.curtains++;
 }
 // One fan of a spread: n balls `step` apart round the aim, every other fan turned half a step, so the gap a ship stepped into is the next fan's line.
 function finalSpread(e, lv) {
@@ -3700,7 +3709,9 @@ function finalBerserk(e, dt, lv) {
     e.t += dt; e.x = bossSway(e, dt, Q.sway.pace, (W / 2 - 50) * Q.sway.reach); e.y += (140 + Math.sin(e.t * 1.6) * 20 - e.y) * Math.min(1, 6 * dt);
     e.atkT -= dt * clock; if (e.atkT > 0) return;
     e.atkT = Q.gap - Q.gapLess * lv;
-    if (e.atk++ % 3 < 2) { if (cubeSquare(e, Q.sq.n, Q.sq.gap, Q.sq.speed)) FINALS.squares++; }
+    const k3 = e.atk++ % 4;
+    if (k3 === 1) finalCurtain(e);
+    else if (k3 < 3) { if (cubeSquare(e, Q.sq.n, Q.sq.gap, Q.sq.speed)) FINALS.squares++; }
     else { e.fm = 'aim'; e.pt = e.aimT = Q.aim; e.mad = 0; SFX.rage(Q.aim); FINALS.charges++; }
   } else if (e.fm === 'aim') {   // it shakes harder and harder: it follows the ship, then holds still over its lane so the ship can leave it
     e.pt -= dt; e.mad = clamp(1 - e.pt / e.aimT, 0, 1); if (dt > 0) rumble('mad', e.mad);

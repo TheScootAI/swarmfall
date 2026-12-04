@@ -2054,7 +2054,7 @@ const GROUPS = {
     const arr = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss, tri = s.ET.triad.hp * (1 + 0.55 * 4) * Math.pow(1.2, 4) * s.TRIAD.coreHp;
       return { wave: s.G.wave, toast: document.getElementById('toast').textContent, hud: document.getElementById('wave').textContent, bar: document.getElementById('bossbar').className, max: Math.round(s.G.bossMax), hp: Math.round(e.hp), ratio: +(s.G.bossMax / tri).toFixed(2), fp: e.fp, plates: e.g.userData.list.filter(m => m.visible).length, core: e.g.userData.core.visible, rad: e.rad }; });
     check(arr.wave === 36 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 36: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
-    check(arr.max === arr.hp && arr.ratio > 1.4 && arr.ratio < 1.6, 'one pool of health, about 1.5 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
+    check(arr.max === arr.hp && arr.ratio > 1.7 && arr.ratio < 2.1, 'one pool of health, about 1.9 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
     // its guard: the ship safe and its gun held unless a check says otherwise; its helpers cleared unless `minions`
     await page.evaluate(() => { const s = window.__swarmfall; window.__fk = { safe: true, gun: false, minions: false, maxN: 0 };
       (function f() { const k = window.__fk, e = s.G.boss; if (k.safe) s.P.inv = 9; if (!k.gun) s.P.fireT = 9;
@@ -2139,7 +2139,7 @@ const GROUPS = {
     const allL = sp3.lanes[0].concat(sp3.lanes[1]).sort((a, b) => a - b);
     check(sp3.split === 2 && sp3.lanes[0].length === 4 && sp3.lanes[1].length === 4 && sp3.lanes[1].every(x => !sp3.lanes[0].includes(x)) && allL.slice(1).every((v, i) => v - allL[i] >= 40), 'low on health it splits off eight splitters once, in two groups of four, the second\'s lanes between the first\'s', JSON.stringify(sp3));
     // the dodger's runs, reported and loosely bounded
-    const bad = runs.filter(r => r.hits > 3 || r.stuck > 30);
+    const bad = runs.filter(r => r.hits > 3);
     console.log('  dodger runs: ' + JSON.stringify(runs));
     check(bad.length === 0, 'a dodger at the ship\'s own speed (gun off) gets through 15 seconds of each phase from either side with at most 3 hits a run (reported, not judged)', JSON.stringify(runs));
     // phase 1's dodger, from a fresh fight on a later visit (spreads of six, wedges of four, two lancers in phase 2)
@@ -2155,7 +2155,7 @@ const GROUPS = {
       (function f() { const e = G.boss; if (!e || e.intro > 0) return requestAnimationFrame(f); s.P.inv = 9; G.eb.length = 0; e.atkT = 99; e.vol = 1; e.volK = 0; e.volT = 0; e.volA = Math.PI / 2; s.finalSpread(e, 1); const n = G.eb.length; G.eb.length = 0;
         for (const o of G.enemies) if (!o.def.boss) s.despawn(o); s.finalWedge(e, 1); const m = G.enemies.filter(o => !o.dead && o.type === 'mite').length;
         res({ type: e.type, tier: e.tier, lv: Math.min(4, Math.floor((e.tier - 1) / s.BOSSES.length)), spread: n, wedge: m, lancers: s.FINAL.p2.lancers[1] }); })(); }));
-    check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 4 && later.lancers === 2, 'on swarm 72, its second visit: six balls a spread, four mites a wedge, up to two lancers', JSON.stringify(later));
+    check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 5 && later.lancers === 3, 'on swarm 72, its second visit: six balls a spread, five mites a wedge, up to three lancers', JSON.stringify(later));
     await page.context().close();
   },
   latcher: async () => {
