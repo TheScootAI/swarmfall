@@ -1646,16 +1646,16 @@ const GROUPS = {
       (function f() { const k = window.__keep, G = s.G;
         if (!k.gun) s.P.fireT = 9;
         if (k.safe) { s.P.inv = 9; s.P.hp = Math.max(s.P.hp, 3); G.revive = 1; }
-        for (const o of G.enemies) if (!o.dead) { if (o.def.boss) { if (!k.wear) o.hp = o.maxHp; if (k.tris && o.hub.atk % 2) o.hub.atk++; } else if (!k.minions) s.despawn(o); }
+        for (const o of G.enemies) if (!o.dead) { if (o.def.boss) { if (!k.wear) o.hp = o.maxHp; if (k.tris && o.hub.atk % 4) o.hub.atk += 4 - o.hub.atk % 4; } else if (!k.minions) s.despawn(o); }
         requestAnimationFrame(f); })(); });
     const Q = await page.evaluate(() => JSON.parse(JSON.stringify(window.__swarmfall.TRIAD)));
     // ---- the shape: 20 seconds of the fight as it runs, then 10 with two cores; each frame's new balls are one volley,
     // checked as they leave (one per live core, each at its core's centre) and again half a second later, ball by ball
     const watch = sec => page.evaluate(sec => new Promise(res => { const s = window.__swarmfall, G = s.G, T = s.TRIAD, k = window.__keep, seen = new WeakSet(),
       out = { vols: 0, bad: [], darts: 0, missiles: 0, triplets: 0, salvos: 0, sizes: {}, sides: [], turns: [], minGap: 9 }, pend = [], kids = new WeakSet();
-      for (const b of G.eb) seen.add(b); k.minions = true; const t0 = G.time, s0 = s.TRIADS.slots.slice(), sv0 = s.TRIADS.salvos; let lastAt = -9, lastAng = null;
+      for (const b of G.eb) seen.add(b); k.minions = true; T.little.shots = 0; const t0 = G.time, s0 = s.TRIADS.slots.slice(), sv0 = s.TRIADS.salvos; let lastAt = -9, lastAng = null;
       (function f() {
-        const h = G.boss.hub, fresh = [];
+        const h = G.boss.hub, fresh = []; if (h.atk % 4 === 2) h.atk++; if (h.pinch) { h.pinch = false; h.shots = 0; }   // this check is of the salvos: the pinch has its own
         for (const b of G.eb) if (!seen.has(b)) { seen.add(b); if (b.kind === 1) { if (!b.guard) out.darts++; } else fresh.push(b); }
         if (fresh.length) {
           const cores = G.enemies.filter(o => !o.dead && o.hub === h && o.def.guard), d = h.dot;
@@ -1677,7 +1677,7 @@ const GROUPS = {
         if (G.em.length) out.missiles++;
         for (const o of G.enemies) if (!o.dead && o.type === 'triplet' && !kids.has(o)) { kids.add(o); out.triplets++; }
         if (G.time - t0 < sec) return requestAnimationFrame(f);
-        k.minions = false; out.slots = s.TRIADS.slots.map((n, i) => n - s0[i]); out.salvos = s.TRIADS.salvos - sv0; out.bad = out.bad.slice(0, 6); out.sides = out.sides.slice(0, 6); out.turns = out.turns.slice(0, 12); G.eb.length = 0; res(out); })(); }), sec);
+        k.minions = false; T.little.shots = 1; out.slots = s.TRIADS.slots.map((n, i) => n - s0[i]); out.salvos = s.TRIADS.salvos - sv0; out.bad = out.bad.slice(0, 6); out.sides = out.sides.slice(0, 6); out.turns = out.turns.slice(0, 12); G.eb.length = 0; res(out); })(); }), sec);
     const look = await watch(20);
     check(look.vols >= 8 && !look.bad.length && Object.keys(look.sizes).join() === '3', 'Triad: every volley is one ball from each of its three cores, let go at the core in the same instant, one shared downward velocity: an equilateral triangle of three dots (side ' + (Q.orbit * Math.sqrt(3)).toFixed(1) + '), still exactly that shape half a second later', JSON.stringify(look));
     check(look.turns.filter(t => t > 0.05 && t < 2 * Math.PI / 3 - 0.05).length >= look.turns.length / 2 && look.minGap >= 0.95 && Q.dots.gap >= 0.95, 'Triad: a salvo\'s volleys are ' + Q.dots.gap + ' s apart (about a second, at least 0.95), each triangle turned from the last by the spin', JSON.stringify({ turns: look.turns, minGap: look.minGap }));
@@ -1689,10 +1689,10 @@ const GROUPS = {
       k.minions = true; for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0;
       (async () => { let l0 = T.little; await step(); out.first = { n: T.little - l0, live: mine().length };
         l0 = T.little; await step(); out.second = { n: T.little - l0, live: mine().length };
-        s.despawn(mine()[0]); l0 = T.little; await step(); out.third = { n: T.little - l0, live: mine().length };
+        { const src = mine()[0].triSrc; for (const o of mine()) if (o.triSrc === src) s.despawn(o); } l0 = T.little; await step(); out.third = { n: T.little - l0, live: mine().length };
         for (const o of mine()) s.despawn(o); l0 = T.little; await step(); out.fourth = { n: T.little - l0, live: mine().length };
         k.minions = false; res(out); })(); }));
-    check(one.keep === 3 && one.first.n === 3 && one.first.live === 3 && one.second.n === 0 && one.second.live === 3 && one.third.n === 1 && one.third.live === 3 && one.fourth.n === 3 && one.fourth.live === 3, 'Triad: little triangles are topped up after every round so three are flying: with all three alive none is released; one destroyed, one is released; all destroyed, three', JSON.stringify(one));
+    check(one.first.n === 3 && one.first.live === 9 && one.second.n === 0 && one.second.live === 9 && one.third.n === 1 && one.third.live === 9 && one.fourth.n === 3 && one.fourth.live === 9, 'Triad: each guard lets out a triplet that breaks into three (nine flying), topped up per guard after a round: with all nine alive none is released; one guard\'s three destroyed, one triplet is released; all destroyed, three', JSON.stringify(one));
     // a volley that would not fit under EB_MAX is skipped whole
     const full = await page.evaluate(() => { const s = window.__swarmfall, G = s.G, h = G.boss.hub; G.eb.length = 0; h.vx = 0; h.vy = 100;
       for (let i = 0; i < 239; i++) G.eb.push({ x: -500, y: -500, vx: 0, vy: 0, r: 1, kind: 0, turn: 0, dead: false });
@@ -1736,11 +1736,19 @@ const GROUPS = {
       setTimeout(() => { const out = { guardHp: gd.hp === g0, guardAlive: !gd.dead, blocked: s.TRIADS.blocked - b0, coreAfterGuard: Math.round(c.maxHp - c.hp) }; const hp1 = c.hp; shot(c.x, c.y);
         setTimeout(() => { out.coreDmg = Math.round(hp1 - c.hp); k.wear = false; res(out); }, 250); }, 250); }));
     check(hits.guardHp && hits.guardAlive && hits.blocked >= 1 && hits.coreAfterGuard === 0 && hits.coreDmg >= 9, 'Triad: a shot on a guard is absorbed (a spark, no harm to it or the core); a shot on the core hurts it', JSON.stringify(hits));
+    // the pinch: one ball from each guard at the ship's place, all landing together
+    const pinch = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, P = s.P;
+      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; h.shots = 0; P.x = 120;
+      const p0 = s.TRIADS.pinches; h.pinch = true; h.shots = 1; h.dotT = 0;
+      requestAnimationFrame(() => { const eb = G.eb.filter(b => b.kind === 5 || true).slice(0, 3), d = h.dot;
+        const arr = eb.map(b => { const t = (d.py - b.y) / b.vy, x = b.x + b.vx * t; return { t, x }; });
+        res({ n: G.eb.length, pinches: s.TRIADS.pinches - p0, px: d.px, ts: arr.map(a => +a.t.toFixed(2)), xs: arr.map(a => Math.round(a.x)) }); }); }));
+    check(pinch.pinches === 1 && pinch.n === 3 && Math.max(...pinch.ts) - Math.min(...pinch.ts) < 0.05 && pinch.xs.every(x => Math.abs(x - pinch.px) < 6), 'Triad: the pinch lets one ball go from each guard at the ship\'s place and all three arrive there together', JSON.stringify(pinch));
     const kids = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep; k.minions = true;
-      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; const l0 = s.TRIADS.little; let most = 0, split = false;
-      const t0 = G.time; (function f() { const ts = G.enemies.filter(o => !o.dead && o.type === 'triplet'); most = Math.max(most, ts.length); if (ts.some(o => !o.noSplit)) split = true;
-        if (G.time - t0 < 2.5) return requestAnimationFrame(f); for (const o of ts) s.despawn(o); k.minions = false; res({ let: s.TRIADS.little - l0, most, split }); })(); }));
-    check(kids.let === 3 && kids.most === 3 && !kids.split, 'Triad: each guard lets out one little triangle (3 in all), and none breaks into three', JSON.stringify(kids));
+      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; const l0 = s.TRIADS.little; let most = 0, split = false, armed = false;
+      const t0 = G.time; (function f() { const ts = G.enemies.filter(o => !o.dead && o.type === 'triplet'); most = Math.max(most, ts.length); if (ts.some(o => !o.noSplit)) split = true; if (ts.some(o => o.shots > 0)) armed = true;
+        if (G.time - t0 < 2.5) return requestAnimationFrame(f); for (const o of ts) s.despawn(o); k.minions = false; res({ let: s.TRIADS.little - l0, most, split, armed }); })(); }));
+    check(kids.let === 3 && kids.most === 9 && !kids.split && kids.armed, 'Triad: each guard lets out a triplet (three small triangles each, nine in all), and they carry a ball to fire', JSON.stringify(kids));
     // a bot right under the core, its gun firing straight up: most of its shots reach the core between the guards
     const bot = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, c = G.boss, k = window.__keep; k.gun = true; k.wear = false; k.minions = false;
       const b0 = s.TRIADS.blocked, c0 = s.TRIADS.coreHits; const t0 = G.time; P.fireT = 0; G.eb.length = 0;
@@ -1773,7 +1781,7 @@ const GROUPS = {
     check(!fl.timeout && fl.modes.join() === 'warn,wall,down,up,settle,free' && fl.startAt <= Q.fling.first + 0.3 && Math.abs(fl.warnFor - Q.fling.warn) < 0.1 && fl.flings === 1 && fl.walls === 1 && fl.floors === 1 && fl.homes === 1, 'Triad: at half health it shakes for ' + Q.fling.warn + ' s, flings itself at the wall, bounces down, off the floor and back up to the top', JSON.stringify(fl));
     check(fl.wallX >= 360 - fl.lo - 1 && Math.abs(fl.aimX - fl.shipX) <= 1 && Math.abs(fl.maxY - fl.floorY) < 1 && Math.abs(fl.homeY - Q.fling.home) < 1, 'Triad: it goes to the wall away from the ship (ship at 100, right wall), comes off it aimed at the ship\'s column, turns at the floor (' + fl.floorY + ', ' + Q.fling.floor + ' above the ship\'s row) and comes home to ' + Q.fling.home, JSON.stringify({ wallX: fl.wallX, aimX: fl.aimX, shipX: fl.shipX, maxY: fl.maxY, floorY: fl.floorY, homeY: fl.homeY }));
     check(fl.minR < Q.orbit - 10 && fl.maxRate > Q.spin * 3 && fl.ring && fl.downDmg === 0 && fl.vols === 0 && fl.little === 0 && fl.follow < 0.5, 'Triad: through the fling its guards are tight and spinning, its ring shows, a shot on the core does nothing, nothing is fired or let out, and the core and guards travel with it', JSON.stringify({ minR: fl.minR, maxRate: fl.maxRate, ring: fl.ring, downDmg: fl.downDmg, vols: fl.vols, little: fl.little, follow: fl.follow }));
-    check(fl.afterDmg >= 9 && !fl.ringAfter && fl.rAfter > Q.orbit - 3 && fl.settleStep < 6 && fl.next > 0, 'Triad: home at the top it opens out again, can be hurt, the ring is gone, and its sway eases back in with no jump', JSON.stringify({ afterDmg: fl.afterDmg, ringAfter: fl.ringAfter, rAfter: fl.rAfter, settleStep: fl.settleStep, next: fl.next }));
+    check(fl.afterDmg >= 9 && !fl.ringAfter && fl.rAfter > Q.orbit - 3 && fl.settleStep < 9 && fl.next > 0, 'Triad: home at the top it opens out again, can be hurt, the ring is gone, and its sway eases back in with no jump', JSON.stringify({ afterDmg: fl.afterDmg, ringAfter: fl.ringAfter, rAfter: fl.rAfter, settleStep: fl.settleStep, next: fl.next }));
     // a dodger at the base steering speed (240 a second), a quarter of a second to react once it comes off the wall, predicting its straight
     // path (with the bounces) for 3 seconds, is never hit, from either wall or the middle
     const flingDodge = (x0, still) => page.evaluate(({ x0, still }) => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, c = G.boss, h = c.hub, Q = s.TRIAD.fling, k = window.__keep, w = h.wheel;
