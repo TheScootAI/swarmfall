@@ -659,7 +659,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.fce0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.b827';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3231,7 +3231,7 @@ function triadAttack(h, dt) {
   h.atkT -= dt;
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
-  const k = h.atk++ % 4;   // salvo, triplets, pinch, triplets
+  const k = h.atk++ % 3;   // three attacks in turn (everything about it is in threes): salvo, triplets, pinch
   if (k === 0) triadSalvo(h); else if (k === 2) { h.pinch = true; h.shots = TRIAD.pinch.n; h.dotT = 0; TRIADS.pinchSalvos++; } else triadLittle(h);
 }
 // The fling's clock and flight: at or below half health, `every` seconds after the last fling came home, a warning, then the fling

@@ -1646,7 +1646,7 @@ const GROUPS = {
       (function f() { const k = window.__keep, G = s.G;
         if (!k.gun) s.P.fireT = 9;
         if (k.safe) { s.P.inv = 9; s.P.hp = Math.max(s.P.hp, 3); G.revive = 1; }
-        for (const o of G.enemies) if (!o.dead) { if (o.def.boss) { if (!k.wear) o.hp = o.maxHp; if (k.tris && o.hub.atk % 4) o.hub.atk += 4 - o.hub.atk % 4; } else if (!k.minions) s.despawn(o); }
+        for (const o of G.enemies) if (!o.dead) { if (o.def.boss) { if (!k.wear) o.hp = o.maxHp; if (k.tris && o.hub.atk % 3) o.hub.atk += 3 - o.hub.atk % 3; } else if (!k.minions) s.despawn(o); }
         requestAnimationFrame(f); })(); });
     const Q = await page.evaluate(() => JSON.parse(JSON.stringify(window.__swarmfall.TRIAD)));
     // ---- the shape: 20 seconds of the fight as it runs, then 10 with two cores; each frame's new balls are one volley,
@@ -1655,7 +1655,7 @@ const GROUPS = {
       out = { vols: 0, bad: [], darts: 0, missiles: 0, triplets: 0, salvos: 0, sizes: {}, sides: [], turns: [], minGap: 9 }, pend = [], kids = new WeakSet();
       for (const b of G.eb) seen.add(b); k.minions = true; T.little.shots = 0; const t0 = G.time, s0 = s.TRIADS.slots.slice(), sv0 = s.TRIADS.salvos; let lastAt = -9, lastAng = null;
       (function f() {
-        const h = G.boss.hub, fresh = []; if (h.atk % 4 === 2) h.atk++; if (h.pinch) { h.pinch = false; h.shots = 0; }   // this check is of the salvos: the pinch has its own
+        const h = G.boss.hub, fresh = []; if (h.atk % 3 === 2) h.atk++; if (h.pinch) { h.pinch = false; h.shots = 0; }   // this check is of the salvos: the pinch has its own
         for (const b of G.eb) if (!seen.has(b)) { seen.add(b); if (b.kind === 1) { if (!b.guard) out.darts++; } else fresh.push(b); }
         if (fresh.length) {
           const cores = G.enemies.filter(o => !o.dead && o.hub === h && o.def.guard), d = h.dot;
