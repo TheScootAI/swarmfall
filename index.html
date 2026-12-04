@@ -659,7 +659,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.0a2d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.b476';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1868,9 +1868,9 @@ const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer:
 // scrap: what its ring is worth; it drops as often as the enemy underneath drops one (it used to drop every
 // time, which with elites this common would pay far more than the owner's halved scrap allows). repair: its
 // chance of a repair cross when the hull is damaged; repairs: the most of those in one wave, so a wave full of
-// elites does not keep the hull topped up.
+// elites does not keep the hull topped up. plain: an ordinary enemy's chance of one (the owner: "the repairs should spawn half as much as they do now": all three halved, 0.03, 0.3 and 2 before).
 // size: how much bigger its model is; ring: the widest its ring may be, before that.
-const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.3, repairs: 2, size: 1.12, ring: 17 };
+const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.15, repairs: 1, plain: 0.015, size: 1.12, ring: 17 };
 const eliteShare = n => n < UNLOCK.elite ? 0 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
 const SCRAP_RATE = 0.5;
@@ -2339,7 +2339,7 @@ const CODEX = {
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
     slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-    nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (300 units out from the ship at level 1, 380 at level 2). A boss in the circle takes 45 damage per level.',
+    nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2). A boss in the circle takes 45 damage per level.',
     'm:dmg': '+10% damage per level: +50% with all 5.',
     'm:rate': '+6% fire rate per level: +30% with all 5.',
     'm:speed': '+8% bullet speed per level: +40% with all 5.',
@@ -3867,7 +3867,7 @@ function killEnemy(e) {
   SFX.boom(); shake(e.elite ? 5 : 2);
   if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
   if (P.hp < S.maxHp && !e.bare) {
-    if (!e.elite) { if (Math.random() < 0.03) spawnPick('heart', e.x, e.y); }
+    if (!e.elite) { if (Math.random() < ELITE.plain) spawnPick('heart', e.x, e.y); }
     else if (G.repairs < ELITE.repairs && Math.random() < ELITE.repair) { G.repairs++; spawnPick('heart', e.x, e.y); }
   }
   if (S.blast > 0 && Math.random() < BLAST.chance) G.blastQ.push({ x: e.x, y: e.y });
@@ -3911,7 +3911,7 @@ const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
 // right now is is too much. Slow time and show the blast wave wiping everything out." So a hit wipes out every enemy (not a boss: it takes
 // `boss` damage per level) and every enemy shot inside a circle round the ship, not the whole screen, and game time slows (`slow`) while a
 // wave spreads out to the circle's edge in `dur` real seconds, wiping each thing as the wave reaches it.
-const NOVA = { r: [300, 380], boss: 45, slow: 0.1, easeIn: 0.08, dur: 1.6, out: 0.5 };   // the owner: "you can do more slow down for it" (it was 0.2 for 1 s)
+const NOVA = { r: [225, 285], boss: 45, slow: 0.1, easeIn: 0.08, dur: 1.6, out: 0.5 };   // the owner: "you can do more slow down for it" (it was 0.2 for 1 s)
 const NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0 };
 function novaWipe(rad) {
   for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && (e.x - NV.x) ** 2 + (e.y - NV.y) ** 2 < (rad + e.rad) ** 2) {

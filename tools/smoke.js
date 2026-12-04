@@ -280,7 +280,7 @@ const GROUPS = {
         else if (e.dead) { Math.random = real; let worth = 0; for (const p of G.picks) if (!seen.has(p)) { seen.add(p); if (p.kind === 'scrap') worth += p.worth; else hearts++; } out.got.push(worth); job = null; }
         requestAnimationFrame(f); })(); }));
     check(dr.rate === 0.5 && dr.got[0] === 0 && dr.got[1] === 1, 'scrap drops are halved: a mite pays 15% of the time, not 30%', JSON.stringify(dr));
-    check(dr.got[2] === 0 && dr.got[3] === 3 && dr.hearts === 2 && dr.repairs === 2, 'an elite\'s ring is worth 3 and drops as often as the enemy underneath pays; elites give at most two repair crosses a wave', JSON.stringify(dr));
+    check(dr.got[2] === 0 && dr.got[3] === 3 && dr.hearts === 1 && dr.repairs === 1, 'an elite\'s ring is worth 3 and drops as often as the enemy underneath pays; elites give at most one repair cross a wave', JSON.stringify(dr));
     // Reinforcements (SWARM): from wave 2 a fresh flight fills the formation's empty places once it has been thinned; from wave 10, two.
     const rf = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P, SWARM } = s, out = { flights: {}, expect: {} };
       const gone = e => { e.dead = true; s.scene.remove(e.g); }, wipe = () => { for (const e of G.enemies) gone(e); G.queue.length = 0; G.eb.length = 0; G.em.length = 0; };
