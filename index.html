@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.9393';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.1ede';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1874,7 +1874,7 @@ const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer:
 // chance of a repair cross when the hull is damaged; repairs: the most of those in one wave, so a wave full of
 // elites does not keep the hull topped up. plain: an ordinary enemy's chance of one (the owner: "the repairs should spawn half as much as they do now": all three halved, 0.03, 0.3 and 2 before).
 // size: how much bigger its model is; ring: the widest its ring may be, before that.
-const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.0375, repairs: 1, plain: 0.00375, size: 1.12, ring: 17 };
+const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs: 1, plain: 0.01, size: 1.12, ring: 17 };
 const eliteShare = n => n < UNLOCK.elite ? 0 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
 const SCRAP_RATE = 0.5;
@@ -2012,7 +2012,7 @@ const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 6
 // along its line wherever it would climb faster, and keeps the line's pace everywhere else (across, down, the rush in).
 const SHOT_SPEED = 366;   // the bare ship's shot speed, units a second (recalc() builds S.shotSpeed on it)
 const SIM = { rig: [0.10, 0.15, 0.20], n: 8, gap: 0.42, dur: 4.8, every: 4.5, hello: 2, lead: 1.2, rush: 2.5, show: 30, upMax: SHOT_SPEED / 2,
-  line: 4, lineHold: 1, per: 0.5, perfect: 20,   // what it pays (60 at the most, doubled at the owner's word from 30, which was about what the first six waves paid: the owner's choice, after their first numbers, 5, 1 and 20, came to 85): for every hologram of one line (a ring that shows for lineHold seconds where the last one went, then flies to the ship), for each hologram at the end, and for all of them
+  line: 4, lineHold: 1, per: 0.5, perfect: 20, mul: [1, 1.5, 2, 2.5, 3],   // what it pays (60 at the most, doubled at the owner's word from 30, which was about what the first six waves paid: the owner's choice, after their first numbers, 5, 1 and 20, came to 85): for every hologram of one line (a ring that shows for lineHold seconds where the last one went, then flies to the ship), for each hologram at the end, and for all of them
   span: 620, clear: 40, split: 0.2, over: 60,   // how a path's heights are placed on the field: see simYAt(). With the lines further from the ship (740 and 70) the fifth stage was only just possible: the bot cleared it 2 times in 6
   end: { card: 0.7, count: 1.3, least: 0.8, beat: 0.55, wait: 0.35, out: 0.3, lift: 0.3 },   // the result card: seconds before it shows, the count-up for a full score (and the least it takes, so a low score still visibly counts), the beat between its lines, the least time before a touch carries on, its fade, and the wait after the finger lifts
   side: 13,   // a pair flies this far to each side of its path
@@ -2037,6 +2037,8 @@ const SIM = { rig: [0.10, 0.15, 0.20], n: 8, gap: 0.42, dur: 4.8, every: 4.5, he
     [['drop', 0, 'pair'], ['low', 0, 'split'], ['arc', 0, 'file'], ['rise', 0, 'split'], ['loop', 0, 'file']],
     [['arc', 0, 'pair'], ['rise', 0, 'split'], ['drop', 0, 'file'], ['loop', 1, 'file'], ['low', 1, 'split']],
   ] };
+// What a stage pays: SIM's line, per and perfect times SIM.mul for the stage being played (each stage pays more than the one before).
+const simPay = () => { const m = SIM.mul[Math.min(simStageNow(), SIM.mul.length - 1)] || 1; return { line: Math.round(SIM.line * m), per: SIM.per * m, perfect: Math.round(SIM.perfect * m) }; };
 const SIM_KINDS = ['mite', 'wasp', 'weaver', 'splitter', 'beetle'];   // the shapes the holograms take, one kind to a line
 const HOLO_RGB = [0.44, 0.78, 1];
 // The docking bay (the title screen): what flies past outside its windows. Never real enemies (not in G.enemies) and
@@ -2171,7 +2173,7 @@ const UP = [
   { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick your thumb up to burst forward, or down to drop back. The ship drifts home by itself. (Keys: up and down.)' },
   { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull scrap in from much farther away.' },
   { id: 'patch', c: 'a', n: 'Patch Kit', r: 0, max: 99, d: 'Repair 2 hull now.', ok: () => P.hp < S.maxHp },
-  { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every volley fires 1 extra shot.', 'Every volley fires 2 extra shots.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
+  { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every volley fires 1 extra shot.', 'Every volley fires 2 extra shots.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
   { id: 'pierce', c: 'w', n: 'Piercing Core', r: 1, max: 3, d: 'Shots pass through 1 more enemy.' },
   { id: 'shield', c: 'h', n: 'Aegis Shell', r: 1, max: 3, d: 'A shield absorbs one hit, then recharges. More levels recharge faster.' },
   { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
@@ -2212,7 +2214,7 @@ const SHOP = [
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
   { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
-  { g: 'weapons', id: 'twin', n: 'Twin Mount', d: 'Start each run with a second barrel.', cost: [200] },
+  { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 2 extra shots.'], cost: [200, 450, 800] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [70] },
@@ -2321,7 +2323,7 @@ const CODEX = {
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
     magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
     patch: 'Repairs 2 hull now and nothing else. Only offered while your hull is damaged. No limit on how often.',
-    twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every volley fires 1 extra. Level 3: every volley fires 2 extra, so a one-barrel ship fires 3 shots a volley (4 with the Twin Mount module).',
+    twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every volley fires 1 extra. Level 3: every volley fires 2 extra, so the ship fires 3 shots a volley. The Split Barrel station module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
     pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
     shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
     drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 1.4 seconds for half your shot damage. Its shots fly 1.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
@@ -2347,7 +2349,7 @@ const CODEX = {
     'm:dmg': '+10% damage per level: +50% with all 5.',
     'm:rate': '+6% fire rate per level: +30% with all 5.',
     'm:speed': '+8% bullet speed per level: +40% with all 5.',
-    'm:twin': 'Every volley is 2 shots from the first swarm. Split Barrel boosters add their extra shots to it.',
+    'm:twin': 'Start each run with the Split Barrel booster already at level 1, 2 or 3. The booster adds to it, up to level 3 in all.',
     'm:hull': '+1 hull: a new ship takes 1 hit and the 2nd ends the run. It has a single level. A ship can add 2 hull at the most, so one more can come from a Hull Plate booster.',
     'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
     'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
@@ -2381,7 +2383,7 @@ function recalc() {
   const od = ulv('over');
   S.dmg = 10 * (1 + 0.1 * mlv('dmg')) * (1 + 0.25 * ulv('heavy')) * (1 + 0.1 * ulv('velocity')) * (1 + 0.2 * od);
   S.shotSpeed = SHOT_SPEED * (1 + 0.08 * mlv('speed')) * (1 + 0.25 * ulv('velocity'));
-  S.shots = 1 + mlv('twin'); S.split = Math.min(SPLIT.length - 1, ulv('twin')); S.pierce = ulv('pierce'); S.rico = ulv('rico');
+  S.shots = 1; S.split = Math.min(SPLIT.length - 1, mlv('twin') + ulv('twin'));   // Split Barrel: the station's levels and the booster's add up, to 3 S.pierce = ulv('pierce'); S.rico = ulv('rico');
   S.move = 240 * (1 + 0.15 * ulv('thrust')); S.burst = ulv('dash');
   S.maxHp = Math.max(1, 1 + Math.min(HULL_UPGRADES, mlv('hull') + ulv('plate')) - od);   // a new ship has 1 hull: one hit ends the run until hull is added
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
@@ -4877,7 +4879,7 @@ function startSim() {
   show(null); $('hud').hidden = false; drawHud(); simTally();
   // Nothing starts yet. The player has just come off a boss and may catch their breath: a card says what this is and
   // waits for a fresh touch, as an introduction's card does (the owner asked for "press fire to continue" here).
-  $('simHelloB').textContent = 'Only your ship\'s own gun fires. A whole line pays ◆ ' + SIM.line + '. All forty pay ◆ ' + SIM.perfect + ' more.';
+  $('simHelloB').textContent = 'Only your ship\'s own gun fires. A whole line pays ◆ ' + simPay().line + '. All forty pay ◆ ' + simPay().perfect + ' more.';
   $('simHelloGo').textContent = goWord(); $('simHelloGo').classList.remove('on');
   $('simHello').hidden = false; $('simHello').offsetWidth; $('simHello').classList.add('on');
 }
@@ -4898,10 +4900,10 @@ function simTally() { $('simTally').textContent = 'HIT ' + SIMS.hits + ' / ' + S
 // grouping you should get 5 scrap. Show the scrap for a second and then have it suck into the ship.")
 function simLine(x, y) {
   SIMS.lines++;
-  const p = spawnPick('scrap', x, y, SIM.line); p.vx = p.vy = 0; p.hold = SIM.lineHold; p.home = true;
+  const p = spawnPick('scrap', x, y, simPay().line); p.vx = p.vy = 0; p.hold = SIM.lineHold; p.home = true;
   ringFx(x, y, 8, 46, 0xffc857, 0.45); SFX.line();
   introV.set(TX(x), TY(y), 0).project(camera);
-  const el = $('simPlus'); el.textContent = '◆ +' + SIM.line; el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * (BGH.h || winH()) + 'px';
+  const el = $('simPlus'); el.textContent = '◆ +' + simPay().line; el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * (BGH.h || winH()) + 'px';
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function spawnHolo(kind, path, line, px) {   // px: how far to the side of its path it flies (a pair)
@@ -4929,7 +4931,7 @@ function simStep(dt) {
     if (G.queue.length || G.enemies.length || G.picks.length) return;   // a line's ring still on its way to the ship counts as the round going on
     const E = SIM.end, a = SIMS.at, count = reduceMotion ? 0 : Math.max(E.least, E.count * SIMS.hits / SIMS.total);
     SIMS.ended = true; SIMS.perfect = SIMS.hits === SIMS.total;
-    SIMS.reward = Math.round(SIMS.hits * SIM.per) + (SIMS.perfect ? SIM.perfect : 0);
+    SIMS.reward = Math.round(SIMS.hits * simPay().per) + (SIMS.perfect ? simPay().perfect : 0);
     G.run.scrap += SIMS.reward; SIMS.owed = SIMS.reward;   // paid now into the run's scrap, which docking banks (and a test run does not); the counter at the top shows it as the card gets to it
     Object.assign(SIMS, { t: 0, step: 0, shown: -1, readyT: 0, leaving: false, outT: 0, lifted: false, liftT: 0 });
     a[0] = E.card; a[1] = a[0] + count + E.beat; a[2] = a[1] + E.beat; a[3] = a[2] + E.beat; a[4] = a[3] + E.beat;   // when the card shows, then its lines row, its hits row, its perfect row and "Tap to continue"
@@ -4946,9 +4948,9 @@ function simStep(dt) {
   }
   if (SIMS.step === 0 && SIMS.t >= a[0]) {
     SIMS.step = 1; $('simTally').textContent = ''; $('simTotal').textContent = SIMS.total; $('simHits').textContent = '0'; $('simKind').textContent = 'Training results';
-    $('simScrap').textContent = '◆ +' + (SIMS.reward - (SIMS.perfect ? SIM.perfect : 0)); $('simBonus').textContent = '◆ +' + SIM.perfect;
-    $('simPerf').hidden = !SIMS.perfect; $('simMiss').hidden = SIMS.perfect; $('simMiss').textContent = 'Hit every one for ◆ ' + SIM.perfect + ' more';
-    $('simLineN').textContent = SIMS.lines === 1 ? '1 whole line' : SIMS.lines + ' whole lines'; $('simLineScrap').textContent = '◆ +' + SIMS.lines * SIM.line;
+    $('simScrap').textContent = '◆ +' + (SIMS.reward - (SIMS.perfect ? simPay().perfect : 0)); $('simBonus').textContent = '◆ +' + simPay().perfect;
+    $('simPerf').hidden = !SIMS.perfect; $('simMiss').hidden = SIMS.perfect; $('simMiss').textContent = 'Hit every one for ◆ ' + simPay().perfect + ' more';
+    $('simLineN').textContent = SIMS.lines === 1 ? '1 whole line' : SIMS.lines + ' whole lines'; $('simLineScrap').textContent = '◆ +' + SIMS.lines * simPay().line;
     for (const id of ['simLines', 'simPay', 'simPerf', 'simMiss', 'simGo']) $(id).classList.remove('on');
     $('simGo').textContent = goWord();
     $('simEnd').hidden = false; $('simEnd').offsetWidth; $('simEnd').classList.add('on');   // reading its width makes the fade-in start from clear
@@ -4958,7 +4960,7 @@ function simStep(dt) {
     if (n !== SIMS.shown) { SIMS.shown = n; $('simHits').textContent = n; if (n > 0) SFX.tally(n / SIMS.total); }
   }
   if (SIMS.step === 1 && SIMS.t >= a[1]) { SIMS.step = 2; $('simLines').classList.add('on'); }   // the lines were paid as their rings were collected: this row only says so
-  if (SIMS.step === 2 && SIMS.t >= a[2]) { SIMS.step = 3; $('simPay').classList.add('on'); SIMS.owed = SIMS.perfect ? SIM.perfect : 0; drawHud(); if (SIMS.reward > SIMS.owed) { popScrap(); SFX.pick(); } }
+  if (SIMS.step === 2 && SIMS.t >= a[2]) { SIMS.step = 3; $('simPay').classList.add('on'); SIMS.owed = SIMS.perfect ? simPay().perfect : 0; drawHud(); if (SIMS.reward > SIMS.owed) { popScrap(); SFX.pick(); } }
   if (SIMS.step === 3 && SIMS.t >= a[3]) { SIMS.step = 4; $(SIMS.perfect ? 'simPerf' : 'simMiss').classList.add('on'); SIMS.owed = 0; drawHud(); if (SIMS.perfect) { $('simKind').textContent = 'Perfect'; popScrap(); SFX.perfect(); } }
   if (SIMS.step === 4 && SIMS.t >= a[4]) { SIMS.step = 5; SIMS.readyT = SIMS.t; $('simGo').classList.add('on'); }
 }
@@ -5435,7 +5437,7 @@ function rollCards(kind) {
 function drawDraft() {
   if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
-    const lv = ulv(u.id), to = upNext(u);
+    const off = u.id === 'twin' ? mlv('twin') : 0, lv = ulv(u.id) + (ulv(u.id) ? off : 0), to = upNext(u) + off;   // Split Barrel: the card says the level the ship will really have
     return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
       (u.id === 'patch' ? '' : '<span class="lv">' + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
@@ -5472,6 +5474,7 @@ const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone ||
 function upNext(u) {
   const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base, lv ? 1 : 1 + mlv('amp'));   // Booster Amp: a first pick starts 1 or 2 levels up (the higher of it and the zone's)
   to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
+  if (u.id === 'twin') to = Math.max(lv + 1, Math.min(to, 3 - mlv('twin')));   // the station's Split Barrel levels count toward the 3
   return to;
 }
 function applyUpgrade(u) {

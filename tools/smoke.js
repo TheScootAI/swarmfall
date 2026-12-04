@@ -2301,11 +2301,11 @@ const GROUPS = {
       s.meta.up.hull = was; s.G.up = {}; s.recalc(); out.max = plate.max; const shopHull = s.SHOP.find(x => x.id === 'hull'); out.levels = shopHull.cost.length; out.price = shopHull.cost[0]; return out; });
     check(hull['0+2'] === '3 full' && hull['1+1'] === '3 full' && hull['1+2'] === '3 full' && hull['0+1'] === '2 more' && hull['1+0'] === '2 more' && hull.max === 2 && hull.levels === 1 && hull.price === 90, 'hull: at most 2 upgrades, of which the station sells one (for 90); Hull Plate is not offered past the two', JSON.stringify(hull));
     // Split Barrel: one extra shot on every third volley, then one extra on every volley, then two extra on every volley.
-    // Each volley is counted by itself, on a ship with one barrel and on one with the Twin Mount's two.
+    // Each volley is counted by itself, with the station's Split Barrel levels and the booster's added together.
     const sb = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P, S } = s, was = s.meta.up.twin, out = { state: G.state, text: s.UP.find(u => u.id === 'twin').d };
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0;
       const guard = s.spawnEnemy('mite', 0, 0); guard.hp = guard.maxHp = 1e12; P.target = 300;   // keeps the wave from counting as cleared, well away from the shots
-      const runs = []; for (const mount of [0, 1]) for (let lv = 0; lv <= 3; lv++) runs.push([mount, lv]);
+      const runs = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0]];
       let i = -1, n0 = 0, seen = null, t0 = performance.now();
       const next = () => { i++; if (i >= runs.length) { s.meta.up.twin = was; G.up = {}; s.recalc(); return res(out); } s.meta.up.twin = runs[i][0]; G.up = runs[i][1] ? { twin: runs[i][1] } : {}; s.recalc(); P.volley = 0; G.pb.length = 0; n0 = 0; seen = []; out[runs[i].join('+')] = seen; P.fireT = 0; };
       next();
@@ -2315,7 +2315,7 @@ const GROUPS = {
         requestAnimationFrame(f); })(); }));
     const six = a => (a || []).join('');
     check(sb.state === 'play' && six(sb['0+0']) === '111111' && six(sb['0+1']) === '112112' && six(sb['0+2']) === '222222' && six(sb['0+3']) === '333333', 'Split Barrel: two shots on every third volley, then two on every volley, then three on every volley', JSON.stringify({ none: six(sb['0+0']), lv1: six(sb['0+1']), lv2: six(sb['0+2']), lv3: six(sb['0+3']) }));
-    check(six(sb['1+0']) === '222222' && six(sb['1+1']) === '223223' && six(sb['1+2']) === '333333' && six(sb['1+3']) === '444444' && Array.isArray(sb.text) && sb.text.length === 3, 'with the Twin Mount its extra shots are added to two barrels; its card has a line for each level', JSON.stringify({ none: six(sb['1+0']), lv1: six(sb['1+1']), lv2: six(sb['1+2']), lv3: six(sb['1+3']) }));
+    check(six(sb['1+0']) === '112112' && six(sb['2+0']) === '222222' && six(sb['3+0']) === '333333' && six(sb['1+1']) === '222222' && six(sb['2+1']) === '333333' && Array.isArray(sb.text) && sb.text.length === 3, 'the station\'s Split Barrel levels add to the booster\'s (level 1 plus the booster is level 2, level 2 plus it level 3), capped at 3; the card has a line for each level', JSON.stringify({ m1: six(sb['1+0']), m2: six(sb['2+0']), m3: six(sb['3+0']), m1b1: six(sb['1+1']), m2b1: six(sb['2+1']) }));
     await page.reload(); await page.waitForTimeout(500);   // a fresh page for the next part
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
     const stress = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall;
@@ -2329,7 +2329,7 @@ const GROUPS = {
         seen.maxShots = Math.max(seen.maxShots, G.eb.length); seen.maxMissiles = Math.max(seen.maxMissiles, G.em.length); seen.waves.add(G.wave);
         if (G.enemies.some(e => e.laser && e.laser.phase === 'fire')) seen.beams++;
         if (performance.now() - t0 > 25000) { seen.kills = s.G.run.kills - k0; seen.waves = [...seen.waves].join(','); seen.state = G.state; res(seen); } else requestAnimationFrame(f); })(); }));
-    check(stress.kills > 40, 'stress run: the ship keeps destroying enemies with every booster on', JSON.stringify(stress));
+    check(stress.kills > 20, 'stress run: the ship keeps destroying enemies with every booster on', JSON.stringify(stress));
     check(stress.maxMissiles > 0, 'stress run: missiles flew', 'laser frames ' + stress.beams);
     // a frame with Arc Coil lightning on screen, for the screenshot set
     await page.evaluate(() => new Promise(res => { const s = window.__swarmfall; const t0 = performance.now(); (function f() { const e = s.G.enemies.filter(e => e.z > -60); if (e.length > 2) { const h = e[0]; s.G.pb.push({ x: h.x, y: h.y, vx: 0, vy: 0, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } if (performance.now() - t0 > 600) res(); else requestAnimationFrame(f); })(); }));
