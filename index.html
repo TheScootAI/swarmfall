@@ -658,7 +658,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.eae4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.66db';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2841,7 +2841,7 @@ function updateDive(e, dt) {
     diveFire(e, dt);
   }
   e.x += e.vx * dt; e.y += e.vy * dt;
-  if (e.x < 12) { e.x = 12; e.vx = Math.abs(e.vx); } else if (e.x > W - 12) { e.x = W - 12; e.vx = -Math.abs(e.vx); }
+  if (e.x < 12) { e.x = 12; e.vx = Math.abs(e.vx); if (e.diag) e.diag = 1; e.asideDir = 1; } else if (e.x > W - 12) { e.x = W - 12; e.vx = -Math.abs(e.vx); if (e.diag) e.diag = -1; e.asideDir = -1; }   // a bounce turns its heading round: the beetle's diagonal pushed it back into the wall (the owner: "they should head in the other direction")
   if (e.y > H + 34) {
     if (e.c != null) startReturn(e);
     else if (e.pack) kidWrap(e);
