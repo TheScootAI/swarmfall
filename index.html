@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.574c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.1f90';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1885,6 +1885,7 @@ const BLAST = { chance: 0.25, r: [40, 45, 50], dmg: [0.5, 0.6, 0.75] };
 // Split Barrel, by level: on every `every`th volley the ship fires `add` extra shots. The owner's levels: "an extra
 // bullet every third shot", then (changed from three bullets on every other shot) "level 2 is still 2 bullets but
 // every shot", then "every shot with three bullets".
+const RICO = { dmg: 0.5 };   // Ricochet: a shot that has bounced does this share of its damage
 const SPLIT = [null, { every: 3, add: 1 }, { every: 1, add: 1 }, { every: 1, add: 2 }];
 // Burst Thrusters. fwd, back: how far the ship lunges up the screen and how far it drops back (back keeps it on the
 // screen). out: seconds to get there; hold: seconds it stays; home: how quickly it then drifts back (a share of what
@@ -2179,7 +2180,7 @@ const UP = [
   { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
   { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.' },
   { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.' },
-  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'After a hit, shots bounce to another enemy.' },
+  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'After a hit, shots bounce to another enemy for half damage.' },
   { id: 'flame', c: 'w', n: 'Flame Cloud', r: 1, max: 3, d: 'Lob a cloud of flame ahead of your ship. Enemies that fly through it burn slowly.' },
   { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.' },
   { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.' },
@@ -2329,7 +2330,7 @@ const CODEX = {
     drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 1.4 seconds for half your shot damage. Its shots fly 1.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
     crit: 'Each level adds 15%: 60% of shots at level 4. A critical shot does 2.5× damage. Homing missiles never crit.',
     blast: 'One destroyed enemy in four explodes. The blast damages everything within 40, 45, then 50 units, for 50%, 60%, then 75% of your shot damage. An enemy destroyed by a blast does not explode itself, so one kill never sets off a chain.',
-    rico: 'Each level is 1 bounce to another enemy, up to 2 bounces per shot.',
+    rico: 'Each level is 1 bounce to another enemy, up to 2 bounces per shot. A bounced shot does half damage.',
     flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
     gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
     dash: 'A quick flick of the thumb up the screen lunges the ship 110 units forward, about a seventh of the way up the field; a flick down drops it 48 back, as far as it can go and stay on the screen. It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
@@ -4477,6 +4478,7 @@ function onHit(b, e) {
   if (b.pierce > 0) { b.pierce--; (b.hit || (b.hit = [])).push(e); }
   else if (b.rico > 0) {
     b.rico--; (b.hit || (b.hit = [])).push(e);
+    if (!b.bounced) { b.bounced = true; b.dmg *= RICO.dmg; }   // a ricocheted shot does half damage (the owner), the same half on a second bounce
     const t = nearest(b.x, b.y, b.hit, 240); if (!t) { b.dead = true; return; }
     const a = Math.atan2(t.y - b.y, t.x - b.x), sp = Math.hypot(b.vx, b.vy); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
   } else b.dead = true;
