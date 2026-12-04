@@ -187,6 +187,13 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
 #bayStats .hd{margin:0;padding-top:clamp(1px,calc(var(--sh) * .0125 - 4px),5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
 #bayStats .hid{display:none}
+#bayStats .pw{display:flex;align-items:center;gap:12px;border-top:1px solid rgba(159,243,255,.14);padding-top:6px;font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.3;color:var(--dim)}
+#bayStats .pw .phoneArt{flex:none;width:clamp(44px,13vw,60px);height:auto}
+#bayStats .pw .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
+#bayStats .pw strong{display:block;margin-bottom:2px;color:var(--ink);font-weight:700}
+#bayStats .pw ol{margin:0;padding-left:1.15em}
+#bayStats .pw b{font:inherit;font-weight:700;color:var(--ink);white-space:normal;overflow:visible}
+#bayStats .pw svg.shr{width:1.2em;height:1.2em;vertical-align:-.2em}
 #scrTitle .quietrow{justify-content:center;margin-top:var(--stripe)}   /* under Launch, so a controller's ring going sideways between the stations never lands on it */
 #scrTitle .quietrow>.btn{min-height:44px}
 /* "Play full screen": a small link at the right of Start over's row (it adds no height), on a phone's browser only. */
@@ -195,6 +202,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   font:600 .72rem/1.15 var(--body);text-align:right;text-decoration:underline;text-underline-offset:2px;text-shadow:0 1px 2px #04061a}
 #btnReset.warn~#btnPwa{visibility:hidden}   /* "Erase all progress? Tap again" takes the whole row */
 #scrPwa .inner{gap:12px}
+.pwarow{display:flex;gap:14px;align-items:center}.pwarow>div{min-width:0}.pwarow .phoneArt{flex:none;width:clamp(64px,20vw,84px);height:auto}
+.pwarow .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
 #scrZone .inner{gap:12px}
 .zonelist{display:flex;flex-direction:column;gap:10px}
 .hardrow{display:flex;flex-direction:column;gap:6px;margin-top:4px}
@@ -649,7 +658,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.725f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.bfca';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5133,6 +5142,7 @@ function bayRefresh() {
 // are hidden from the last (bayFitStats). Kills by kind list only the kinds this save has met (meta.seen), so nothing
 // is spoiled; the total counts everything (bosses and what goes with them too), so the kinds need not add up to it.
 const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
+let pwaRow = () => '';   // the Launch screen's add-to-home-screen row; filled in at the end of the script, where PWA lives
 function bayStats() {
   const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b>' + val + '</b></div>';
   const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
@@ -5141,19 +5151,21 @@ function bayStats() {
     '<div class="sr">' + cell('Destroyed', n(t.kills)) + cell('Accuracy', acc) + cell('Bosses', n(t.bosses)) + '</div>' +
     '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Scrap earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
     '<div class="sr">' + cell('Runs flown', n(meta.runs)) + cell('Deepest', meta.best ? 'Swarm ' + meta.best : '–') + cell('Shots fired', n(t.shots)) + '</div>' +
-    '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p></div>';
+    '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p>' + pwaRow() + '</div>';
   bayFitStats();
 }
 // Hides the rows that do not fit in the panel, the last first; with none left the panel itself is hidden.
 function bayFitStats() {
-  const el = $('bayStats'), rows = el.firstChild ? el.firstChild.children : []; if (!rows.length || $('scrTitle').hidden) return;
-  for (const r of rows) r.classList.remove('hid');
-  const bot = el.getBoundingClientRect().bottom - 4, fits = () => { for (const r of rows) if (!r.classList.contains('hid') && r.getBoundingClientRect().bottom > bot + 0.5) return false; return true; };
+  const el = $('bayStats'), all = el.firstChild ? [...el.firstChild.children] : []; if (!all.length || $('scrTitle').hidden) return;
+  const pw = el.querySelector('.pw'), rows = all.filter(r => r !== pw);   // the add-to-home-screen row stays while any stats row can go instead
+  for (const r of all) r.classList.remove('hid');
+  const bot = el.getBoundingClientRect().bottom - 4, fits = () => { for (const r of all) if (!r.classList.contains('hid') && r.getBoundingClientRect().bottom > bot + 0.5) return false; return true; };
   if (!fits()) rows[0].classList.add('hid');   // the heading goes first
   for (let i = rows.length - 1; i > 0 && !fits(); i--) rows[i].classList.add('hid');
   if (rows[0].classList.contains('hid')) { rows[0].classList.remove('hid'); if (!fits()) rows[0].classList.add('hid'); }   // room again once a row has gone
+  if (pw && !fits()) pw.classList.add('hid');   // no room even alone: the link under the stations still has the steps
   let shown = 0; for (let i = 1; i < rows.length; i++) if (!rows[i].classList.contains('hid')) shown++;
-  el.classList.toggle('none', !shown);
+  el.classList.toggle('none', !shown && !(pw && !pw.classList.contains('hid')));
 }
 function bayModel(key) {   // a model from that kind's spares, or a new one (built once, kept); a key ending in '!' wears the elite ring
   const list = BAYS.models[key] || (BAYS.models[key] = []);
@@ -6380,10 +6392,10 @@ const PWA = (() => { const q = (location.search.match(/[?&]pwa=(\w+)/) || [])[1]
   const android = /Android/i.test(navigator.userAgent);
   return { standalone, android, offer: q === 'show' || (!standalone && !embedded && !finePointer && (q === 'auto' || location.protocol !== 'file:')) }; })();
 function pwaSteps() {
-  const ios = '<h3>iPhone or iPad (Safari)</h3><ol><li>Tap the <b>Share</b> button ' + SHARE_ICON + '</li><li>Choose <b>Add to Home Screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
+  const ios = '<h3>iPhone or iPad (Safari)</h3><ol><li>Tap the <b>Share</b> button ' + SHARE_ICON + ' in the toolbar</li><li>Choose <b>Add to Home Screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
   const and = '<h3>Android (Chrome)</h3><ol><li>Open the <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Open Swarmfall from the new icon</li></ol>';
   const btn = pwaBtn() ? '<p>' + pwaBtn() + '</p>' : '';
-  return btn + (PWA.android && !isIOS ? and + ios : ios + and);   // the phone's own first; an iPhone's first when it cannot be told
+  return '<div class="pwarow">' + PHONE_ART + '<div>' + btn + (PWA.android && !isIOS ? and : ios) + '</div></div>';   // only this phone's steps, to the right of the picture of the home screen (an iPhone's when it cannot be told)
 }
 function pwaShow(on) {
   if (on) { if (G.state !== 'title') return; $('pwaSteps').innerHTML = pwaSteps(); SFX.card(); show('scrPwa', 'btnPwaOk'); }
@@ -6404,14 +6416,18 @@ const pwaBtn = () => !isIOS && installEvt ? '<span class="gadd" role="button" ta
 const PHONE_ART = (() => { let g = ''; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) if (!(r === 2 && c === 1)) g += '<rect x="' + (9 + c * 17) + '" y="' + (26 + r * 17) + '" width="12" height="12" rx="3.5" fill="#3a4166"/>';
   return '<svg class="phoneArt" viewBox="0 0 64 120" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="116" rx="11" fill="#0a0f2e" stroke="#8a93c9" stroke-width="2"/><rect x="23" y="7" width="18" height="5" rx="2.5" fill="#262c52"/>' + g
     + '<g class="phoneMe"><rect x="26" y="60" width="12" height="12" rx="3.5" fill="#0f1c5e" stroke="#5fe8ff" stroke-width="1.4"/><path d="M32 63.5l3 6h-6z" fill="#5fe8ff"/><circle cx="29.2" cy="64" r="1" fill="#ff7ab8"/><circle cx="34.8" cy="64" r="1" fill="#ff7ab8"/></g><rect x="22" y="110" width="20" height="2.5" rx="1.25" fill="#8a93c9"/></svg>'; })();
+// The steps for the phone it is on (an iPhone's when it cannot be told): the same words on the start screen, the Launch screen and the card.
+const pwaHow = btn => isIOS ? '<ol><li>In Safari, tap ' + SHARE_ICON + ' <b>Share</b> in the toolbar</li><li>Tap <b>Add to Home Screen</b></li></ol>'
+  : PWA.android ? '<ol><li>Open the browser <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li></ol>' + (btn ? pwaBtn() : '') : '';
+// On the Launch screen, under the stats, until a first run has been flown: the same picture and steps.
+pwaRow = () => { const how = PWA.offer && !meta.runs ? pwaHow(false) : ''; return how ? '<div class="pw">' + PHONE_ART + '<span><strong>Play full screen</strong>' + how + '</span></div>' : ''; };
 function gateHelpDraw() { // the start screen's help: a phone showing the game's icon on a home screen, and how to put it there (none on a computer, from the home screen, or inside another page)
   const h = $('gateHelp'); if (!h || !PWA.offer) return;
-  const how = isIOS ? '<ol><li>In Safari, tap ' + SHARE_ICON + ' <b>Share</b> in the toolbar</li><li>Tap <b>Add to Home Screen</b></li></ol>'
-    : PWA.android ? '<ol><li>Open the browser <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li></ol>' + pwaBtn() : '';
+  const how = pwaHow(true);
   h.innerHTML = how ? PHONE_ART + '<span class="ghow"><strong>Play full screen</strong>' + how + '</span>' : '';
   h.hidden = !h.innerHTML;
 }
-gateHelpDraw();
+gateHelpDraw(); bayStats();
 $('gateHelp').addEventListener('click', e => { if (e.target.closest('.gadd')) { e.stopPropagation(); e.preventDefault(); pwaAdd(); } });
 $('pwaSteps').addEventListener('click', e => { if (e.target.closest('.gadd')) pwaAdd(); });
 $('btnPwa').onclick = () => pwaShow(true);
