@@ -243,12 +243,19 @@ h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:upperc
 #gate>b{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display)}
 #gate span{font:700 .9rem/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--arc);animation:introGo 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){#gate span{animation:none}}
-#gate small{display:block;position:absolute;left:0;right:0;bottom:calc(32px + var(--safe-bottom,0px));margin:0 auto;padding:0 24px;max-width:21em;box-sizing:content-box;text-align:center;font-weight:500;font-size:.8rem;line-height:1.45;letter-spacing:0;text-transform:none;color:var(--dim)}
+#gate small{display:flex;align-items:center;justify-content:center;gap:16px;position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-bottom,0px));margin:0 auto;padding:0 20px;max-width:21em;box-sizing:content-box;text-align:left;font-weight:500;font-size:.8rem;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--dim)}
 #gate small[hidden]{display:none}
 #gate .gadd{display:inline-flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;touch-action:manipulation}
 #gate small .gadd{animation:none;text-transform:none;letter-spacing:0;line-height:1.2;color:var(--ink);font-family:var(--display)}
 #gate svg.shr,#pwaSteps svg.shr{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
-#gate small i{display:block;font-style:normal}
+#gate .phoneArt{flex:none;width:clamp(62px,19vw,80px);height:auto}
+#gate .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
+#gate .ghow{display:block;animation:none;text-transform:none;letter-spacing:0;font:500 .8rem/1.4 var(--display);color:var(--dim)}
+#gate .ghow strong{display:block;margin-bottom:4px;color:var(--ink);font-weight:700;font-size:.9rem}
+#gate .ghow ol{margin:0;padding-left:1.2em}#gate .ghow li{margin:2px 0}
+#gate .phoneMe{animation:gateGlow 1.8s ease-in-out infinite}
+@keyframes gateGlow{50%{filter:drop-shadow(0 0 3px #5fe8ff)}}
+@media (prefers-reduced-motion:reduce){#gate .phoneMe{animation:none}}
 #pwaSteps .gadd{display:inline-flex;align-items:center;gap:8px;margin:2px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;cursor:pointer}
 #gate small b{color:var(--ink);font:inherit;font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px}
@@ -642,7 +649,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-03.abc2';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.725f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6393,10 +6400,15 @@ function pwaAdd() {
   if (installEvt) { const d = installEvt; installEvt = null; try { d.prompt(); } catch (e) {} gateHelpDraw(); return; }
 }
 const pwaBtn = () => !isIOS && installEvt ? '<span class="gadd" role="button" tabindex="0">Install Swarmfall</span>' : '';   // iPhone: none, a page cannot open Safari's own Add to Home Screen (the Share sheet it can open does not list it)
-function gateHelpDraw() { // the start screen's help line: how to add the game to the home screen for full screen, for the phone it is on (none on a computer, from the home screen, or inside another page)
+// A phone with grey app icons and Swarmfall's own lit among them: what adding it to the home screen gives.
+const PHONE_ART = (() => { let g = ''; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) if (!(r === 2 && c === 1)) g += '<rect x="' + (9 + c * 17) + '" y="' + (26 + r * 17) + '" width="12" height="12" rx="3.5" fill="#3a4166"/>';
+  return '<svg class="phoneArt" viewBox="0 0 64 120" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="116" rx="11" fill="#0a0f2e" stroke="#8a93c9" stroke-width="2"/><rect x="23" y="7" width="18" height="5" rx="2.5" fill="#262c52"/>' + g
+    + '<g class="phoneMe"><rect x="26" y="60" width="12" height="12" rx="3.5" fill="#0f1c5e" stroke="#5fe8ff" stroke-width="1.4"/><path d="M32 63.5l3 6h-6z" fill="#5fe8ff"/><circle cx="29.2" cy="64" r="1" fill="#ff7ab8"/><circle cx="34.8" cy="64" r="1" fill="#ff7ab8"/></g><rect x="22" y="110" width="20" height="2.5" rx="1.25" fill="#8a93c9"/></svg>'; })();
+function gateHelpDraw() { // the start screen's help: a phone showing the game's icon on a home screen, and how to put it there (none on a computer, from the home screen, or inside another page)
   const h = $('gateHelp'); if (!h || !PWA.offer) return;
-  h.innerHTML = isIOS ? 'For the best full screen, add Swarmfall to your Home Screen.' + pwaBtn() + '<i>In Safari, tap ' + SHARE_ICON + ' <b>Share</b> in the toolbar, then <b>Add to Home Screen</b>. Open Swarmfall from the new icon.</i>'
-    : PWA.android ? 'For the best full screen, add Swarmfall to your Home screen.' + pwaBtn() + '<i>Open the browser <b>menu</b> (⋮), tap <b>Install app</b> or <b>Add to Home screen</b>, and open Swarmfall from the new icon.</i>' : '';
+  const how = isIOS ? '<ol><li>In Safari, tap ' + SHARE_ICON + ' <b>Share</b> in the toolbar</li><li>Tap <b>Add to Home Screen</b></li></ol>'
+    : PWA.android ? '<ol><li>Open the browser <b>menu</b> (⋮)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li></ol>' + pwaBtn() : '';
+  h.innerHTML = how ? PHONE_ART + '<span class="ghow"><strong>Play full screen</strong>' + how + '</span>' : '';
   h.hidden = !h.innerHTML;
 }
 gateHelpDraw();
