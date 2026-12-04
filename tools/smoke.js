@@ -161,6 +161,9 @@ const GROUPS = {
     s = await waitFor(x => x.state === 'dead', 8000); check(s.state === 'dead', 'one hit with no hull to spare ends the run');
     check(s.scrap - banked < 60, 'scrap banked at the dock is not counted twice', banked + ' -> ' + s.scrap);
     await shot('06-dead');
+    { const d = await page.evaluate(() => { const g = id => document.getElementById(id).textContent, G = window.__swarmfall.G;
+        return { kills: g('deadKills'), boost: g('deadBoost'), mods: g('deadMods'), up: Object.keys(G.up).length, run: G.run.kills, stats: g('deadStats') }; });
+      check(d.up > 0 && d.boost.length > 10 && !/No boosters yet/.test(d.boost) && /Reinforced Hull/.test(d.mods) && d.run > 0 && /\d/.test(d.kills) && /Accuracy/.test(d.stats), 'the death screen lists this run\'s boosters, station modules and kills by kind', JSON.stringify(d)); }
     await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000);
     check(s.state === 'browse', 'the dead screen opens the station');
     await page.reload(); await page.waitForTimeout(600);

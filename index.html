@@ -322,6 +322,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .wavepick>.btn{flex:0 0 52px;min-width:0;padding:0;letter-spacing:0}
 .wavepick>output{flex:1;text-align:center;font:700 1.15rem/1.1 var(--display);letter-spacing:.06em}
 .loadout{display:flex;flex-wrap:wrap;gap:6px}
+.dh{margin:14px 0 6px;font:600 .72rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}   /* the death screen's lists: what was destroyed, the boosters and the modules the run had */
 .loadout span{padding:4px 8px;background:var(--panel);font:500 .8rem/1.2 var(--display);letter-spacing:.04em;color:var(--dim)}
 .loadout span b{color:var(--ink)}
 
@@ -498,6 +499,9 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <p class="eyebrow" id="deadEyebrow">Ship lost</p>
         <h2 id="deadTitle">Swarm 1</h2>
         <dl class="stats" id="deadStats"></dl>
+        <h3 class="dh">Destroyed this run</h3><div class="loadout" id="deadKills"></div>
+        <h3 class="dh">Boosters</h3><div class="loadout" id="deadBoost"></div>
+        <h3 class="dh">Station modules</h3><div class="loadout" id="deadMods"></div>
         <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -659,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.b476';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.66a7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5485,6 +5489,10 @@ function addStats() {
   t.bestKills = Math.max(t.bestKills, r.kills); t.bestScrap = Math.max(t.bestScrap, got);
 }
 function endRun() {
+  // what the run had, read before the bench's stand-in module levels are put away: the boosters, the station modules, and what it destroyed
+  const chip = (n, v) => '<span>' + n + (v === undefined ? '' : ' <b>' + v + '</b>') + '</span>';
+  const kindsHtml = STAT_KINDS.filter(([k]) => G.run.kinds[k] > 0).map(([k, name]) => chip(name, G.run.kinds[k])).join('') + (G.run.bosses ? chip(G.run.bosses > 1 ? 'Bosses' : 'Boss', G.run.bosses) : '');
+  const modsHtml = SHOP.filter(m => mlv(m.id) > 0).map(m => chip(m.n, mlv(m.id))).join('');
   testMods = null; LK.on = false;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
@@ -5493,8 +5501,11 @@ function endRun() {
   $('deadEyebrow').textContent = (test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost') + (G.hard ? ' · hard mode' : '');
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
   $('deadTitle').textContent = 'Reached swarm ' + G.wave;
-  $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd><dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus +
+  $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd>' + (G.run.shots ? '<dt>Accuracy</dt><dd>' + Math.round(G.run.hits / G.run.shots * 100) + '%</dd>' : '') + '<dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus +
     '</dd><dt>Banked now</dt><dd class="gold">◆ ' + got + '</dd><dt>Station total</dt><dd class="gold">◆ ' + meta.scrap + '</dd>';
+  $('deadKills').innerHTML = kindsHtml || chip('Nothing destroyed');
+  $('deadBoost').innerHTML = loadoutHtml();
+  $('deadMods').innerHTML = modsHtml || chip('None fitted');
   show('scrDead', 'btnDeadStation');
 }
 function drawShop() {
