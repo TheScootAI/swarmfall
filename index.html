@@ -658,7 +658,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.64ff';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.eae4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -722,7 +722,7 @@ function silentClip() {
 }
 // Called on every tap, release and key press: browsers only let sound start from one of those, and phones
 // suspend it again whenever the page goes to the background.
-function audioInit() {
+function audioInit(later) {
   try { if (navigator.audioSession) navigator.audioSession.type = meta.mute ? 'ambient' : 'playback'; } catch (e) {}
   if (!AC) {
     try {
@@ -744,7 +744,7 @@ function audioInit() {
   if (isIOS && (!navigator.audioSession || embedded) && !meta.mute && !hush) {
     try { hush = new Audio(silentClip()); hush.loop = true; hush.setAttribute('playsinline', ''); const r = hush.play(); if (r && r.catch) r.catch(() => { hush = null; }); } catch (e) { hush = null; }
   }
-  musicLoad();   // decode whatever music has arrived: decoding needs the audio started
+  if (later) setTimeout(musicLoad, 250); else musicLoad();   // decode whatever music has arrived: decoding needs the audio started (later: after the start screen has gone)
 }
 function tone(type, f0, f1, dur, vol = 0.5, delay = 0) {
   if (!AC || meta.mute) return;
@@ -6379,7 +6379,7 @@ resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
 // one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
 // (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
-function gateGo() { audioInit(); $('gate').hidden = true; gateOn = false; }   // its tap (or a controller's button: padPoll)
+function gateGo() { $('gate').hidden = true; gateOn = false; audioInit(true); }   // hidden first; decoding the music waits a moment so the screen answers the tap at once   // its tap (or a controller's button: padPoll)
 { const gate = $('gate'); gate.onclick = gateGo; gate.addEventListener('touchend', e => { if (!e.target.closest('.gadd')) gateGo(); }); gate.addEventListener('pointerup', e => { if (!e.target.closest('.gadd')) gateGo(); });   /* a webview that sends no click still starts it */ if (musicOff) gate.hidden = true; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
