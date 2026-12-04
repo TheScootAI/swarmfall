@@ -659,7 +659,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-04.6385';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-04.6d3a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1785,9 +1785,9 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // climb), nothing is fired meanwhile (one attack to read at a time), and its sway eases back in over `settle` seconds. `margin`: how
 // far its guards' edge stays from a wall.
 const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74, shots: 0 },
-  pinch: { n: 3, gap: 1.1, speed: 1.0 },
-  fling: { below: 0.5, every: 10, first: 1, warn: 1.0, rate: 6, orbit: 30, wall: 1050, down: 825, up: 698, more: 0.3, floor: 30, home: 150, margin: 4, fade: 120, settle: 1.0 },
-  dots: { speed: 0.8, salvo: 3, gap: 1.0, lean: 0.6, align: true, start: 10, spread: 38 },
+  pinch: { n: 3, gap: 1.1, speed: 1.0, bursts: 2 },
+  fling: { below: 0.5, every: 10, first: 1, warn: 1.0, rate: 6, orbit: 30, wall: 1312, down: 1031, up: 872, more: 0.3, floor: 30, ceil: 110, trips: 3, home: 150, margin: 4, fade: 120, settle: 1.0 },
+  dots: { speed: 0.8, salvo: 3, gap: 1.0, lean: 0.6, bursts: 2, rest: 0.5, ready: 0.4, tuck: 28, start: 10, spread: 38 },
   open: { dur: 3.5, orbit: 80 } };
 // The Swarm Queen, the final boss (the owner: "we need to add a new boss so we have two in each zone. The Final Boss! A 3
 // phased boss for sure. Nintendo like."). The sixth boss, on swarm 36: the mite writ large, the queen of the swarm. One pool
@@ -2291,7 +2291,7 @@ const CODEX = {
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
     triad: { where: 'A glowing core with three triangles circling it, which sways across the top. Only the core can be hurt: the triangles are its guards, and a shot that meets one is spent on it.', stats: ['Hits to destroy 664 (the core)', 'Scrap 30', 'Repair always'],
-      threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls start as a tiny triangle and grow as they fall, a wider and wider triangle with gaps to slip through. It fires three in a row, a second apart, all down the same line toward where you were; it spins as it goes, so each triangle is turned from the last, a falling, turning tunnel.', 'Pinch: three more dots, one from each guard, each aimed at where you are and timed to land together, so the triangle shrinks to a point on your spot. It does this three times in a row.', 'Open: after the pinch its triangles stop circling and swing out wide for a few seconds, leaving the core clear below, and nothing is fired. That is your time to shoot it.', 'Little triangles: each guard lets out a triplet that breaks into three small triangles, nine in all. They do not shoot. A guard lets out a new triplet only when its own three are gone.', 'Bounce: once the core is at half health or less (and then 10 seconds after each time it is back at the top), it pulls its guards in tight and shakes for a second, then flings itself, faster the more it is hurt, at the side wall away from you, bounces off it and comes down at where you were at that moment, bounces off the bottom just above your ship and flies back up to the top. A pale ring shows the core cannot be hurt until it is back at the top, and nothing is fired while it bounces.'],
+      threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls start as a tiny triangle and grow as they fall, a wider and wider triangle with gaps to slip through. It pulls its guards in tight to fire, three in a row a second apart, all down the same line toward where you were, waits half a second and fires three more.', 'Pinch: three more dots, one from each guard, each aimed at where you are and timed to land together, so the triangle shrinks to a point on your spot. It does this three times in a row.', 'Open: when it has fired, its triangles swing out wide for a few seconds, leaving the core clear below, and nothing is fired. That is your time to shoot it.', 'Little triangles: each guard lets out a triplet that breaks into three small triangles, nine in all. They do not shoot. A guard lets out a new triplet only when its own three are gone.', 'Bounce: once the core is at half health or less (and then 10 seconds after each time it is back at the top), it pulls its guards in tight and shakes for a second, then flings itself, faster the more it is hurt, at the side wall away from you, bounces off it and comes down at where you were at that moment, bounces off the bottom just above your ship, up to the top and down again, three trips in all, and then back to its place. A pale ring shows the core cannot be hurt until it is back at the top, and nothing is fired while it bounces.'],
       beat: 'Stay under the core and keep shooting: the guards swing in front of it now and then and take those shots, but most get through. The dots are far apart and slow, but the tunnel turns, so step out of its line to either side before it arrives. When the dots start to close in, step sideways and the point they meet on is empty. Shoot the little triangles as they come. When it shakes, get ready: as it comes off the wall, step well out of its line (it does not follow you) and keep clear as it bounces back up; use that time to clear the little triangles.',
       later: 'Each later visit rests less between its attacks. Always three triangles a salvo.' },
     final: { where: 'The final boss: the queen of the swarm, a mite grown huge. One bar of health in three phases, marked in thirds on the bar. As each third goes it stops in the middle, shakes and bursts into its next phase; while it does it cannot be hurt and nothing can hit you, and all its shots and ships are swept away.', stats: ['Hits to destroy 350 (about 117 a phase)', 'Scrap 44', 'Repair always'],
@@ -2966,7 +2966,7 @@ function spawnBoss(tier) {
 // position, the spin, the fling and the attack timers, and is moved once a frame by whichever of them is updated first.
 // The core (slot -1) is the one body of the fight, with all its health; the guards (slots 0 to 2) cannot be hurt and die with it.
 function spawnTriad(tier, mul) {
-  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, dotT: 0, open: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0,
+  const hub = { x: W / 2, y: -90, z: -420, t: 0, ang: rand(TAU), intro: 2.6, atkT: 0, atk: 0, shots: 0, bursts: 0, tuck: 0, dotT: 0, open: 0, vx: 0, vy: 0, dot: { at: -1, n: 0, ang: 0, vx: 0, vy: 0 }, alive: 3, stamp: -1, lv: 0,
     r: TRIAD.orbit, rate: TRIAD.spin, wheel: { sp: 1, next: -1, warn: 0, on: 0, mode: '', vx: 0, vy: 0, x0: 0, k: 0, ring: 1, aimX: 0 }, core: null };
   const c = spawnEnemy('triad', null, null, { boss: true, hpMul: mul * TRIAD.coreHp, x: W / 2, y: -90 });
   c.state = 'boss'; c.tier = tier; c.intro = 0; c.after = 0; c.hub = hub; c.slot = -1; c.oa = 0; c.z = -420; hub.core = c;
@@ -3161,7 +3161,7 @@ function siegeWeak(e) {
 // fall as one rigid shape. Then each guard lets out one little triangle. Only the core can be hurt; a shot that meets a guard is
 // spent on it. With the core at half health or less, 10 seconds after each return to the top it pulls its guards in tight, flings itself at a side wall,
 // bounces down at the ship, off the bottom and back up to the top, and the core cannot be hurt until it is home (TRIAD.fling).
-const TRIADS = { opens: 0, closes: 0, pinches: 0, pinchSalvos: 0, vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0], sets: 0, held: 0, little: 0, flings: 0, walls: 0, floors: 0, homes: 0, blocked: 0, coreHits: 0 };   // volleys, balls and salvos fired, balls per guard, sets let out and held back, little triangles, flings (and their wall and floor bounces and returns home) and hits absorbed, for the tests
+const TRIADS = { opens: 0, closes: 0, pinches: 0, pinchSalvos: 0, vols: 0, dots: 0, salvos: 0, slots: [0, 0, 0], sets: 0, held: 0, little: 0, flings: 0, walls: 0, floors: 0, ceils: 0, homes: 0, blocked: 0, coreHits: 0 };   // volleys, balls and salvos fired, balls per guard, sets let out and held back, little triangles, flings (and their wall and floor bounces and returns home) and hits absorbed, for the tests
 const TRI_RGB = [0.85, 1, 0.97];   // the guards' and the shield's sparks: pale teal-white, never red, gold, green or a blue halo
 const triadCorner = (h, slot) => h.ang + slot * TAU / 3;
 const triadGuards = h => { const out = []; for (const o of G.enemies) if (!o.dead && o.hub === h && o.def.guard) out.push(o); return out; };
@@ -3180,16 +3180,25 @@ function triadDots(h) {
 }
 // Start a salvo: aim it, and wait for a corner to point straight down.
 function triadSalvo(h) {
-  const Q = TRIAD.dots, rate = Math.max(0.1, h.rate);
+  const Q = TRIAD.dots;
   let a = Math.atan2(P.y - h.y, P.x - h.x); a = clamp(a, Math.PI / 2 - Q.lean, Math.PI / 2 + Q.lean);
   const v = ebSpeed() * Q.speed; h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v;
-  const m = ((Math.PI / 2 - h.ang) % (TAU / 3) + TAU / 3) % (TAU / 3);   // turn still to go until a corner points down
-  h.pinch = false; h.shots = Q.salvo; h.dotT = Q.align && h.atk > 1 ? m / rate : 0; TRIADS.salvos++;   // the very first salvo (atk 1) fires at once
+  h.pinch = false; triadArms(h, Q); TRIADS.salvos++;
 }
+// To fire a dot attack the guards pull in close to the core (`tuck`), so the triangles of dots start tight and grow, for `ready` seconds
+// before the first volley; the attack is `bursts` bursts of three volleys with `rest` seconds between them (the owner: "fire 3
+// volleys wait .5 seconds and fire three more"); then the arms swing wide (TRIAD.open) for `open.dur` seconds, the core exposed, and go back to normal.
+function triadArms(h, Q) { h.bursts = Q.bursts; h.shots = 3; h.dotT = Q.ready; h.open = 0; h.tuck = 1; }
 function triadVolley(h, dt) {
   h.dotT -= dt;
   if (h.dotT > 0) return;
-  if (h.pinch) { triadPinch(h); h.shots--; h.dotT = TRIAD.pinch.gap; } else { triadDots(h); h.shots--; h.dotT = TRIAD.dots.gap; }
+  const Q = h.pinch ? TRIAD.pinch : TRIAD.dots;
+  if (h.pinch) triadPinch(h); else triadDots(h);
+  h.shots--; h.dotT = Q.gap;
+  if (h.shots <= 0) {
+    if (--h.bursts > 0) { h.shots = h.pinch ? TRIAD.pinch.n : TRIAD.dots.salvo; h.dotT = TRIAD.dots.rest; }   // wait, then three more
+    else { h.tuck = 0; h.open = TRIAD.open.dur; h.atkT = TRIAD.gap; TRIADS.opens++; }   // done: the arms swing wide and it is exposed
+  }
 }
 // After every round each guard that has no little triangles flying lets out a triplet, which breaks into three small ones at once
 // (the owner: "have the enemies it spit out be the triplets out of each not just the single ones and have them shoot"): up to nine
@@ -3229,13 +3238,13 @@ function triadPinch(h) {
 function triadAttack(h, dt) {
   const T = TRIAD;
   if (h.wheel.mode && h.wheel.mode !== 'settle') return;   // flinging itself about: no dots or little triangles (one attack to read at a time)
-  if (h.open > 0) return;   // open: nothing fired, nothing let out, so the shots can go in
-  if (h.shots > 0) { triadVolley(h, dt); if (h.shots <= 0 && h.pinch) { h.open = T.open.dur; h.atkT = T.gap; TRIADS.opens++; } return; }
+  if (h.open > 0) return;   // exposed: nothing fired, nothing let out, so the shots can go in
+  if (h.shots > 0) { triadVolley(h, dt); return; }
   h.atkT -= dt;
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
   const k = h.atk++ % 3;   // three attacks in turn (everything about it is in threes): salvo, triplets, pinch
-  if (k === 0) triadSalvo(h); else if (k === 2) { h.pinch = true; h.shots = TRIAD.pinch.n; h.dotT = 0; TRIADS.pinchSalvos++; } else triadLittle(h);
+  if (k === 0) triadSalvo(h); else if (k === 2) { h.pinch = true; triadArms(h, TRIAD.dots); TRIADS.pinchSalvos++; } else triadLittle(h);
 }
 // The fling's clock and flight: at or below half health, `every` seconds after the last fling came home, a warning, then the fling
 // (TRIAD.fling). It moves the hub itself while it runs (holding it still through the warning), and returns false only when no fling is under way, so the hub is free to sway.
@@ -3245,13 +3254,13 @@ function triadFling(h, dt) {
   if (!w.mode && c && !c.dead && c.hp <= c.maxHp * Q.below) {
     if (w.next < 0) w.next = Q.first;
     w.next -= dt;
-    if (w.next <= 0) { w.next = Q.every; w.sp = 1 + Q.more * clamp((Q.below - c.hp / c.maxHp) / Q.below, 0, 1); h.open = 0; w.warn = Q.warn; w.on = 1; w.ring = 1; w.mode = 'warn'; h.shots = 0; TRIADS.flings++; SFX.rage(Q.warn); }   // a salvo under way is dropped
+    if (w.next <= 0) { w.next = Q.every; w.sp = 1 + Q.more * clamp((Q.below - c.hp / c.maxHp) / Q.below, 0, 1); h.open = 0; h.tuck = 0; w.trip = 0; w.warn = Q.warn; w.on = 1; w.ring = 1; w.mode = 'warn'; h.shots = 0; h.bursts = 0; TRIADS.flings++; SFX.rage(Q.warn); }   // a salvo under way is dropped
   }
   const tight = !!w.mode && w.mode !== 'settle', k = Math.min(1, 6 * dt);
   const open = h.open > 0 && !tight;   // the open phase: the guards stop circling and swing out wide, leaving the core clear below
   if (open) { h.open -= dt; if (h.open <= 0) TRIADS.closes++; }
   h.rate += ((tight ? TRIAD.spin * Q.rate : open ? 0 : TRIAD.spin) - h.rate) * k;
-  h.r += ((tight ? Q.orbit : open ? TRIAD.open.orbit : TRIAD.orbit) - h.r) * Math.min(1, 8 * dt);
+  h.r += ((tight ? Q.orbit : h.tuck ? TRIAD.dots.tuck : open ? TRIAD.open.orbit : TRIAD.orbit) - h.r) * Math.min(1, 8 * dt);
   if (open) { const m = (((-Math.PI / 2 - h.ang) % (TAU / 3)) + TAU / 3 + TAU / 6) % (TAU / 3) - TAU / 6; h.ang += m * Math.min(1, 4 * dt); }   // settle with one corner pointing up, the other two out to the sides
   if (!w.mode) return false;
   const lo = Q.orbit + ET.triadGuard.r + Q.margin, hi = W - lo, floor = shipY() - Q.floor;
@@ -3270,10 +3279,15 @@ function triadFling(h, dt) {
   }
   if (h.x < lo || h.x > hi) { h.x = clamp(h.x, lo, hi); w.vx = -w.vx; }   // off a side wall on the way down or up
   if (w.mode === 'down') {
-    if (h.y >= floor) { h.y = floor; const s = Q.up / Q.down; w.vx *= s; w.vy = -w.vy * s; w.mode = 'up'; TRIADS.floors++; triadBounce(h, h.x, h.y + lo - Q.margin); }
+    if (h.y >= floor) { h.y = floor; const s = Q.up / Q.down; w.vx *= s; w.vy = -w.vy * s; w.mode = 'up'; w.trip++; TRIADS.floors++; triadBounce(h, h.x, h.y + lo - Q.margin); }
     return true;
   }
   if (w.mode === 'up') {
+    if (w.trip < Q.trips) {   // not the last trip: up to the ceiling, off it and down again
+      w.ring = 1;
+      if (h.y <= Q.ceil) { h.y = Q.ceil; const s = Q.down / Q.up; w.vx *= s; w.vy = -w.vy * s; w.mode = 'down'; TRIADS.ceils++; triadBounce(h, h.x, h.y - lo + Q.margin); }
+      return true;
+    }
     w.ring = clamp((h.y - Q.home) / Q.fade, 0, 1);
     if (h.y <= Q.home) { h.y = Q.home; w.mode = 'settle'; w.on = 0; w.ring = 0; w.k = 0; w.x0 = h.x; w.vx = w.vy = 0; h.atkT = TRIAD.gap; TRIADS.homes++; }   // home: it opens out and can be hurt again
     return true;
