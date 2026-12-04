@@ -1747,14 +1747,14 @@ const GROUPS = {
     check(pinch.pinches === 1 && pinch.n === 3 && Math.max(...pinch.ts) - Math.min(...pinch.ts) < 0.05 && pinch.xs.every(x => Math.abs(x - pinch.px) < 6), 'Triad: the pinch lets one ball go from each guard at the ship\'s place and all three arrive there together', JSON.stringify(pinch));
     // the open phase: after a pinch the guards stop circling and swing out wide, nothing is fired, the core can be hit, then they close again
     const opn = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, c = G.boss, T = s.TRIAD, k = window.__keep;
-      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0; k.open = true; k.minions = false; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; h.wheel.next = 99;
+      for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); G.eb.length = 0; k.open = true; k.tris = false; k.minions = false; k.gun = false; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; h.wheel.next = 99;
       const o0 = s.TRIADS.opens, c0 = s.TRIADS.closes; h.pinch = true; h.shots = 1; h.dotT = 0; h.atk = 3;
-      const out = { orbitMax: 0, rateMin: 9, up: false, fired: 0, dmgOk: false, closed: false }; let t0 = null, eb0 = 0;
+      const out = { orbitMax: 0, rateMin: 9, up: false, fired: 0, dmgOk: false, closed: false }; let t0 = null; const tStart = G.time;
       (function f() { if (h.open > 0) { if (t0 === null) { t0 = G.time; G.eb.length = 0; } out.orbitMax = Math.max(out.orbitMax, h.r); if (G.time - t0 > 1.5) { out.rateMin = Math.min(out.rateMin, Math.abs(h.rate)); const gs = G.enemies.filter(o => !o.dead && o.hub === h && o.def.guard); out.up = gs.some(o => o.y < h.y - h.r * 0.8); out.below = gs.some(o => Math.abs(o.x - h.x) < 20 && o.y > h.y + 20); }
           if (G.time - t0 > 1.5 && !out.dmgOk) { const hp = c.hp; s.damageEnemy(c, 10); out.dmgOk = c.hp < hp; } }
         if (t0 !== null && G.eb.length > 0 && G.time - t0 > 0.3 && h.open > 0) out.fired = G.eb.length;
         if (s.TRIADS.closes > c0) { out.opens = s.TRIADS.opens - o0; out.dur = +(G.time - t0).toFixed(1); k.open = false; return res(out); }
-        if (G.time > 40 + (t0 || 0) + 10) { k.open = false; return res(out); } requestAnimationFrame(f); })(); }));
+        if (G.time > tStart + 15) { k.open = false; out.dbg = { open: h.open, mode: h.wheel.mode, shots: h.shots, pinch: h.pinch, atkT: h.atkT, atk: h.atk, hp: +(c.hp / c.maxHp).toFixed(2), state: G.state, dead: c.dead, t: G.time }; return res(out); } requestAnimationFrame(f); })(); }));
     check(opn.opens === 1 && opn.orbitMax > 70 && opn.rateMin < 0.3 && opn.up && !opn.below && opn.fired === 0 && opn.dmgOk && Math.abs(opn.dur - Q.open.dur) < 0.6, 'Triad: after a pinch the guards stop circling and swing out wide (one corner up, none below the core), nothing is fired, the core can be hit, and after ' + Q.open.dur + ' s they close again', JSON.stringify(opn));
     const kids = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, h = G.boss.hub, k = window.__keep; k.minions = true;
       for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; const l0 = s.TRIADS.little; let most = 0, split = false, armed = false;
