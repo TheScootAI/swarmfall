@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.6d27';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.6ce4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1894,7 +1894,7 @@ const BLAST = { chance: 0.25, r: [40, 45, 50], dmg: [0.5, 0.6, 0.75] };
 // Split Barrel, by level: on every `every`th volley the ship fires `add` extra shots. The owner's levels: "an extra
 // bullet every third shot", then (changed from three bullets on every other shot) "level 2 is still 2 bullets but
 // every shot", then "every shot with three bullets".
-const RICO = { dmg: 0.5, side: 0.3, up: 0.25 };   // Ricochet: a shot that has bounced does this share of its damage; it keeps at least `side` of its speed sideways and `up` upward
+const RICO = { dmg: 0.5, side: 0.3, up: 0.25, chance: 0.5, jitter: 0.5 };   // Ricochet: a shot that has bounced does this share of its damage; it keeps at least `side` of its speed sideways and `up` upward
 const SPLIT = [null, { every: 3, add: 1 }, { every: 1, add: 1 }, { every: 1, add: 2 }];
 // Burst Thrusters. fwd, back: how far the ship lunges up the screen and how far it drops back (back keeps it on the
 // screen). out: seconds to get there; hold: seconds it stays; home: how quickly it then drifts back (a share of what
@@ -2189,7 +2189,7 @@ const UP = [
   { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
   { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.' },
   { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.' },
-  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'After a hit, shots bounce off at an angle for half damage.' },
+  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'Half the time, a hit shot bounces off at a random angle for half damage.' },
   { id: 'flame', c: 'w', n: 'Flame Cloud', r: 1, max: 3, d: 'Lob a cloud of flame ahead of your ship. Enemies that fly through it burn slowly.' },
   { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.' },
   { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.' },
@@ -4515,12 +4515,14 @@ function onHit(b, e) {
   if (b.pierce > 0) { b.pierce--; (b.hit || (b.hit = [])).push(e); }
   else if (b.rico > 0) {
     b.rico--; (b.hit || (b.hit = [])).push(e);
+    if (Math.random() >= RICO.chance) { b.dead = true; return; }   // only half of the hits bounce (the owner); the rest are spent on the enemy
     if (!b.bounced) { b.bounced = true; b.dmg *= RICO.dmg; }   // a ricocheted shot does half damage (the owner), the same half on a second bounce
     // It bounces off the enemy like a ball off a wall (no aiming): the velocity is reflected about the line from the enemy's
     // centre to the hit point. A bounce that would send it back down the screen is turned to glance off upward instead, and
     // a head-on hit is nudged to one side, so it flies off at an angle and may or may not meet another enemy.
     let nx = b.x - e.x, ny = b.y - e.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
     const sp = Math.hypot(b.vx, b.vy), dot = b.vx * nx + b.vy * ny; let vx = b.vx - 2 * dot * nx, vy = b.vy - 2 * dot * ny;
+    { const a = (Math.random() * 2 - 1) * RICO.jitter, c = Math.cos(a), sn = Math.sin(a), tx = vx * c - vy * sn; vy = vx * sn + vy * c; vx = tx; }   // a random turn of up to `jitter` radians either way, so no two bounces leave alike
     if (Math.abs(vx) < RICO.side * sp) vx = (vx < 0 || (vx === 0 && Math.random() < 0.5) ? -1 : 1) * RICO.side * sp;
     if (vy > -RICO.up * sp) vy = -RICO.up * sp;
     const k = sp / (Math.hypot(vx, vy) || 1); b.vx = vx * k; b.vy = vy * k;
