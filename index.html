@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.0654';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.7dc4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5830,6 +5830,7 @@ const INTRO_TEXT = {
   weaver: ['Zigzags as it dives, so it is hard to line up.', 'Shoot it while it sits.'],
   splitter: ['Breaks into two mites when it is destroyed.', 'Be ready for the pair that comes out.'],
   elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its scrap ring is worth 3.'],
+  elite3: ['A magenta ring marks the toughest elite, with four times a violet one\'s health.', 'Save your best shots for it. Its scrap ring is worth 3.'],
   beetle: ['Armoured. It stops partway down and launches homing missiles.', 'Shoot the missiles down, or slip past them.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
@@ -5845,12 +5846,12 @@ const INTRO_TEXT = {
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
   missile: ['A homing missile. It turns to follow you.', 'Shoot it down, or slip past it.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', beetle: 'Beetle', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile' };   // bosses take theirs from BOSSES
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile' };   // bosses take theirs from BOSSES
 const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
 const introPick = key => key === 'scrap' || key === 'heart';
-const introFind = key => introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : e.type === key));
+const introFind = key => introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.tier === 3 : e.type === key));
 const introGone = (key, e) => !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
 const introOff = new URLSearchParams(location.search).get('intro') === 'off';   // the tests switch them off with ?intro=off
 const IN = { on: false, phase: '', t: 0, key: '', e: null, cool: 0 }, introV = new THREE.Vector3();
@@ -5864,7 +5865,7 @@ function introScan(dt) {
   for (const e of G.enemies) {
     if (e.dead || e.z < -25) continue;
     if (!(e.state === 'form' || (e.state === 'boss' && !(e.intro > 0) && !(e.hub && e.hub.intro > 0) && !(e.gen > 0)))) continue;   // sitting in the formation, or a boss whose entrance is over
-    const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : '';
+    const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.tier === 3 && !seen.elite3 ? 'elite3' : '';
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
   // then the first missile, once it is clear of whatever launched it, and the first scrap ring and repair cross, once they have stopped rising
