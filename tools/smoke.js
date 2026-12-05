@@ -2499,6 +2499,11 @@ const GROUPS = {
     await zp.page.tap('#btnPause'); await zp.page.waitForTimeout(200); await zp.page.tap('#btnQuit'); await zp.waitFor(x => x.state === 'dead', 5000);
     const zd = await zp.page.textContent('#deadStats');
     check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 13 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 13, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
+    // hives: beating the Queen (swarm 36) opens hive 2's zone 1 (swarm 37), and each later zone opens two bosses on
+    const hv = await zp.page.evaluate(() => { const s = window.__swarmfall, G = s.G, out = {}; s.meta.zone = 3; G.test = false; G.sim = false; G.wave = 30; s.zoneUnlock && s.zoneUnlock(); out.after30 = s.meta.zone;
+      G.wave = 36; s.zoneUnlock(); out.after36 = s.meta.zone; G.wave = 42; s.zoneUnlock(); out.after42 = s.meta.zone; G.wave = 48; s.zoneUnlock(); out.after48 = s.meta.zone;
+      out.labels = [3, 4, 5, 6].map(s.zoneLabel); out.starts = [4, 5, 6, 7].map(z => s.ZONES.start[z - 1]); out.picks = [4, 5, 6].map(z => s.ZONES.picks[z - 1] + '/' + s.ZONES.boost[z - 1]); return out; });
+    check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '37,49,61,73' && hv.picks.join() === '0/1,2/2,3/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 37), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
     await zp.page.context().close();
     // ---- hard mode: the bench's Mode switch; ordinary enemies grow with the swarm only in hard mode ----
     const hm = await open('?gfx=low&intro=off&sim=off&debug');

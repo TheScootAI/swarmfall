@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.e1a7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.6d27';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -699,7 +699,7 @@ try {
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
-    meta.zone = s.zone >= 1 && s.zone <= 3 ? s.zone | 0 : meta.best >= 25 ? 3 : meta.best >= 13 ? 2 : 1;   // an older save has none: worked out from the deepest swarm reached
+    meta.zone = s.zone >= 1 && s.zone <= ZONES.start.length ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONES.start.length);   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
     meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
     meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
@@ -1646,7 +1646,13 @@ const MODES = { normal: { toughness: 0 }, hard: { toughness: 1 } };
 const HARD = { unlock: 5 };   // bosses destroyed in one real run to unlock it: the Triad is the 5th (swarm 30)
 const enemyGrowth = (n, k) => k <= 0 ? 1 : 1 + k * ((1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12)) - 1);
 const HARDS = { growth: enemyGrowth, mode: () => G.hard ? 'hard' : 'normal', mul: n => enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness) };
-const ZONES = { start: [1, 13, 25], boost: [1, 2, 3], needs: [0, 2, 4], picks: [0, 2, 3], every: false, onlyStarted: true };
+// Zones come three to a hive (the owner: "After you beat the queen, you are technically done with a hive. So you should be able to start at hive 2 zone 1 and then get to hive 2 zone 2 etc. so you can keep getting new check point to start from."):
+// a zone is 12 swarms (two bosses), the six bosses make a hive, and beating the Queen opens hive 2's zone 1 (swarm 37), and so on up to `hives` hives. Every hive runs its zones like the first: zone 1 plain, zone 2 two picks at level 2, zone 3 three picks at level 3.
+const ZONES = { hives: 4, every: false, onlyStarted: true };
+ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 2, 3];
+ZONES.start = []; ZONES.boost = []; ZONES.needs = []; ZONES.picks = [];
+for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(1 + 12 * i); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); }
+const zoneLabel = z => (z > 3 ? 'Hive ' + (Math.floor((z - 1) / 3) + 1) + ' · ' : '') + 'Zone ' + ((z - 1) % 3 + 1);
 const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
 const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; return k; };   // 0 when the shuttle comes after wave n
@@ -5403,7 +5409,7 @@ function drawHud() {
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? 'ZONE ' + G.zone : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? zoneLabel(G.zone).toUpperCase() : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -5461,7 +5467,7 @@ function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
-  if (zi > 0 && !isBossWave(G.wave)) toast('ZONE ' + (zi + 1), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : ''), true);
+  if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : ''), true);
   else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '', 'long');
 }
 function rollCards(kind) {
@@ -5488,7 +5494,7 @@ function drawDraft() {
 }
 function openDraft(kind) {
   G.state = 'draft'; G.draftKind = kind; clearEnemyFire(); G.cards = rollCards(kind);
-  $('draftEyebrow').textContent = kind === 'start' ? 'Zone ' + G.zone + ' · pick ' + (G.start.i + 1) + ' of ' + G.start.n : kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
+  $('draftEyebrow').textContent = kind === 'start' ? zoneLabel(G.zone) + ' · pick ' + (G.start.i + 1) + ' of ' + G.start.n : kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
   drawDraft(); show('scrDraft'); drawHud();
 }
 // After a booster is fitted (or skipped): the shuttle drops back and the next wave begins, or the ship leaves the station.
@@ -5658,7 +5664,7 @@ const ZP = { from: '' };
 function zonePick(from) {
   if (meta.zone <= 1 && !meta.hard) { startRun(); return; }   // with hard mode unlocked the card shows even with one zone, for its switch
   ZP.from = from; $('zoneTitle').textContent = meta.zone > 1 ? 'Choose a zone' : 'Ready to launch'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
-  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>Zone ' + (i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
+  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>' + zoneLabel(i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
   SFX.card(); show('scrZone', 'zoneBtn' + z0);
 }
 function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
@@ -5908,7 +5914,7 @@ const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 99); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -5916,7 +5922,7 @@ function drawDebug() {
   try { localStorage.setItem('swarmfall.debug', JSON.stringify(DBG)); } catch (e) {}
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
   $('dbgSimStage').innerHTML = ['By swarm'].concat(SIM.stages.map((_, i) => 'Stage ' + (i + 1))).map((t, i) => '<button class="chip' + (DBG.simStage === i ? ' on' : '') + '" data-s="' + i + '">' + t + '</button>').join('');
-  $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">Zone ' + (i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
+  $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">' + zoneLabel(i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
   $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
@@ -6565,7 +6571,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
