@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.3fcb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.0193';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1624,7 +1624,7 @@ const ET = {
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
   triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
-  final: { hp: 940, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 940 x its tier (9.3 on swarm 36) is about 3.8 times the Triad's
+  final: { hp: 1880, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 1880 x its tier (9.3 on swarm 36) is about 7.6 times the Triad's
 };
 const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];

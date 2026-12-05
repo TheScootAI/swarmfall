@@ -2072,7 +2072,7 @@ const GROUPS = {
     const arr = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss, tri = s.ET.triad.hp * (1 + 0.55 * 4) * Math.pow(1.2, 4) * s.TRIAD.coreHp;
       return { wave: s.G.wave, toast: document.getElementById('toast').textContent, hud: document.getElementById('wave').textContent, bar: document.getElementById('bossbar').className, max: Math.round(s.G.bossMax), hp: Math.round(e.hp), ratio: +(s.G.bossMax / tri).toFixed(2), fp: e.fp, plates: e.g.userData.list.filter(m => m.visible).length, core: e.g.userData.core.visible, rad: e.rad }; });
     check(arr.wave === 36 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 36: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
-    check(arr.max === arr.hp && arr.ratio > 3.4 && arr.ratio < 4.2, 'one pool of health, about 3.8 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
+    check(arr.max === arr.hp && arr.ratio > 6.8 && arr.ratio < 8.4, 'one pool of health, about 7.6 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
     // its guard: the ship safe and its gun held unless a check says otherwise; its helpers cleared unless `minions`
     await page.evaluate(() => { const s = window.__swarmfall; window.__fk = { safe: true, gun: false, minions: false, maxN: 0 };
       (function f() { const k = window.__fk, e = s.G.boss; if (k.safe) s.P.inv = 9; if (!k.gun) s.P.fireT = 9;
