@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.cec1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.0654';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1105,7 +1105,7 @@ const M = {
   cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
   triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
   siegeCore: glowing(basic(0xfff1c0)), finalCore: glowing(basic(0xfff1c0)), finalAura: glowMat(0xf6dcff, 0),   // the Swarm Queen's open heart (white-hot, as the Siege Beetle's) and its berserk glow, a thin pale pink-white ring: never red, gold, green or a blue halo
-  eye: basic(0xffffff), elite: basic(ENEMY_RED), elite2: basic(0xc084ff), flash: basic(0xffffff), 
+  eye: basic(0xffffff), elite: basic(ENEMY_RED), elite2: basic(0xc084ff), elite3: basic(0xff4fd8), flash: basic(0xffffff), 
   scrap: pbr(0xffd257, 0x9a6a00, 0.9, 0.25), heart: pbr(0x35f06e, 0x0c6a2c, 0.3, 0.4), halo: glowMat(0x5fe8ff, 0.85), haloRepair: glowMat(0x4dff8a, 0.85),   // a pickup's ring: blue round scrap, green round a repair cross, so the two are told apart at a glance
   drone: pbr(0xc7b0ff, 0x2a1a5a), laserOn: glowMat(0xffd23f, 0.5), laserCore: addMat(0xfff3c4, 0.9),
   // the shield: an energy bubble that is bright at its rim, with bands rising through it
@@ -1880,8 +1880,9 @@ const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer:
 // chance of a repair cross when the hull is damaged; repairs: the most of those in one wave, so a wave full of
 // elites does not keep the hull topped up. plain: an ordinary enemy's chance of one (the owner: "the repairs should spawn half as much as they do now": all three halved, 0.03, 0.3 and 2 before).
 // size: how much bigger its model is; ring: the widest its ring may be, before that.
-const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs: 1, plain: 0.01, size: 1.12, ring: 17, t2: { from: 37, hp: 2, thin: 0.75, deep: 39, thinPer: 0.03, thinMin: 0.5, grow: 0.1 } };   // t2 (hive 2 on): every enemy wears a second, violet ring worth twice an elite's health, and a formation has `thin` of its places (the owner: it got "crazy on screen")
-const eliteTier = n => n >= ELITE.t2.from ? 2 : 1;
+const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs: 1, plain: 0.01, size: 1.12, ring: 17, t2: { from: 37, hp: 2, thin: 0.75, deep: 39, thinPer: 0.03, thinMin: 0.5 }, t3: { from: 45, hp: 4, share: 0.2, more: 0.05 } };   // t2 (hive 2 on): every enemy wears a second, violet ring worth twice an elite's health, and a formation has `thin` of its places (the owner: it got "crazy on screen")
+// Three rings, each a visible step up: red (3x health), violet (6x, from swarm 37), magenta (12x, a share of enemies from swarm 45, more each swarm). No enemy gets tougher by itself as the swarms go.
+const eliteTier = n => n >= ELITE.t3.from && Math.random() < Math.min(1, ELITE.t3.share + ELITE.t3.more * (n - ELITE.t3.from)) ? 3 : n >= ELITE.t2.from ? 2 : 1;
 const eliteShare = n => n < UNLOCK.elite ? 0 : n >= ELITE.t2.from ? 1 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
 const SCRAP_RATE = 0.5;
@@ -2283,7 +2284,7 @@ const CODEX = {
     splitter: { where: 'Mixed into any row from swarm 8 on.',
       threat: 'Fast diver. When destroyed it breaks into two mites that dive out to either side. From swarm 7 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
-    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from swarm 37 (hive 2). Marked by a spinning red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen.',
+    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from swarm 37 (hive 2). Marked by a spinning red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have four times as much again as a violet one.',
       stats: ['Health 3×', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 30%, at most two a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
@@ -2566,14 +2567,14 @@ function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
   const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite ? (o.elite === 2 ? 2 : 1) : 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
-  e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 2 ? ELITE.t2.hp * (1 + ELITE.t2.grow * Math.max(0, G.wave - ELITE.t2.deep)) : 1) : 1) * (o.hpMul || 1);
+  e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 3 ? ELITE.t3.hp : e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
     // A whole wave can be elite, so the ring must sit inside its own place in the formation (38 wide) and must not
     // glow: forty glowing red rings washed every enemy's own colour out. A lancer keeps its size: its beam is part
     // of its model, and must look as wide as it hits.
     if (type !== 'lancer') { e.g.scale.setScalar(ELITE.size); e.rad *= 1.1; }
-    const hr = Math.min(def.r + 4, ELITE.ring); e.halo = part(geo.hoop, e.tier === 2 ? M.elite2 : M.elite, hr, hr, hr); e.g.add(e.halo);
+    const hr = Math.min(def.r + 4, ELITE.ring); e.halo = part(geo.hoop, e.tier === 3 ? M.elite3 : e.tier === 2 ? M.elite2 : M.elite, hr, hr, hr); e.g.add(e.halo);
   }
   e.meshes = []; e.g.traverse(m => { if (m.isMesh) { m.userData.base = m.material; e.meshes.push(m); } });
   if (type === 'lancer') {   // its beam: added after the list above so the hit-flash leaves it alone
