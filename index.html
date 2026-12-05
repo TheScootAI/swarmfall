@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.f6d9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.69c7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1798,7 +1798,7 @@ const GLINT_RGB = [0.5, 0.56, 0.58], WEAK_RGB = [1, 0.94, 0.72], CORE_C = new TH
 // guards open out again. The core cannot be hurt from the warning until it is home (its ring fades over the last `fade` units of the
 // climb), nothing is fired meanwhile (one attack to read at a time), and its sway eases back in over `settle` seconds. `margin`: how
 // far its guards' edge stays from a wall.
-const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74, shots: 0, sets: 2, room: 24 },
+const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.35, little: { hp: 0.6, size: 0.74, shots: 0, sets: 3, room: 36 },
   pinch: { n: 3, gap: 1.1, speed: 1.0, bursts: 2 },
   fling: { below: 0.8, every: 10, first: 1, warn: 1.0, rate: 6, orbit: 30, wall: 1312, down: 1031, up: 872, more: 0.3, floor: 30, ceil: 110, trips: 3, home: 150, margin: 4, fade: 120, settle: 1.0 },
   dots: { speed: 0.8, salvo: 3, gap: 1.0, lean: 0.6, bursts: 2, rest: 0.5, ready: 0.4, tuck: 28, start: 10, spread: 38 },
@@ -3264,7 +3264,8 @@ function triadAttack(h, dt) {
   if (h.atkT > 0) return;
   h.atkT = T.gap - 0.15 * h.lv;
   const k = h.atk++ % 3;   // three attacks in turn (everything about it is in threes): salvo, triplets, pinch
-  if (k === 0) triadSalvo(h); else if (k === 2) { h.pinch = true; triadArms(h, TRIAD.dots); TRIADS.pinchSalvos++; } else triadLittle(h);
+  triadLittle(h);   // every attack tops the little triangles up, not just the middle one of three (3x as often)
+  if (k === 0) triadSalvo(h); else if (k === 2) { h.pinch = true; triadArms(h, TRIAD.dots); TRIADS.pinchSalvos++; }
 }
 // The fling's clock and flight: at or below 80% health, `every` seconds after the last fling came home, a warning, then the fling
 // (TRIAD.fling). It moves the hub itself while it runs (holding it still through the warning), and returns false only when no fling is under way, so the hub is free to sway.

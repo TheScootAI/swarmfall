@@ -1700,7 +1700,7 @@ const GROUPS = {
         { const src = mine()[0].triSrc; for (const o of mine()) if (o.triSrc === src) s.despawn(o); } l0 = T.little; await step(); out.third = { n: T.little - l0, live: mine().length };
         for (const o of mine()) s.despawn(o); l0 = T.little; await step(); out.fourth = { n: T.little - l0, live: mine().length };
         k.minions = false; res(out); })(); }));
-    check(one.first.n === 6 && one.first.live === 18 && one.second.n === 0 && one.second.live === 18 && one.third.n === 2 && one.third.live === 18 && one.fourth.n === 6 && one.fourth.live === 18, 'Triad: each guard keeps two triplets of three flying (eighteen), topped up per guard after a round: with all eighteen alive none is released; one guard\'s six destroyed, two triplets are released; all destroyed, six', JSON.stringify(one));
+    check(one.first.n === 9 && one.first.live === 27 && one.second.n === 0 && one.second.live === 27 && one.third.n === 3 && one.third.live === 27 && one.fourth.n === 9 && one.fourth.live === 27, 'Triad: each guard keeps three triplets of three flying (27), topped up per guard after every attack: with all 27 alive none is released; one guard\'s six destroyed, two triplets are released; all destroyed, six', JSON.stringify(one));
     // a volley that would not fit under EB_MAX is skipped whole
     const full = await page.evaluate(() => { const s = window.__swarmfall, G = s.G, h = G.boss.hub; G.eb.length = 0; h.vx = 0; h.vy = 100;
       for (let i = 0; i < 239; i++) G.eb.push({ x: -500, y: -500, vx: 0, vy: 0, r: 1, kind: 0, turn: 0, dead: false });
@@ -1771,7 +1771,7 @@ const GROUPS = {
       for (const o of G.enemies) if (!o.dead && !o.def.boss) s.despawn(o); h.shots = 0; h.atk = 1; h.atkT = 0; h.wheel.warn = h.wheel.on = 0; h.wheel.mode = ''; const l0 = s.TRIADS.little; let most = 0, split = false, armed = false;
       const t0 = G.time; (function f() { const ts = G.enemies.filter(o => !o.dead && o.type === 'triplet'); most = Math.max(most, ts.length); if (ts.some(o => !o.noSplit)) split = true; if (ts.some(o => o.shots > 0)) armed = true;
         if (G.time - t0 < 2.5) return requestAnimationFrame(f); for (const o of ts) s.despawn(o); k.minions = false; res({ let: s.TRIADS.little - l0, most, split, armed }); })(); }));
-    check(kids.let === 6 && kids.most === 18 && !kids.split && !kids.armed, 'Triad: each guard lets out two triplets (three small triangles each, eighteen in all), and they fire nothing (the triangle patterns are the fire to read)', JSON.stringify(kids));
+    check(kids.let === 9 && kids.most === 27 && !kids.split && !kids.armed, 'Triad: each guard lets out three triplets (three small triangles each, 27 in all), and they fire nothing (the triangle patterns are the fire to read)', JSON.stringify(kids));
     // a bot right under the core, its gun firing straight up: most of its shots reach the core between the guards
     const bot = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, c = G.boss, k = window.__keep; k.gun = true; k.wear = false; k.minions = false;
       const b0 = s.TRIADS.blocked, c0 = s.TRIADS.coreHits; const t0 = G.time; P.fireT = 0; G.eb.length = 0;
