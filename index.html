@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.2b6c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.df1e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1611,7 +1611,7 @@ const ET = {
   // The owner, on wave 9: "even flying enemies, the wasp only shoots". Mites stay pawns: they ram and fire nothing in flight until UNLOCK.miteFire (wave 18), when one diving on its own fires one ball.
   weaver: { hp: 16, r: 11, speed: 135, scrap: 0.4, col: [0.65, 0.42, 1], balls: 1 },
   splitter: { hp: 28, r: 12, speed: 230, scrap: 0.5, col: [1, 0.48, 0.24], balls: 1 },
-  triplet: { hp: 36, r: 13, speed: 205, scrap: 0.35, col: [0.24, 0.48, 1] },
+  triplet: { hp: 36, r: 13, speed: 308, scrap: 0.35, col: [0.24, 0.48, 1] },
   // The beetle stops partway down and launches its missiles, missileGap seconds apart. Then it must not fly over them
   // (the owner: "when the beetle moves it should go left or right and then diagonally"): it slides `aside` units to
   // one side at asideSpeed, then dives on a diagonal, moving `slope` sideways for every unit down.
@@ -1880,7 +1880,7 @@ const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer:
 // chance of a repair cross when the hull is damaged; repairs: the most of those in one wave, so a wave full of
 // elites does not keep the hull topped up. plain: an ordinary enemy's chance of one (the owner: "the repairs should spawn half as much as they do now": all three halved, 0.03, 0.3 and 2 before).
 // size: how much bigger its model is; ring: the widest its ring may be, before that.
-const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs: 1, plain: 0.01, size: 1.12, ring: 17, t2: { from: 37, hp: 2, thin: 0.75 } };   // t2 (hive 2 on): every enemy wears a second, violet ring worth twice an elite's health, and a formation has `thin` of its places (the owner: it got "crazy on screen")
+const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs: 1, plain: 0.01, size: 1.12, ring: 17, t2: { from: 37, hp: 2, thin: 0.75, deep: 39, thinPer: 0.03, thinMin: 0.5, grow: 0.1 } };   // t2 (hive 2 on): every enemy wears a second, violet ring worth twice an elite's health, and a formation has `thin` of its places (the owner: it got "crazy on screen")
 const eliteTier = n => n >= ELITE.t2.from ? 2 : 1;
 const eliteShare = n => n < UNLOCK.elite ? 0 : n >= ELITE.t2.from ? 1 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
@@ -2566,7 +2566,7 @@ function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
   const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite ? (o.elite === 2 ? 2 : 1) : 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
-  e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
+  e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 2 ? ELITE.t2.hp * (1 + ELITE.t2.grow * Math.max(0, G.wave - ELITE.t2.deep)) : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
     // A whole wave can be elite, so the ring must sit inside its own place in the formation (38 wide) and must not
@@ -2879,7 +2879,7 @@ function updateDive(e, dt) {
     const k = e.type === 'splitter' ? (e.t < 0.55 ? 4 : 0) : e.type === 'weaver' ? 0.6 : 1.5;
     if (e.lane != null) e.vx += (clamp((e.lane + clamp(P.x - e.lane, -28, 28) - e.x) * 3.5, -320, 320) - e.vx) * Math.min(1, 5 * dt);   // hold the lane, lean a little toward the player
     else if (steer && k) e.vx += (clamp((P.x + (e.aimOff || 0) - e.x) * k, -170, 170) - e.vx) * Math.min(1, 2.6 * dt);
-    if (e.type === 'weaver') e.x += Math.cos(e.t * 4.6 + e.ph) * 150 * dt;
+    if (e.type === 'weaver') e.x += Math.cos(e.t * 4.6 + e.ph) * 300 * dt;
     else if (e.type === 'mite' && e.lane == null) e.x += Math.sin(e.t * 3.4 + e.ph) * (e.sway || 62) * dt;   // a gentle side-to-side wobble all the way down
     else if (e.lane != null) e.x += Math.sin(e.t * 3.1 + e.ph) * (e.sway || 40) * 0.7 * dt;   // and a smaller one for those holding a lane
     diveFire(e, dt);
@@ -3807,7 +3807,7 @@ function queueFlight(n, at, most) {
     places.push({ c, r, side });
   }
   while (places.length > most) places.splice(Math.floor(Math.random() * places.length), 1);
-  if (n >= ELITE.t2.from) { const keep = Math.ceil(places.length * ELITE.t2.thin); while (places.length > keep) places.splice(Math.floor(Math.random() * places.length), 1); }
+  if (n >= ELITE.t2.from) { const T = ELITE.t2, keep = Math.ceil(places.length * Math.max(T.thinMin, T.thin - T.thinPer * Math.max(0, n - T.deep))); while (places.length > keep) places.splice(Math.floor(Math.random() * places.length), 1); }
   const chance = (from, p) => n >= from ? p : 0;
   const pWeaver = chance(UNLOCK.weaver, Math.min(0.3, 0.1 + n * 0.012));
   const pSplit = chance(UNLOCK.splitter, Math.min(0.2, 0.06 + n * 0.01));
