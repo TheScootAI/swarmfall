@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.81c7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.f6d9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1878,6 +1878,9 @@ const ELITE = { share: 0.04, more: 0.03, hp: 3, scrap: 3, repair: 0.02, repairs:
 const eliteShare = n => n < UNLOCK.elite ? 0 : Math.min(1, ELITE.share + ELITE.more * (n - UNLOCK.elite));
 // Every enemy's chance of dropping scrap is multiplied by this. A boss's shower is not: it pays in full.
 const SCRAP_RATE = 0.5;
+// From swarm `from` on, scrap tapers so the station's prices keep their weight deep in a run: the chance of an enemy's ring, and the number of rings in a boss's shower, are multiplied by 1 - `per` for every swarm past `from - 1`, never under `floor`.
+const SCRAP_FADE = { from: 13, per: 0.04, floor: 0.35 };
+const scrapFade = n => Math.max(SCRAP_FADE.floor, 1 - SCRAP_FADE.per * Math.max(0, n - SCRAP_FADE.from + 1));
 // Volatile Payload, by level: a destroyed enemy hurts whatever is within r of it for dmg of one shot. An enemy
 // that a blast destroys sets off no blast of its own: at levels 2 and 3 that chain cleared the whole formation.
 // chance: how often a destroyed enemy explodes at all (every time at first; the owner asked for 25%).
@@ -3878,12 +3881,12 @@ function killEnemy(e) {
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
     // is left on the field for them to get in the way of. Each flies to the ship at its own speed, so they arrive
     // one after another in a line and not all at once.
-    for (let i = 0, n = 10 + 4 * e.tier + (e.type === 'final' ? FINAL.bonus : 0); i < n; i++) spawnPick('scrap', e.x + rand(-40, 40), e.y + rand(-30, 30)).sp = 1 - 0.45 * i / (n - 1);
+    for (let i = 0, n = Math.max(6, Math.round((10 + 4 * e.tier + (e.type === 'final' ? FINAL.bonus : 0)) * scrapFade(G.wave))); i < n; i++) spawnPick('scrap', e.x + rand(-40, 40), e.y + rand(-30, 30)).sp = 1 - 0.45 * i / (n - 1);
     spawnPick('heart', e.x, e.y);
     return;
   }
   SFX.boom(); shake(e.elite ? 5 : 2);
-  if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
+  if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE * scrapFade(G.wave)) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
   if (P.hp < S.maxHp && !e.bare) {
     if (!e.elite) { if (Math.random() < ELITE.plain) spawnPick('heart', e.x, e.y); }
     else if (G.repairs < ELITE.repairs && Math.random() < ELITE.repair) { G.repairs++; spawnPick('heart', e.x, e.y); }
@@ -6534,7 +6537,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

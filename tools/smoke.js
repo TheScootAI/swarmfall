@@ -273,6 +273,7 @@ const GROUPS = {
     const dr = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P, S } = s, real = Math.random, out = { rate: s.SCRAP_RATE, got: [] }, t0 = performance.now();
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.repairs = 0; G.state = 'play';
       const guard = s.spawnEnemy('mite', 0, 0); guard.hp = guard.maxHp = 1e12;   // keeps the wave from counting as cleared
+      G.wave = 5;   // before the scrap taper (swarm 13)
       const jobs = [{ roll: 0.2 }, { roll: 0.1 }, { roll: 0.2, elite: true }, { roll: 0, elite: true }, { roll: 0, elite: true }, { roll: 0, elite: true }, { roll: 0, elite: true }], seen = new Set(G.picks);
       let job = null, e = null, wait = 0, hearts = 0;
       (function f() { P.inv = 99; P.fireT = 9; G.diveT = 99; G.shootT = 99; S.maxHp = 3; P.hp = 1; guard.hp = 1e12;
@@ -282,6 +283,8 @@ const GROUPS = {
         else if (wait > 0) { if (--wait === 0) { Math.random = () => job.roll; G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } }
         else if (e.dead) { Math.random = real; let worth = 0; for (const p of G.picks) if (!seen.has(p)) { seen.add(p); if (p.kind === 'scrap') worth += p.worth; else hearts++; } out.got.push(worth); job = null; }
         requestAnimationFrame(f); })(); }));
+    const sf = await page.evaluate(() => { const s = window.__swarmfall; return [1, 12, 13, 20, 40].map(n => +s.scrapFade(n).toFixed(2)).join(','); });
+    check(sf === '1,1,0.96,0.68,0.35', 'scrap tapers from swarm 13: 4% less a swarm, never under 35%', sf)
     check(dr.rate === 0.5 && dr.got[0] === 0 && dr.got[1] === 1, 'scrap drops are halved: a mite pays 15% of the time, not 30%', JSON.stringify(dr));
     check(dr.got[2] === 0 && dr.got[3] === 3 && dr.hearts === 1 && dr.repairs === 1, 'an elite\'s ring is worth 3 and drops as often as the enemy underneath pays; elites give at most one repair cross a wave', JSON.stringify(dr));
     // Reinforcements (SWARM): from wave 2 a fresh flight fills the formation's empty places once it has been thinned; from wave 10, two.
