@@ -921,6 +921,21 @@ const GROUPS = {
         requestAnimationFrame(f); })(); }));
     const bx = loose.back.map(b => b.x);
     check(loose.lanes.length >= 5 && new Set(loose.lanes).size >= 5, 'ships the Hive Core releases spread out to lanes of their own', 'lanes ' + loose.lanes.join(', '));
+    // the second Hive Core (swarm 42): missiles thrown out wide that shots cannot touch until they turn down, and latchers among its ships
+    const hv = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, H = s.HIVE, out = { wide: 0, immune: true, turned: false, lat: 0 }, t0 = performance.now();
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = 41; s.nextWave(); let core = null, shot = false;
+      (function f() { P.inv = 99; P.fireT = 9; P.x = P.target = 180;
+        core = core || G.enemies.find(e => e.def.boss);
+        if (core) { core.hp = core.maxHp; core.atkT = Math.min(core.atkT, 0.2); if (core.atk % 4 !== 1 && core.atk % 4 !== 2) core.atk = core.atk - core.atk % 4 + 1; }
+        for (const o of G.enemies) if (!o.dead && o.type === 'latcher') out.lat++;
+        const w = G.em.filter(m => m.wide > 0);
+        out.wide = Math.max(out.wide, w.length);
+        if (w.length && !shot) { shot = true; const m = w[0]; G.pb.push({ x: m.x, y: m.y, vx: 0, vy: 0, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); out.mx = m; }
+        if (out.mx && !out.mx.dead && out.mx.wide > 0) out.immune = true; else if (out.mx && out.mx.dead && out.mx.wide > 0) out.immune = false;
+        if (out.mx && out.mx.wide <= 0 && !out.mx.dead) out.turned = true;
+        if ((out.turned && out.lat > 0) || performance.now() - t0 > 60000) { delete out.mx; return res(out); }
+        requestAnimationFrame(f); })(); }));
+    check(hv.wide >= 6 && hv.immune && hv.turned && hv.lat > 0, 'the second Hive Core throws missiles out wide (untouchable until they turn down on the ship) and lets out latchers', JSON.stringify(hv));
     check(loose.back.length >= 5 && loose.back.every(b => !b.laneKept) && new Set(bx).size >= 4 && Math.max(...bx) - Math.min(...bx) > 60 && new Set(loose.back.map(b => b.pace)).size >= 4 && loose.wander > 4,
       'after their first pass they come back from new places, at different speeds, and they weave on the way down', 'came back at x ' + bx.join(', ') + ' · strayed up to ' + Math.round(loose.wander) + ' from a lane');
     await page.context().close();
@@ -2057,7 +2072,7 @@ const GROUPS = {
     const arr = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss, tri = s.ET.triad.hp * (1 + 0.55 * 4) * Math.pow(1.2, 4) * s.TRIAD.coreHp;
       return { wave: s.G.wave, toast: document.getElementById('toast').textContent, hud: document.getElementById('wave').textContent, bar: document.getElementById('bossbar').className, max: Math.round(s.G.bossMax), hp: Math.round(e.hp), ratio: +(s.G.bossMax / tri).toFixed(2), fp: e.fp, plates: e.g.userData.list.filter(m => m.visible).length, core: e.g.userData.core.visible, rad: e.rad }; });
     check(arr.wave === 36 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 36: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
-    check(arr.max === arr.hp && arr.ratio > 1.7 && arr.ratio < 2.1, 'one pool of health, about 1.9 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
+    check(arr.max === arr.hp && arr.ratio > 3.4 && arr.ratio < 4.2, 'one pool of health, about 3.8 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
     // its guard: the ship safe and its gun held unless a check says otherwise; its helpers cleared unless `minions`
     await page.evaluate(() => { const s = window.__swarmfall; window.__fk = { safe: true, gun: false, minions: false, maxN: 0 };
       (function f() { const k = window.__fk, e = s.G.boss; if (k.safe) s.P.inv = 9; if (!k.gun) s.P.fireT = 9;
@@ -2150,7 +2165,7 @@ const GROUPS = {
     // death: the scene runs longer than another boss's, the shower is bigger, and the ship docks
     const death = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; e.tier = 6; const p0 = G.picks.length; s.damageEnemy(e, 1e7);
       const out = { down: G.bossDown, fin: s.FIN.on || null, dur: s.FIN.dur, scrap: G.picks.filter(p => p.kind === 'scrap').length - p0, bar: document.getElementById('bossbar').hidden }; res(out); }));
-    check(death.down && death.dur === 4 && death.scrap === 44 && death.bar, 'its death: the scene runs 4 seconds (2.5 for the rest), a shower of 44 rings, the bar gone', JSON.stringify(death));
+    check(death.down && death.dur === 4 && death.scrap === 15 && death.bar, 'its death: the scene runs 4 seconds (2.5 for the rest), a shower of 15 rings (44 before the scrap taper, 35% of it on swarm 36), the bar gone', JSON.stringify(death));
     const docked = await waitFor(x => x.state === 'cut' || x.state === 'station', 30000);
     check(docked.state === 'cut' || docked.state === 'station', 'and the ship docks at the station', JSON.stringify(docked));
     // a later visit: more balls a spread, more mites a wedge, two lancers

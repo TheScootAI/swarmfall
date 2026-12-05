@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.69c7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.3fcb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1624,7 +1624,7 @@ const ET = {
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
   triadGuard: { hp: 1, r: 13, col: [0.24, 0.48, 1], boss: true, guard: true },   // one of the Triad's three triangles: a guard. It cannot be hurt, is no body of the fight and dies with the core
-  final: { hp: 470, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 470 x its tier (9.3 on swarm 36) is about 1.9 times the Triad's
+  final: { hp: 940, r: 38, col: [0.78, 0.36, 1], boss: true },     // the Swarm Queen, the final boss: one pool of health in three phases (FINAL). 940 x its tier (9.3 on swarm 36) is about 3.8 times the Triad's
 };
 const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];
@@ -2297,7 +2297,7 @@ const CODEX = {
     boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Scrap 14', 'Repair always'],
       threat: ['A fan of seven balls spread across the screen.', 'A burst of four aimed balls plus two homing missiles.', 'Five ships released one at a time into separate lanes.', 'A ring of fourteen balls in every direction.'],
       beat: 'Below about a third of its health it attacks half again as fast, so save nothing for the end. Its shots in flight keep coming after it dies.',
-      later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 9 ships, some of them weavers. Destroying any boss takes you to the station for a new module.' },
+      later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 10 ships, some of them weavers, and a latcher among them. Its missile turn throws 6 missiles out wide: they cannot be hit until they turn down on you (8 on the next visit). Destroying any boss takes you to the station for a new module.' },
     cube: { where: 'A giant splitter. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Scrap 18', 'Repair always'],
       threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
       beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break adds two more guns. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
@@ -2738,9 +2738,10 @@ function fireE(x, y, ang, sp, r = 4.5, kind = 0) { if (G.eb.length < EB_MAX) G.e
 // a dart: thinner than a ball and 40% faster
 const fireDart = (x, y, ang) => fireE(x, y, ang, ebSpeed() * 1.4, 3.4, 1);
 // a missile: starts slow, speeds up and turns toward the ship until it has gone past. Player shots destroy it.
-function fireMissile(x, y) {
+// `wide` (the Hive Core's later visits): the missile is thrown out sideways at (vx, vy) and flies straight, out of reach of shots, for `wide` seconds; then it turns down and homes as any missile does.
+function fireMissile(x, y, vx, vy, wide) {
   if (G.em.length >= EM_MAX) return;
-  G.em.push({ x, y, vx: rand(-25, 25), vy: 55, t: 0, emp: 0, empTag: 0, dead: false }); SFX.missile();   // the first one a player meets is introduced like a new enemy (INTRO_TEXT)
+  G.em.push({ x, y, vx: vx === undefined ? rand(-25, 25) : vx, vy: vy === undefined ? 55 : vy, t: 0, emp: 0, empTag: 0, wide: wide || 0, dead: false }); SFX.missile();   // the first one a player meets is introduced like a new enemy (INTRO_TEXT)
 }
 // Beetles have 20 missiles in a run (ET.beetle.budget; the owner: "Beetle missles is 20", "20 beetle missiles per run"): every
 // missile a beetle launches, an ordinary one or one the Siege Beetle let out, counts in G.run.bm. With none left a beetle goes
@@ -2752,10 +2753,10 @@ function beetleFire(x, y) { const n0 = G.em.length; fireMissile(x, y); if (G.em.
 // one still homing in could not be shot. A boss's death does the same in killEnemy. Darts and balls finish their course.
 function popAllMissiles() {
   let n = 0;
-  for (const m of G.em) if (!m.dead) { popMissile(m, true); if (n++ < 3) ringFx(m.x, m.y, 4, 30, 0xff9a4d, 0.3); LATS.popped++; }   // a ring for the first few only: the ring pool is small
+  for (const m of G.em) if (!m.dead) { m.wide = 0; popMissile(m, true); if (n++ < 3) ringFx(m.x, m.y, 4, 30, 0xff9a4d, 0.3); LATS.popped++; }   // a ring for the first few only: the ring pool is small
   if (n) { SFX.boom(); flash(G.em[0].x, G.em[0].y, 90000); }
 }
-function popMissile(m, big) { m.dead = true; burst(m.x, m.y, ENEMY_RED_RGB, big ? 12 : 8, big ? 150 : 90, big ? 0.4 : 0.35); }
+function popMissile(m, big) { if (m.wide > 0) return; m.dead = true; burst(m.x, m.y, ENEMY_RED_RGB, big ? 12 : 8, big ? 150 : 90, big ? 0.4 : 0.35); }
 function updateMissiles(dt) {
   // warning beeps while a missile is still homing in: the closer the nearest one, the faster they come
   let near = 1e9; for (const m of G.em) if (!m.dead && m.y < P.y) near = Math.min(near, Math.hypot(m.x - P.x, m.y - P.y));
@@ -2763,6 +2764,12 @@ function updateMissiles(dt) {
   for (const m of G.em) {
     if (m.dead) continue;
     m.t += dt;
+    if (m.wide > 0) {   // thrown out wide: straight on, untouchable, pale sparks; it turns down when the time is up
+      m.wide -= dt; m.x += m.vx * dt; m.y += m.vy * dt; if (Math.random() < 0.5) burst(m.x, m.y, HIT_RGB, 1, 30, 0.25);
+      if (m.wide <= 0) { m.t = Math.max(m.t, 0.6); const a = Math.atan2(m.vy, m.vx); m.vx = Math.cos(a) * 60; m.vy = Math.sin(a) * 60; }
+      if (m.x < -40 || m.x > W + 40) m.dead = true;
+      continue;
+    }
     const sp = Math.min(205, 60 + 120 * m.t) * S.ebMul, cur = Math.atan2(m.vy, m.vx);
     if (m.emp > 0) m.emp -= dt;   // knocked out by an EMP: it flies straight on
     const a = P.alive && m.y < P.y - 8 && !(m.emp > 0) ? turnToward(cur, Math.atan2(P.y - m.y, P.x - m.x), 1.8 * dt) : cur;   // stops turning once level with the ship
@@ -3561,6 +3568,10 @@ function updateWarden(e, dt) {
 }
 
 // ---- Hive Core ----
+// The Hive Core's later visits (bossLv 1 and up; the first core is as it was): its missile turn throws `missiles` out wide, `more` more each
+// visit (`most` at the most), at `out` units a second at about `up` radians below level (half as steep again), untouchable for about `wide` seconds before they turn down
+// on the ship; its ship turn lets out `latchers` latchers by visit (index = visit) among the mites.
+const HIVE = { missiles: 6, more: 2, most: 14, out: 230, up: 0.5, wide: 1.1, latchers: [0, 1, 2, 3] }, HIVES = { wide: 0, latchers: 0 };
 function updateCore(e, dt) {
   e.t += dt;
   e.x = bossSway(e, dt, 0.55, W / 2 - 64); e.y = 130 + Math.sin(e.t * 1.3) * 12;
@@ -3570,7 +3581,7 @@ function updateCore(e, dt) {
     // ships leave one at a time, each bound for its own lane, so they arrive spread across the field instead of in a clump
     e.sumT -= dt;
     if (e.sumT <= 0) {
-      const i = e.sumN - e.sum, m = spawnEnemy(i % 3 === 2 && t > 1 ? 'weaver' : 'mite', null, null, { x: e.x, y: e.y + 20 });
+      const i = e.sumN - e.sum, lat = i >= e.sumN - e.sumLat, m = spawnEnemy(lat ? 'latcher' : i % 3 === 2 && t > 1 ? 'weaver' : 'mite', null, null, { x: e.x, y: e.y + 20 }); if (lat) HIVES.latchers++;
       diveToLane(m, W * (i + 0.5) / e.sumN, -50);
       e.sum--; e.sumT = 0.22;
     }
@@ -3580,9 +3591,17 @@ function updateCore(e, dt) {
   e.atkT = 2.5 - t * 0.14;
   const k = e.atk++ % 4;
   if (k === 0) { const n = 5 + 2 * t; for (let i = 0; i < n; i++) fireE(e.x, e.y + 20, Math.PI / 2 + (i - (n - 1) / 2) * 0.17, ebSpeed() * 0.85); SFX.eshoot(); }
-  else if (k === 1) { e.burst = 3 + t; e.burstT = 0; fireMissile(e.x - 40, e.y + 10); fireMissile(e.x + 40, e.y + 10); }
+  else if (k === 1) {
+    e.burst = 3 + t; e.burstT = 0;
+    const lv = bossLv(e), H = HIVE;
+    if (lv === 0) { fireMissile(e.x - 40, e.y + 10); fireMissile(e.x + 40, e.y + 10); }
+    else for (let i = 0, n = Math.min(H.most, H.missiles + H.more * (lv - 1)); i < n; i++) {   // later visits: more of them, thrown out wide where shots cannot touch them, then turning down on the ship
+      const side = i % 2 ? 1 : -1, f = Math.floor(i / 2) / Math.max(1, Math.ceil(n / 2) - 1), sp = H.out * (0.55 + 0.45 * f), a = H.up * (1 - f * 0.6);
+      fireMissile(e.x + side * 30, e.y + 10, side * sp * Math.cos(a), sp * Math.sin(a) * 0.5, H.wide * (0.8 + 0.4 * f)); HIVES.wide++;
+    }
+  }
   else if (k === 2) {
-    e.sumN = e.sum = Math.max(0, Math.min(4 + t, 18 - G.enemies.length)); e.sumT = 0;   // 5 ships from the first core, one more per later core
+    e.sumLat = Math.min(HIVE.latchers[Math.min(bossLv(e), HIVE.latchers.length - 1)], 3); e.sumN = e.sum = Math.max(0, Math.min(4 + t + e.sumLat, 18 - G.enemies.length)); e.sumT = 0;   // 5 ships from the first core, one more per later core
   } else { const n = 12 + 2 * t, o = rand(TAU); for (let i = 0; i < n; i++) fireE(e.x, e.y, o + i * TAU / n, ebSpeed() * 0.7); SFX.eshoot(); }
 }
 
@@ -3877,7 +3896,7 @@ function killEnemy(e) {
     if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
     G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock(); hardUnlock();   // its balls and darts already in flight finish their course
-    for (const m of G.em) if (!m.dead) popMissile(m, true);   // but a missile goes up with it: the owner could not shoot one that was still coming
+    for (const m of G.em) if (!m.dead) { m.wide = 0; popMissile(m, true); }   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
     // A boss pays out a shower of single rings: 10, plus 4 for each time round. Plenty is fine here, since nothing
     // is left on the field for them to get in the way of. Each flies to the ship at its own speed, so they arrive
@@ -6538,7 +6557,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
