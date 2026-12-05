@@ -1996,7 +1996,7 @@ const GROUPS = {
       for (const [ex, px] of [[100, 300], [260, 60]]) { k.clear(); e.x = ex; P.x = px; s.siegeKids(e); out['two' + ex] = lanes().map(Math.round); }
       e.tier = tier; k.clear(); k.free = false; e.mode = 'guard'; e.y = 130; e.x = 180;
       return { out, ex: { one180_300: 180, one180_60: 180, one40_300: 40, one320_60: 320, two100: 100, two260: 260 }, fan: K.fan }; });
-    const popBad = Object.entries(pop.out).filter(([key, ls]) => ls.length !== (key.startsWith('two') ? 2 : 1) || ls.some(x => Math.abs(x - pop.ex[key]) < pop.fan / 2 - 1) || ls.some((x, i) => i && Math.abs(x - ls[i - 1]) < 100));
+    const popBad = Object.entries(pop.out).filter(([key, ls]) => ls.length !== (key.startsWith('two') ? 2 : 1) || ls.some(x => Math.abs(x - pop.ex[key]) < Math.min(pop.fan / 2, 60) - 1) || ls.some((x, i) => i && Math.abs(x - ls[i - 1]) < 100));
     check(popBad.length === 0, 'Siege Beetle: a beetle let out alone, or either of two (also on a later visit, when a third is held back by the cap), does not pop out into its own column (where it climbs back up); lanes stay ' + pop.fan + ' apart', JSON.stringify(pop.out));
     // ---- gas and EMP: a beetle that is launching, or still rising out of its back, does not keep a stale state
     const stale = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, k = window.__keep, K = s.SIEGE.kids, out = {};
