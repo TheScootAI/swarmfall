@@ -822,7 +822,7 @@ const GROUPS = {
       e.fin = 0; s.cubeStand(e); let frac = 0, goneAt = 0, n = 0;
       (function f() {
         if (e.fin === 2 && !frac) frac = G.time;
-        if (frac && e.finQ >= e.finG && !goneAt) { n = e.finKids.length; let i = 0; for (const o of G.enemies) if (!o.def.boss) { o.born = 0; o.x = 20 + (i++ % 12) * 28; o.y = P.y - 60; G.pb.push({ x: o.x, y: o.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } goneAt = G.time; }
+        if (frac && e.finQ >= e.finG && !goneAt) { n = e.finKids.length; let i = 0; for (const o of G.enemies) if (!o.def.boss) { o.born = 0; o.relT = 0; o.x = 20 + (i++ % 12) * 28; o.y = P.y - 60; G.pb.push({ x: o.x, y: o.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } goneAt = G.time; }
         if (e.fin === 3) { const hp0 = e.hp; s.damageEnemy(e, 5); res({ n, after: +(G.time - frac).toFixed(2), lag: +(G.time - goneAt).toFixed(2), hurt: +(hp0 - e.hp).toFixed(2) }); }
         else if (frac && G.time - frac > 8) res({ stuck: true, fin: e.fin });
         else requestAnimationFrame(f); })(); }));
@@ -936,6 +936,18 @@ const GROUPS = {
         if ((out.turned && out.lat > 0) || performance.now() - t0 > 60000) { delete out.mx; return res(out); }
         requestAnimationFrame(f); })(); }));
     check(hv.wide >= 6 && hv.immune && hv.turned && hv.lat > 0, 'the second Hive Core throws missiles out wide (untouchable until they turn down on the ship) and lets out latchers', JSON.stringify(hv));
+    // any ship a boss lets loose goes out wide fast and cannot be hurt until it turns down (and for RELEASE.after seconds more)
+    const rl = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, R = s.RELEASE, out = { early: false, wide: 0, yDrift: 0, late: false, dead: false, cleared: null }, t0 = performance.now();
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.diveT = 99; G.shootT = 99;
+      const m = s.spawnEnemy('mite', null, null, { x: 300, y: 120 }); s.diveToLane(m, 40, -50); const hp0 = m.hp, g0 = G.time; let probed = false;
+      (function f() { P.inv = 9; P.fireT = 9; P.x = P.target = 180; const t = G.time - g0;
+        if (!probed && t > 0.1) { probed = true; s.damageEnemy(m, 999); out.early = m.dead || m.hp < hp0; }
+        if (t < R.wide - 0.05) { out.wide = Math.max(out.wide, 300 - m.x); out.yDrift = Math.max(out.yDrift, Math.abs(m.y - 120)); }
+        if (t > R.wide + R.after - 0.05 && t < R.wide + R.after + 0.2 && !m.dead && m.relT > 0) out.late = true;   // still unhurt at the start of the descent (inside the 0.2 s)
+        if (m.relT <= 0 && t > R.wide + R.after) { s.damageEnemy(m, 999); out.dead = m.dead; return res(out); }
+        if (performance.now() - t0 > 20000) return res(out);
+        requestAnimationFrame(f); })(); }));
+    check(!rl.early && rl.wide > 200 && rl.yDrift < 30 && rl.dead, 'a ship a boss lets loose goes out wide fast, holding its height, cannot be hurt until it turns down, and can be after', JSON.stringify(rl));
     check(loose.back.length >= 5 && loose.back.every(b => !b.laneKept) && new Set(bx).size >= 4 && Math.max(...bx) - Math.min(...bx) > 60 && new Set(loose.back.map(b => b.pace)).size >= 4 && loose.wander > 4,
       'after their first pass they come back from new places, at different speeds, and they weave on the way down', 'came back at x ' + bx.join(', ') + ' · strayed up to ' + Math.round(loose.wander) + ' from a lane');
     await page.context().close();

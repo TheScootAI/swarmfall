@@ -663,7 +663,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.0193';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-05.e1a7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2611,7 +2611,7 @@ function launchDive(e) {
   SFX.split(); ringFx(e.x, e.y, 6, 34, 0x3d7bff, 0.3); burst(e.x, e.y, e.def.col, 12, 140, 0.4);
   for (let i = 0; i < 3; i++) {
     const m = spawnEnemy('triplet', null, null, { x: e.x + (i - 1) * 12, y: e.y, hpMul: 0.45, elite: e.elite }); m.triSet = e.triSet;   // an elite's copies keep its ring; and the Triad's set mark
-    m.g.scale.setScalar(0.74); m.rad = e.def.r * 0.74; diveToLane(m, W * (i + 0.5) / 3, -40);
+    m.g.scale.setScalar(0.74); m.rad = e.def.r * 0.74; diveToLane(m, W * (i + 0.5) / 3, -40, true);
   }
 }
 function startDive(e) {
@@ -2730,7 +2730,11 @@ function pincerAt(L, t) {
 // Sends a released enemy out to its own lane, so a group spreads across the field. The lane is only for its first
 // pass: after that it comes in anywhere (see updateDive). pace, sway and aimOff give each one its own speed, its
 // own weave and its own idea of where the ship is, so no two fly the same line.
-function diveToLane(m, lane, vy) { startDive(m); m.lane = lane; m.vx = clamp((lane - m.x) * 2, -320, 320); m.vy = vy; looseFlight(m); }
+// A ship a boss lets loose (the owner: "they need to go out wide quickly and be invincible until the start heading down to attack ... Maybe the invincible even lasts like .2 after the initial decent"): for RELEASE.wide seconds it
+// races sideways to its lane, unhurt and holding its height; it turns down to attack, and stays unhurt RELEASE.after seconds more (`relT` counts down from both; its escorts, a wedge's mites, share it).
+const RELEASE = { wide: 0.7, after: 0.2, vx: 520, vy: -10 };
+function diveToLane(m, lane, vy, plain) { startDive(m); m.lane = lane; m.vx = clamp((lane - m.x) * 2, -320, 320); m.vy = vy; looseFlight(m); if (!plain) m.relT = RELEASE.wide + RELEASE.after; }
+const releaseSafe = e => e.relT > 0 || (e.lead && !e.lead.dead && e.lead.relT > 0);
 function looseFlight(m) { m.pace = rand(0.85, 1.2); m.sway = rand(28, 72); m.aimOff = rand(-80, 80); m.ph = rand(TAU); }
 const ebSpeed = () => Math.min(230, 130 + G.wave * 5) * S.ebMul;
 const aimAt = (x, y) => Math.atan2(P.y - y, P.x - x);
@@ -2805,9 +2809,12 @@ function diveFire(e, dt) {
   if (e.shots > 0 && e.y > 110 && e.y < H * 0.6) { e.shootT -= dt; if (e.shootT <= 0) { if (e.type === 'wasp') fireDart(e.x, e.y + 8, aimAt(e.x, e.y)); else fireE(e.x, e.y + 8, aimAt(e.x, e.y), ebSpeed() * 0.8, 5); e.shots--; e.shootT = 0.75; SFX.eshoot(); } }
 }
 function updateDive(e, dt) {
-  e.t += dt;
+  e.t += dt; if (e.relT > 0) e.relT -= dt;
   const sp = e.def.speed * (1 + Math.min(0.2, G.wave * 0.005)) * (e.pace || 1), steer = e.y < H * 0.58;
   if (e.emp > 0) { if (e.pin || e.ahead != null) { if (e.pin && e.t < e.pinAt && e.c != null) e.state = 'form'; e.lead = null; e.ahead = null; e.pin = null; } }   /* knocked out by an EMP: no steering and no fire. It keeps the heading and the pace it had, and drops out of a wedge or a pincer (a plain escort picks up again when it comes round) */
+  else if (e.relT > RELEASE.after && e.lane != null) {   // just let loose by a boss: out to its lane fast, holding its height, unhurt
+    e.vx += (clamp((e.lane - e.x) * 6, -RELEASE.vx, RELEASE.vx) - e.vx) * Math.min(1, 10 * dt); e.vy += (RELEASE.vy - e.vy) * Math.min(1, 6 * dt);
+  }
   else if (e.pin) {
     // a pincer file: each member flies the file's line, a little behind the one before it. Until its turn comes it sits in its place.
     const t = e.t - e.pinAt;
@@ -3848,6 +3855,7 @@ function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // g
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud
   if (e.dead || e.born > 0) return;   // a piece of the Fracture Cube cannot be hurt for a moment after it breaks off
+  if (releaseSafe(e)) { if (!quiet && G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.5, STAND_RGB, 2, 60, 0.18); } return; }   // let loose by a boss and not yet heading down to attack: out of reach
   if (e.fin === 1 || e.fin === 2) { if (G.time - (e.blinkAt || 0) > 0.12) { e.blinkAt = G.time; burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 2, 70, 0.25); } return; }   // the last stand: its glow takes the hit
   if (triadGuarded(e)) { if (!quiet) { TRIADS.blocked++; if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.6, TRI_RGB, 2, 70, 0.22); SFX.hit('triad'); } } return; }   // a Triad guard, or the core in its spin defense: a spark, and no harm
   if (e.type === 'final' && e.fx > 0) { if (!quiet) { FINALS.blocked++; if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.5, FINAL_RGB, 2, 70, 0.22); SFX.hit('final'); } } return; }   // the Swarm Queen between phases: a spark, and no harm
@@ -6557,7 +6565,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
