@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.98b8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.ed59';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3682,6 +3682,7 @@ function updateFinal(e, dt) {
     }
     return;
   }
+  if (PRO.on && PRO.queen && PRO.qt > PROLOGUE.rageAfter) dt *= PROLOGUE.rage;   // the opening tease: after five seconds she does far more of her own attacks
   const lv = bossLv(e);
   if (e.fp === 1) finalArmoured(e, dt, lv); else if (e.fp === 2) finalExposed(e, dt, lv); else finalBerserk(e, dt, lv);
 }
@@ -5483,11 +5484,11 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 // is written (a test run). Then a scripted death, a rewind of the swarm counter with captions, and a normal swarm 1.
 // Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
 const PROLOGUE = {
-  wave: 71, seconds: 20, zone: 6,
-  flood: { from: 2, ramp: 8, rate0: 6, rate1: 45, spread: 90, speed: [0.7, 1.3] },   // balls a second at the ship, rising from rate0 to rate1 over ramp seconds
+  wave: 71, seconds: 30, zone: 6,
+  queenAt: 12, rageAfter: 5, rage: 3.5,   // seconds of swarm 71 before the Queen comes; then her attacks run 3.5 times as fast after 5 s of fighting her
   rewind: [   // [seconds in, counter, caption, small words]
-    [0, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
-    [2.2, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
+    [0, 72, 'Swarm 72', 'Every upgrade. Every booster. It was not enough.'],
+    [2.2, 72, 'Swarm 72', 'Every upgrade. Every booster. It was not enough.'],
     [3.4, 36, 'Swarm 36', 'The Swarm Queen'],
     [5.0, 36, 'Swarm 36', 'The Swarm Queen'],
     [6.2, 12, 'Swarm 12', 'Your first boss'],
@@ -5501,7 +5502,7 @@ const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said:
 const proAllowed = () => !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
-  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.acc = 0;
+  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
   testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
@@ -5518,17 +5519,16 @@ function startPrologue(preview) {   // preview: from the test bench: it ends at 
 function proPlay(dt) {
   if (G.state !== 'play') return;
   PRO.t += dt;
-  // the flood: from PROLOGUE.flood.from seconds it fires so much at the ship, from everywhere along the top, that no gap lasts (the owner: "fire so much stuff at you it is unavoidable")
-  const F = PROLOGUE.flood;
-  if (PRO.t > F.from && !G.cut) {
-    const k = Math.min(1, (PRO.t - F.from) / F.ramp), rate = F.rate0 + (F.rate1 - F.rate0) * k;
-    PRO.acc = (PRO.acc || 0) + rate * dt;
-    while (PRO.acc >= 1) {
-      PRO.acc--;
-      const x = rand(8, W - 8), y = -8, tx = P.x + rand(-F.spread, F.spread), ang = Math.atan2(P.y - y, tx - x);
-      fireE(x, y, ang, ebSpeed() * rand(F.speed[0], F.speed[1]), 4.5, 0);
-    }
+  // After PROLOGUE.queenAt seconds of swarm 71 the Swarm Queen takes the field (swarm 72); once she has been fought for PROLOGUE.rageAfter
+  // seconds her own attacks come PROLOGUE.rage times as fast (updateFinal): nothing extra is fired, she simply does more of her own.
+  if (!PRO.queen && G.wave > PROLOGUE.wave) { PRO.queen = true; PRO.qt = 0; }   // the loaded ship cleared swarm 71 by itself: she is already here
+  else if (!PRO.queen && PRO.t >= PROLOGUE.queenAt && G.wave === PROLOGUE.wave) {   // still on swarm 71: bring her on
+    PRO.queen = true; PRO.qt = 0;
+    for (const e of G.enemies) if (!e.dead) despawn(e);
+    G.queue.length = 0; G.flights = 0; clearEnemyFire(); nextWave();
   }
+  if (PRO.queen) PRO.qt += dt;
+  G.god = !(PRO.queen && PRO.qt > PROLOGUE.rageAfter);   // the ship cannot be hit until the Queen has been fought for a few seconds: the player gets to her
   if (PRO.t < PROLOGUE.seconds) return;
   P.shieldUp = false; P.hp = 1; P.inv = 0; G.revive = 0; hitPlayer();
 }
