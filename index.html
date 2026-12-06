@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.3139';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.98b8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5484,6 +5484,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 // Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
 const PROLOGUE = {
   wave: 71, seconds: 20, zone: 6,
+  flood: { from: 2, ramp: 8, rate0: 6, rate1: 45, spread: 90, speed: [0.7, 1.3] },   // balls a second at the ship, rising from rate0 to rate1 over ramp seconds
   rewind: [   // [seconds in, counter, caption, small words]
     [0, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
     [2.2, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
@@ -5500,7 +5501,7 @@ const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said:
 const proAllowed = () => !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
-  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1;
+  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.acc = 0;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
   testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
@@ -5516,7 +5517,19 @@ function startPrologue(preview) {   // preview: from the test bench: it ends at 
 // Each frame of the tease (game time while it plays): after PROLOGUE.seconds the ship is lost, whatever the player has done.
 function proPlay(dt) {
   if (G.state !== 'play') return;
-  PRO.t += dt; if (PRO.t < PROLOGUE.seconds) return;
+  PRO.t += dt;
+  // the flood: from PROLOGUE.flood.from seconds it fires so much at the ship, from everywhere along the top, that no gap lasts (the owner: "fire so much stuff at you it is unavoidable")
+  const F = PROLOGUE.flood;
+  if (PRO.t > F.from && !G.cut) {
+    const k = Math.min(1, (PRO.t - F.from) / F.ramp), rate = F.rate0 + (F.rate1 - F.rate0) * k;
+    PRO.acc = (PRO.acc || 0) + rate * dt;
+    while (PRO.acc >= 1) {
+      PRO.acc--;
+      const x = rand(8, W - 8), y = -8, tx = P.x + rand(-F.spread, F.spread), ang = Math.atan2(P.y - y, tx - x);
+      fireE(x, y, ang, ebSpeed() * rand(F.speed[0], F.speed[1]), 4.5, 0);
+    }
+  }
+  if (PRO.t < PROLOGUE.seconds) return;
   P.shieldUp = false; P.hp = 1; P.inv = 0; G.revive = 0; hitPlayer();
 }
 // The death scene is over: the counter runs back down over the field, then the first real swarm.
