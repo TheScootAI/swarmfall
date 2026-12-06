@@ -104,6 +104,11 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    card it has no button and takes no touches itself: a fresh touch anywhere carries on. */
 #simEnd,#simHello{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .25s}
 #simEnd.on,#simHello.on{opacity:1}
+#proRewind{position:absolute;inset:0;z-index:5;pointer-events:none;background:rgba(1,1,6,.84);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:0 24px}
+#proRewind[hidden]{display:none}
+#proNum{margin:0;font:700 6.5rem/1 var(--display);letter-spacing:.04em;color:#cfe9ff;text-shadow:0 0 28px rgba(95,232,255,.45);font-variant-numeric:tabular-nums}
+#proCap{margin:0;min-height:2.6em;font:700 1.25rem/1.25 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#fff}
+#proSub{margin:0;min-height:2.6em;font-size:1rem;line-height:1.4;color:var(--dim)}
 #simCard,#simHelloCard{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(calc(100% - 32px),330px);display:flex;flex-direction:column;gap:10px;padding:18px 18px 16px;
   background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset;text-align:center}
 #simCard p,#simHelloCard p{margin:0}
@@ -415,6 +420,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
   <div id="simWipe" hidden></div>
   <p id="simPlus"></p>
   <div id="simFx" hidden><i></i><i></i><i></i><i></i><p id="simTally"></p></div>
+  <div id="proRewind" hidden><p id="proNum">71</p><p id="proCap"></p><p id="proSub"></p></div>
   <div id="simHello" hidden>
     <div id="simHelloCard" role="dialog" aria-labelledby="simHelloName">
       <p class="eyebrow">Catch your breath</p>
@@ -663,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-05.7dc4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.61a0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -689,7 +695,7 @@ const SAVE_KEY = 'swarmfall.v1';
 // an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
 const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
 const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false, bossBeaten: 0 };   // bossBeaten: the deepest boss destroyed in a real run, by number (boss n is on swarm 6n); only a boss beyond it fits a module   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false, bossBeaten: 0, prologue: false };   // prologue: the first-launch tease has been shown (Start over keeps it)   // bossBeaten: the deepest boss destroyed in a real run, by number (boss n is on swarm 6n); only a boss beyond it fits a module   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -701,6 +707,7 @@ try {
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
     meta.zone = s.zone >= 1 && s.zone <= ZONES.start.length ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONES.start.length);   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
+    meta.prologue = !!s.prologue || meta.runs > 0;   // anyone who has flown before has no need of the tease
     meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
     meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
@@ -5448,7 +5455,7 @@ function showTitle() {
 // test: a run set up on the test bench. It starts on the wave and with the boosters chosen there, and nothing it
 // earns is saved. Only the test bench passes true (a button's click would pass its event, which is not true).
 function startRun(test, drill, zone) {   // drill: a test run that goes straight into the simulation (the test bench's button). zone: the zone a real run starts in (1 if none)
-  test = test === true;
+  test = test === true; PRO.on = false; $('proRewind').hidden = true;
   G.zone = test ? clamp(DBG.zone | 0, 1, ZONES.start.length) : clamp(zone | 0, 1, meta.zone);
   audioInit(); resetField();
   G.hard = test ? !!DBG.hard : meta.hard && !!meta.lastHard;   // hard mode (MODES): ordinary enemies grow tougher every swarm
@@ -5467,6 +5474,72 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   if (G.start.n) openDraft('start');
   else if (mlv('head') && !test) openDraft('head');
   else { startCut('launch', nextWave); if (test) G.cut.t = G.cut.dur * 0.7; }   // a test run cuts most of the launch: it is run again and again
+}
+// ---------- the prologue ----------
+// The owner: "If you are playing for the first time we start with you having full upgrades and boosters and on like level 70 and
+// it just being full on chaos. But you die and then explaining how you got there? Like the games that tease you like that?"
+// The very first Launch of a save (no run flown, meta.prologue unset) is a test-style run of PROLOGUE.seconds on a ship with
+// every booster and module at its top, on swarm PROLOGUE.wave (hive 2). Nothing it does is saved and no card or Console entry
+// is written (a test run). Then a scripted death, a rewind of the swarm counter with captions, and a normal swarm 1.
+// Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
+const PROLOGUE = {
+  wave: 71, seconds: 36, zone: 6,
+  rewind: [   // [seconds in, counter, caption, small words]
+    [0, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
+    [2.2, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
+    [3.4, 36, 'Swarm 36', 'The Swarm Queen'],
+    [5.0, 36, 'Swarm 36', 'The Swarm Queen'],
+    [6.2, 12, 'Swarm 12', 'Your first boss'],
+    [7.8, 12, 'Swarm 12', 'Your first boss'],
+    [8.8, 1, 'Swarm 1', 'One hit. One ship. No upgrades.'],
+    [10.6, 1, 'Every ship starts here.', 'Hold the line.'],
+    [12.4, 1, 'Every ship starts here.', 'Hold the line.'],
+  ],
+};
+const PRO = { on: false, t: 0, phase: '', rt: 0, said: -1 };
+const proAllowed = () => !meta.prologue && !meta.runs && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
+function startPrologue() {
+  audioInit(); resetField();
+  PRO.on = true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1;
+  G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
+  G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
+  testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
+  G.up = {}; for (const u of UP) if (u.id !== 'patch') G.up[u.id] = u.max;
+  G.start = { i: 0, n: 0 };
+  G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = PROLOGUE.wave - 1; G.runStart = G.wave; G.rerolls = 0; G.revive = 0; G.time = G.time % 1000;
+  recalc();
+  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: !!S.shield, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
+  ship.visible = true; $('hud').hidden = false; drawHud();
+  Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
+  dockPose(); startCut('launch', nextWave); G.cut.t = G.cut.dur * 0.7;
+}
+// Each frame of the tease (game time while it plays): after PROLOGUE.seconds the ship is lost, whatever the player has done.
+function proPlay(dt) {
+  if (G.state !== 'play') return;
+  PRO.t += dt; if (PRO.t < PROLOGUE.seconds) return;
+  P.shieldUp = false; P.hp = 1; P.inv = 0; G.revive = 0; hitPlayer();
+}
+// The death scene is over: the counter runs back down over the field, then the first real swarm.
+function proRewind() {
+  clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0; testMods = null; LK.on = false;
+  resetField(); G.wave = 0; G.up = {}; recalc(); ship.visible = false; $('hud').hidden = true; G.state = 'dead'; show(null);
+  PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw();
+}
+function proDraw() {
+  const K = PROLOGUE.rewind; let i = 0; while (i < K.length - 2 && PRO.rt >= K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1], k = clamp((PRO.rt - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k);
+  $('proNum').textContent = Math.round(a[1] + (b[1] - a[1]) * e);
+  const c = k < 0.5 ? a : b; $('proCap').textContent = c[2]; $('proSub').textContent = c[3];
+  if (i !== PRO.said && k >= 0.5 && PRO.said !== i + 1) { PRO.said = i + 1; if (b[1] !== a[1] || i === K.length - 2) SFX.card(); }
+}
+function proStep(real) {
+  if (PRO.phase !== 'rewind') return;
+  PRO.rt += real; proDraw();
+  if (PRO.rt >= PROLOGUE.rewind[PROLOGUE.rewind.length - 1][0]) proDone();
+}
+function proDone() {
+  PRO.on = false; PRO.phase = ''; $('proRewind').hidden = true;
+  meta.prologue = true; save(); startRun();
 }
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
@@ -5554,6 +5627,7 @@ function addStats() {
   t.bestKills = Math.max(t.bestKills, r.kills); t.bestScrap = Math.max(t.bestScrap, got);
 }
 function endRun() {
+  if (PRO.on) { proRewind(); return; }   // the first-launch tease: no death screen, the rewind instead
   // what the run had, read before the bench's stand-in module levels are put away: the boosters, the station modules, and what it destroyed
   const chip = (n, v) => '<span>' + n + (v === undefined ? '' : ' <b>' + v + '</b>') + '</span>';
   const kindsHtml = STAT_KINDS.filter(([k]) => G.run.kinds[k] > 0).map(([k, name]) => chip(name, G.run.kinds[k])).join('') + (G.run.bosses ? chip(G.run.bosses > 1 ? 'Bosses' : 'Boss', G.run.bosses) : '');
@@ -5667,6 +5741,7 @@ function hardUnlock() {
 // After the version check: with more than one zone unlocked, a card picks where the new run starts (scrZone); else it starts at once.
 const ZP = { from: '' };
 function zonePick(from) {
+  if (proAllowed()) { startPrologue(); return; }
   if (meta.zone <= 1 && !meta.hard) { startRun(); return; }   // with hard mode unlocked the card shows even with one zone, for its switch
   ZP.from = from; $('zoneTitle').textContent = meta.zone > 1 ? 'Choose a zone' : 'Ready to launch'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
   $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>' + zoneLabel(i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
@@ -6499,6 +6574,7 @@ function frame(now) {
   G.speed = frozen ? 1 : Math.min(finaleStep(real), introStep(real), latchKillStep(real), novaStep(real));   // and after a latcher's killer blow (LATCH.kill)   // below 1 during a boss's death scene, and around a new enemy's introduction
   const dt = real * G.speed;
   if (!frozen) G.time += dt;
+  if (PRO.on) { proStep(real); if (PRO.phase === 'play') proPlay(dt); }
   if (inPlay() || G.state === 'dying') updateGame(dt);
   else if (G.state === 'cut') updateCut(dt);
   else if (G.state === 'title' || G.state === 'browse') { bayPose(); bayStep(dt); }   // the docking bay: nothing on the field, fliers outside the windows
@@ -6577,7 +6653,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
