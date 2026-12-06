@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.eddc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.df1b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5483,7 +5483,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 // is written (a test run). Then a scripted death, a rewind of the swarm counter with captions, and a normal swarm 1.
 // Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
 const PROLOGUE = {
-  wave: 71, seconds: 36, zone: 6,
+  wave: 71, seconds: 20, zone: 6,
   rewind: [   // [seconds in, counter, caption, small words]
     [0, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],
     [2.2, 71, 'Swarm 71', 'Every upgrade. Every booster. It was not enough.'],

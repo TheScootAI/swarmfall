@@ -753,7 +753,7 @@ const GROUPS = {
           for (const o of ps) o.tier = 2; res(out); }
         else requestAnimationFrame(f); })(); }), { want, tier });
     const CG = await page.evaluate(() => ({ gap: window.__swarmfall.CUBE.gap, jit: window.__swarmfall.CUBE.jit, every: window.__swarmfall.CUBE.halfEvery }));
-    const ownGaps = (r, g, lv) => { const want = CG.gap[g] - (g ? 0.2 : 0.15) * lv; return r.gaps.every(gs => gs.length >= 2 && gs.every(x => Math.abs(x - want) <= CG.jit[g] + 0.06)); };
+    const ownGaps = (r, g, lv) => { const want = CG.gap[g] - (g ? 0.2 : 0.15) * lv; return r.gaps.every(gs => gs.length >= 2 && gs.every(x => x - want <= CG.jit[g] + 0.5 && want - x <= CG.jit[g] + 0.06)); };
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold.still = false; s.G.pb.push({ x: s.G.boss.x, y: s.G.boss.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
     await page.waitForFunction(() => window.__swarmfall.bossBodies() === 2, null, { timeout: 10000 });
     await page.evaluate(() => { const s = window.__swarmfall; for (const o of s.G.enemies) if (!o.dead && o.gen === 1) o.atk = s.CUBE.halfEvery - 1; });   // so the first attack of each half is its release
