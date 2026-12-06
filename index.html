@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.ed59';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.9f87';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1910,6 +1910,10 @@ const SPLIT = [null, { every: 3, add: 1 }, { every: 2, add: 1 }, { every: 1, add
 // is left, each second); near: how close to home counts as home, when the next burst is allowed. flick: the thumb
 // movement that sets one off: at least `px` up or down within `ms`, and no more than `slant` times that sideways, so
 // that steering on a slant, and the wide side-to-side shake that throws a latcher off, never do.
+// Two lanes (a flick up lifts the ship out from under the thumb, a flick down puts it back). The owner: "two lanes the ship can move left
+// and right along. So you can flick up and have the ship be a little higher so your thumb is not in the way. Flick down to go back to where
+// it is now. Have a little thruster animation when it happens." up: how far up the screen the high lane is; rate: how fast it eases there.
+const LANE = { up: 90, rate: 11, minY: 150 };
 const BURST = { fwd: 110, back: 48, out: 0.16, hold: 0.2, home: 2.4, near: 1.5, flick: { px: 34, ms: 160, slant: 0.6 } };
 // A game controller (the controller section). The owner: "Make sure you can use a controller from the opening menu all
 // the way through the game with haptic feedback." Every number here is my choice, not the owner's.
@@ -2391,7 +2395,7 @@ const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the s
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
   form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null, newMods: [] };
 const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height, and the station's when the ship sits on it
-const P = { x: W / 2, y: shipY(), dy: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
+const P = { x: W / 2, y: shipY(), dy: 0, lane: 0, ly: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
   shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, target: null, alive: true };
 const S = {};   // derived player stats
 const ulv = id => G.up[id] || 0, boostLevel = ulv;
@@ -4039,8 +4043,23 @@ function shot(x, y, ang, kind, dmgMul) {
 // and then it will float back to its home position."
 function burstGo(dir) {
   if (!S.burst || P.bPhase || !P.alive || IN.on || (G.state !== 'play' && G.state !== 'clear')) return false;
-  P.bPhase = 1; P.bT = 0; P.bTo = dir < 0 ? -BURST.fwd : BURST.back; SFX.dash(dir < 0); rumble('burst');
+  P.bPhase = 1; P.bT = 0; P.bTo = dir < 0 ? -Math.min(BURST.fwd, Math.max(0, shipY() - P.ly - LANE.minY)) : BURST.back; SFX.dash(dir < 0); rumble('burst');
   burst(P.x, P.y + (dir < 0 ? 20 : -16), THRUST_RGB, 12, 150, 0.35); return true;
+}
+// A flick: up from the low lane lifts the ship to the high one, down from the high lane puts it back; a flick the way it is already
+// standing is a burst when Burst Thrusters are fitted (so the booster still works, from either lane).
+function laneGo(dir) {
+  if (!P.alive || IN.on || G.sim || (G.state !== 'play' && G.state !== 'clear')) return false;
+  const to = dir < 0 ? 1 : 0;
+  if (P.lane === to) return burstGo(dir);
+  P.lane = to; SFX.dash(dir < 0); rumble('burst');
+  burst(P.x, P.y + (dir < 0 ? 18 : -14), THRUST_RGB, 14, 160, 0.3);   // the thrusters flare as it moves
+  P.fl = 0.3; return true;
+}
+function laneStep(dt) {
+  const want = P.lane ? LANE.up : 0, d = want - P.ly;
+  P.ly += d * Math.min(1, LANE.rate * dt); if (Math.abs(want - P.ly) < 0.5) P.ly = want;
+  if (P.fl > 0) { P.fl -= dt; if (P.alive && G.state === 'play') burst(P.x + rand(-4, 4), P.y + (P.lane ? 18 : -12), THRUST_RGB, 1, 90, 0.25); }   // a short trail while it flies
 }
 function burstStep(dt) {
   if (P.bPhase === 1) { P.bT += dt; const k = Math.min(1, P.bT / BURST.out); P.dy = P.bTo * (1 - (1 - k) * (1 - k)); if (k >= 1) { P.bPhase = 2; P.bT = 0; } }
@@ -4048,7 +4067,7 @@ function burstStep(dt) {
   else if (P.bPhase === 3) { P.dy -= P.dy * Math.min(1, BURST.home * dt); if (Math.abs(P.dy) < BURST.near) { P.dy = 0; P.bPhase = 0; if (P.alive && G.state === 'play') ringFx(P.x, P.y, 5, 20, 0x9ff3ff, 0.22); } }   // home: a small ring says the thrusters are ready again
 }
 function updatePlayer(dt) {
-  burstStep(dt); P.y = shipY() + P.dy;
+  burstStep(dt); laneStep(dt); P.y = shipY() - P.ly + P.dy;
   if (!P.alive) return;
   const dir = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0) || PADS.steer;   // the keys, or a controller (a share of full speed: never faster than the keys)
   const x0 = P.x;
@@ -4848,7 +4867,7 @@ function dockPose() { ST.on = true; ST.y = dockY(); P.x = W / 2; P.y = ST.y - DO
 function startCut(kind, done) {
   FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
   G.state = 'cut'; G.cut = { kind, t: 0, dur: CUTS[kind].dur, done, x0: P.x, y0: P.y, fx: false }; P.target = null; drag = null; show(null);
-  P.dy = 0; P.bPhase = 0;   // a scene takes the ship from wherever a burst had it
+  P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0;   // a scene takes the ship from wherever a burst had it
   if (kind === 'launch') { dockPose(); SH.on = false; toast('LAUNCH'); }
   else if (kind === 'dock') { ST.on = true; toast('DOCKING'); sting('dock'); }
   else if (kind === 'simIn' || kind === 'simOut') SFX.warp(kind === 'simIn');
@@ -4932,7 +4951,7 @@ function startSim() {
     t: 0, step: 0, shown: -1, readyT: 0, outT: 0, lifted: false, liftT: 0 });   // the result card's count starts from nothing every round
   simCardReset();
   P.shieldUp = false; P.inv = 0; P.fireT = 1.2; P.las = null; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); G.pb.length = 0;
-  ST.on = false; P.x = W / 2; P.y = shipY(); P.dy = 0; P.bPhase = 0; P.vx = 0; P.target = null; WARP.k = 1; simScene(true);
+  ST.on = false; P.x = W / 2; P.y = shipY(); P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0; P.vx = 0; P.target = null; WARP.k = 1; simScene(true);
   ship.traverse(m => { if (m.isMesh && m !== shieldMesh && m !== flame) { m.userData.real = m.material; m.userData.wasGlow = m.layers.isEnabled(GLOW); m.material = M.holoShip; m.layers.enable(GLOW); } });
   G.queue = []; G.waveT = 0;
   show(null); $('hud').hidden = false; drawHud(); simTally();
@@ -5095,7 +5114,7 @@ function syncScene(dt) {
   else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
   ship.rotation.y = clamp(P.vx / 420, -0.7, 0.7);
   if (P.alive) ship.visible = P.inv <= 0 || G.state === 'cut' || Math.floor(G.time * 14) % 2 === 0;   // no hit-blink during cutscenes
-  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
+  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
   shieldMesh.visible = P.shieldUp; M.shield.uniforms.time.value = G.time;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
   // lights: a cool glow that travels with the ship, and the fading flash of the last explosion
@@ -5467,7 +5486,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   G.start = { i: 0, n: ZONES.every ? 0 : ZONES.picks[G.zone - 1] | 0 };   // the starting picks: i made of n
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = test ? DBG.wave - 1 : ZONES.start[G.zone - 1] - 1; G.runStart = G.wave; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
   recalc();
-  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
+  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose();   // every run begins docked at the station
@@ -5510,7 +5529,7 @@ function startPrologue(preview) {   // preview: from the test bench: it ends at 
   G.start = { i: 0, n: 0 };
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = PROLOGUE.wave - 1; G.runStart = G.wave; G.rerolls = 0; G.revive = 0; G.time = G.time % 1000;
   recalc();
-  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, bPhase: 0, shieldUp: !!S.shield, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
+  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, shieldUp: !!S.shield, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose(); startCut('launch', nextWave); G.cut.t = G.cut.dur * 0.7;
@@ -6218,7 +6237,7 @@ addEventListener('keydown', e => {
   if (typing(e)) return;               // letters typed into the feedback box are not game keys
   audioInit(); const k = e.key.toLowerCase();
   if (k === 'arrowleft' || k === 'arrowright' || k === 'a' || k === 'd') { keys[k] = true; if (inPlay()) e.preventDefault(); }
-  else if ((k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's') && inPlay()) { e.preventDefault(); if (!e.repeat) burstGo(k === 'arrowup' || k === 'w' ? -1 : 1); }   // Burst Thrusters; the arrows must not scroll the page
+  else if ((k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's') && inPlay()) { e.preventDefault(); if (!e.repeat) laneGo(k === 'arrowup' || k === 'w' ? -1 : 1); }   // Burst Thrusters; the arrows must not scroll the page
   else if (G.state === 'cut') { /* a cutscene always plays out */ }
   else if (IN.on) { if (k === ' ' || k === 'enter') e.preventDefault(); introDone(); }   // any key carries on from an introduction
   else if (SIMS.wait && G.state === 'sim') { if (k === ' ' || k === 'enter') e.preventDefault(); simBegin(); }   // any key starts the simulation's round
@@ -6253,7 +6272,7 @@ addEventListener('pointermove', e => {
     // A flick up or down (Burst Thrusters): far enough, fast enough, and much more up-and-down than sideways (BURST.flick).
     const F = BURST.flick, fy = e.clientY - drag.fy, fx = e.clientX - drag.fx;
     if (e.timeStamp - drag.ft > F.ms) { drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }   // too slow to be a flick: start the watch again from here
-    else if (Math.abs(fy) >= F.px && Math.abs(fx) <= Math.abs(fy) * F.slant) { burstGo(fy < 0 ? -1 : 1); drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }
+    else if (Math.abs(fy) >= F.px && Math.abs(fx) <= Math.abs(fy) * F.slant) { laneGo(fy < 0 ? -1 : 1); drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }
   }
 });
 const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; if (SIMS.leaving) SIMS.lifted = true; };
@@ -6394,10 +6413,10 @@ function padPoll(now) {
   else if (G.state === 'sim' && SIMS.ended) { if (padFace()) { const l = SIMS.leaving; simTap(true); if (SIMS.leaving !== l) rumble('confirm'); } return; }
   if (padFresh(PAD_B.start) || padFresh(PAD_B.back) || (G.state === 'pause' && padFresh(PAD_B.b))) { const s = G.state; togglePause(); if (G.state !== s) return; }   // (no rumble: pausing stops it)
   if (play) {
-    if (padFresh(PAD_B.rb)) burstGo(-1); else if (padFresh(PAD_B.lb)) burstGo(1);
+    if (padFresh(PAD_B.rb)) laneGo(-1); else if (padFresh(PAD_B.lb)) laneGo(1);
     const F = PAD.flick, ary = Math.abs(PADS.ry);   // a flick of the right stick: from near the middle to far up or down, quickly, and much more up and down than sideways
     if (ary < F.rest) { PADS.restT = now; PADS.flicked = false; }
-    else if (!PADS.flicked && ary >= F.v && now - PADS.restT <= F.ms && Math.abs(PADS.rx) <= ary * F.slant) { PADS.flicked = true; burstGo(PADS.ry < 0 ? -1 : 1); }
+    else if (!PADS.flicked && ary >= F.v && now - PADS.restT <= F.ms && Math.abs(PADS.rx) <= ary * F.slant) { PADS.flicked = true; laneGo(PADS.ry < 0 ? -1 : 1); }
     return;
   }
   let scr = null; for (const s of scrEls) if (!s.hidden) { scr = s; break; }
@@ -6595,7 +6614,7 @@ function frame(now) {
   if (inPlay() || G.state === 'dying') updateGame(dt);
   else if (G.state === 'cut') updateCut(dt);
   else if (G.state === 'title' || G.state === 'browse') { bayPose(); bayStep(dt); }   // the docking bay: nothing on the field, fliers outside the windows
-  else if (!frozen) { P.y = shipY(); updateEnemies(dt); sweepDead(G.enemies); }
+  else if (!frozen) { P.y = shipY() - P.ly + P.dy; updateEnemies(dt); sweepDead(G.enemies); }
   // Behind the start screen the room is drawn only now and then (after a warm-up so the shaders still compile there):
   // a busy phone struggled to register the tap to start, and nobody is looking at the room through a full-screen button.
   if (gateOn && !$('gate').hidden && ++gateFrames > 30 && gateFrames % 10) return;
@@ -6670,7 +6689,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
