@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.10c7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.b04b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -707,7 +707,7 @@ try {
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
     meta.zone = s.zone >= 1 && s.zone <= ZONES.start.length ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONES.start.length);   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
-    meta.prologue = !!s.prologue || meta.runs > 0;   // anyone who has flown before has no need of the tease
+    meta.prologue = !!s.prologue;   // everyone, old saves too, gets the tease once (the owner: start us all as new players)
     meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
     meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
@@ -5497,7 +5497,7 @@ const PROLOGUE = {
   ],
 };
 const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
-const proAllowed = () => !meta.prologue && !meta.runs && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
+const proAllowed = () => !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
   PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1;
