@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.b04b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.6b14';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -695,7 +695,7 @@ const SAVE_KEY = 'swarmfall.v1';
 // an enemy (each once), scrapTotal and bestScrap: scrap rings picked up in play (not the simulation, a skip or the depth bonus).
 const STAT_KEYS = ['kills', 'bosses', 'shots', 'hits', 'bestKills', 'bestScrap', 'scrapTotal'];
 const freshStats = () => ({ kills: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, bestKills: 0, bestScrap: 0, scrapTotal: 0 });
-const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false, bossBeaten: 0, prologue: false };   // prologue: the first-launch tease has been shown (Start over keeps it)   // bossBeaten: the deepest boss destroyed in a real run, by number (boss n is on swarm 6n); only a boss beyond it fits a module   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
+const meta = { scrap: 0, best: 0, runs: 0, mute: false, up: {}, mods: null, gfx: 'auto', autoQ: 2, seen: {}, seenUp: {}, rumble: true, stats: null, zone: 1, lastZone: 1, hard: false, lastHard: false, bossBeaten: 0, prologue: false };   // prologue: the first-launch tease has been shown (Start over clears it, so the tease plays again)   // bossBeaten: the deepest boss destroyed in a real run, by number (boss n is on swarm 6n); only a boss beyond it fits a module   // hard: hard mode unlocked (the Triad destroyed in a real run); lastHard: the switch as last set on the launch card   // zone: the deepest zone a launch may start in (ZONES); lastZone: the one picked last   // seen: the enemies that have been introduced. seenUp: the boosters offered on a card in a real run (the Console lists only these). rumble: a controller's rumble and a phone's buzz (on unless switched off)
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -5782,7 +5782,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; save();
+  meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; meta.prologue = false; save();   // Start over also brings the opening tease back
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster

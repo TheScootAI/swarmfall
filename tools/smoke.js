@@ -38,7 +38,7 @@ const slow = label => { if (!SLOW) console.log(stamp() + 'SKIP ' + label + '  (s
 // The phone the game is made for: an iPhone 18 Pro opened from its home-screen icon, 402 by 874 points (the playfield's own
 // shape). An iPhone's user agent and touch, at that size.
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
-async function open(query = '?gfx=low&intro=off&sim=off', device = PHONE, init = null) {   // device: a name Playwright knows, or a description of one. init: a script put in the page before the game's (the pretend controller, fakepad.js)
+async function open(query = '?gfx=low&intro=off&sim=off&prologue=off', device = PHONE, init = null) {   // device: a name Playwright knows, or a description of one. init: a script put in the page before the game's (the pretend controller, fakepad.js)
   const page = await (await browser.newContext(typeof device === 'string' ? { ...devices[device] } : device)).newPage();
   if (init) await page.addInitScript(init);
   page.on('pageerror', e => errors.push(e.message + ' ' + ((e.stack || '').split('\n')[1] || '')));
@@ -79,7 +79,7 @@ const GROUPS = {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     // The main run has the effects off (?gfx=low): software rendering is slow, and these checks are about the game's rules.
     // The graphics checks at the end turn them on.
-    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off'); await page.waitForTimeout(600);
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await page.waitForTimeout(600);
     check(await page.evaluate(() => !!window.__swarmfall), 'game boots');
     s = await st();
     check(s.state === 'title' && s.mods.split(',').sort().join() === 'dmg,drone,hull,rate,shield,simrate,speed', 'new save: title screen, seven station modules', JSON.stringify(s));
@@ -639,7 +639,7 @@ const GROUPS = {
   // The Fracture Cube's squares of bullets and its last stand. Played on the field (727 high on every
   // screen now; it used to be played on the shortest, 560, where the squares had the least room to fall).
   cube: async () => {
-    const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off');
+    const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     // the fight on wave 12, with the cube held still and its own attacks stopped, so each check fires what it needs
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); });
@@ -1081,7 +1081,7 @@ const GROUPS = {
   },
   // The simulation: the holographic drill the station runs once the ship has docked after a boss.
   sim: async () => {
-    let { page, st, waitFor, playTo, shot } = await open('?gfx=low&intro=off&debug'), s;   // the simulation is on here; every other group switches it off with ?sim=off
+    let { page, st, waitFor, playTo, shot } = await open('?gfx=low&intro=off&debug'), s;   // the simulation is on here; every other group switches it off with ?sim=off&prologue=off
     // An aiming bot: it takes the holograms in the order they came out, leading each by the time a shot takes to get there. It also watches the rules.
     const drill = quick => page.evaluate(quick => new Promise(res => { const w = window.__swarmfall, { G, P, S, SIMS } = w, out = { fire: 0, hurt: false, paused: null, kills0: G.run.kills, scrap0: G.run.scrap, topHit: 1e9 }, t0 = performance.now(), seen = new Map(); let touched = 0, pausedAt = 0; const moved = new Set();   // every hologram the test put on the ship (up to three): where it was shot says nothing about the top edge
       (function f() {
@@ -1648,7 +1648,7 @@ const GROUPS = {
     await page.context().close();
     // ---- the test bench's switch: a test run always sends the group chosen ----
     for (const kind of ['wedge', 'pincer']) {
-      const b = await open('?gfx=low&intro=off&sim=off&debug');
+      const b = await open('?gfx=low&intro=off&sim=off&prologue=off&debug');
       await b.page.evaluate(kind => localStorage.setItem('swarmfall.debug', JSON.stringify({ wave: 3, attack: kind })), kind);
       await b.page.reload(); await b.page.waitForTimeout(600);
       const label = await b.page.textContent('#dbgAttack');
@@ -1666,7 +1666,7 @@ const GROUPS = {
   // volleys are turned from each other by the spin; nothing else is fired. Then a short dodger at the base steering speed
   // against the salvos alone (judged: no hits) and the whole fight with its triplets (reported, not judged).
   triad: async () => {
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); window.__first = { inT: null, volT: null };
       (function f() { const e = s.G.boss, w = window.__first; if (e && e.hub && e.hub.intro <= 0 && w.inT === null) w.inT = s.G.time; if (s.TRIADS.vols > 0 && w.volT === null) w.volT = s.G.time; if (w.volT === null) requestAnimationFrame(f); })(); });
@@ -1862,7 +1862,7 @@ const GROUPS = {
   // played on the shortest, 560, where the charge had the least way to come): no lane lines; it shakes and smokes, holding still over its lane before it slams; the slam;
   // the core shows only while open, and hits on it are told apart from hits on the shut shell; a dodger always gets out.
   siege: async () => {
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'siege' && e.intro <= 0; }, null, { timeout: 20000 });
@@ -2074,7 +2074,7 @@ const GROUPS = {
   // them (unhurt, the ship safe, its fire and helpers swept away), a hit never carrying it past a phase; the death scene and docking;
   // a later visit; a dodger at the ship's own speed against each phase (reported, loosely bounded).
   final: async () => {
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off');
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
     const order = await page.evaluate(() => { const s = window.__swarmfall; return { b30: s.bossFor(30).type, b36: s.bossFor(36).type, b42: s.bossFor(42).type, b72: s.bossFor(72).type, n: s.BOSSES.length, st36: s.simStageOf(36), st30: s.simStageOf(30), st42: s.simStageOf(42), st48: s.simStageOf(48) }; });
     check(order.b30 === 'triad' && order.b36 === 'final' && order.b42 === 'boss' && order.b72 === 'final' && order.n === 6, 'the Swarm Queen is the sixth boss: swarm 36, after the Triad on 30; the Hive Core comes round again on 42', JSON.stringify(order));
@@ -2381,7 +2381,7 @@ const GROUPS = {
     fx.on('pageerror', e => errors.push('[gfx] ' + e.message)); fx.on('console', m => { if (m.type() === 'error') errors.push('[gfx] ' + m.text()); });
     await fx.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
     const startRun = async () => { await fx.tap('#btnPlay'); await fx.waitForTimeout(400); await fx.touchscreen.tap(195, 400); await fx.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 }); };
-    await fx.goto('file://' + GAME + '?gfx=high&intro=off&sim=off'); await fx.waitForTimeout(600); await startRun();
+    await fx.goto('file://' + GAME + '?gfx=high&intro=off&sim=off&prologue=off'); await fx.waitForTimeout(600); await startRun();
     const pic = await fx.evaluate(() => new Promise(res => { const s = window.__swarmfall; let n = 0;
       (function f() { s.P.inv = 9; if (++n < 12 || (s.G.pb.length < 3 && n < 400)) return requestAnimationFrame(f);   // wait until the ship has shots in the air: they are the bright things looked for
         const gl = document.querySelector('canvas'), c = document.createElement('canvas'); c.width = 97; c.height = 211; const g = c.getContext('2d'); g.drawImage(gl, 0, 0, c.width, c.height);
@@ -2391,7 +2391,7 @@ const GROUPS = {
     if (OUT) await fx.screenshot({ path: path.join(OUT, '10-effects-on.png') });
 
     // auto: a device that cannot keep up (software rendering here) must step the effects down by itself
-    await fx.goto('file://' + GAME + '?intro=off&sim=off'); await fx.waitForTimeout(600);
+    await fx.goto('file://' + GAME + '?intro=off&sim=off&prologue=off'); await fx.waitForTimeout(600);
     await fx.evaluate(() => { const s = window.__swarmfall; s.meta.gfx = 'auto'; s.meta.autoQ = 2; s.GFX.mode = 'auto'; window.dispatchEvent(new Event('resize')); });
     await startRun();
     const auto = await fx.evaluate(() => new Promise(res => { const s = window.__swarmfall, t0 = performance.now();
@@ -2455,7 +2455,7 @@ const GROUPS = {
     const over = await page.evaluate(() => ({ eyebrow: document.getElementById('deadEyebrow').textContent, again: document.getElementById('btnAgain').textContent }));
     check(await saved() === before && /nothing saved/.test(over.eyebrow) && over.again === 'Test again', 'test run: ending it leaves scrap, records and modules as they were', JSON.stringify(over));
     await page.tap('#btnAgain'); s = await waitFor(x => x.state === 'play', 15000); check(s.wave === 12, '"Test again" repeats the same test', 'wave ' + s.wave);
-    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(600);
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off&debug'); await page.waitForTimeout(600);
     check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Swarm 12'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
     await page.context().close();
     // ---- "Run the simulation" from a swarm that is not a boss swarm: the station after the drill must open without an error ----
@@ -2472,7 +2472,7 @@ const GROUPS = {
     check(rsWave === 'Swarm 2' && s.state === 'station' && /Hive Core/.test(rsEyebrow) && errors.length === errs0, 'test bench: "Run the simulation" from a swarm that is not a boss swarm reaches the station without an error (it uses the boss the swarm leads to)', JSON.stringify({ rsWave, state: s.state, rsEyebrow, newErrors: errors.slice(errs0) }));
     await rs.page.context().close();
     // ---- zones: the bench's zone chips, and the launch card once zone 2 is unlocked ----
-    const zb = await open('?gfx=low&intro=off&sim=off&debug');
+    const zb = await open('?gfx=low&intro=off&sim=off&prologue=off&debug');
     await zb.page.tap('#dbgClear'); await zb.page.tap('#dbgZone [data-z="2"]');
     const zw = await zb.page.textContent('#dbgWave'); await zb.page.tap('#dbgGo'); await zb.waitFor(x => x.state === 'draft', 15000);
     const zpk = [];
@@ -2487,7 +2487,7 @@ const GROUPS = {
     const pkOk = zpk.length === 2 && zpk.every((d, k) => d.eb === 'Zone 2 · pick ' + (k + 1) + ' of 2' && new Set(d.ids).size === d.ids.length && d.skip && d.reroll && d.got >= Math.min(2, d.max));
     check(zw.startsWith('Swarm 13') && pkOk && zr.wave === 13 && zr.zone === 2 && zr.test && zr.fresh === 1 && zr.dash === 1, 'zones: the bench\'s Zone 2 chip starts a test run with two starting picks (three different boosters each, no Skip or Reroll, each picked at level 2, capped at its top), then swarm 13; a booster picked later goes in at level 1', JSON.stringify({ zw, zpk, ...zr }));
     await zb.page.context().close();
-    const zp = await open('?gfx=low&intro=off&sim=off');
+    const zp = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const z1 = await zp.page.evaluate(() => { const s = window.__swarmfall; return s.meta.zone; });
     await zp.page.evaluate(() => { const s = window.__swarmfall; s.meta.zone = 2; s.save(); });
     await zp.page.tap('#btnPlay'); await zp.page.waitForTimeout(300);
@@ -2506,7 +2506,7 @@ const GROUPS = {
     check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '37,49,61,73' && hv.picks.join() === '0/1,2/2,3/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 37), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
     await zp.page.context().close();
     // ---- hard mode: the bench's Mode switch; ordinary enemies grow with the swarm only in hard mode ----
-    const hm = await open('?gfx=low&intro=off&sim=off&debug');
+    const hm = await open('?gfx=low&intro=off&sim=off&prologue=off&debug');
     await hm.page.tap('#dbgClear'); const hmL0 = await hm.page.textContent('#dbgHard');
     const hpAt = async () => { await hm.page.evaluate(() => { window.__swarmfall.DBG.wave = 20; window.__swarmfall.DBG.zone = 1; }); await hm.page.tap('#dbgGo'); await hm.waitFor(x => x.state === 'play', 15000);
       await hm.page.waitForFunction(() => window.__swarmfall.G.enemies.some(e => e.type === 'mite'), null, { timeout: 15000 });
@@ -2514,7 +2514,7 @@ const GROUPS = {
       await hm.page.tap('#btnPause'); await hm.page.waitForTimeout(200); await hm.page.tap('#btnQuit'); await hm.waitFor(x => x.state === 'dead', 5000);
       r.eyebrow = await hm.page.textContent('#deadEyebrow'); return r; };
     const hmN = await hpAt();
-    await hm.page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await hm.page.waitForTimeout(600);
+    await hm.page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off&debug'); await hm.page.waitForTimeout(600);
     await hm.page.tap('#dbgHard'); const hmL1 = await hm.page.textContent('#dbgHard');
     const hmH = await hpAt();
     const hmSaved = await hm.page.evaluate(() => ({ hard: window.__swarmfall.meta.hard }));
@@ -2522,7 +2522,7 @@ const GROUPS = {
       'hard mode: the bench\'s Mode switch; on swarm 20 a mite has its base health in normal mode and more in hard (HUD "HARD", death eyebrow says hard mode); a test run unlocks nothing', JSON.stringify({ hmL0, hmL1, hmN, hmH, hmSaved }));
     await hm.page.context().close();
     // ---- hard mode on the launch card: unlocked, a one-zone save still gets the card, with the switch, remembered ----
-    const hc = await open('?gfx=low&intro=off&sim=off');
+    const hc = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const hc0 = await hc.page.evaluate(() => { const s = window.__swarmfall; const r = { hard: s.meta.hard }; s.meta.hard = true; s.save(); return r; });
     await hc.page.tap('#btnPlay'); await hc.page.waitForTimeout(300);
     const hc1 = await hc.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, btn: document.getElementById('zoneHard').textContent, row: !document.getElementById('zoneHardRow').hidden }));
@@ -2533,7 +2533,7 @@ const GROUPS = {
     check(!hc0.hard && hc1.shown && hc1.row && hc1.btn === 'Hard mode: Off' && hc2.btn === 'Hard mode: On' && hc2.last && hc3, 'hard mode: locked on a fresh save; once unlocked, Launch shows the card even with one zone, and its switch starts a hard run and is remembered', JSON.stringify({ hc0, hc1, hc2, hc3 }));
     await hc.page.context().close();
     // ---- modules come only from a boss not beaten before (meta.bossBeaten); a jump ahead catches up ----
-    const nb = await open('?gfx=low&intro=off&sim=off');
+    const nb = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const nbr = await nb.page.evaluate(() => { const s = window.__swarmfall, G = s.G, m = s.meta, out = []; G.test = false; m.bossBeaten = 0; m.mods = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];
       const dock = w => { G.wave = w; s.arriveStation(); out.push({ w, mods: m.mods.slice(7).join(), nm: G.newMod, beaten: m.bossBeaten, title: document.getElementById('stTitle').textContent }); };
       dock(6); dock(6); dock(18); return out; });
@@ -2543,7 +2543,7 @@ const GROUPS = {
   },
   // Enemy introductions.
   intro: async () => {
-    // ---- enemy introductions (every other page here switches them off with ?intro=off&sim=off) ----
+    // ---- enemy introductions (every other page here switches them off with ?intro=off&sim=off&prologue=off) ----
     const ip = await (await browser.newContext(PHONE)).newPage();
     ip.on('pageerror', e => errors.push('[intro] ' + e.message)); ip.on('console', m => { if (m.type() === 'error') errors.push('[intro] ' + m.text()); });
     await ip.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
@@ -2608,7 +2608,7 @@ const GROUPS = {
   // check is skipped; here the repository is served over http from a made-up address, so the check runs for real.
   version: async () => {
     const ROOT = path.join(__dirname, '..'), ORIGIN = 'http://swarmfall.test', REAL = fs.readFileSync(GAME, 'utf8'), STAMP = /^const BUILD = '([^']*)';/m, BUILD = (REAL.match(STAMP) || [])[1];
-    const NEW = '2099-01-01.beef', OLD = '2000-01-01.0000', Q = '?gfx=low&intro=off&sim=off&music=off';
+    const NEW = '2099-01-01.beef', OLD = '2000-01-01.0000', Q = '?gfx=low&intro=off&sim=off&prologue=off&music=off';
     check(!!BUILD, 'the page has a build stamp', BUILD);   // whether it is current is checked at the end of every run
     const page_ = stamp => REAL.replace(STAMP, "const BUILD = '" + stamp + "';");
     const html = body => r => r.fulfill({ body, contentType: 'text/html' });
@@ -2800,16 +2800,16 @@ const GROUPS = {
       'a real run\'s kills (by kind), shots, hits and boss are added in at its end', JSON.stringify({ run: r0, t }));
     check(t.bestKills === 9999 && t.bestScrap === Math.floor(r0.got) && t.bestScrap >= 3 && t.scrapTotal === Math.floor(r0.got) && JSON.stringify(saved) === JSON.stringify(t), 'best run keeps the higher record, best haul and scrap earned take the run\'s rings, and it is all saved', JSON.stringify({ got: r0.got, t, saved }));
     // a test run from the bench adds nothing
-    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(700);
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off&debug'); await page.waitForTimeout(700);
     const before = await stats();
-    await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(2500);
+    await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000); await page.waitForTimeout(5000);
     await page.evaluate(() => { const s = window.__swarmfall; let k = 0; for (const e of s.G.enemies) if (!e.dead && k < 2) { s.damageEnemy(e, 1e6); k++; } });
     const tr = await page.evaluate(() => ({ test: window.__swarmfall.G.test, kills: window.__swarmfall.G.run.kills, shots: window.__swarmfall.G.run.shots }));
     await page.evaluate(() => window.__swarmfall.togglePause()); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 10000);
     const after = await stats();
     check(tr.test && tr.kills >= 2 && tr.shots > 0 && JSON.stringify(before) === JSON.stringify(after), 'a test run from the bench adds nothing to the stats', JSON.stringify({ tr, before, after }));
     // Start over keeps them
-    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off'); await page.waitForTimeout(700);
+    await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await page.waitForTimeout(700);
     t = await stats(); p = await panel();
     await page.tap('#btnReset'); await page.tap('#btnReset'); await page.waitForTimeout(300);
     const t2 = await stats(), p2 = await panel();
@@ -2849,7 +2849,7 @@ const GROUPS = {
     }
     for (const [name, dev, tall] of [['320 by 480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, 88], ['iPhone SE', 'iPhone SE', 120], ['375 by 667', phone(375, 667), 150], ['390 by 844', phone(390, 844), 160], ['390 by 664', phone(390, 664), 150], ['402 by 874', PHONE, 160]]) {
       const pwa = name === '320 by 480' || name === '402 by 874';   // these two with the "Play full screen" link showing, as a phone's browser has it
-      const { page, st, waitFor, shot } = await open(pwa ? '?gfx=low&intro=off&sim=off&pwa=show' : undefined, dev); let s;
+      const { page, st, waitFor, shot } = await open(pwa ? '?gfx=low&intro=off&sim=off&prologue=off&pwa=show' : undefined, dev); let s;
       const R = await rects(page), on = b => b.t >= 0 && b.b <= R.vh && b.l >= 0 && b.r <= R.vw;
       check([R.con, R.play, R.shop].every(b => b.h >= tall && b.h <= 166 && on(b)) && R.con.r <= R.play.l && R.play.r <= R.shop.l && R.sw <= R.vw, name + ': the three stations are on screen, side by side, each ' + tall + ' to 166 px high (the owner: half what they were)', JSON.stringify([R.con, R.play, R.shop].map(b => [Math.round(b.l), Math.round(b.w), Math.round(b.h)])));
       // the deck's line (its edge and hazard stripe) lies above Start over, clear of its words; the stations sit right under the windows and the stats panel fills the space down to the line
@@ -2934,7 +2934,7 @@ const GROUPS = {
     // show a modal of how to do it."): only on a phone's browser, never already full screen, in another page or on a computer
     {
       const seen = async (query, dev, init) => { const o = await open(query, dev, init); const v = await o.page.evaluate(() => !document.getElementById('btnPwa').hidden); return { o, v }; };
-      const q = '?gfx=low&intro=off&sim=off';
+      const q = '?gfx=low&intro=off&sim=off&prologue=off';
       const r0 = await seen(q); await r0.o.page.context().close();
       const r1 = await seen(q + '&pwa=auto');
       const r2 = await seen(q + '&pwa=auto', PHONE, () => { const m = window.matchMedia; window.matchMedia = s => /display-mode: standalone/.test(s) ? { matches: true, media: s, addEventListener() {}, removeEventListener() {} } : m.call(window, s); }); await r2.o.page.context().close();
@@ -2966,7 +2966,7 @@ const GROUPS = {
     }
     // a controller: left to the Console, right to the Upgrade bay, A opens, B goes back; B in the bay itself does nothing
     {
-      const { page, st } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); const K = padKit(page);
+      const { page, st } = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD); const K = padKit(page);
       await K.wake(K.B.down); await K.frames(2); const f0 = await K.focus();
       await K.press(K.B.left); const fl = await K.focus(); await K.press(K.B.a); await K.frames(4); const con = await page.isVisible('#scrConsole');
       await K.press(K.B.b); await K.frames(4); const f1 = await K.focus(); const title = await page.isVisible('#scrTitle');
@@ -3000,7 +3000,7 @@ const GROUPS = {
     const sm = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
     sm.on('pageerror', e => errors.push('[small] ' + e.message));
     await sm.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
-    await sm.goto('file://' + GAME + '?gfx=low&intro=off&sim=off'); await sm.waitForTimeout(600);
+    await sm.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await sm.waitForTimeout(600);
     const barOf = id => sm.evaluate(id => { const el = document.getElementById(id), inView = [...el.querySelectorAll('.dockbar .btn')].filter(b => !b.hidden).every(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
       return { scrolls: el.scrollHeight > el.clientHeight + 2, more: !el.querySelector('.more').hidden, inView }; }, id);
     const okBar = b => b.inView && b.more === b.scrolls;   // buttons on screen; the tab shows exactly when there is something to scroll to
@@ -3099,7 +3099,7 @@ const GROUPS = {
     await page.context().close();
 
     // ---- a short phone: the bottom bar stays on screen and says when there is more, on the list and on an entry ----
-    const sm = await open('?gfx=low&intro=off&sim=off', 'iPhone SE');
+    const sm = await open('?gfx=low&intro=off&sim=off&prologue=off', 'iPhone SE');
     const bar = () => sm.page.evaluate(() => { const el = document.getElementById('scrConsole'), b = document.getElementById('cxBack').getBoundingClientRect();
       return { scrolls: el.scrollHeight > el.clientHeight + 2, more: !el.querySelector('.more').hidden, inView: b.top >= 0 && b.bottom <= innerHeight }; });
     await sm.page.tap('#btnConsole'); await sm.page.waitForTimeout(300); const b1 = await bar();
@@ -3110,7 +3110,7 @@ const GROUPS = {
     await sm.page.context().close();
 
     // ---- a controller: the ring moves through the list, A opens an entry, B goes back a step at a time ----
-    const pp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD), K = padKit(pp.page);
+    const pp = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD), K = padKit(pp.page);
     await pp.page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.mite = true; s.meta.seen.wasp = true; });
     await K.wake(K.B.b); await K.frames(2);
     await pp.page.evaluate(() => document.getElementById('btnConsole').click()); await K.frames(3);
@@ -3125,7 +3125,7 @@ const GROUPS = {
   },
   // A game controller (a pretend one: fakepad.js), from the start screen through a run, every screen, and its limits.
   pad: async () => {
-    const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); let s;
+    const { page, st, waitFor, shot } = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD); let s;
     const K = padKit(page);
     // ---- with no controller, nothing changes ----
     const none = await page.evaluate(() => { const s = window.__swarmfall; return { on: s.PADS.on, used: s.PADS.used, body: document.body.classList.contains('pad'), lines: [...document.querySelectorAll('.padonly')].every(el => getComputedStyle(el).display === 'none'), ring: !!document.querySelector('.padfocus') }; });
@@ -3244,7 +3244,7 @@ const GROUPS = {
     check(!afterTouch.ring && !afterTouch.outline, 'touch on a menu screen after the controller: no ring and no focus outline left on the control the ring was on', JSON.stringify(afterTouch));
     await page.context().close();
     // ---- an introduction's card: a fresh press carries on, and does nothing else ----
-    const ip = await open('?gfx=low&sim=off', PHONE, FAKE_PAD), IK = padKit(ip.page);
+    const ip = await open('?gfx=low&sim=off&prologue=off', PHONE, FAKE_PAD), IK = padKit(ip.page);
     await ip.page.evaluate(() => { const m = window.__swarmfall.meta; m.seen.scrap = m.seen.heart = m.seen.missile = true; });
     await IK.wake(IK.B.a); await ip.waitFor(x => x.state === 'play', 20000);
     await IK.set(IK.B.a, true);   // held from before the card appears: that is not a fresh press
@@ -3274,13 +3274,13 @@ const GROUPS = {
     check(/#cards/.test(cf) && cf2 !== cf && /#cards/.test(cf2) && s.state === 'cut', 'the booster choice: the ring starts on the first card, moves down the cards, and A takes one', [cf, cf2, s.state].join(' → '));
     await sp.page.context().close();
     // ---- a page that refuses controllers (as one inside another page may): the game plays on by touch ----
-    const tp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "throw";');
+    const tp = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "throw";');
     await tp.page.tap('#btnPlay'); s = await tp.waitFor(x => x.state === 'play', 20000);
     const thr = await tp.page.evaluate(async () => { const s = window.__swarmfall, t0 = s.G.time; await __frames(20); return { ok: s.PADS.ok, time: s.G.time > t0, state: s.G.state }; });
     check(s.state === 'play' && thr.ok === false && thr.time, 'a page that refuses controllers: the controller part switches itself off and the game plays on', JSON.stringify(thr));
     await tp.page.context().close();
     // ---- an idle device listed before the controller (some phones list a fingerprint sensor as one) ----
-    const gp = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "ghost";'), GK = padKit(gp.page);
+    const gp = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD + '\nwindow.__padMode = "ghost";'), GK = padKit(gp.page);
     await GK.wake(GK.B.a); s = await gp.waitFor(x => x.state === 'cut', 5000);
     const gh = await gp.page.evaluate(() => ({ idx: window.__swarmfall.PADS.idx, id: window.__swarmfall.PADS.id }));
     check(s.state === 'cut' && gh.idx === 1, 'an idle device listed first does not hide the real controller: its first press is the one taken', JSON.stringify(gh));
@@ -3325,7 +3325,7 @@ const GROUPS = {
       await page.context().close();
     }
     // the bench says what this window gives
-    const { page } = await open('?gfx=low&intro=off&sim=off&debug'); await page.waitForTimeout(300);
+    const { page } = await open('?gfx=low&intro=off&sim=off&prologue=off&debug'); await page.waitForTimeout(300);
     const line = await page.textContent('#dbgField');
     check(line === 'Window 402 x 874 · field 100%', 'the bench names the window and how much of the field\'s design size it shows', line);
     await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(300);
@@ -3336,7 +3336,7 @@ const GROUPS = {
   // The phone's safe areas: the HUD and every screen keep out of whatever insets env() reports (black-translucent was
   // reverted, so a home-screen app now starts below the status bar: safe top 0, home indicator 34). The test browser has none, so ?safe=62,34 stands in for an iPhone Pro's (62 at the top, 34 at the bottom).
   safe: async () => {
-    const T = 62, B = 34, Q = '?gfx=low&intro=off&sim=off&safe=' + T + ',' + B;
+    const T = 62, B = 34, Q = '?gfx=low&intro=off&sim=off&prologue=off&safe=' + T + ',' + B;
     // a screen's box, its first heading or control, and its bottom bar's buttons, on screen
     const edges = (page, id) => page.evaluate(id => { const el = document.getElementById(id), vis = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
       const sr = el.getBoundingClientRect(), first = [...el.querySelectorAll('h1, h2, h3, .eyebrow, #logo, p, button, a')].filter(vis).map(n => n.getBoundingClientRect().top);
@@ -3392,7 +3392,7 @@ const GROUPS = {
     e = await edges(page, 'scrDead'); check(clear(e), 'the death screen keeps out of both strips', JSON.stringify(e)); await shot('safe-dead');
     await page.context().close();
     // ---- an introduction's card stays between the strips ----
-    ({ page, st, waitFor, shot } = await open('?gfx=low&sim=off&safe=' + T + ',' + B));
+    ({ page, st, waitFor, shot } = await open('?gfx=low&sim=off&prologue=off&safe=' + T + ',' + B));
     await page.tap('#btnPlay'); await page.waitForFunction(() => document.getElementById('intro').classList.contains('on'), null, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(700);
     const ic = await page.evaluate(() => { const r = document.getElementById('introCard').getBoundingClientRect(); return { on: document.getElementById('intro').classList.contains('on'), top: r.top, bottom: r.bottom, vh: innerHeight }; });
     check(ic.on && ic.top >= T + 16 - 0.5 && ic.bottom <= ic.vh - B - 16 + 0.5, 'an introduction\'s card sits between the status bar and the home indicator', JSON.stringify(ic));
@@ -3401,7 +3401,7 @@ const GROUPS = {
     // ---- the home-screen app since black-translucent was reverted: the page starts below the status bar in a 402 by
     // 812 window (safe top 0, home indicator 34). It is sized from innerHeight, never the screen (874), and the 360 by
     // 727 field fills the window exactly. Emulated by a 402 by 812 window on a 402 by 874 screen with ?pwa=standalone. ----
-    const QS = '?gfx=low&intro=off&sim=off&pwa=standalone&safe=0,' + B, SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
+    const QS = '?gfx=low&intro=off&sim=off&prologue=off&pwa=standalone&safe=0,' + B, SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
     const tall = page => page.evaluate(() => { const r = window.__swarmfall.fieldRect(), b = id => { const q = document.getElementById(id).getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(v => Math.round(v)).join(); };
       return { r, stage: b('stage'), ui: b('ui'), html: Math.round(document.documentElement.getBoundingClientRect().height), sh: getComputedStyle(document.documentElement).getPropertyValue('--sh').trim(), ih: innerHeight, app: document.documentElement.classList.contains('app'), bg: getComputedStyle(document.body).backgroundColor }; });
     for (const [name, q] of [['the real screen (402 by 874)', QS], ['?screen=402x874', QS + '&screen=402x874']]) {
@@ -3428,7 +3428,7 @@ const GROUPS = {
   // The iPhone home-screen quirk again, caught by every measure in turn (winProbe): the owner's phone still showed the
   // band with navigator.standalone and screen.height as the only signs. Each way the quirk might show is emulated.
   safe2: async () => {
-    const T = 0, B = 34, Q = '?gfx=low&intro=off&sim=off&safe=' + T + ',' + B;   // safe top 0: the status bar is outside the view now
+    const T = 0, B = 34, Q = '?gfx=low&intro=off&sim=off&prologue=off&safe=' + T + ',' + B;   // safe top 0: the status bar is outside the view now
     const SHORT = { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } };
     // init scripts: display-mode standalone matching (as an installed web app; navigator.standalone absent), a probe box
     // reporting a taller height than innerHeight (as iOS might for a fixed box while innerHeight is short), the visual viewport
@@ -3475,7 +3475,7 @@ const GROUPS = {
   rumble: async () => {
     const hurt = p => p.evaluate(async () => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); await __frames(4); });
     // ---- no controller: a phone buzzes exactly as it did before there were controllers ----
-    const np = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD);
+    const np = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD);
     await np.page.tap('#btnPlay'); await np.waitFor(x => x.state === 'play');
     await np.page.evaluate(() => { const s = window.__swarmfall; s.G.up.plate = 2; s.G.up.shield = 1; s.recalc(); s.P.hp = 2; s.P.shieldUp = true; s.P.shieldT = 99; s.G.revive = 0; __vib.length = 0; });
     const latchVib = await np.page.evaluate(async () => { const s = window.__swarmfall, P = s.P; __vib.length = 0; P.inv = 0; s.G.diveT = 99; s.G.shootT = 99;
@@ -3486,7 +3486,7 @@ const GROUPS = {
     check(JSON.stringify(latchVib) === '[40]' && JSON.stringify(vib.vib) === '[30,70,70,200]' && vib.log === 0, 'no controller: a touch phone buzzes as before, for a latcher clamping on (40 ms), the shield (30), a hit (70) and losing the ship (200), and nothing else', JSON.stringify({ latch: latchVib, ...vib }));
     await np.page.context().close();
     // ---- with a controller ----
-    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off', PHONE, FAKE_PAD); const K = padKit(page);
+    const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off', PHONE, FAKE_PAD); const K = padKit(page);
     await K.wake(K.B.start); await K.press(K.B.a); await waitFor(x => x.state === 'play'); await K.calm();
     const L = () => page.evaluate(() => __pad.log().slice());
     await page.evaluate(() => { __pad.log().length = 0; }); await page.waitForTimeout(1500);
@@ -3518,7 +3518,7 @@ const GROUPS = {
     check(sim.on && !sim.a && sim.b, 'in the training simulation only a menu confirm rumbles', JSON.stringify(sim));
     await page.context().close();
     // ---- bosses: the Siege Beetle's rage and slam, a boss's arrival and death ----
-    const bp = await open('?gfx=low&intro=off&sim=off&debug', PHONE, FAKE_PAD), BK = padKit(bp.page);
+    const bp = await open('?gfx=low&intro=off&sim=off&prologue=off&debug', PHONE, FAKE_PAD), BK = padKit(bp.page);
     await BK.wake(BK.B.start);
     await bp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="24"]').click(); if (document.getElementById('dbgGod').textContent.endsWith('off')) document.getElementById('dbgGod').click(); document.getElementById('dbgClear').click(); });
     await bp.page.evaluate(() => document.getElementById('dbgGo').click()); await bp.waitFor(x => x.state === 'play', 15000);
