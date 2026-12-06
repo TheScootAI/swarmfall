@@ -553,7 +553,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
         <div class="chips" id="dbgZone"></div>
         <h3 class="grp">Training stage <span>Tap a stage to play it now</span></h3>
         <div class="chips" id="dbgSimStage"></div>
-        <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button></div>
+        <div class="row quietrow"><button id="dbgSim" class="btn quiet">Run the simulation</button><button id="dbgPro" class="btn quiet">New player tease</button></div>
         <h3 class="grp">Boosters <span>Tap to raise a level</span></h3>
         <div class="chips" id="dbgUps"></div>
         <div class="row quietrow"><button id="dbgClear" class="btn quiet">Clear boosters</button><button id="dbgAll" class="btn quiet">One of each</button></div>
@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.bb47';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.517e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5496,11 +5496,11 @@ const PROLOGUE = {
     [12.4, 1, 'Every ship starts here.', 'Hold the line.'],
   ],
 };
-const PRO = { on: false, t: 0, phase: '', rt: 0, said: -1 };
+const PRO = { preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
 const proAllowed = () => !meta.prologue && !meta.runs && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
-function startPrologue() {
+function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
-  PRO.on = true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1;
+  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
   testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
@@ -5539,6 +5539,7 @@ function proStep(real) {
 }
 function proDone() {
   PRO.on = false; PRO.phase = ''; $('proRewind').hidden = true;
+  if (PRO.preview) { PRO.preview = false; showTitle(); return; }
   meta.prologue = true; save(); startRun();
 }
 function nextWave() {
@@ -6077,6 +6078,7 @@ $('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; save(); SFX.buy
 $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug(); };
 $('dbgMods').onclick = () => { for (const m of SHOP) if (!meta.mods.includes(m.id)) meta.mods.push(m.id); save(); SFX.buy(); drawDebug(); };
 $('dbgGo').onclick = () => startRun(true);
+$('dbgPro').onclick = () => { startPrologue(true); };   // what a new player sees on the first launch, played as a preview: nothing is saved and it ends back at the title
 $('dbgSim').onclick = () => startRun(true, true);   // straight into the simulation that follows the boss on the wave chosen above (6, 12 and so on: each has its own lines)
 $('dbgBack').onclick = showTitle;
 { let taps = 0, first = 0; $('logo').addEventListener('click', () => { const now = performance.now(); if (!taps || now - first > 3000) { taps = 0; first = now; } if (++taps >= 5) { taps = 0; openDebug(); } }); }   // five taps within three seconds
