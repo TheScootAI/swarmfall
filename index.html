@@ -445,7 +445,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
   <div id="col">
     <header id="hud" hidden>
       <div id="hull" aria-label="Hull"></div>
-      <div id="wave"><span id="waveLbl">SWARM 1</span><span id="hardTag"></span></div>
+      <div id="wave"><span id="waveLbl">FIRST CONTACT</span><span id="hardTag"></span></div>
       <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.df1b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.3139';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5549,7 +5549,7 @@ function nextWave() {
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
   if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : ''), true);
-  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : 'Swarm 1') : '', 'long');
+  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
