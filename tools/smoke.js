@@ -1537,27 +1537,48 @@ const GROUPS = {
     await page.evaluate(() => { const w = window.__swarmfall, G = w.G; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; const g = w.spawnEnemy('mite', 0, 0); g.hp = g.maxHp = 1e12; window.__tick = setInterval(() => { G.diveT = 99; G.shootT = 99; G.eb.length = 0; w.P.inv = 9; g.hp = 1e12; }, 50); });
     // without the booster nothing happens
     await page.evaluate(() => { const w = window.__swarmfall; w.G.up = {}; w.recalc(); });
-    await stroke(up); await page.waitForTimeout(150); const none = await dy(); check(none.dy === 0 && none.phase === 0, 'without the booster a flick does nothing', JSON.stringify(none));
+    await stroke(up); await page.waitForTimeout(150); const none = await dy(); check(none.dy === 0 && none.phase === 0, 'without the booster a flick only changes lane: no burst', JSON.stringify(none));
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 0; w.P.ly = 0; });
     await page.evaluate(() => { const w = window.__swarmfall; w.G.up.dash = 1; w.recalc(); });
     // strokes that are not flicks
     const not = {}; for (const [name, pts] of [['slanted', slanted], ['shake', shake], ['slow', slow]]) { const w = far(pts[pts.length - 1][2] + 250, 1), w2 = far(pts[pts.length - 1][2] + 250, -1); await stroke(pts); not[name] = Math.max((await w).best, (await w2).best); await page.waitForTimeout(100); }
     check(not.slanted === 0 && not.shake === 0 && not.slow === 0, 'steering on a slant, the wide shake that throws a latcher off, and a slow slide never set it off', JSON.stringify(not));
     // a real flick up: forward, held, then home; a second flick while it is out is ignored
     const B = await page.evaluate(() => window.__swarmfall.BURST);
+    // (from the high lane: a flick up the way the ship already stands is the burst; from the low lane it is the lane change, checked in the lanes group)
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
     let w1 = far(5000, -1); await stroke(up); await page.waitForTimeout(120);
     const hit = await page.evaluate(() => { const w = window.__swarmfall, P = w.P; return { dy: +P.dy.toFixed(1), atHome: w.shipHit(P.x, w.shipY(), 4), atShip: w.shipHit(P.x, P.y, 4), again: w.burstGo(1) }; });
     const f1 = await w1;
     check(Math.abs(f1.best - B.fwd) < 1 && f1.home !== null && f1.home > 600 && f1.home < 4000, 'a flick up bursts the ship forward by its reach, and it drifts home by itself', JSON.stringify({ reach: B.fwd, went: f1.best, homeAfterMs: f1.home }));
     check(hit.dy < -30 && hit.atHome === false && hit.atShip === true && hit.again === false, 'while it is forward the ship can be hit where it is and not where it was, and a second burst waits until it is home', JSON.stringify(hit));
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 0; w.P.ly = 0; });
     w1 = far(5000, 1); await stroke(down); const f2 = await w1;
     check(Math.abs(f2.best - B.back) < 1 && f2.home !== null, 'a flick down drops it back, by less, and it drifts home', JSON.stringify({ reach: B.back, went: f2.best, homeAfterMs: f2.home }));
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
     w1 = far(5000, -1); await page.keyboard.press('ArrowUp'); const f3 = await w1; check(Math.abs(f3.best - B.fwd) < 1, 'the up key does the same', JSON.stringify(f3));
     // not in the training simulation (the bare ship), and a restart in mid-burst starts at home
     const sim = await page.evaluate(() => { const w = window.__swarmfall; w.G.sim = true; w.recalc(); const b = w.S.burst; w.G.sim = false; w.recalc(); return { inSim: b, after: w.S.burst }; });
     check(sim.inSim === 0 && sim.after === 1, 'the bare ship of the training simulation has no burst', JSON.stringify(sim));
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
     await stroke(up); await page.waitForTimeout(100); const mid = await dy();
     await page.evaluate(() => { clearInterval(window.__tick); document.getElementById('btnPause').click(); document.getElementById('btnRestart').click(); }); await page.waitForTimeout(200);
     const fresh = await dy(); check(mid.dy < -20 && fresh.dy === 0 && fresh.phase === 0, 'a run restarted in mid-burst starts with the ship at home', JSON.stringify({ mid, fresh }));
+    await waitFor(x => x.state === 'play', 20000);
+    // ---- two lanes: a flick up lifts the ship to the high lane, a flick down brings it back; the burst still works from either ----
+    const lanes = await page.evaluate(() => new Promise(done => { const w = window.__swarmfall, { P, G } = w, out = {}, L = w.LANE; let step = 0, t0 = performance.now(), at = performance.now();
+      G.up.dash = 0; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; P.inv = 99; out.home = w.shipY(); out.fired = w.laneGo(-1); out.lane1 = P.lane;
+      const flares = () => G.parts && 0;
+      (function f() { const el = performance.now() - at;
+        if (step === 0 && el > 700) { out.yUp = Math.round(P.y); out.ly = Math.round(P.ly); out.noBurst = w.laneGo(-1) === false && P.dy === 0; out.sameLaneIgnored = P.lane === 1; w.laneGo(1); step = 1; at = performance.now(); }
+        else if (step === 1 && el > 700) { out.yDown = Math.round(P.y); out.lane0 = P.lane; G.up.dash = 1; w.recalc(); w.laneGo(-1); step = 2; at = performance.now(); }
+        else if (step === 2 && el > 700) { out.up2 = Math.round(P.y); out.burstFromHigh = w.laneGo(-1); step = 3; at = performance.now(); }
+        else if (step === 3 && el > 300) { out.burstY = Math.round(P.y); out.dy = Math.round(P.dy); out.bound = P.y >= L.minY - 1; return done(out); }
+        if (performance.now() - t0 > 20000) { out.timeout = step; return done(out); }
+        requestAnimationFrame(f); })(); }));
+    check(lanes.fired === true && lanes.lane1 === 1 && Math.abs(lanes.yUp - (lanes.home - 90)) < 2 && lanes.noBurst && lanes.sameLaneIgnored, 'two lanes: a flick up lifts the ship 90 units to the high lane, and a second flick up does nothing without the booster', JSON.stringify(lanes));
+    check(Math.abs(lanes.yDown - lanes.home) < 2 && lanes.lane0 === 0, 'a flick down brings it back to the low lane', JSON.stringify(lanes));
+    check(Math.abs(lanes.up2 - (lanes.home - 90)) < 2 && lanes.burstFromHigh === true && lanes.dy < -30 && lanes.bound, 'with Burst Thrusters a flick up from the high lane still bursts forward, and never past the top bound', JSON.stringify(lanes));
     await page.context().close();
   },
   // Attack groups (ATTACK): the wedge (a V of mites in front of a wasp, weaver or splitter) and the pincer (two files
