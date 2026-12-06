@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.61a0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.bb47';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -909,15 +909,15 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
-const THEMES = ['title', 'station', 'training'], MU = { buf: {}, th: {} };
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
+const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {} };
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
 // they used to wait for the first tap, and the title theme, last of five, could take longer than anyone stays on the
 // title screen. Each is decoded once both its bytes and the audio (started by the first tap) are there.
 const musicRaw = {};
 if (!musicOff) {
-  const order = ['title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'];
+  const order = ['title', 'prochaos', 'prorewind', 'prowind', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'];
   (function next(i) {
     if (i >= order.length) return; const k = order[i];
     try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => { if (a) { musicRaw[k] = a; musicLoad(); } next(i + 1); }).catch(() => next(i + 1)); } catch (e) {}
@@ -943,7 +943,7 @@ const THEME = { title: 'title', browse: 'station', station: 'station', sim: 'tra
 // place hands over to the next with a short crossfade.
 function musicStep() {
   if (!AC) return;
-  const now = AC.currentTime, cur = !meta.mute ? THEME[G.state] : null;   // not tied to the audio's state: on an iPhone it can flicker, and each flicker faded the theme out and in
+  const now = AC.currentTime, cur = meta.mute ? null : PRO.on ? (PRO.phase === 'rewind' ? 'prorewind' : 'prochaos') : THEME[G.state];   // not tied to the audio's state: on an iPhone it can flicker, and each flicker faded the theme out and in
   for (const k of THEMES) {
     let T = MU.th[k];
     if (T && T.gain.context !== AC) T = MU.th[k] = null;   // the audio was started afresh (audioInit): the old nodes went with the old one
@@ -5523,7 +5523,7 @@ function proPlay(dt) {
 function proRewind() {
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0; testMods = null; LK.on = false;
   resetField(); G.wave = 0; G.up = {}; recalc(); ship.visible = false; $('hud').hidden = true; G.state = 'dead'; show(null);
-  PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw();
+  PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw(); sting('prowind', 2.2);   // the tape winds back as the counter starts to fall
 }
 function proDraw() {
   const K = PROLOGUE.rewind; let i = 0; while (i < K.length - 2 && PRO.rt >= K[i + 1][0]) i++;
