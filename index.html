@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.4fd5';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.c9aa';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5522,6 +5522,7 @@ const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said:
 const proAllowed = () => !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
+  if (preview !== true) { meta.prologue = true; save(); }   // seen from the moment it starts: leaving, reloading or pausing out of it never plays it again (only Start over does)
   PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
