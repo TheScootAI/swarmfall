@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.bb99';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.4fd5';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1903,7 +1903,7 @@ const BLAST = { chance: 0.25, r: [40, 45, 50], dmg: [0.5, 0.6, 0.75] };
 // Split Barrel, by level: on every `every`th volley the ship fires `add` extra shots. The owner's levels: "an extra
 // bullet every third shot", then (changed from three bullets on every other shot) "level 2 is still 2 bullets but
 // every shot", then "every shot with three bullets".
-const RICO = { dmg: 0.5, side: 0.3, up: 0.25, chance: 0.5, jitter: 0.5 };   // Ricochet: a shot that has bounced does this share of its damage; it keeps at least `side` of its speed sideways and `up` upward
+const RICO = { dmg: 0.5, side: 0.3, up: 0.25, chance: 0.5, jitter: 0.9, max: 1.35 };   // Ricochet: a shot that has bounced does this share of its damage; it keeps at least `side` of its speed sideways and `up` upward
 const SPLIT = [null, { every: 3, add: 1 }, { every: 2, add: 1 }, { every: 1, add: 1 }];
 // Burst Thrusters. fwd, back: how far the ship lunges up the screen and how far it drops back (back keeps it on the
 // screen). out: seconds to get there; hold: seconds it stays; home: how quickly it then drifts back (a share of what
@@ -4552,9 +4552,11 @@ function onHit(b, e) {
     // a head-on hit is nudged to one side, so it flies off at an angle and may or may not meet another enemy.
     let nx = b.x - e.x, ny = b.y - e.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
     const sp = Math.hypot(b.vx, b.vy), dot = b.vx * nx + b.vy * ny; let vx = b.vx - 2 * dot * nx, vy = b.vy - 2 * dot * ny;
-    { const a = (Math.random() * 2 - 1) * RICO.jitter, c = Math.cos(a), sn = Math.sin(a), tx = vx * c - vy * sn; vy = vx * sn + vy * c; vx = tx; }   // a random turn of up to `jitter` radians either way, so no two bounces leave alike
     if (Math.abs(vx) < RICO.side * sp) vx = (vx < 0 || (vx === 0 && Math.random() < 0.5) ? -1 : 1) * RICO.side * sp;
     if (vy > -RICO.up * sp) vy = -RICO.up * sp;
+    // The random turn comes last (it used to come before the minimums, which squashed most bounces onto one line off a big body such as
+    // the Hive Core): the exit angle from straight up gets up to `jitter` radians either way, and stays within `max` so it still leaves upward.
+    { const ang = clamp(Math.atan2(vx, -vy) + (Math.random() * 2 - 1) * RICO.jitter, -RICO.max, RICO.max); vx = Math.sin(ang); vy = -Math.cos(ang); }
     const k = sp / (Math.hypot(vx, vy) || 1); b.vx = vx * k; b.vy = vy * k;
     b.x += nx * (e.rad || 10) * 0.3; b.y += ny * (e.rad || 10) * 0.3 - 2;   // out of the enemy, so it is not hit again at once
   } else b.dead = true;
