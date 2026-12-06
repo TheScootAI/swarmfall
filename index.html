@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.c9aa';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.c63b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5957,14 +5957,16 @@ const INTRO_TEXT = {
   scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
   missile: ['A homing missile. It turns to follow you.', 'Shoot it down, or slip past it.'],
+  lanes: ['Your ship has two lanes. Flick up and it flies a little higher, so your thumb is out of the way.', 'Flick down to come back to the low lane.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile' };   // bosses take theirs from BOSSES
-const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat' };   // the small heading, where 'New enemy' would be wrong
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
+const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
 const introPick = key => key === 'scrap' || key === 'heart';
-const introFind = key => introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.tier === 3 : e.type === key));
-const introGone = (key, e) => !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
+const laneSpot = { x: 0, y: 0, rad: 22 };   // what the lanes card's ring is about: the ship
+const introFind = key => key === 'lanes' ? (laneSpot.x = P.x, laneSpot.y = P.y, laneSpot) : introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.tier === 3 : e.type === key));
+const introGone = (key, e) => key === 'lanes' ? !P.alive : !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
 const introOff = new URLSearchParams(location.search).get('intro') === 'off';   // the tests switch them off with ?intro=off
 const IN = { on: false, phase: '', t: 0, key: '', e: null, cool: 0 }, introV = new THREE.Vector3();
 const introSeen = () => G.test ? G.seen : meta.seen;   // a test run keeps its own list and leaves the save alone
@@ -5980,6 +5982,8 @@ function introScan(dt) {
     const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.tier === 3 && !seen.elite3 ? 'elite3' : '';
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
+  // the lanes tip: once the first enemy has been introduced (so it never crowds that card), on swarm 2 or later, with the ship free to move
+  if (!seen.lanes && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
   // then the first missile, once it is clear of whatever launched it, and the first scrap ring and repair cross, once they have stopped rising
   if (!seen.missile) for (const m of G.em) if (!m.dead && m.t > 0.3 && m.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'missile'; IN.e = m; return; }
   if (!seen.scrap || !seen.heart) for (const p of G.picks) if (!seen[p.kind] && p.vy >= 0 && p.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = p.kind; IN.e = p; return; }
