@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.517e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.10c7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5496,7 +5496,7 @@ const PROLOGUE = {
     [12.4, 1, 'Every ship starts here.', 'Hold the line.'],
   ],
 };
-const PRO = { preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
+const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
 const proAllowed = () => !meta.prologue && !meta.runs && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
@@ -5523,7 +5523,7 @@ function proPlay(dt) {
 function proRewind() {
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0; testMods = null; LK.on = false;
   resetField(); G.wave = 0; G.up = {}; recalc(); ship.visible = false; $('hud').hidden = true; G.state = 'dead'; show(null);
-  PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw(); sting('prowind', 2.2);   // the tape winds back as the counter starts to fall
+  PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw(); PRO.sung = {};   // the tape winds back at each step the counter falls (proStep)
 }
 function proDraw() {
   const K = PROLOGUE.rewind; let i = 0; while (i < K.length - 2 && PRO.rt >= K[i + 1][0]) i++;
@@ -5535,6 +5535,8 @@ function proDraw() {
 function proStep(real) {
   if (PRO.phase !== 'rewind') return;
   PRO.rt += real; proDraw();
+  const K = PROLOGUE.rewind;   // the whoosh plays at the start of every leg that counts down: 71 to 36, 36 to 12, 12 to 1
+  for (let i = 0; i < K.length - 1; i++) if (K[i][1] !== K[i + 1][1] && PRO.rt >= K[i][0] && !PRO.sung[i]) { PRO.sung[i] = true; if (!sting('prowind')) SFX.depart(); }
   if (PRO.rt >= PROLOGUE.rewind[PROLOGUE.rewind.length - 1][0]) proDone();
 }
 function proDone() {
