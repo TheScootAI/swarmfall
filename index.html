@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.6b14';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-06.eddc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5421,7 +5421,7 @@ function drawHud() {
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
-  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? zoneLabel(G.zone).toUpperCase() : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : 'SWARM ' + Math.max(1, G.wave); hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
+  if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? zoneLabel(G.zone).toUpperCase() : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : G.wave <= 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave; hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 function loadoutHtml() {
@@ -5491,7 +5491,7 @@ const PROLOGUE = {
     [5.0, 36, 'Swarm 36', 'The Swarm Queen'],
     [6.2, 12, 'Swarm 12', 'Your first boss'],
     [7.8, 12, 'Swarm 12', 'Your first boss'],
-    [8.8, 1, 'Swarm 1', 'One hit. One ship. No upgrades.'],
+    [8.8, 1, 'First Contact', 'One hit. One ship. No upgrades.'],
     [10.6, 1, 'Every ship starts here.', 'Hold the line.'],
     [12.4, 1, 'Every ship starts here.', 'Hold the line.'],
   ],
@@ -5549,7 +5549,7 @@ function nextWave() {
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
   if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : ''), true);
-  else if (!isBossWave(G.wave)) toast('SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 && !meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '', 'long');
+  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : 'Swarm 1') : '', 'long');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
@@ -5619,7 +5619,7 @@ function choose(i) {
 function togglePause() {
   if (IN.on || SIMS.ended || SIMS.wait) return;   // the game is already stopped for an introduction, or one of the simulation's cards is up
   if (inPlay()) {
-    hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
+    hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : G.wave === 1 ? 'First Contact' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
 // A real run's counts go into the lifetime stats (meta.stats); endRun saves them.
