@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-07.eb18';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-07.ccfb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -4897,7 +4897,7 @@ function updateCut(dt) {
   else if (c.kind === 'simBack') WARP.k = 1 - u;
   else {
     // the shuttle comes in from the side, a third of the way down, and curves down to pull up beside the ship
-    P.y = shipY(); P.vx = 0; P.x = lerp(c.x0, W / 2, easeIO(clamp(u / 0.75, 0, 1)));   // the ship glides to the middle of the screen (the owner: "move my ship to the center of the screen and dock there")
+    { const g = easeIO(clamp(u / 0.75, 0, 1)); P.y = lerp(c.y0, shipY(), g); P.vx = 0; P.x = lerp(c.x0, W / 2, g); }   // a ship up in the high lane glides down to the low one with it, not a jump   // the ship glides to the middle of the screen (the owner: "move my ship to the center of the screen and dock there")
     const e = easeIO(u), m = 1 - e, x0 = SH.side > 0 ? W + 50 : -50, y0 = H / 3, x1 = clamp(W / 2 + SH.side * 52, 26, W - 26), y1 = P.y + 2;
     const cx = x1 + SH.side * 30, cy = y0 + (y1 - y0) * 0.3;   // bend of the curve
     const nx = m * m * x0 + 2 * m * e * cx + e * e * x1, ny = m * m * y0 + 2 * m * e * cy + e * e * y1;
@@ -5781,8 +5781,8 @@ function hardUnlock() {
 const ZP = { from: '' };
 function zonePick(from) {
   if (proAllowed()) { startPrologue(); return; }
-  if (meta.zone <= 1 && !meta.hard) { startRun(); return; }   // with hard mode unlocked the card shows even with one zone, for its switch
-  ZP.from = from; $('zoneTitle').textContent = meta.zone > 1 ? 'Choose a zone' : 'Ready to launch'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
+  if (meta.zone <= 1) { startRun(); return; }   // one zone: nothing to choose, straight to swarm 1
+  ZP.from = from; $('zoneTitle').textContent = 'Choose a zone'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
   $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>' + zoneLabel(i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + '</span></button>').join('');
   SFX.card(); show('scrZone', 'zoneBtn' + z0);
 }
