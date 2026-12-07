@@ -2544,7 +2544,7 @@ const GROUPS = {
     await hm.page.context().close();
     // ---- hard mode on the launch card: unlocked, a one-zone save still gets the card, with the switch, remembered ----
     const hc = await open('?gfx=low&intro=off&sim=off&prologue=off');
-    const hc0 = await hc.page.evaluate(() => { const s = window.__swarmfall; const r = { hard: s.meta.hard }; s.meta.hard = true; s.save(); return r; });
+    const hc0 = await hc.page.evaluate(() => { const s = window.__swarmfall; const r = { hard: s.meta.hard }; s.meta.hard = true; s.meta.zone = 2; s.save(); return r; });
     await hc.page.tap('#btnPlay'); await hc.page.waitForTimeout(300);
     const hc1 = await hc.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, btn: document.getElementById('zoneHard').textContent, row: !document.getElementById('zoneHardRow').hidden }));
     if (OUT) await hc.page.screenshot({ path: path.join(OUT, '16b-launch-hard.png') });
