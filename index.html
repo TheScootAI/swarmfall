@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-06.c63b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-07.eb18';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -688,6 +688,7 @@ const smooth = t => t * t * (3 - 2 * t);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- save ----------
+const ZONE_N = 12;   // zones in all (4 hives of 3): ZONES is built later in the script, after the save loads; checked where ZONES is built
 const SAVE_KEY = 'swarmfall.v1';
 // Lifetime stats, on the title's stats panel. Counted in G.run during a real run and added in at its end (endRun); a test
 // run and the training simulation add nothing. kills: every kill (G.run.kills), kinds: those of the ordinary kinds by kind,
@@ -705,7 +706,7 @@ try {
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
-    meta.zone = s.zone >= 1 && s.zone <= ZONES.start.length ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONES.start.length);   // an older save has none: worked out from the deepest swarm reached
+    meta.zone = s.zone >= 1 && s.zone <= ZONE_N ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONE_N);   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
     meta.prologue = !!s.prologue;   // everyone, old saves too, gets the tease once (the owner: start us all as new players)
     meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
@@ -1657,6 +1658,7 @@ const HARDS = { growth: enemyGrowth, mode: () => G.hard ? 'hard' : 'normal', mul
 // a zone is 12 swarms (two bosses), the six bosses make a hive, and beating the Queen opens hive 2's zone 1 (swarm 37), and so on up to `hives` hives. Every hive runs its zones like the first: zone 1 plain, zone 2 two picks at level 2, zone 3 three picks at level 3.
 const ZONES = { hives: 4, every: false, onlyStarted: true };
 ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 2, 3];
+if (ZONES.hives * 3 !== ZONE_N) throw new Error('ZONE_N must be ZONES.hives * 3');
 ZONES.start = []; ZONES.boost = []; ZONES.needs = []; ZONES.picks = [];
 for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(1 + 12 * i); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); }
 const zoneLabel = z => (z > 3 ? 'Hive ' + (Math.floor((z - 1) / 3) + 1) + ' · ' : '') + 'Zone ' + ((z - 1) % 3 + 1);
