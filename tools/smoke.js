@@ -334,6 +334,8 @@ const GROUPS = {
     for (const [t, w] of Object.entries(expected)) check(first[t] === w, t + ' first appears on wave ' + w + ' (UNLOCK)', 'seen first on ' + first[t]);
     const lancersAt = await page.evaluate(L => L.map(w => { const s = window.__swarmfall; for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; return s.G.enemies.filter(e => e.type === 'lancer').length; }), U.lancer);
     check(lancersAt.join() === '1,2,3', 'lancers: 1, 2 and 3 from waves ' + U.lancer.join(', '), 'got ' + lancersAt.join(','));
+    const beetles10 = await page.evaluate(() => { const s = window.__swarmfall, out = []; for (let i = 0; i < 12; i++) { for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = s.UNLOCK.beetle - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; out.push(s.G.enemies.filter(e => e.type === 'beetle').length); } return out; });
+    check(beetles10.every(n => n >= 1), 'the beetle is guaranteed on its first swarm: at least one in each of 12 builds of swarm ' + 10, beetles10.join(','));
     // Elites: none before wave 8, then a growing share of every wave, until every enemy is one on wave 40: triplets and lancers too.
     const el = await page.evaluate(() => { const s = window.__swarmfall, out = {};
       for (const w of [7, 8, 20, 40]) { let n = 0, k = 0, kinds = new Set();

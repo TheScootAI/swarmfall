@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.9563';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.3c3b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3835,9 +3835,12 @@ function queueFlight(n, at, most) {
   for (const { c, r, side } of places) {
     if (r * 2 + side !== last) { last = r * 2 + side; group++; i = 0; }   // each half of a row flies in together
     let type = slotType(n, c, r, mid);
+    const must = n === UNLOCK.beetle && r === 0 && !f.beetleSure && (f.beetleSure = true);   // the owner: the beetle is guaranteed on its first swarm (it was a 30% chance a spot, so it could slip past unseen); the first top-row place
+    if (must) type = 'beetle';
     // the front two rows stay mites, screening the stronger enemies behind them
     const roll = r >= rows - 2 ? 1 : Math.random();
-    if (roll < pWeaver) type = 'weaver';
+    if (must) { /* stays the beetle */ }
+    else if (roll < pWeaver) type = 'weaver';
     else if (roll < pWeaver + pSplit) type = 'splitter';
     else if (roll < pWeaver + pSplit + pTrip) type = 'triplet';
     else if (roll < pWeaver + pSplit + pTrip + pLatch) type = 'latcher';
