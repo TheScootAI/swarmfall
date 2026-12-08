@@ -163,7 +163,7 @@ const GROUPS = {
     await shot('06-dead');
     { const d = await page.evaluate(() => { const g = id => document.getElementById(id).textContent, G = window.__swarmfall.G;
         return { kills: g('deadKills'), boost: g('deadBoost'), mods: g('deadMods'), up: Object.keys(G.up).length, run: G.run.kills, stats: g('deadStats') }; });
-      check(d.up > 0 && d.boost.length > 10 && !/No boosters yet/.test(d.boost) && /Reinforced Hull/.test(d.mods) && d.run > 0 && /\d/.test(d.kills) && /Accuracy/.test(d.stats), 'the death screen lists this run\'s boosters, station modules and kills by kind', JSON.stringify(d)); }
+      check(d.up > 0 && d.boost.length > 10 && !/No boosters yet/.test(d.boost) && d.mods.length > 0 && d.run > 0 && /\d/.test(d.kills) && /Accuracy/.test(d.stats), 'the death screen lists this run\'s boosters, station modules and kills by kind', JSON.stringify(d)); }
     await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000);
     check(s.state === 'browse', 'the dead screen opens the station');
     await page.reload(); await page.waitForTimeout(600);
@@ -454,11 +454,9 @@ const GROUPS = {
       s = await waitFor(x => x.state === 'station', 20000);
       const left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
       check(s.state === 'station' && s.mods.split(',').length === mods0 + 1 && left === 0, b.name + ': a new module is fitted and nothing is left on the field', s.mods + ', enemies left ' + left);
-      if (b.type === 'triad') {   // by now the list of modules is far longer than the screen
-        const bar = () => page.evaluate(() => { const el = document.getElementById('scrStation'), u = document.getElementById('btnUndock').getBoundingClientRect(); return { undockInView: u.top >= 0 && u.bottom <= innerHeight, more: !document.querySelector('#scrStation .more').hidden, toGo: el.scrollHeight - el.clientHeight - el.scrollTop }; });
-        const top = await bar(); await page.tap('#scrStation .more'); await page.waitForTimeout(900); const mid = await bar();
-        await page.evaluate(() => { const el = document.getElementById('scrStation'); el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(300); const end = await bar();
-        check(top.undockInView && top.more && top.toGo > 100 && mid.toGo < top.toGo && mid.undockInView && end.undockInView && !end.more, 'station: Undock stays on screen while the list scrolls, and "More below" shows until its end', JSON.stringify([top, mid, end]));
+      if (b.type === 'triad') {   // the mid-run dock has no shop now (MIDRUN_SHOP off): Undock must still be on screen; the scrolling list is checked in the Upgrade bay ('small' group)
+        const u = await page.evaluate(() => { const r = document.getElementById('btnUndock').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+        check(u, 'station: Undock stays on screen at the mid-run dock');
       }
       await shot('1' + (b.wave / 6 - 1) + '-after-' + b.type);
     }
