@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.3c3b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.f0c0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5696,11 +5696,11 @@ function drawShop() {
   $('stEyebrow').textContent = docked ? 'Docked · ' + bossFor(G.wave).name + ' down' : 'Upgrade bay';   // short enough to clear the feedback button at phone width
   const test = docked && G.test;
   const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
-  $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (more ? 'New modules installed' : 'New module installed') : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
-  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + (MIDRUN_SHOP ? 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Scrap from this run is banked.\nSpend it at the Upgrade bay between runs.\nUndock for a rare booster.') : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
+  $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (MIDRUN_SHOP ? (more ? 'New modules installed' : 'New module installed') : (more ? 'New modules unlocked' : 'New module unlocked')) : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
+  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
   $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
-  if (docked && !MIDRUN_SHOP) { $('shop').innerHTML = '<p class="fine locked">Modules are bought at the Upgrade bay between runs. Your scrap is banked.</p>'; fitScreens(); return; }
+  if (docked && !MIDRUN_SHOP) { $('shop').innerHTML = ''; fitScreens(); return; }
   $('shop').innerHTML = GROUPS.map(([key, name, blurb]) => {
     const rows = SHOP.map((s, i) => {
       if (s.g !== key || !meta.mods.includes(s.id)) return '';

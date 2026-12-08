@@ -147,7 +147,7 @@ const GROUPS = {
     // (The run takes the first booster offered at each shuttle. When that was Hull Plate both times the ship was already at its
     // two hull upgrades, the module could add nothing, and this check failed about one run in a great many: so they are set aside.)
     const hp0 = await page.evaluate(() => { const s = window.__swarmfall; delete s.G.up.plate; s.recalc(); return s.S.maxHp; });
-    check(await page.locator('#shop .item').count() === 0 && /between runs/.test(await page.textContent('#shop')), 'docked mid-run there is no shop (MIDRUN_SHOP off): modules are bought between runs');
+    check(await page.locator('#shop .item').count() === 0, 'docked mid-run there is no shop (MIDRUN_SHOP off): modules are bought between runs');
     check(await page.evaluate(() => window.__swarmfall.S.maxHp) === hp0, 'nothing bought while docked: hull unchanged');
     await page.tap('#btnUndock'); s = await waitFor(x => x.state === 'draft');
     check((await page.textContent('#draftEyebrow')).includes('rare booster'), 'undocking offers the rare booster');
