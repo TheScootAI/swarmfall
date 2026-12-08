@@ -211,7 +211,7 @@ const GROUPS = {
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
     // make a wall in front of it while it stops to launch its missiles. With the beetle gone they carry on as ordinary divers.
     const es = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, E = s.ESCORT, out = { table: E.beetle.n + ' ' + E.beetle.chance + ' ' + E.wasp.n + ' ' + E.wasp.chance + ' from ' + E.from + ' ' + !!E.mite + !!E.triplet + !!E.lancer }, t0 = performance.now();
-      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = s.UNLOCK.beetleTopRow - 1; s.nextWave(); G.flights = 0;
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; let w0 = s.UNLOCK.beetleTopRow; while (s.isBossWave(w0) || s.quietWave(w0)) w0++; G.wave = w0 - 1; s.nextWave(); G.flights = 0;   // the first swarm with a whole top row of beetles that is neither a boss swarm nor a quiet one (a quiet beetle launches nothing)
       for (const q of G.queue) q.fn(); G.queue.length = 0;
       let step = 0, b = null, esc = [], frames = 0;
       (function f() { P.inv = 99; P.fireT = 9; G.diveT = 99; G.shootT = 99; P.x = P.target = 180;   // mid-field: a beetle follows the ship, and one pulled against the edge has no room for its wall
@@ -256,7 +256,7 @@ const GROUPS = {
     check(df.early === '0,0,2' && df.late === '1,1,0,3' && df.quiet === '0,0' && df.ball === true, 'in flight: before wave 7 only a wasp fires; from wave 7 a diving weaver and splitter each fire one slow ball; a mite never does; nobody on a quiet wave', JSON.stringify(df));
     // (The diving wasp and beetle are the check's own: the formation's roll does not always hold a beetle.)
     // Quiet waves: on every 14th wave (never a boss wave) nothing fires. No darts from the formation or from a diving wasp, no missiles from a beetle, no laser.
-    const qw = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = { which: [14, 28, 42, 13, 56].map(w => s.quietWave(w)).join() , shots: 0, missiles: 0, laser: false }, t0 = performance.now();
+    const qw = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = { which: [14, 28, 42, 13, 56].map(w => s.quietWave(w)).join(), noBoss: [7, 13, 19, 25, 31, 37, 43, 49, 55].every(w => s.isBossWave(w) && !s.quietWave(w)), shots: 0, missiles: 0, laser: false }, t0 = performance.now();
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = 27; s.nextWave(); G.flights = 0; out.toast = document.getElementById('toast').textContent;
       for (const q of G.queue) q.fn(); G.queue.length = 0;
       let step = 0, at = 0, w = null, b = null;
@@ -267,7 +267,7 @@ const GROUPS = {
         if (step === 0) { G.shootT = 99; G.diveT = 99; if (G.waveT > 2.6 && formed.length >= G.form.size) { out.lancers = G.enemies.filter(e => e.laser).length; w = s.spawnEnemy('wasp', null, null, { x: 110, y: 130 }); b = s.spawnEnemy('beetle', null, null, { x: 250, y: 130 }); s.launchDive(w); s.launchDive(b); out.sent = 'wasp beetle'; out.waspShots = w && w.shots; out.beetleShots = b && b.shots; at = G.time; step = 1; } }
         else if (step === 1) { G.shootT = 0; G.diveT = 99; if (G.time - at > 4) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; return done(out); } }
         requestAnimationFrame(f); })(); }));
-    check(qw.which === 'true,true,false,false,true' && qw.toast.includes('Weapons malfunction'), 'quiet waves: every 14th wave, but never a boss wave, and the player is told', JSON.stringify({ '14,28,42,13,56': qw.which, toast: qw.toast }));
+    check(qw.which === 'true,true,true,false,true' && qw.noBoss && qw.toast.includes('Weapons malfunction'), 'quiet waves: every 14th wave, but never a boss wave (none of them falls on one: bosses are on 7, 13, 19...), and the player is told', JSON.stringify({ '14,28,42,13,56': qw.which, toast: qw.toast }));
     check(qw.sent === 'wasp beetle' && qw.lancers > 0 && qw.shots === 0 && qw.missiles === 0 && qw.laser === false && qw.waspShots === 0 && qw.beetleShots === 0, 'on a quiet wave nothing fires: no darts from the formation or a diving wasp, no missiles from a beetle, no laser', JSON.stringify(qw));
     // Drops. Every enemy's scrap chance is halved (SCRAP_RATE): a mite pays 15% of the time. An elite's ring is worth 3. Elites give at most two repair crosses a wave.
     const dr = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P, S } = s, real = Math.random, out = { rate: s.SCRAP_RATE, got: [] }, t0 = performance.now();
@@ -292,7 +292,7 @@ const GROUPS = {
       const gone = e => { e.dead = true; s.scene.remove(e.g); }, wipe = () => { for (const e of G.enemies) gone(e); G.queue.length = 0; G.eb.length = 0; G.em.length = 0; };
       const build = w => { wipe(); G.enemies.length = 0; G.wave = w - 1; s.nextWave(); }, fire = () => { for (const q of G.queue) q.fn(); G.queue.length = 0; };
       const holders = () => G.enemies.filter(e => e.c != null && !e.dead);
-      for (const w of [1, 2, 6, 9, 10, 20]) { build(w); out.flights[w] = G.flights; out.expect[w] = w % 6 ? SWARM.flights.filter(x => w >= x).length : 0; }
+      for (const w of [1, 2, 7, 9, 10, 20]) { build(w); out.flights[w] = G.flights; out.expect[w] = s.isBossWave(w) ? 0 : SWARM.flights.filter(x => w >= x).length; }
       out.sizes = {}; for (const w of [1, 2, 3, 4]) { build(w); fire(); const h = holders(); out.sizes[w] = [G.form.cols, G.form.rows, G.form.size, h.length, h.filter(e => e.type === 'wasp').length, h.filter(e => e.type === 'mite').length, h.filter(e => e.r >= G.form.rows - 2).every(e => e.type === 'mite')].join(' '); }
       // wave 8: thin the formation to the trigger, and see one flight fill half of it
       build(8); fire(); const size = G.form.size, rows = G.form.rows, keep = Math.floor(size * SWARM.thin); out.size = size; out.built = holders().length;
@@ -305,8 +305,8 @@ const GROUPS = {
           out.left = G.flights; out.sent = G.queue.length; out.want = Math.round(size * SWARM.refill); out.toast = document.getElementById('toast').textContent; const before = new Set(G.enemies);
           fire(); const h = holders(), fresh = h.filter(e => !before.has(e));
           out.unique = new Set(h.map(e => e.r * 16 + e.c)).size === h.length; out.frontMites = fresh.every(e => e.r < rows - 2 || e.type === 'mite'); out.state = G.state;
-          // wave 13: destroy everything the moment it appears, and count what the whole wave sends
-          build(13); out.size13 = G.form.size; out.flights13 = G.flights; step = 2;
+          // wave 14 (13 is a boss swarm): destroy everything the moment it appears, and count what the whole wave sends
+          build(14); out.size13 = G.form.size; out.flights13 = G.flights; step = 2;
         } else if (step === 2) {
           fire(); for (const e of G.enemies) if (!seen.has(e)) { seen.add(e); if (e.c != null) total++; if (e.elite) elites++; }
           if (G.state === 'clear') { out.total13 = total; out.elites13 = elites; out.clearedEarly = sawClear; return done(out); }
@@ -315,12 +315,12 @@ const GROUPS = {
         }
         requestAnimationFrame(tick); };
       requestAnimationFrame(tick); }));
-    check(JSON.stringify(rf.flights) === JSON.stringify(rf.expect) && rf.flights[1] === 0 && rf.flights[2] === 1 && rf.flights[10] === 2 && rf.flights[6] === 0, 'reinforcement flights: none on wave 1 or a boss wave, one from wave 2, two from wave 10', JSON.stringify(rf.flights));
+    check(JSON.stringify(rf.flights) === JSON.stringify(rf.expect) && rf.flights[1] === 0 && rf.flights[2] === 1 && rf.flights[10] === 2 && rf.flights[7] === 0, 'reinforcement flights: none on wave 1 or a boss wave, one from wave 2, two from wave 10', JSON.stringify(rf.flights));
     check(rf.sizes[1].startsWith('5 2 10 10 ') && rf.sizes[2].startsWith('5 3 15 15 3 12 ') && rf.sizes[3].startsWith('5 3 15 15 3 12 ') && rf.sizes[4].startsWith('6 4 24 24 ') && Object.values(rf.sizes).every(v => v.endsWith('true')), 'swarm 3 holds 15 places (3 wasps, 12 mites, mites in the front two rows: SWARM.cols), swarms 1, 2 and 4 are unchanged (10, 15, 24)', JSON.stringify(rf.sizes));
     check(rf.built === rf.size && rf.early === false, 'no reinforcements while more than ' + '35% of the formation is left', JSON.stringify({ size: rf.size, built: rf.built, early: rf.early }));
     check(rf.sent === rf.want && rf.left === 0 && rf.toast.includes('Reinforcements') && rf.state === 'play', 'thinned to 35%, a flight half the size of the formation sets off', JSON.stringify({ size: rf.size, sent: rf.sent, want: rf.want, left: rf.left, toast: rf.toast, timeout: rf.timeout }));
     check(rf.unique === true && rf.frontMites === true, 'reinforcements take empty places only, and mites still hold the front two rows');
-    check(rf.flights13 === 2 && rf.total13 === rf.size13 + 2 * Math.round(rf.size13 * 0.5) && rf.clearedEarly === false, 'wave 13 sends its formation and two flights before it counts as cleared', JSON.stringify({ size: rf.size13, total: rf.total13, timeout: rf.timeout }));
+    check(rf.flights13 === 2 && rf.total13 === rf.size13 + 2 * Math.round(rf.size13 * 0.5) && rf.clearedEarly === false, 'wave 14 sends its formation and two flights before it counts as cleared', JSON.stringify({ size: rf.size13, total: rf.total13, timeout: rf.timeout }));
     const first = await page.evaluate(() => { const s = window.__swarmfall, first = {};
       for (let w = 1; w <= 37; w++) for (let k = 0; k < 30; k++) {
         for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0;
@@ -330,10 +330,12 @@ const GROUPS = {
       return first; });
     // the game's UNLOCK table says when each enemy arrives; check the waves it builds agree
     const U = await page.evaluate(() => window.__swarmfall.UNLOCK);
+    const bossWaves = await page.evaluate(() => { const s = window.__swarmfall, o = []; for (let w = 1; w <= 80; w++) if (s.isBossWave(w)) o.push(w); return o; });
+    const nb = w => bossWaves.includes(w) ? w + 1 : w;   // a boss swarm has no ordinary enemies: an unlock that falls on one shows on the swarm after it
     const expected = { mite: 1, wasp: U.wasp, weaver: U.weaver, splitter: U.splitter, elite: U.elite, beetle: U.beetle, latcher: U.latcher, triplet: U.triplet, lancer: U.lancer[0] };
-    for (const [t, w] of Object.entries(expected)) check(first[t] === w, t + ' first appears on wave ' + w + ' (UNLOCK)', 'seen first on ' + first[t]);
-    const lancersAt = await page.evaluate(L => L.map(w => { const s = window.__swarmfall; for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; return s.G.enemies.filter(e => e.type === 'lancer').length; }), U.lancer);
-    check(lancersAt.join() === '1,2,3', 'lancers: 1, 2 and 3 from waves ' + U.lancer.join(', '), 'got ' + lancersAt.join(','));
+    for (const [t, w] of Object.entries(expected)) check(first[t] === nb(w), t + ' first appears on wave ' + nb(w) + ' (UNLOCK ' + w + (nb(w) !== w ? ', a boss swarm' : '') + ')', 'seen first on ' + first[t]);
+    const lancersAt = await page.evaluate(L => L.map(w => { const s = window.__swarmfall; for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; return s.G.enemies.filter(e => e.type === 'lancer').length; }), U.lancer.map(nb));
+    check(lancersAt.join() === '1,2,3', 'lancers: 1, 2 and 3 from waves ' + U.lancer.map(nb).join(', ') + ' (UNLOCK ' + U.lancer.join(', ') + '; a boss swarm moves it one on)', 'got ' + lancersAt.join(','));
     const beetles10 = await page.evaluate(() => { const s = window.__swarmfall, out = []; for (let i = 0; i < 12; i++) { for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = s.UNLOCK.beetle - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; out.push(s.G.enemies.filter(e => e.type === 'beetle').length); } return out; });
     check(beetles10.every(n => n >= 1), 'the beetle is guaranteed on its first swarm: at least one in each of 12 builds of swarm ' + 10, beetles10.join(','));
     // Elites: none before wave 8, then a growing share of every wave, until every enemy is one on wave 40: triplets and lancers too.
@@ -347,12 +349,12 @@ const GROUPS = {
       return out; });
     check(el[7].share === 0 && el[8].share > 0 && el[8].share < 0.12 && Math.abs(el[20].share - 0.4) < 0.08 && el[40].share === 1 && el[40].want === 1, 'elites: none before wave 8, about 4% then, 40% on wave 20, every enemy on wave 40', JSON.stringify({ 7: el[7].share, 8: el[8].share, 20: el[20].share, 40: el[40].share }));
     check(el[40].kinds === 'beetle,lancer,latcher,mite,splitter,triplet,wasp,weaver', 'on wave 40 every kind of enemy is an elite, triplets and lancers too', el[40].kinds);
-    check(el.after.join() === '1,4,9,14,19,29,34,39', 'the booster shuttle comes after waves 1, 4 and 9, then every 5th wave, but never after a boss wave (24)', el.after.join());
+    check(el.after.join() === '1,4,10,16,22,28,34,40' && el.after.every(w => !bossWaves.includes(w)), 'the booster shuttle comes after waves 1 and 4, then every 6th wave (10, 16, ...), never after a boss wave', el.after.join());
     // enemies fly into the formation 1% faster each wave: wave 1 takes 2.3 seconds, wave 11 1/1.1 of that, and it levels off at 1.5 times the pace
-    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.1) < 0.002 && Math.abs(fl[2] - 2.3 / 1.01) < 0.002 && Math.abs(fl[31] - 2.3 / 1.3) < 0.002 && fl[11] > fl[31], 'enemies fly into the formation 1% faster each wave (the 1.5x cap comes at wave 51)', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 31: ' + fl[31]);
+    const fl = first.flight; check(fl[1] === 2.3 && Math.abs(fl[11] - 2.3 / 1.1) < 0.002 && Math.abs(fl[2] - 2.3 / 1.01) < 0.002 && Math.abs(fl[32] - 2.3 / 1.31) < 0.002 && fl[11] > fl[32], 'enemies fly into the formation 1% faster each wave (the 1.5x cap comes at wave 51)', 'wave 1: ' + fl[1] + ' s, 2: ' + fl[2] + ', 11: ' + fl[11] + ', 32: ' + fl[32]);
     // the bosses take turns, in the order of the BOSSES table: one every 6th wave
     const order = await page.evaluate(() => window.__swarmfall.BOSSES.map(b => b.type));
-    check(order.every((type, i) => first[type] === 6 * (i + 1)) && order.length === 6, 'bosses arrive in turn on waves 6, 12, 18, 24, 30 and 36', order.map(type => type + ' ' + first[type]).join(', '));
+    check(order.every((type, i) => first[type] === 1 + 6 * (i + 1)) && order.length === 6, 'bosses arrive in turn on waves 7, 13, 19, 25, 31 and 37', order.map(type => type + ' ' + first[type]).join(', '));
     // A boss's sweep across the top: not the same line every time. Three sweeps are run a minute and a half each.
     const sw = await page.evaluate(() => { const s = window.__swarmfall, run = () => { const o = {}, xs = []; let fast = 0, last = null, min = 1e9, max = -1e9, first = 0;
         for (let i = 0; i < 5400; i++) { const x = s.bossSway(o, 1 / 60, 0.55, 116); if (last === null) first = x; else fast = Math.max(fast, Math.abs(x - last) * 60); last = x; min = Math.min(min, x); max = Math.max(max, x); if (i % 30 === 0) xs.push(x); }
@@ -369,11 +371,11 @@ const GROUPS = {
     // ---- the four bosses after the Hive Core ----
     // Each fight is watched for about 20 seconds of game time with the ship safe, to see every attack happen.
     // Then the boss is destroyed, which must end in the death scene, docking and a new module.
-    for (const b of [{ wave: 12, type: 'cube', name: 'FRACTURE CUBE' }, { wave: 18, type: 'warden', name: 'BEAM WARDEN' }, { wave: 24, type: 'siege', name: 'SIEGE BEETLE' }, { wave: 30, type: 'triad', name: 'TRIAD' }]) {
+    for (const b of [{ wave: 13, type: 'cube', name: 'FRACTURE CUBE' }, { wave: 19, type: 'warden', name: 'BEAM WARDEN' }, { wave: 25, type: 'siege', name: 'SIEGE BEETLE' }, { wave: 31, type: 'triad', name: 'TRIAD' }]) {   // boss k on swarm 1 + 6k (bossAt)
       if (only && b.type !== only) continue;
       await page.reload(); await page.waitForTimeout(500);
       await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
-      const mods0 = await page.evaluate(n => { const s = window.__swarmfall; s.meta.bossBeaten = n - 1; s.meta.mods = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'].concat(s.UNLOCK_ORDER.slice(0, n - 1)); s.save(); return s.meta.mods.length; }, b.wave / 6);   // as if every boss before this one was beaten: only a new boss fits a module
+      const mods0 = await page.evaluate(n => { const s = window.__swarmfall; s.meta.bossBeaten = n - 1; s.meta.mods = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'].concat(s.UNLOCK_ORDER.slice(0, n - 1)); s.save(); return s.meta.mods.length; }, (b.wave - 1) / 6);   // as if every boss before this one was beaten: only a new boss fits a module
       const seen = await page.evaluate(wave => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P; G.wave = wave - 1; s.nextWave();
         const w = { type: null, hud: '', balls: 0, darts: false, missiles: false, helpers: {}, beamFrames: 0, gapSafe: null, beamHurts: null, fans: {}, modes: {} }, g0 = G.time, t0 = performance.now(); let test = 0, hp0 = 0;
         (function f() {
@@ -403,7 +405,7 @@ const GROUPS = {
             if (test === 1 || test === 2) { P.target = P.x; P.vx = 0; }
           } else { P.inv = 9; P.hp = Math.max(P.hp, 5); }
           G.revive = 1; w.squares = s.CUBES.squares;
-          if (G.time - g0 > ({ 18: 30, 24: 46 }[wave] || 21) || performance.now() - t0 > 150000) res(w); else requestAnimationFrame(f); })(); }), b.wave);
+          if (G.time - g0 > ({ 19: 30, 25: 46 }[wave] || 21) || performance.now() - t0 > 150000) res(w); else requestAnimationFrame(f); })(); }), b.wave);
       check(seen.type === b.type && seen.hud === b.name, 'wave ' + b.wave + ' is the ' + b.name + ', named on the HUD', seen.type + ' / ' + seen.hud);
       if (b.type === 'cube') check(seen.squares >= 2 && seen.balls >= 16 && seen.helpers.splitter, b.name + ': squares of bullets and splitters both happen', JSON.stringify(seen));
       else if (b.type === 'siege') {
@@ -460,7 +462,7 @@ const GROUPS = {
         const u = await page.evaluate(() => { const r = document.getElementById('btnUndock').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
         check(u, 'station: Undock stays on screen at the mid-run dock');
       }
-      await shot('1' + (b.wave / 6 - 1) + '-after-' + b.type);
+      await shot('1' + ((b.wave - 1) / 6 - 1) + '-after-' + b.type);
     }
     await page.context().close();
   },
@@ -477,7 +479,7 @@ const GROUPS = {
       await page.evaluate(wave => { const s = window.__swarmfall; s.G.wave = wave - 1; s.nextWave(); }, wave);
       await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.G.revive = 1; return e && e.type === 'warden' && e.intro <= 0; }, null, { timeout: 30000 });
     };
-    await begin(18);
+    await begin(19);
     // ---- 40 seconds of the fight with the ship safe, moved about between fans; badly hurt from 20 seconds ----
     const w = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, g0 = G.time;
       const o = { darts: 0, balls: 0, missiles: 0, fans: [], together: 0, lancerLit: 0, fanLit: 0, lancers: 0, wall: [], room: 0, hurt: false }; let was = 'idle', moveT = 0;
@@ -592,12 +594,12 @@ const GROUPS = {
     const s1 = await waitFor(x => x.state === 'station', 40000), left = await page.evaluate(() => window.__swarmfall.G.enemies.length);
     check(out >= 4 && s1.state === 'station' && left === 0, 'destroyed with its lancer and its wall still out, the fight ends and docks with nothing left on the field', 'out at the end: ' + out + ', then ' + s1.state + ', enemies left ' + left);
 
-    if (!slow('Beam Warden: a bot plays about four minutes of the fight (swarms 18 and 48, lancers left alone and kept out)')) return page.context().close();
+    if (!slow('Beam Warden: a bot plays about four minutes of the fight (swarms 19 and 55, lancers left alone and kept out)')) return page.context().close();
     // ---- a bot that steers at the ship's own speed (240 a second) with no protection: it keeps under the lowest enemy in
     // flight to shoot it, sidesteps what is about to reach it, and never crosses a beam that is aimed or on. Its gun does
     // three times a bare ship's damage (a ship this far in has upgrades), as in the cube group's bot.
-    // Then again with its lancers kept alive and coming quickly, so two (swarm 18) or three (swarm 54) are out at once.
-    for (const [wave, keep] of [[18, false], [54, false], [18, true], [54, true]]) {
+    // Then again with its lancers kept alive and coming quickly, so two (swarm 19) or three (swarm 55) are out at once.
+    for (const [wave, keep] of [[19, false], [55, false], [19, true], [55, true]]) {
       await begin(wave);
       const bot = await page.evaluate(keep => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, e = G.boss, B = e.bm, g0 = G.time; let hits = 0, hp = 99, caught = 0, last = G.time;
         P.inv = 0; P.hp = 99; G.revive = 0; s.S.dmg *= 3;
@@ -631,8 +633,8 @@ const GROUPS = {
           else requestAnimationFrame(f); })(); }), keep);
       // With lancers firing whenever they like (the owner's word) on top of the Warden's pair, the bot can be left with no way
       // out (trapped). These runs are measured and reported, not judged: the owner decides whether that is too much.
-      if (keep || wave === 54) { check(bot.most >= 1 && bot.most <= bot.caps[wave === 18 ? 0 : 1], 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': never more than ' + (wave === 18 ? 'two' : 'three') + ' lancers out at once (the table\'s WARDEN.lancer.most)', JSON.stringify({ most: bot.most, caps: bot.caps })); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
-      else if (wave === 18) { check(bot.trapped <= 3 && bot.hits <= 6, 'Beam Warden on swarm 18: a bot steering at the ship\'s own speed is not left with no way out of a beam more than 3 times and takes at most 6 hits in a minute (the bot is simple and the lancers fire freely: trapped 0 to 2 and hits 0 to 4 are usual; the numbers are reported)', JSON.stringify(bot)); console.log('INFO the bot on swarm 18, ' + bot.secs + ' s: ' + bot.hits + ' hits, left with no way out ' + bot.trapped + ' times'); }
+      if (keep || wave === 55) { check(bot.most >= 1 && bot.most <= bot.caps[wave === 19 ? 0 : 1], 'Beam Warden on swarm ' + wave + (keep ? ' with its lancers kept out' : '') + ': never more than ' + (wave === 19 ? 'two' : 'three') + ' lancers out at once (the table\'s WARDEN.lancer.most)', JSON.stringify({ most: bot.most, caps: bot.caps })); console.log('INFO the bot on swarm ' + wave + (keep ? ', lancers kept out, ' : ', ') + bot.secs + ' s: ' + bot.hits + ' hits, frames in a Warden beam ' + bot.caught + ', in a lancer beam ' + bot.lcaught + ', left with no way out ' + bot.trapped + ' times  ' + JSON.stringify(bot)); }
+      else if (wave === 19) { check(bot.trapped <= 3 && bot.hits <= 6, 'Beam Warden on swarm 19: a bot steering at the ship\'s own speed is not left with no way out of a beam more than 3 times and takes at most 6 hits in a minute (the bot is simple and the lancers fire freely: trapped 0 to 2 and hits 0 to 4 are usual; the numbers are reported)', JSON.stringify(bot)); console.log('INFO the bot on swarm 19, ' + bot.secs + ' s: ' + bot.hits + ' hits, left with no way out ' + bot.trapped + ' times'); }
     }
     await page.context().close();
   },
@@ -641,8 +643,8 @@ const GROUPS = {
   cube: async () => {
     const { page, st, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    // the fight on wave 12, with the cube held still and its own attacks stopped, so each check fires what it needs
-    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); });
+    // the fight on wave 13, with the cube held still and its own attacks stopped, so each check fires what it needs
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 12; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'cube' && e.intro <= 0; }, null, { timeout: 20000 });
     // waits for `sec` of game time, keeping the ship safe and its gun quiet unless told otherwise, and the whole cube still
     await page.evaluate(() => { const s = window.__swarmfall; window.__hold = { safe: true, quiet: true, still: true, x: 180 };
@@ -907,7 +909,7 @@ const GROUPS = {
     // ---- ships a boss releases: spread to lanes on their first pass, then each on its own line ----
     await page.reload(); await page.waitForTimeout(500);
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    const loose = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, out = { lanes: [], back: [], wander: 0 }, t0 = performance.now(), seen = new Map(); G.wave = 5; s.nextWave(); const g0 = G.time;
+    const loose = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, out = { lanes: [], back: [], wander: 0 }, t0 = performance.now(), seen = new Map(); G.wave = 6; s.nextWave(); const g0 = G.time;   // swarm 7: the Hive Core
       (function f() {
         P.inv = 9; P.fireT = 9; P.x = P.target = 180; G.eb.length = 0; G.em.length = 0;   // the ship does not fire, so the released ships live to come round again
         for (const e of G.enemies) {
@@ -921,9 +923,9 @@ const GROUPS = {
         requestAnimationFrame(f); })(); }));
     const bx = loose.back.map(b => b.x);
     check(loose.lanes.length >= 5 && new Set(loose.lanes).size >= 5, 'ships the Hive Core releases spread out to lanes of their own', 'lanes ' + loose.lanes.join(', '));
-    // the second Hive Core (swarm 42): missiles thrown out wide that shots cannot touch until they turn down, and latchers among its ships
+    // the second Hive Core (swarm 43): missiles thrown out wide that shots cannot touch until they turn down, and latchers among its ships
     const hv = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, P = s.P, H = s.HIVE, out = { wide: 0, immune: true, turned: false, lat: 0 }, t0 = performance.now();
-      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = 41; s.nextWave(); let core = null, shot = false;
+      for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = 42; s.nextWave(); let core = null, shot = false;
       (function f() { P.inv = 99; P.fireT = 9; P.x = P.target = 180;
         core = core || G.enemies.find(e => e.def.boss);
         if (core) { core.hp = core.maxHp; core.atkT = Math.min(core.atkT, 0.2); if (core.atk % 4 !== 1 && core.atk % 4 !== 2) core.atk = core.atk - core.atk % 4 + 1; }
@@ -1001,7 +1003,7 @@ const GROUPS = {
         else if (step === 14) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; const g = s.spawnEnemy('mite', 0, 0); g.hp = g.maxHp = 1e12;   // a missile: the drone takes it and burns it out of the air
           P.lasT = 0; P.x = P.target = 60; s.fireMissile(300, 200); lasT = G.em[G.em.length - 1]; go(14.5); }
         else if (step === 14.5) { if (P.las === lasT) out.tookMissile = true; if (lasT.dead || since() > 3) { out.missileGone = lasT.dead; out.missileIn = +since().toFixed(2); out.shipUnhurt = P.alive; go(14.7); } }
-        else if (step === 14.7) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.wave = 5; s.nextWave(); P.lasT = 0; go(15); }   // a boss wave: the drone never takes the boss itself, only what the boss lets loose
+        else if (step === 14.7) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.wave = 6; s.nextWave(); P.lasT = 0; go(15); }   // a boss wave (7): the drone never takes the boss itself, only what the boss lets loose
         else if (step === 15) {
           if (P.las && P.las.def) { if (P.las.def.boss) out.tookBoss = true; else out.tookHelper = true; }   // (a missile has no def)
           if (G.boss && !(G.boss.intro > 0)) { if (out.bossAt === undefined) out.bossAt = G.time; else if (G.time - out.bossAt > 5) { out.bossWatched = true; G.up.beam = 0; s.recalc(); return res(out); } }
@@ -1109,7 +1111,7 @@ const GROUPS = {
         } else if (G.state === 'pause' && performance.now() - pausedAt > 400) { document.getElementById('btnResume').click(); out.resumedTo = G.state; }
         requestAnimationFrame(f); })(); }), quick);
     // straight in from the test bench, with boosters chosen: they must not fire in the drill
-    await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="6"]'); await page.tap('#dbgUps [data-id="twin"]'); await page.tap('#dbgUps [data-id="drone"]'); await page.tap('#dbgUps [data-id="beam"]');
+    await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="7"]'); await page.tap('#dbgUps [data-id="twin"]'); await page.tap('#dbgUps [data-id="drone"]'); await page.tap('#dbgUps [data-id="beam"]');
     await page.tap('#dbgSim'); await page.waitForTimeout(120); await page.touchscreen.tap(195, 400); await page.keyboard.press('Space');
     const wi = await page.evaluate(() => { const w = window.__swarmfall; document.getElementById('btnPause').click(); return { state: w.G.state, kind: w.G.cut && w.G.cut.kind, station: w.ST.on, backdrop: w.backdrop.material.type, warp: w.WARP.k }; });
     check(wi.state === 'cut' && wi.kind === 'simIn' && wi.station === true && wi.backdrop === 'MeshBasicMaterial' && wi.warp > 0 && wi.warp < 1, 'test bench: Simulation starts at the station, with the screen going wavy; a touch, a key and Pause change nothing', JSON.stringify(wi));
@@ -1186,14 +1188,14 @@ const GROUPS = {
     // A perfect score must be possible on every stage: the other four. (Every window plays the same field now, so there is
     // no tall phone to try it on as well.)
     const others = [];
-    if (slow('the simulation: the aiming bot on the other four stages')) for (const w of [12, 18, 24, 30]) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="' + w + '"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
-      const d = await drill(w !== 12); others.push({ wave: w, hits: d.hits, seconds: d.took });
-      if (w === 12) { const e2 = await carryOn(e1.undockAt);   // this time the touch that carries on is put exactly where the station's Undock button will be
+    if (slow('the simulation: the aiming bot on the other four stages')) for (const w of [13, 19, 25, 31]) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="' + w + '"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
+      const d = await drill(w !== 13); others.push({ wave: w, hits: d.hits, seconds: d.took });
+      if (w === 13) { const e2 = await carryOn(e1.undockAt);   // this time the touch that carries on is put exactly where the station's Undock button will be
         check(e2.onUndock && e2.state === 'station' && e2.undock, 'the touch that carries on presses nothing at the station, even put right on Undock', JSON.stringify({ at: e2.at, onUndock: e2.onUndock, state: e2.state })); } }
     if (others.length) check(others.every(o => o.hits === 40), 'the other four stages can be cleared perfectly too', JSON.stringify(others));
     // In play, with the gun held so every hologram flies its whole line (the stage after the Fracture Cube has the
     // fastest climb out, cross): measured frame by frame, none climbs faster than SIM.upMax.
-    if (slow('the simulation: a whole stage in play with the gun held, every climb measured (the paths are checked by number above)')) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
+    if (slow('the simulation: a whole stage in play with the gun held, every climb measured (the paths are checked by number above)')) { await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="13"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin();
     const held = await page.evaluate(() => new Promise(res => { const w = window.__swarmfall, { G, P, SIMS, SIM } = w, prev = new Map(), t0 = performance.now(), out = { upMax: SIM.upMax, worst: 0, shots: 0, most: 0, frames: 0 }; let lastT = null;
       (function f() { if (performance.now() - t0 > 120000) { out.timeout = true; return res(out); }
         if (G.state === 'sim') { P.fireT = 9; out.shots = Math.max(out.shots, G.pb.length); const dt = lastT === null ? 0 : G.waveT - lastT; lastT = G.waveT; let n = 0;
@@ -1204,7 +1206,7 @@ const GROUPS = {
     await page.context().close();
     const again = await open('?gfx=low&intro=off&debug'); page = again.page; waitFor = again.waitFor;
     // a run ended from the pause screen in the middle of a round leaves nothing of the simulation behind
-    await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="6"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin(); await page.waitForTimeout(1500);
+    await page.reload(); await page.waitForTimeout(600); await page.tap('#dbgClear'); await page.tap('#dbgBoss [data-w="7"]'); await page.tap('#dbgSim'); await waitFor(x => x.state === 'sim'); await begin(); await page.waitForTimeout(1500);
     const quit = await page.evaluate(() => { const w = window.__swarmfall; document.getElementById('btnPause').click(); const paused = w.G.state; document.getElementById('btnQuit').click();
       return { paused, state: w.G.state, backdrop: w.backdrop.material.type, frame: !document.getElementById('simFx').hidden, sim: w.SIMS.on || w.G.sim, warp: w.WARP.k, holograms: w.G.enemies.filter(e => e.holo && !e.dead).length }; });
     check(quit.paused === 'pause' && quit.state !== 'sim' && quit.backdrop === 'MeshBasicMaterial' && quit.frame === false && quit.sim === false && quit.warp === 0 && quit.holograms === 0, 'ending the run from the pause screen in mid-round puts the backdrop back and leaves no hologram behind', JSON.stringify(quit));
@@ -1214,8 +1216,8 @@ const GROUPS = {
     await page.context().close();
     const o2 = await open('?gfx=low&intro=off', 'iPhone SE'); page = o2.page; st = o2.st; waitFor = o2.waitFor; playTo = o2.playTo; shot = o2.shot;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'play', 20000);
-    await page.evaluate(() => { const w = window.__swarmfall, G = w.G; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.wave = 5; w.nextWave(); });
-    s = await playTo(x => x.state === 'sim' || x.state === 'station'); check(s.state === 'sim' && s.wave === 6, 'in a run: the boss destroyed, the ship docks and the simulation starts', s.state + ' on wave ' + s.wave);
+    await page.evaluate(() => { const w = window.__swarmfall, G = w.G; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.wave = 6; w.nextWave(); });
+    s = await playTo(x => x.state === 'sim' || x.state === 'station'); check(s.state === 'sim' && s.wave === 7, 'in a run: the boss destroyed, the ship docks and the simulation starts', s.state + ' on wave ' + s.wave);
     await page.waitForTimeout(4500); const h3 = await hello(); await shot('18a-training-card-short'); check(h3.up && h3.go && h3.fits && h3.wait, 'its opening card fits a short phone and waits there too', JSON.stringify({ up: h3.up, go: h3.go, fits: h3.fits, wait: h3.wait })); await begin();
     const before = await page.evaluate(() => { const w = window.__swarmfall; return { run: Math.floor(w.G.run.scrap), banked: w.G.run.banked, meta: w.meta.scrap }; });
     await page.waitForFunction(() => window.__swarmfall.SIMS.step >= 1, null, { timeout: 60000 });
@@ -1281,7 +1283,7 @@ const GROUPS = {
       const a0 = Math.atan2(m.vy, m.vx), b0 = Math.atan2(other.vy, other.vx); T.x = 330; await T.wait(1); out.turned = +Math.abs(Math.atan2(m.vy, m.vx) - a0).toFixed(3); out.otherTurned = +Math.abs(Math.atan2(other.vy, other.vx) - b0).toFixed(2);
       T.field(); T.x = 180; await T.wait(0.4); P.inv = 0; const hp0 = P.hp; const L = T.diver('latcher', 180, P.y - 150, 0, 150); L.emp = 0; T.bombAt(180, P.y - 140, 1); await T.blast([L]); out.latcherOut = L.emp > 0;
       let clamped = false, passed = false; await T.wait(1.6, () => { P.inv = 0; if (L.state === 'latch') clamped = true; if (L.y > P.y + 10) passed = true; }); out.clamped = clamped; out.passed = passed; out.hull = P.hp - hp0;
-      T.field(5); G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.4); const boss = G.enemies.find(e => e.def.boss); out.boss = !!boss; if (boss) { T.bombAt(boss.x, boss.y, 3); await T.blast([]); out.bossEmp = boss.emp || 0; }
+      T.field(6); G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.4); const boss = G.enemies.find(e => e.def.boss); out.boss = !!boss; if (boss) { T.bombAt(boss.x, boss.y, 3); await T.blast([]); out.bossEmp = boss.emp || 0; }
       G.up = { emp: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.emp; G.sim = false; w.recalc(); out.after = w.S.emp; return out; });
     // its fuse: on its way to a far target it bursts early beside an enemy in flight that it passes, and not beside one sitting in the formation
     const fz = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(3); T.x = 180; P.x = 180; G.form = { cols: 8, rows: 2, top: 96, shape: 0, size: 16 }; await T.wait(0.3);
@@ -1409,7 +1411,7 @@ const GROUPS = {
     // 5. its fuse: it bursts early beside an enemy in flight; and against a boss, which takes its damage; none in the simulation
     const fz = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, C = w.CLUSTER, out = {}; T.field(); T.x = 195; P.x = 195; await T.wait(0.3);
       const flyer = T.held('wasp', 195, P.y - 220); w.launchCluster(195, 80, 1); const c = w.clusters.find(c => c.on); await T.burst(c); out.short = Math.round(Math.hypot(c.x - c.tx, c.y - c.ty)); out.fromFlyer = Math.round(Math.hypot(c.x - flyer.x, c.y - flyer.y)); out.flyerHurt = T.took(flyer) > 0;
-      await T.wait(C.fly + C.lets[0] * C.stagger + C.shardLife + 0.3); T.field(5); T.guard.dead = true; w.scene.remove(T.guard.g); T.guard = null; T.hold = []; G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.6);
+      await T.wait(C.fly + C.lets[0] * C.stagger + C.shardLife + 0.3); T.field(6); T.guard.dead = true; w.scene.remove(T.guard.g); T.guard = null; T.hold = []; G.up = {}; w.recalc(); w.nextWave(); await T.wait(3.6);
       const boss = G.enemies.find(e => e.def.boss); out.boss = !!boss; if (boss) { const left = () => G.enemies.reduce((a, e) => a + (e.def.boss && !e.dead ? e.hp : 0), 0), hp0 = left(); w.launchCluster(boss.x, boss.y, 1); const c2 = w.clusters.find(c => c.on); c2.x = boss.x; c2.y = boss.y + boss.rad + 30; await T.burst(c2);
         out.atEdge = Math.round(Math.hypot(c2.x - boss.x, c2.y - boss.y) - boss.rad); out.bossLost = Math.round(hp0 - left()); }
       G.up = { cluster: 2 }; G.sim = true; w.recalc(); out.inSim = w.S.cluster; G.sim = false; w.recalc(); out.after = w.S.cluster; return out; });
@@ -1466,7 +1468,7 @@ const GROUPS = {
       return out; });
     check(two.lv1 === 1 && two.lv3 === 2, 'one arc strikes one enemy at level 1 and two at level 3', JSON.stringify(two));
     // 6. a boss is struck too; and the bare ship of the training simulation has none
-    const boss = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(5); T.hold = []; G.up = {}; w.recalc(); w.nextWave(); T.guard = null; await T.wait(3.6);
+    const boss = await page.evaluate(async () => { const w = window.__swarmfall, { G, P } = w, T = window.__t, out = {}; T.field(6); T.hold = []; G.up = {}; w.recalc(); w.nextWave(); T.guard = null; await T.wait(3.6);
       const b = G.enemies.find(e => e.def.boss); out.boss = !!b; if (!b) return out;
       const left = () => G.enemies.reduce((a, e) => a + (e.def.boss && !e.dead ? e.hp : 0), 0), hp0 = left(), n0 = w.ORBS.boss;
       for (let i = 0; i < 3 && w.ORBS.boss === n0; i++) { T.x = P.x = b.x; w.launchOrb(1); await T.pass(-20, () => { T.x = b.x; }); }   // the ship keeps under it; its own gun is held
@@ -1689,7 +1691,7 @@ const GROUPS = {
   triad: async () => {
     const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); window.__first = { inT: null, volT: null };
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 30; s.nextWave(); window.__first = { inT: null, volT: null };
       (function f() { const e = s.G.boss, w = window.__first; if (e && e.hub && e.hub.intro <= 0 && w.inT === null) w.inT = s.G.time; if (s.TRIADS.vols > 0 && w.volT === null) w.volT = s.G.time; if (w.volT === null) requestAnimationFrame(f); })(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.P.fireT = 9; return e && e.hub && e.hub.intro <= 0 && window.__first.volT !== null; }, null, { timeout: 20000 });
     const first = await page.evaluate(() => window.__first);
@@ -1885,7 +1887,7 @@ const GROUPS = {
   siege: async () => {
     const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 24; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; if (e) { s.P.inv = 9; s.P.fireT = 9; } return e && e.type === 'siege' && e.intro <= 0; }, null, { timeout: 20000 });
     // its guard: every frame the ship is safe and quiet, enemy fire is cleared, and the boss's own attacks are held off unless a check starts one
     // (free: the fight runs as it would, its beetles and all, and any enemy fire is counted rather than cleared)
@@ -2097,14 +2099,14 @@ const GROUPS = {
   final: async () => {
     const { page, waitFor } = await open('?gfx=low&intro=off&sim=off&prologue=off');
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
-    const order = await page.evaluate(() => { const s = window.__swarmfall; return { b30: s.bossFor(30).type, b36: s.bossFor(36).type, b42: s.bossFor(42).type, b72: s.bossFor(72).type, n: s.BOSSES.length, st36: s.simStageOf(36), st30: s.simStageOf(30), st42: s.simStageOf(42), st48: s.simStageOf(48) }; });
-    check(order.b30 === 'triad' && order.b36 === 'final' && order.b42 === 'boss' && order.b72 === 'final' && order.n === 6, 'the Swarm Queen is the sixth boss: swarm 36, after the Triad on 30; the Hive Core comes round again on 42', JSON.stringify(order));
+    const order = await page.evaluate(() => { const s = window.__swarmfall; return { b30: s.bossFor(31).type, b36: s.bossFor(37).type, b42: s.bossFor(43).type, b72: s.bossFor(73).type, n: s.BOSSES.length, st36: s.simStageOf(37), st30: s.simStageOf(31), st42: s.simStageOf(43), st48: s.simStageOf(49), at: s.bossAt(6) }; });   // (keys keep the old swarm numbers' names: boss k is on swarm 1 + 6k now)
+    check(order.b30 === 'triad' && order.b36 === 'final' && order.b42 === 'boss' && order.b72 === 'final' && order.n === 6 && order.at === 37, 'the Swarm Queen is the sixth boss: swarm 37, after the Triad on 31; the Hive Core comes round again on 43', JSON.stringify(order));
     check(order.st30 === 4 && order.st36 === 4 && order.st42 === 0 && order.st48 === 1, 'the simulation after it is the last (hardest) stage, and the stages stay in step with the bosses after it', JSON.stringify(order));
-    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 35; s.nextWave(); });
+    await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 36; s.nextWave(); });
     await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.boss; s.P.inv = 9; s.P.fireT = 9; return e && e.type === 'final' && e.intro <= 0; }, null, { timeout: 20000 });
     const arr = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.boss, tri = s.ET.triad.hp * (1 + 0.55 * 4) * Math.pow(1.2, 4) * s.TRIAD.coreHp;
       return { wave: s.G.wave, toast: document.getElementById('toast').textContent, hud: document.getElementById('wave').textContent, bar: document.getElementById('bossbar').className, max: Math.round(s.G.bossMax), hp: Math.round(e.hp), ratio: +(s.G.bossMax / tri).toFixed(2), fp: e.fp, plates: e.g.userData.list.filter(m => m.visible).length, core: e.g.userData.core.visible, rad: e.rad }; });
-    check(arr.wave === 36 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 36: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
+    check(arr.wave === 37 && /FINAL BOSS/.test(arr.toast) && /Swarm Queen/.test(arr.toast) && /QUEEN/.test(arr.hud) && arr.bar === 'final ph1' && arr.fp === 1 && arr.plates === 4 && !arr.core, 'swarm 37: "FINAL BOSS" and its name on screen, the bar marked in thirds, phase 1 with four plates round it and its heart hidden', JSON.stringify(arr));
     check(arr.max === arr.hp && arr.ratio > 6.8 && arr.ratio < 8.4, 'one pool of health, about 7.6 times the Triad\'s', JSON.stringify({ max: arr.max, ratio: arr.ratio }));
     // its guard: the ship safe and its gun held unless a check says otherwise; its helpers cleared unless `minions`
     await page.evaluate(() => { const s = window.__swarmfall; window.__fk = { safe: true, gun: false, minions: false, maxN: 0 };
@@ -2198,15 +2200,15 @@ const GROUPS = {
     // death: the scene runs longer than another boss's, the shower is bigger, and the ship docks
     const death = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G, e = G.boss; e.tier = 6; const p0 = G.picks.length; s.damageEnemy(e, 1e7);
       const out = { down: G.bossDown, fin: s.FIN.on || null, dur: s.FIN.dur, scrap: G.picks.filter(p => p.kind === 'scrap').length - p0, bar: document.getElementById('bossbar').hidden }; res(out); }));
-    check(death.down && death.dur === 4 && death.scrap === 15 && death.bar, 'its death: the scene runs 4 seconds (2.5 for the rest), a shower of 15 rings (44 before the scrap taper, 35% of it on swarm 36), the bar gone', JSON.stringify(death));
+    check(death.down && death.dur === 4 && death.scrap === 15 && death.bar, 'its death: the scene runs 4 seconds (2.5 for the rest), a shower of 15 rings (44 before the scrap taper, 35% of it on swarm 37), the bar gone', JSON.stringify(death));
     const docked = await waitFor(x => x.state === 'cut' || x.state === 'station', 30000);
     check(docked.state === 'cut' || docked.state === 'station', 'and the ship docks at the station', JSON.stringify(docked));
     // a later visit: more balls a spread, more mites a wedge, two lancers
-    const later = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G; for (const o of G.enemies) o.dead = true; G.picks.length = 0; G.state = 'play'; G.bossDown = false; G.wave = 71; s.nextWave();
+    const later = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, G = s.G; for (const o of G.enemies) o.dead = true; G.picks.length = 0; G.state = 'play'; G.bossDown = false; G.wave = 72; s.nextWave();
       (function f() { const e = G.boss; if (!e || e.intro > 0) return requestAnimationFrame(f); s.P.inv = 9; G.eb.length = 0; e.atkT = 99; e.vol = 1; e.volK = 0; e.volT = 0; e.volA = Math.PI / 2; s.finalSpread(e, 1); const n = G.eb.length; G.eb.length = 0;
         for (const o of G.enemies) if (!o.def.boss) s.despawn(o); s.finalWedge(e, 1); const m = G.enemies.filter(o => !o.dead && o.type === 'mite').length;
         res({ type: e.type, tier: e.tier, lv: Math.min(4, Math.floor((e.tier - 1) / s.BOSSES.length)), spread: n, wedge: m, lancers: s.FINAL.p2.lancers[1] }); })(); }));
-    check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 5 && later.lancers === 3, 'on swarm 72, its second visit: six balls a spread, five mites a wedge, up to three lancers', JSON.stringify(later));
+    check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 5 && later.lancers === 3, 'on swarm 73, its second visit: six balls a spread, five mites a wedge, up to three lancers', JSON.stringify(later));
     await page.context().close();
   },
   latcher: async () => {
@@ -2448,10 +2450,10 @@ const GROUPS = {
       check(hs.names.every(n => seen.has(n)), '"Play hit sounds" names every kind as it plays', [...seen].join());
       await page.waitForTimeout(1500);
     }
-    await page.tap('#dbgClear'); await page.tap('#dbgModNone'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="hull"]'); await page.tap('#dbgBoss [data-w="12"]'); await page.tap('#dbgUps [data-id="gas"]'); await page.tap('#dbgUps [data-id="flame"]'); await page.tap('#dbgUps [data-id="flame"]');
+    await page.tap('#dbgClear'); await page.tap('#dbgModNone'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="rate"]'); await page.tap('#dbgMod [data-id="hull"]'); await page.tap('#dbgBoss [data-w="13"]'); await page.tap('#dbgUps [data-id="gas"]'); await page.tap('#dbgUps [data-id="flame"]'); await page.tap('#dbgUps [data-id="flame"]');
     if ((await page.textContent('#dbgGod')).endsWith('off')) await page.tap('#dbgGod');
     const bench = await page.evaluate(() => ({ all: window.__swarmfall.UP.filter(u => u.id !== 'patch').length, wave: document.getElementById('dbgWave').textContent, god: document.getElementById('dbgGod').textContent, on: [...document.querySelectorAll('#dbgUps .chip.on')].map(c => c.textContent), mods: [...document.querySelectorAll('#dbgMod .chip.on')].map(c => c.textContent), offered: [...document.querySelectorAll('#dbgUps .chip')].map(c => c.textContent) }));
-    check(bench.wave === 'Swarm 12 · Fracture Cube' && bench.on.join() === 'Flame Cloud2,Confusion Gas1' && bench.god.endsWith('on'), 'test bench: a wave, boosters with levels and "cannot be hit" can be chosen', JSON.stringify(bench.on));
+    check(bench.wave === 'Swarm 13 · Fracture Cube' && bench.on.join() === 'Flame Cloud2,Confusion Gas1' && bench.god.endsWith('on'), 'test bench: a wave, boosters with levels and "cannot be hit" can be chosen', JSON.stringify(bench.on));
     check(bench.mods.join() === 'Feed Mechanism2,Reinforced Hull1' && bench.offered.includes('Sentry Satellite') && bench.offered.includes('Laser Drone') && bench.offered.includes('Burst Thrusters') && bench.offered.length === bench.all, 'test bench: station modules can be chosen for the test, and every booster is offered', bench.offered.length + ' boosters · modules: ' + bench.mods.join(', '));
     if (OUT) await page.screenshot({ path: path.join(OUT, '16-test-bench.png') });
     await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000);
@@ -2464,7 +2466,7 @@ const GROUPS = {
     check(amp[0] === '1,1,2,1' && amp[1] === '2,1,2,1' && amp[2] === '3,1,2,1', 'Booster Amp: a first pick starts at level 1, 2 or 3 with the module at 0, 1 or 2; Burst Thrusters stays 1, a booster already held adds 1, Hull Plate stops at the hull upgrades left', JSON.stringify(amp));
     await page.waitForTimeout(500);
     const hitless = await page.evaluate(() => { const s = window.__swarmfall; return s.P.alive && s.P.hp === s.S.maxHp && s.G.state === 'play'; });
-    check(run.wave === 12 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
+    check(run.wave === 13 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
     check(Math.abs(run.rate - 2.75 * 1.12) < 0.01 && run.maxHp === 2 && run.shield === 0, 'test run: uses the station modules chosen on the bench, not the save\'s', 'fire rate ' + run.rate.toFixed(2) + ' (Feed Mechanism 2), hull ' + run.maxHp + ', shield ' + run.shield);
     await page.evaluate(() => { window.__swarmfall.G.run.scrap += 80; });
     for (let i = 0; i < 40 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
@@ -2475,9 +2477,9 @@ const GROUPS = {
     await page.tap('#btnPause'); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 5000);
     const over = await page.evaluate(() => ({ eyebrow: document.getElementById('deadEyebrow').textContent, again: document.getElementById('btnAgain').textContent }));
     check(await saved() === before && /nothing saved/.test(over.eyebrow) && over.again === 'Test again', 'test run: ending it leaves scrap, records and modules as they were', JSON.stringify(over));
-    await page.tap('#btnAgain'); s = await waitFor(x => x.state === 'play', 15000); check(s.wave === 12, '"Test again" repeats the same test', 'wave ' + s.wave);
+    await page.tap('#btnAgain'); s = await waitFor(x => x.state === 'play', 15000); check(s.wave === 13, '"Test again" repeats the same test', 'wave ' + s.wave);
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off&debug'); await page.waitForTimeout(600);
-    check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Swarm 12'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
+    check(await page.isVisible('#scrDebug') && (await page.textContent('#dbgWave')).startsWith('Swarm 13'), 'test bench: ?debug in the address opens it, with the last set-up remembered');
     await page.context().close();
     // ---- "Run the simulation" from a swarm that is not a boss swarm: the station after the drill must open without an error ----
     const rs = await open('?gfx=low&intro=off&debug'); const errs0 = errors.length;
@@ -2506,7 +2508,7 @@ const GROUPS = {
     await zb.waitFor(x => x.state === 'play', 15000);
     const zr = await zb.page.evaluate(() => { const s = window.__swarmfall, by = id => s.UP.find(u => u.id === id); return { wave: s.G.wave, zone: s.G.zone, test: s.G.test, fresh: s.upNext(s.UP.find(u => u.id !== 'patch' && u.id !== 'plate' && !s.G.up[u.id])), dash: s.G.up.dash ? 1 : s.upNext(by('dash')) }; });
     const pkOk = zpk.length === 2 && zpk.every((d, k) => d.eb === 'Zone 2 · pick ' + (k + 1) + ' of 2' && new Set(d.ids).size === d.ids.length && d.skip && d.reroll && d.got >= Math.min(2, d.max));
-    check(zw.startsWith('Swarm 13') && pkOk && zr.wave === 13 && zr.zone === 2 && zr.test && zr.fresh === 1 && zr.dash === 1, 'zones: the bench\'s Zone 2 chip starts a test run with two starting picks (three different boosters each, no Skip or Reroll, each picked at level 2, capped at its top), then swarm 13; a booster picked later goes in at level 1', JSON.stringify({ zw, zpk, ...zr }));
+    check(zw.startsWith('Swarm 14') && pkOk && zr.wave === 14 && zr.zone === 2 && zr.test && zr.fresh === 1 && zr.dash === 1, 'zones: the bench\'s Zone 2 chip starts a test run with two starting picks (three different boosters each, no Skip or Reroll, each picked at level 2, capped at its top), then swarm 14; a booster picked later goes in at level 1', JSON.stringify({ zw, zpk, ...zr }));
     await zb.page.context().close();
     const zp = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const z1 = await zp.page.evaluate(() => { const s = window.__swarmfall; return s.meta.zone; });
@@ -2519,12 +2521,12 @@ const GROUPS = {
     const zg = await zp.page.evaluate(() => ({ wave: window.__swarmfall.G.wave, zone: window.__swarmfall.G.zone, test: window.__swarmfall.G.test, last: window.__swarmfall.meta.lastZone }));
     await zp.page.tap('#btnPause'); await zp.page.waitForTimeout(200); await zp.page.tap('#btnQuit'); await zp.waitFor(x => x.state === 'dead', 5000);
     const zd = await zp.page.textContent('#deadStats');
-    check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 13 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 13, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
-    // hives: beating the Queen (swarm 36) opens hive 2's zone 1 (swarm 37), and each later zone opens two bosses on
-    const hv = await zp.page.evaluate(() => { const s = window.__swarmfall, G = s.G, out = {}; s.meta.zone = 3; G.test = false; G.sim = false; G.wave = 30; s.zoneUnlock && s.zoneUnlock(); out.after30 = s.meta.zone;
-      G.wave = 36; s.zoneUnlock(); out.after36 = s.meta.zone; G.wave = 42; s.zoneUnlock(); out.after42 = s.meta.zone; G.wave = 48; s.zoneUnlock(); out.after48 = s.meta.zone;
+    check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 14 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 14, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
+    // hives: beating the Queen (swarm 37) opens hive 2's zone 1 (swarm 38), and each later zone opens two bosses on
+    const hv = await zp.page.evaluate(() => { const s = window.__swarmfall, G = s.G, out = {}; s.meta.zone = 3; G.test = false; G.sim = false; G.wave = 31; s.zoneUnlock && s.zoneUnlock(); out.after30 = s.meta.zone;   // (keys keep the old swarm numbers' names: bosses 5 to 8, now on 31, 37, 43, 49)
+      G.wave = 37; s.zoneUnlock(); out.after36 = s.meta.zone; G.wave = 43; s.zoneUnlock(); out.after42 = s.meta.zone; G.wave = 49; s.zoneUnlock(); out.after48 = s.meta.zone;
       out.labels = [3, 4, 5, 6].map(s.zoneLabel); out.starts = [4, 5, 6, 7].map(z => s.ZONES.start[z - 1]); out.picks = [4, 5, 6].map(z => s.ZONES.picks[z - 1] + '/' + s.ZONES.boost[z - 1]); return out; });
-    check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '37,49,61,73' && hv.picks.join() === '0/1,2/2,3/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 37), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
+    check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '38,50,62,74' && hv.picks.join() === '0/1,2/2,3/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 38), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
     await zp.page.context().close();
     // ---- hard mode: the bench's Mode switch; ordinary enemies grow with the swarm only in hard mode ----
     const hm = await open('?gfx=low&intro=off&sim=off&prologue=off&debug');
@@ -2557,9 +2559,9 @@ const GROUPS = {
     const nb = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const nbr = await nb.page.evaluate(() => { const s = window.__swarmfall, G = s.G, m = s.meta, out = []; G.test = false; m.bossBeaten = 0; m.mods = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];
       const dock = w => { G.wave = w; s.arriveStation(); out.push({ w, mods: m.mods.slice(7).join(), nm: G.newMod, beaten: m.bossBeaten, title: document.getElementById('stTitle').textContent }); };
-      dock(6); dock(6); dock(18); return out; });
+      dock(7); dock(7); dock(19); return out; });
     check(nbr[0].mods === 'scrap' && nbr[0].nm === 'scrap' && nbr[0].beaten === 1 && nbr[1].mods === 'scrap' && nbr[1].nm === null && nbr[1].title === 'Nothing new this time' && nbr[2].mods === 'scrap,charge,twin' && nbr[2].beaten === 3,
-      'modules: the swarm 6 boss fits one the first time and none the second; a first win on swarm 18 catches up to three', JSON.stringify(nbr));
+      'modules: the swarm 7 boss fits one the first time and none the second; a first win on swarm 19 catches up to three', JSON.stringify(nbr));
     await nb.page.context().close();
   },
   // Enemy introductions.
@@ -2621,7 +2623,7 @@ const GROUPS = {
     // on the test bench: introductions can be switched on for a test run, which leaves the save's list alone
     await ip.goto('file://' + GAME + '?gfx=low&debug'); await ip.waitForTimeout(600);
     if ((await ip.textContent('#dbgIntro')).endsWith('off')) await ip.tap('#dbgIntro');
-    await ip.tap('#dbgClear'); await ip.tap('#dbgBoss [data-w="6"]'); if ((await ip.textContent('#dbgGod')).endsWith('off')) await ip.tap('#dbgGod');
+    await ip.tap('#dbgClear'); await ip.tap('#dbgBoss [data-w="7"]'); if ((await ip.textContent('#dbgGod')).endsWith('off')) await ip.tap('#dbgGod');
     await ip.tap('#dbgGo'); await ip.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 30000 });
     const i4 = await through(0.6);
     const seenAfter = await ip.evaluate(() => Object.keys(window.__swarmfall.meta.seen).sort().join());
@@ -3084,7 +3086,7 @@ const GROUPS = {
     await page.tap('#cxBack'); await page.waitForTimeout(150); c = await cx();
     check(!c.open && c.shown && c.entries.includes('e:wasp') && await page.isVisible('#cxTabs'), 'Back from an entry goes back to the list');
     await page.tap('#cxBody [data-id="e:cube"]'); await page.waitForTimeout(150); c = await cx();
-    check(c.text.includes('Fracture Cube') && /Hits to destroy 75/.test(c.text) && /swarm 12/i.test(c.text) && /Later visits/i.test(c.text), 'a boss opens on its attacks, how to beat it and its later visits', c.text.replace(/\s+/g, ' ').slice(0, 120));
+    check(c.text.includes('Fracture Cube') && /Hits to destroy 75/.test(c.text) && /swarm 13/i.test(c.text) && /Later visits/i.test(c.text), 'a boss opens on its attacks, how to beat it and its later visits', c.text.replace(/\s+/g, ' ').slice(0, 120));
     await page.tap('#cxBack'); await page.tap('#cxBack'); await page.waitForTimeout(150);
     check(await page.isVisible('#scrTitle') && await page.isHidden('#scrConsole') && (await st()).state === 'title', 'Back from the list goes back to the title');
     // ---- everything met: every entry opens, and no word says "wave" ----
@@ -3193,11 +3195,11 @@ const GROUPS = {
     // ---- Burst Thrusters from a flick of the right stick, or a shoulder button ----
     await page.evaluate(() => { const s = window.__swarmfall; s.G.up.dash = 1; s.recalc(); });
     const flick = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P, out = {}; const home = async () => { for (let i = 0; i < 400 && P.bPhase; i++) await __frames(1); };
-      __pad.axis(3, 0); await __frames(3); __pad.axis(3, -1); await __frames(4); out.up = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
-      __pad.axis(3, 1); await __frames(4); out.down = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
+      P.lane = 1; P.ly = s.LANE.up; __pad.axis(3, 0); await __frames(3); __pad.axis(3, -1); await __frames(4); out.up = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();   // two lanes: a flick the way the ship already stands is the burst, so up from the high lane and down from the low one
+      P.lane = 0; P.ly = 0; await __frames(2); __pad.axis(3, 1); await __frames(4); out.down = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
       __pad.axis(3, -0.5); await new Promise(r => setTimeout(r, 350)); __pad.axis(3, -1); await __frames(4); out.slow = P.bPhase; __pad.axis(3, 0); await home();
       __pad.axis(2, -1); __pad.axis(3, 0); await __frames(3); __pad.axis(2, 1); __pad.axis(3, -0.9); await __frames(4); out.slant = P.bPhase; __pad.axis(2, 0); __pad.axis(3, 0); await home();
-      __pad.set(5, true); await __frames(3); __pad.set(5, false); out.rb = { phase: P.bPhase, to: P.bTo }; await __frames(3); await home(); return out; });
+      P.lane = 1; P.ly = s.LANE.up; await __frames(2); __pad.set(5, true); await __frames(3); __pad.set(5, false); out.rb = { phase: P.bPhase, to: P.bTo };   /* RB forward: the burst from the high lane */ await __frames(3); await home(); return out; });
     check(flick.up.phase && flick.up.to < 0 && flick.down.phase && flick.down.to > 0 && flick.rb.phase && flick.rb.to < 0, 'Burst Thrusters: a flick of the right stick up lunges forward, down drops back; RB lunges too', JSON.stringify(flick));
     check(!flick.slow && !flick.slant, 'a slow push of the right stick, or one mostly sideways, does not set it off', JSON.stringify({ slow: flick.slow, slant: flick.slant }));
     // ---- a latcher thrown off by the stick ----
@@ -3284,7 +3286,7 @@ const GROUPS = {
     // ---- the training simulation's cards, the docked station and the rare booster ----
     const sp = await open('?gfx=low&intro=off', PHONE, FAKE_PAD), SK = padKit(sp.page);
     await SK.wake(SK.B.start); await sp.page.keyboard.press('`'); await sp.page.waitForTimeout(200);
-    await sp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="6"]').click(); document.getElementById('dbgSim').click(); });   // the drill after the Hive Core
+    await sp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="7"]').click(); document.getElementById('dbgSim').click(); });   // the drill after the Hive Core
     await sp.page.waitForFunction(() => { const s = window.__swarmfall; return s.G.state === 'sim' && s.SIMS.wait && s.SIMS.waitT > s.SIM.hello + 0.1; }, null, { timeout: 30000 });
     const hello = await sp.page.textContent('#simHelloGo'); await SK.press(SK.B.x);
     const begun = await sp.page.evaluate(() => !window.__swarmfall.SIMS.wait);
@@ -3546,7 +3548,7 @@ const GROUPS = {
     // ---- bosses: the Siege Beetle's rage and slam, a boss's arrival and death ----
     const bp = await open('?gfx=low&intro=off&sim=off&prologue=off&debug', PHONE, FAKE_PAD), BK = padKit(bp.page);
     await BK.wake(BK.B.start);
-    await bp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="24"]').click(); if (document.getElementById('dbgGod').textContent.endsWith('off')) document.getElementById('dbgGod').click(); document.getElementById('dbgClear').click(); });
+    await bp.page.evaluate(() => { document.querySelector('#dbgBoss [data-w="25"]').click(); if (document.getElementById('dbgGod').textContent.endsWith('off')) document.getElementById('dbgGod').click(); document.getElementById('dbgClear').click(); });
     await bp.page.evaluate(() => document.getElementById('dbgGo').click()); await bp.waitFor(x => x.state === 'play', 15000);
     await bp.page.waitForFunction(() => window.__swarmfall.SIEGES.slams > 0, null, { timeout: 40000 });
     await bp.page.waitForTimeout(200);
