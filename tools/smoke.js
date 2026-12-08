@@ -50,7 +50,7 @@ async function open(query = '?gfx=low&intro=off&sim=off&prologue=off', device = 
   const waitFor = async (pred, ms = 30000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await st(); if (pred(s)) return s; await page.waitForTimeout(40); } return st(); };
   // Destroys whatever is on screen (waiting for the Hive Core to finish its entrance) and keeps the ship safe.
   const clearWave = () => page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 9; s.G.eb.length = 0; s.G.em.length = 0;
-    if (s.G.wave % 6 === 0) { if (!s.G.boss || s.G.boss.intro > 0) return; } else s.G.queue.length = 0;
+    if (s.isBossWave(s.G.wave)) { if (!s.G.boss || s.G.boss.intro > 0) return; } else s.G.queue.length = 0;
     for (const e of s.G.enemies) { e.z = 0; s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); } });
   const playTo = async target => { for (let i = 0; i < 400; i++) { const s = await st(); if (target(s)) return s; if (s.state === 'play') await clearWave(); else if (s.state === 'draft') await page.evaluate(() => { const c = document.querySelector('#scrDraft .card'); if (c) c.click(); });   // a booster choice in the way: take the first
     await page.waitForTimeout(120); } return st(); };
@@ -135,7 +135,7 @@ const GROUPS = {
     s = await playTo(x => x.state === 'clear' && x.wave === 3); const toast3 = await page.textContent('#toast');
     check(toast2.includes('arrives in 2 swarms') && toast3.includes('after the next swarm'), 'the countdown to the next shuttle after swarms 2 and 3', toast2 + ' | ' + toast3);
     s = await playTo(x => x.state === 'cut' && x.cut === 'shuttle'); check(s.wave === 4, 'the second shuttle arrives after wave 4', 'wave ' + s.wave);
-    s = await playTo(x => x.state === 'cut' && x.cut === 'dock'); check(s.wave === 6 && s.state === 'cut', 'Hive Core on wave 6 leads to docking', 'wave ' + s.wave + ' ' + s.state);
+    s = await playTo(x => x.state === 'cut' && x.cut === 'dock'); check(s.wave === 7 && s.state === 'cut', 'Hive Core on wave 7 leads to docking', 'wave ' + s.wave + ' ' + s.state);
     const fin = await page.evaluate(() => { const s = window.__swarmfall; return { ...window.__fin, on: s.FIN.on, speed: s.G.speed, z: s.camera.position.z, picksLeft: s.G.picks.length }; });
     check(fin.slowest < 0.3 && fin.closest > 0.999, 'the Hive Core dies in slow motion, and the camera stays where it is', JSON.stringify(fin));
     check(!fin.hurt && fin.grace > 0.3, 'the ship cannot be hit during the core\'s death scene, nor for a moment after', 'grace ' + fin.grace);
@@ -154,7 +154,7 @@ const GROUPS = {
     await page.tap('.card'); s = await waitFor(x => x.state === 'cut'); check(s.cut === 'launch', 'the ship launches again after the rare booster');
     await page.waitForTimeout(300); await page.touchscreen.tap(195, 400); await page.waitForTimeout(500);
     check((await st()).state === 'cut', 'a tap does not skip the launch');
-    s = await waitFor(x => x.state === 'play', 6000); check(s.state === 'play' && s.wave === 7, 'wave 7 starts when the launch has played out');
+    s = await waitFor(x => x.state === 'play', 6000); check(s.state === 'play' && s.wave === 8, 'wave 8 starts when the launch has played out');
 
     const banked = (await st()).scrap;
     await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.P.shieldT = 99; /* the rare booster may have been a shield: keep it down */ s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6 }); });
