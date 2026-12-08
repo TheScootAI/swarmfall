@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.2f00';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.7b44';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2248,9 +2248,9 @@ const GROUPS = [
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
 const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
-  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 60, 180, 540, 1620] },
-  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [20, 60, 180, 540, 1620] },
-  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [20, 60, 180, 540, 1620] },
+  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 50, 125, 310, 780] },
+  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [20, 50, 125, 310, 780] },
+  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [20, 50, 125, 310, 780] },
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
   { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
