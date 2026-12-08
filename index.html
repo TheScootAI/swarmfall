@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.f0c0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.0540';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2242,7 +2242,7 @@ const SHOP = [
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
   { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
   { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every 2nd volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 1 extra shot (two solid barrels).'], cost: [200, 450, 800] },
-  { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [90] },
+  { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [120] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [70] },
   { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [100, 500, 1000] },
