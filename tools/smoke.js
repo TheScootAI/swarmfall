@@ -147,8 +147,8 @@ const GROUPS = {
     // (The run takes the first booster offered at each shuttle. When that was Hull Plate both times the ship was already at its
     // two hull upgrades, the module could add nothing, and this check failed about one run in a great many: so they are set aside.)
     const hp0 = await page.evaluate(() => { const s = window.__swarmfall; delete s.G.up.plate; s.recalc(); return s.S.maxHp; });
-    await page.locator('#shop .item', { hasText: 'Reinforced Hull' }).locator('button').tap();
-    check(await page.evaluate(() => window.__swarmfall.S.maxHp) === hp0 + 1, 'a module bought while docked applies at once');
+    check(await page.locator('#shop .item').count() === 0 && /between runs/.test(await page.textContent('#shop')), 'docked mid-run there is no shop (MIDRUN_SHOP off): modules are bought between runs');
+    check(await page.evaluate(() => window.__swarmfall.S.maxHp) === hp0, 'nothing bought while docked: hull unchanged');
     await page.tap('#btnUndock'); s = await waitFor(x => x.state === 'draft');
     check((await page.textContent('#draftEyebrow')).includes('rare booster'), 'undocking offers the rare booster');
     await page.tap('.card'); s = await waitFor(x => x.state === 'cut'); check(s.cut === 'launch', 'the ship launches again after the rare booster');
@@ -2469,7 +2469,7 @@ const GROUPS = {
     await page.evaluate(() => { window.__swarmfall.G.run.scrap += 80; });
     for (let i = 0; i < 40 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
     s = await st(); const note = await page.textContent('#stNote');
-    await page.locator('#shop .item button').first().tap(); await page.waitForTimeout(200);
+    await page.waitForTimeout(200);
     check(s.state === 'station' && /saves nothing/.test(note) && /This run collected ◆ \d+\. A real run would bank it here\./.test(note) && await saved() === before, 'test run: destroying the boss docks, but fits no module, banks no scrap and sells nothing, and the station says what the run collected', s.state + ' · ' + note.split('\n')[0]);
     await page.tap('#btnUndock'); await page.tap('.card'); await waitFor(x => x.state === 'play', 15000);
     await page.tap('#btnPause'); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 5000);

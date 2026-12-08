@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-07.ccfb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.9563';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2083,6 +2083,8 @@ const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 9
   arc: 0.3, file: 0.2, wedge: 0.6, slow: 0.5, streak: 2.6, elite: 0.15, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
   types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
   size: { beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
+// A trial (the owner: "not allow a ship upgrade at the docking station mid run ... you can only spend your scrap in between runs"): false hides the shop while docked after a boss, so the dock is only the training stage and Undock; true brings the old mid-run shop back.
+const MIDRUN_SHOP = false;
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.01, max: 1.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
@@ -5692,9 +5694,10 @@ function drawShop() {
   const test = docked && G.test;
   const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
   $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (more ? 'New modules installed' : 'New module installed') : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
-  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted and ready to upgrade.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
+  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + (MIDRUN_SHOP ? 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : 'Scrap from this run is banked.\nSpend it at the Upgrade bay between runs.\nUndock for a rare booster.') : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
   $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
+  if (docked && !MIDRUN_SHOP) { $('shop').innerHTML = '<p class="fine locked">Modules are bought at the Upgrade bay between runs. Your scrap is banked.</p>'; fitScreens(); return; }
   $('shop').innerHTML = GROUPS.map(([key, name, blurb]) => {
     const rows = SHOP.map((s, i) => {
       if (s.g !== key || !meta.mods.includes(s.id)) return '';
@@ -5828,7 +5831,7 @@ $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+
 $('shop').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const s = SHOP[+b.dataset.i], lv = mlv(s.id), cost = s.cost[lv];
-  if (cost == null || cost > meta.scrap || (G.test && G.state === 'station')) { SFX.deny(); return; }   // nothing is bought on a test run
+  if (cost == null || cost > meta.scrap || (G.state === 'station' && (G.test || !MIDRUN_SHOP))) { SFX.deny(); return; }   // nothing is bought on a test run
   meta.scrap -= cost; meta.up[s.id] = lv + 1; save(); SFX.buy();
   if (G.state === 'station') {   // bought mid-run while docked: the ship gets it straight away
     recalc(); if (s.id === 'hull') repair(1); if (s.id === 'reroll') G.rerolls++; if (s.id === 'revive') G.revive++; drawHud();
