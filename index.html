@@ -247,6 +247,8 @@ h1 b{color:var(--hot);font-weight:700}
 h2{font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase;text-wrap:balance}
 .eyebrow{font:700 .8rem/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--arc)}
 .lede{color:var(--dim);max-width:34ch}
+#scrStation.docked .inner{text-align:center}
+#scrStation.docked .lede{margin-inline:auto}
 .lede.lines{white-space:pre-line;max-width:none;font-size:.95rem}   /* one point per line */
 .fine{color:var(--dim);font-size:.9rem}
 .dbgdisp{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
@@ -669,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.3183';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.2f00';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -900,6 +902,12 @@ const SFX = {
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
   // Riffs (the owner: "a little riff when a new wave starts. And when the shuttle takes off"). These synth ones stand in
   // until recorded ones are in audio/ (sting('wave'), sting('depart')); d: seconds to wait before it plays.
+  unlock(d = 0) {   // a short fanfare for a new module: a rising run, then a bright held chord
+    [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.14, 0.16, d + i * 0.11));
+    [1047, 1319, 1568, 2093].forEach(f => tone('triangle', f, f, 1.1, 0.1, d + 0.5));
+    [262, 392].forEach(f => tone('sine', f, f, 1.2, 0.13, d + 0.5));
+    [2093, 2637, 3136].forEach((f, i) => tone('sine', f, f, 0.25, 0.05, d + 0.62 + i * 0.1));
+  },
   waveUp(d = 0) { const n = [523, 659, 784, 1047]; n.forEach((f, i) => tone('triangle', f, f, i < 3 ? 0.12 : 0.38, 0.15, d + i * 0.08)); tone('sine', 262, 262, 0.5, 0.1, d + 0.24); },
   depart() { tone('sine', 420, 940, 0.4, 0.12); tone('triangle', 784, 784, 0.14, 0.12, 0.26); tone('triangle', 1175, 1175, 0.3, 0.12, 0.36); },
 };
@@ -2240,9 +2248,9 @@ const GROUPS = [
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
 const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
-  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [15, 35, 70, 120, 200] },
-  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [15, 35, 70, 120, 200] },
-  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [15, 35, 70, 120, 200] },
+  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 60, 180, 540, 1620] },
+  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [20, 60, 180, 540, 1620] },
+  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [20, 60, 180, 540, 1620] },
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
   { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
@@ -5092,7 +5100,7 @@ function arriveStation() {
     const add = unbanked(); if (add > 0) { meta.scrap += add; G.run.banked += add; }
     save();
   }
-  G.state = 'station'; SFX.card(); $('hud').hidden = true; drawShop(); show('scrStation', 'btnUndock');
+  G.state = 'station'; SFX.card(); if (G.newMods.length) SFX.unlock(0.25); $('hud').hidden = true; drawShop(); show('scrStation', 'btnUndock');
 }
 
 // ---------- drawing ----------
@@ -5699,7 +5707,7 @@ function endRun() {
 function drawShop() {
   const docked = G.state === 'station', next = nextMod(), nm = G.newMod && SHOPBY[G.newMod];
   $('stEyebrow').textContent = docked ? 'Docked · ' + bossFor(G.wave).name + ' down' : 'Upgrade bay';   // short enough to clear the feedback button at phone width
-  const test = docked && G.test;
+  const test = docked && G.test; $('scrStation').classList.toggle('docked', docked);
   const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
   $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (MIDRUN_SHOP ? (more ? 'New modules installed' : 'New module installed') : (more ? 'New modules unlocked' : 'New module unlocked')) : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
   $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
