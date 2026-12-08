@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.5c83';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.d819';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -706,10 +706,10 @@ try {
     if (s.seen && typeof s.seen === 'object') for (const k in s.seen) if (s.seen[k]) meta.seen[k] = true;
     if (s.seenUp && typeof s.seenUp === 'object') for (const k in s.seenUp) if (s.seenUp[k]) meta.seenUp[k] = true;   // an older save has none: it starts empty
     if (s.stats && typeof s.stats === 'object') { const t = s.stats; meta.stats = freshStats(); for (const k of STAT_KEYS) meta.stats[k] = Math.max(0, +t[k] || 0); if (t.kinds && typeof t.kinds === 'object') for (const k in t.kinds) if (+t.kinds[k] > 0) meta.stats.kinds[k] = +t.kinds[k]; }   // an older save has none: it starts at zero
-    meta.zone = s.zone >= 1 && s.zone <= ZONE_N ? s.zone | 0 : clamp(1 + Math.floor((meta.best - 1) / 12), 1, ZONE_N);   // an older save has none: worked out from the deepest swarm reached
+    meta.zone = s.zone >= 1 && s.zone <= ZONE_N ? s.zone | 0 : clamp(meta.best >= 14 ? 1 + Math.floor((meta.best - 2) / 12) : 1, 1, ZONE_N);   // an older save has none: worked out from the deepest swarm reached
     meta.lastZone = Math.min(meta.zone, Math.max(1, s.lastZone | 0));
     meta.prologue = !!s.prologue;   // everyone, old saves too, gets the tease once (the owner: start us all as new players)
-    meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 1) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
+    meta.bossBeaten = s.bossBeaten >= 0 ? s.bossBeaten | 0 : Math.max(0, Math.floor((meta.best - 2) / 6));   // an older save: the bosses below the deepest swarm reached (6 is BOSS_EVERY, not yet defined here)
     meta.hard = !!s.hard || meta.best >= 31; meta.lastHard = meta.hard && !!s.lastHard;   // an older save: unlocked if it reached past the Triad's swarm
     if (meta.up.hull > 2) { meta.up.hull = 2; meta.scrap += 180; }   // Reinforced Hull had a third level, then a second: a save that bought either gets its scrap back
     if (meta.up.hull > 1) { meta.up.hull = 1; meta.scrap += 80; }
@@ -1638,9 +1638,12 @@ const BOSS_TINT = [0xff4f8b, 0xffb02e, 0x5fe8ff, 0xa56bff];
 const RARITY = ['Common', 'Rare', 'Prototype'];
 const CATEGORY = { w: 'Weapons', a: 'Armor', h: 'Shields', s: 'Specials' };
 // The booster shuttle comes after the waves in `after`, then after every `every`-th wave from the last of them
-// (1, 4, 9, 14, 19 and so on). Every BOSS_EVERY-th wave is a boss: it ends at the station, and leaving there
-// gives the rare booster, so no shuttle comes after a boss wave even when the count lands on one (wave 24).
-const SHUTTLE = { after: [1, 4, 9], every: 5 }, BOSS_EVERY = 6;
+// (1, 4, 10, 16, 22 and so on). Every BOSS_EVERY-th wave is a boss: it ends at the station, and leaving there
+// gives the rare booster, so no shuttle comes after a boss wave even when the count lands on one (wave 25 if a boss were not there).
+const SHUTTLE = { after: [1, 4], every: 6 }, BOSS_EVERY = 6;
+// The owner: the Hive Core is the 7th swarm, then 8, 9, 10, a booster, 11, 12 and the next boss: swarms 1 to 6, a boss on 7, and one more every 6 (7, 13, 19, ...).
+// bossNo(n) is the number of the boss that swarm n is, or leads to; bossAt(k) is the swarm boss k is on.
+const bossNo = n => Math.max(1, Math.ceil((n - 1) / BOSS_EVERY)), bossAt = k => 1 + k * BOSS_EVERY;
 // Zones (the owner: "We need to have three zones to play through. Zone 1 goes to the second boss. Then when you launch you can
 // pick zone 1 or start at zone 2 ... Zone 2 all boosters are start on their level 2 setting and zone 3 on their 3rd setting").
 // start: each zone's first swarm. boost: the level a booster is fitted at, first pick, in a run started there. needs: bosses
@@ -1660,7 +1663,7 @@ const ZONES = { hives: 4, every: false, onlyStarted: true };
 ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 2, 3];
 if (ZONES.hives * 3 !== ZONE_N) throw new Error('ZONE_N must be ZONES.hives * 3');
 ZONES.start = []; ZONES.boost = []; ZONES.needs = []; ZONES.picks = [];
-for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(1 + 12 * i); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); }
+for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(i ? 2 + 12 * i : 1); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); }
 const zoneLabel = z => (z > 3 ? 'Hive ' + (Math.floor((z - 1) / 3) + 1) + ' · ' : '') + 'Zone ' + ((z - 1) % 3 + 1);
 const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
@@ -1677,7 +1680,7 @@ const BOSSES = [
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Hit the core in the middle. Dots close in on you; hurt, it bounces off the walls.' },
   { type: 'final', name: 'Swarm Queen', short: 'Queen', down: 'QUEEN DESTROYED', tip: 'Three phases: armour, then beams, then a berserk last stand.', final: true },
 ];
-const bossFor = n => BOSSES[(Math.max(1, Math.ceil(n / BOSS_EVERY)) - 1) % BOSSES.length];
+const bossFor = n => BOSSES[(bossNo(n) - 1) % BOSSES.length];
 // Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
 // 4 quarters: 0.4 + 2 × 0.15 + 4 × 0.075 = 1). size and r: model scale and hit radius. speed: how fast halves
 // and quarters drift. floor: how far down the screen they may come, as a share of its height, so they stay out
@@ -1849,7 +1852,7 @@ const FINAL = { cut: [2 / 3, 1 / 3], brk: { t: 2.4, grace: 0.8 }, plates: 4, orb
     back: 160, backFast: 230, rage: 1 / 6, fast: 1.35, low: 0.12, splitters: 8, more: 2, groupGap: 1.3, cap: 24 },
   finale: 4, bonus: 10 };
 const FINALS = { phases: [], breaks: 0, blocked: 0, spreads: 0, wedges: 0, pairs: 0, lancers: 0, packs: 0, squares: 0, charges: 0, slams: 0, splits: 0, curtains: 0 };   // counts, for the tests
-const isBossWave = n => n > 0 && n % BOSS_EVERY === 0;
+const isBossWave = n => n > 1 && (n - 1) % BOSS_EVERY === 0;
 // Quiet waves, after the stages in Galaga where nothing shoots at you: on every QUIET_EVERY-th wave the swarm holds
 // its fire. No darts, no missiles, no lasers; it still dives, and latchers still leap. A boss wave is never one.
 const QUIET_EVERY = 14, quietWave = n => n > 0 && n % QUIET_EVERY === 0 && !isBossWave(n);
@@ -3855,7 +3858,7 @@ function queueFlight(n, at, most) {
 const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
-  if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(n / BOSS_EVERY) }); return; }
+  if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
@@ -4945,7 +4948,7 @@ function simYAt(f) {
   return f >= SIM.split ? base - (SIM_LOW - f) * SIM.span : lerp(-SIM.over, base - (SIM_LOW - SIM.split) * SIM.span, (f - SIM_TOP) / (SIM.split - SIM_TOP));
 }
 const simStageNow = () => (G.test && DBG.simStage > 0 ? Math.min(DBG.simStage, SIM.stages.length) - 1 : simStageOf(G.wave));   // the bench can pick any stage (DBG.simStage 1 to 5); 0 is the boss of the swarm chosen
-const simStageOf = wave => Math.min((Math.max(1, Math.ceil(wave / BOSS_EVERY)) - 1) % BOSSES.length, SIM.stages.length - 1);   // each boss's own stage; the Swarm Queen (the sixth) has no stage of its own and gets the last, hardest one
+const simStageOf = wave => Math.min((bossNo(wave) - 1) % BOSSES.length, SIM.stages.length - 1);   // each boss's own stage; the Swarm Queen (the sixth) has no stage of its own and gets the last, hardest one
 // The swap into the simulation, made while the screen is at its waviest: the station, the nebula, the stars and the
 // far rocks go, and a neon grid takes their place; the ship turns to light and stands at its usual flying height.
 function simScene(on) {
@@ -5078,7 +5081,7 @@ function simOver() {
 function arriveStation() {
   G.newMod = null; G.newMods = [];
   if (!G.test) {   // a test run fits no module and banks no scrap
-    const n = Math.floor(G.wave / BOSS_EVERY);
+    const n = bossNo(G.wave);
     if (n > (meta.bossBeaten | 0)) meta.bossBeaten = n;   // the deepest boss, kept for the record
     // Modules go by what is owned, not by the deepest boss: killing boss n fits modules until n * BOSS_MODS of UNLOCK_ORDER are fitted,
     // so a repeat of an early boss fits nothing once its share is owned, and a save that is short of modules for the bosses it has beaten catches up
@@ -5512,15 +5515,15 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 // is written (a test run). Then a scripted death, a rewind of the swarm counter with captions, and a normal swarm 1.
 // Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
 const PROLOGUE = {
-  wave: 71, seconds: 30, zone: 6,
-  queenAt: 12, rageAfter: 5, rage: 3.5,   // seconds of swarm 71 before the Queen comes; then her attacks run 3.5 times as fast after 5 s of fighting her
+  wave: 72, seconds: 30, zone: 6,
+  queenAt: 12, rageAfter: 5, rage: 3.5,   // seconds of swarm 72 before the Queen comes (swarm 73); then her attacks run 3.5 times as fast after 5 s of fighting her
   rewind: [   // [seconds in, counter, caption, small words]
-    [0, 72, 'Swarm 72', 'Every upgrade. Every booster. It was not enough.'],
-    [2.2, 72, 'Swarm 72', 'Every upgrade. Every booster. It was not enough.'],
-    [3.4, 36, 'Swarm 36', 'The Swarm Queen'],
-    [5.0, 36, 'Swarm 36', 'The Swarm Queen'],
-    [6.2, 12, 'Swarm 12', 'Your first boss'],
-    [7.8, 12, 'Swarm 12', 'Your first boss'],
+    [0, 73, 'Swarm 73', 'Every upgrade. Every booster. It was not enough.'],
+    [2.2, 73, 'Swarm 73', 'Every upgrade. Every booster. It was not enough.'],
+    [3.4, 37, 'Swarm 37', 'The Swarm Queen'],
+    [5.0, 37, 'Swarm 37', 'The Swarm Queen'],
+    [6.2, 7, 'Swarm 7', 'Your first boss'],
+    [7.8, 7, 'Swarm 7', 'Your first boss'],
     [8.8, 1, 'First Contact', 'One hit. One ship. No upgrades.'],
     [10.6, 1, 'First Contact', 'One hit. One ship. No upgrades.'],
   ],
@@ -5774,14 +5777,14 @@ $('btnNewGo').onclick = () => { if (!$('scrNew').hidden) refreshTo(VER.latest); 
 // A destroyed boss in a real run unlocks the zone it opens (ZONES.needs: the 2nd boss zone 2, the 4th zone 3).
 function zoneUnlock() {
   if (G.test || G.sim) return;
-  const n = Math.floor(G.wave / BOSS_EVERY); let z = meta.zone;
+  const n = bossNo(G.wave); let z = meta.zone;
   for (let i = 1; i < ZONES.needs.length; i++) if (n >= ZONES.needs[i]) z = Math.max(z, i + 1);
   if (z > meta.zone) { meta.zone = z; save(); }
 }
 // Destroying the Triad (the HARD.unlock-th boss) in a real run unlocks hard mode.
 function hardUnlock() {
   if (G.test || G.sim || meta.hard) return;
-  if (Math.floor(G.wave / BOSS_EVERY) >= HARD.unlock) { meta.hard = true; save(); }
+  if (bossNo(G.wave) >= HARD.unlock) { meta.hard = true; save(); }
 }
 // After the version check: with more than one zone unlocked, a card picks where the new run starts (scrZone); else it starts at once.
 const ZP = { from: '' };
@@ -5862,7 +5865,7 @@ const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // th
 function cxLists(tab) {
   if (tab === 'e') {
     const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k), col: cxCol(k === 'elite' ? ENEMY_RED_RGB : ET[k].col) }));
-    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + (i + 1) * BOSS_EVERY, col: cxCol(ET[b.type].col) }));
+    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + bossAt(i + 1), col: cxCol(ET[b.type].col) }));
     const odd = ['scrap', 'heart', 'missile'].map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: INTRO_KIND[k], col: CX_GOOD[k] }));
     return [['Enemies', foe], ['Bosses', boss], ['Pickups and hazards', odd]];
   }
@@ -5879,7 +5882,7 @@ function cxDetail(key) {
     const t = INTRO_TEXT[id], short = '<p class="lede">' + cxEsc(t[0]) + ' ' + cxEsc(t[1]) + '</p>';
     const bi = BOSSES.findIndex(b => b.type === id);
     if (bi >= 0) {
-      const C = CODEX.boss[id], n = (bi + 1) * BOSS_EVERY, round = BOSS_EVERY * BOSSES.length;
+      const C = CODEX.boss[id], n = bossAt(bi + 1), round = BOSS_EVERY * BOSSES.length;
       return { eyebrow: 'Boss · swarm ' + n, name: BOSSES[bi].name, html: short + cxChips(C.stats.concat('Back on swarms ' + (n + round) + ' and ' + (n + 2 * round))) + '<p class="why">' + cxEsc(C.where) + '</p>' +
         cxPart('Threat', '<ul>' + C.threat.map(x => '<li>' + cxEsc(x) + '</li>').join('') + '</ul>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') + cxPart('Later visits', '<p class="why">' + cxEsc(C.later) + '</p>') };
     }
@@ -6053,7 +6056,7 @@ function drawDebug() {
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
   $('dbgSimStage').innerHTML = ['By swarm'].concat(SIM.stages.map((_, i) => 'Stage ' + (i + 1))).map((t, i) => '<button class="chip' + (DBG.simStage === i ? ' on' : '') + '" data-s="' + i + '">' + t + '</button>').join('');
   $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">' + zoneLabel(i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + '</button>').join('');
-  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = (i + 1) * BOSS_EVERY; return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
+  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = bossAt(i + 1); return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
