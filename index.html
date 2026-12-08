@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.7b44';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.8f23';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -902,11 +902,14 @@ const SFX = {
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
   // Riffs (the owner: "a little riff when a new wave starts. And when the shuttle takes off"). These synth ones stand in
   // until recorded ones are in audio/ (sting('wave'), sting('depart')); d: seconds to wait before it plays.
-  unlock(d = 0) {   // a short fanfare for a new module: a rising run, then a bright held chord
-    [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.14, 0.16, d + i * 0.11));
-    [1047, 1319, 1568, 2093].forEach(f => tone('triangle', f, f, 1.1, 0.1, d + 0.5));
-    [262, 392].forEach(f => tone('sine', f, f, 1.2, 0.13, d + 0.5));
-    [2093, 2637, 3136].forEach((f, i) => tone('sine', f, f, 0.25, 0.05, d + 0.62 + i * 0.1));
+  unlock(d = 0) {   // a celebration: a rising run, a big held chord, a second lift and a sparkle tail
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.16, 0.26, d + i * 0.1));
+    [1047, 1319, 1568, 2093].forEach(f => tone('triangle', f, f, 1.6, 0.17, d + 0.55));
+    [262, 392, 523].forEach(f => tone('sine', f, f, 1.8, 0.22, d + 0.55));
+    [1175, 1480, 1760, 2349].forEach((f, i) => tone('triangle', f, f, 0.2, 0.2, d + 1.0 + i * 0.1));
+    [1568, 1976, 2349, 3136].forEach(f => tone('triangle', f, f, 1.8, 0.16, d + 1.5));
+    [294, 440, 587].forEach(f => tone('sine', f, f, 2.0, 0.2, d + 1.5));
+    [2093, 2637, 3136, 3951, 3136, 3951].forEach((f, i) => tone('sine', f, f, 0.22, 0.09, d + 1.7 + i * 0.12));
   },
   waveUp(d = 0) { const n = [523, 659, 784, 1047]; n.forEach((f, i) => tone('triangle', f, f, i < 3 ? 0.12 : 0.38, 0.15, d + i * 0.08)); tone('sine', 262, 262, 0.5, 0.1, d + 0.24); },
   depart() { tone('sine', 420, 940, 0.4, 0.12); tone('triangle', 784, 784, 0.14, 0.12, 0.26); tone('triangle', 1175, 1175, 0.3, 0.12, 0.36); },
@@ -6003,8 +6006,9 @@ function introScan(dt) {
     const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.tier === 3 && !seen.elite3 ? 'elite3' : '';
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
+  if (IN.laneT && (seen.lanes || !seen.mite || G.wave < 2 || !P.alive || P.lane !== 0 || G.sim || G.boss)) IN.laneT = 0;   // the tip waits a second of clear play (the owner: it came too close to the booster award)
   // the lanes tip: once the first enemy has been introduced (so it never crowds that card), on swarm 2 or later, with the ship free to move
-  if (!seen.lanes && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
+  if (!seen.lanes && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss && (IN.laneT = (IN.laneT || 0) + dt) >= 1) { IN.laneT = 0; IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
   // then the first missile, once it is clear of whatever launched it, and the first scrap ring and repair cross, once they have stopped rising
   if (!seen.missile) for (const m of G.em) if (!m.dead && m.t > 0.3 && m.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'missile'; IN.e = m; return; }
   if (!seen.scrap || !seen.heart) for (const p of G.picks) if (!seen[p.kind] && p.vy >= 0 && p.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = p.kind; IN.e = p; return; }
