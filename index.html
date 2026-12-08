@@ -669,7 +669,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.d819';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-08.75a8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2088,6 +2088,8 @@ const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 9
   size: { beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
 // A trial (the owner: "not allow a ship upgrade at the docking station mid run ... you can only spend your scrap in between runs"): false hides the shop while docked after a boss, so the dock is only the training stage and Undock; true brings the old mid-run shop back.
 const MIDRUN_SHOP = false;
+// A diver steers at the ship until it is 58% of the way down, then at DIVE.low of that strength to the bottom (the owner: wasps and mites "give up and just start traveling straight down. They should always be heading toward the ship").
+const DIVE = { low: 0.5 };
 const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
 const ENTER = { faster: 0.01, max: 1.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
@@ -2897,7 +2899,7 @@ function updateDive(e, dt) {
     e.vy = Math.min(sp, e.vy + 330 * dt);
     const k = e.type === 'splitter' ? (e.t < 0.55 ? 4 : 0) : e.type === 'weaver' ? 0.6 : 1.5;
     if (e.lane != null) e.vx += (clamp((e.lane + clamp(P.x - e.lane, -28, 28) - e.x) * 3.5, -320, 320) - e.vx) * Math.min(1, 5 * dt);   // hold the lane, lean a little toward the player
-    else if (steer && k) e.vx += (clamp((P.x + (e.aimOff || 0) - e.x) * k, -170, 170) - e.vx) * Math.min(1, 2.6 * dt);
+    else if (k) { const low = steer ? 1 : DIVE.low; e.vx += (clamp((P.x + (e.aimOff || 0) * low - e.x) * k * low, -170 * low, 170 * low) - e.vx) * Math.min(1, 2.6 * dt); }   // the owner: they gave up and went straight down; now they keep drifting toward the ship, less nimbly, to the bottom (DIVE.low)
     if (e.type === 'weaver') e.x += Math.cos(e.t * 4.6 + e.ph) * 300 * dt;
     else if (e.type === 'mite' && e.lane == null) e.x += Math.sin(e.t * 3.4 + e.ph) * (e.sway || 62) * dt;   // a gentle side-to-side wobble all the way down
     else if (e.lane != null) e.x += Math.sin(e.t * 3.1 + e.ph) * (e.sway || 40) * 0.7 * dt;   // and a smaller one for those holding a lane
