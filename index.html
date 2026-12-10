@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-10.61a4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-10.b1b9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2260,7 +2260,7 @@ const SHOP = [
   { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every 2nd volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 1 extra shot (two solid barrels).'], cost: [200, 450, 800] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [150] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
-  { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [70] },
+  { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [300] },
   { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [100, 500, 1000] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
