@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-08.8f23';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-10.4be8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5103,7 +5103,7 @@ function arriveStation() {
     const add = unbanked(); if (add > 0) { meta.scrap += add; G.run.banked += add; }
     save();
   }
-  G.state = 'station'; SFX.card(); if (G.newMods.length) SFX.unlock(0.25); $('hud').hidden = true; drawShop(); show('scrStation', 'btnUndock');
+  G.state = 'station'; SFX.card(); if (G.newMods.length || G.test) SFX.unlock(0.25);   // a test run has no new module but plays it too, so it can be heard from the bench $('hud').hidden = true; drawShop(); show('scrStation', 'btnUndock');
 }
 
 // ---------- drawing ----------
