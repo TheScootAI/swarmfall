@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-12.0c3e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-12.07ca';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2264,7 +2264,7 @@ const SHOP = [
   { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [100, 500, 1000] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
-  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+40% scrap from every run.', '+60% scrap from every run.'], cost: [40, 90, 170] },
+  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run.', cost: [30, 70, 130] },
   { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [300] },
@@ -2399,7 +2399,7 @@ const CODEX = {
     'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
     'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
-    'm:scrap': '+20% scrap per level: +60% with all 3.',
+    'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
     'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
@@ -2433,7 +2433,7 @@ function recalc() {
   S.crit = 0.15 * ulv('crit'); S.shield = mlv('shield') + ulv('shield'); S.shieldCD = Math.max(4, 15 - 3.5 * (S.shield - 1) - 2 * mlv('charge'));
   S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = mlv('missile') + ulv('missile'); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
   S.ebMul = 1 - 0.2 * ulv('slow');
-  S.scrapMul = (1 + 0.2 * mlv('scrap')) * (1 + 0.5 * ulv('scav'));
+  S.scrapMul = (1 + [0, 0.2, 0.3, 0.4][mlv('scrap')]) * (1 + 0.5 * ulv('scav'));
   S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
   if (G.sim) { const k = modLevel('simrate'); if (k) S.rate *= 1 + SIM.rig[Math.min(k, SIM.rig.length) - 1]; }   // the Training Rig (the only module the simulation's bare ship keeps)
   if (G.sim && hull) S.maxHp = hull;

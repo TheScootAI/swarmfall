@@ -63,7 +63,7 @@ const NOTES = {
   'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
   'm:drone': 'One drone from the first wave. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
   'm:missile': 'One homing missile every 1.7 seconds from the first wave. Seeker Pod boosters make them come faster.',
-  'm:scrap': '+20% scrap per level: +60% with all 3.',
+  'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
   'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
