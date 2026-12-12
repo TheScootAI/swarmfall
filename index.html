@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-12.3249';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-12.0b99';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6665,7 +6665,9 @@ resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
 // one that the title screen itself did not always get; the owner: "Can we put some simple entry screen before it that
 // they need to click?" So the game opens on one button over everything; its tap starts the sound and the title theme
 // (already downloaded, see musicRaw) comes in under the title. Not where the music cannot play (the tests, ?music=off).
-function gateGo() { $('gate').hidden = true; gateOn = false; audioInit(true); }   // hidden first; decoding the music waits a moment so the screen answers the tap at once   // its tap (or a controller's button: padPoll)
+let gateAt = -1e9;   // when the start screen was passed: a tap that lands as it goes must not press the station button under the finger (the owner: the zone card came up on its own)
+document.addEventListener('click', e => { if (performance.now() - gateAt < 450 && !e.target.closest('#gate')) { e.stopPropagation(); e.preventDefault(); } }, true);
+function gateGo() { if (!$('gate').hidden) gateAt = performance.now(); $('gate').hidden = true; gateOn = false; audioInit(true); }   // hidden first; decoding the music waits a moment so the screen answers the tap at once   // its tap (or a controller's button: padPoll)
 { const gate = $('gate'); gate.onclick = gateGo; gate.addEventListener('touchend', e => { if (!e.target.closest('.gadd')) gateGo(); }); gate.addEventListener('pointerup', e => { if (!e.target.closest('.gadd')) gateGo(); });   /* a webview that sends no click still starts it */ if (musicOff) gate.hidden = true; }   // it is in the page from the first moment, so the title never shows before it (the owner saw the title flash up first)
 // Try to start sound as the page opens, before any tap. A browser usually refuses until the first tap, and then the
 // first tap starts it as before; but where the page is allowed to play at once (some apps' views of a page are), the
