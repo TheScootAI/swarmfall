@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-12.07ca';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-12.5a6d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2261,7 +2261,7 @@ const SHOP = [
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [150] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [300] },
-  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: 'Shields recharge 2 seconds sooner.', cost: [100, 500, 1000] },
+  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: ['Shields recharge 15% faster than the base.', 'Shields recharge 36% faster than the base.', 'Shields recharge 67% faster than the base.'], cost: [100, 500, 1000] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
@@ -2396,7 +2396,7 @@ const CODEX = {
     'm:hull': '+1 hull: a new ship takes 1 hit and the 2nd ends the run. It has a single level. A ship can add 2 hull at the most, so one more can come from a Hull Plate booster.',
     'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
     'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
-    'm:charge': '2 seconds off the shield\'s recharge per level: 15 seconds down to 9 with all 3.',
+    'm:charge': 'Each level takes 2 seconds off the shield\'s 15-second recharge: 13, 11 and 9 seconds, which is 15%, 36% and 67% faster than the base.',
     'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
     'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
