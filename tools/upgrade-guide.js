@@ -60,7 +60,7 @@ const NOTES = {
   'm:hull': '+1 hull: a new ship takes 1 hit and the 2nd ends the run. It has a single level. A ship can add 2 hull at the most, so one more can come from a Hull Plate booster.',
   'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
   'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
-  'm:charge': 'Each level takes 2 seconds off the shield\'s 15-second recharge: 13, 11 and 9 seconds, which is 15%, 36% and 67% faster than the base.',
+  'm:charge': 'Recharge speed goes up 15%, 30% and 45% over the base at levels 1, 2 and 3: the 15-second recharge becomes about 13, 11.5 and 10.3 seconds.',
   'm:drone': 'One drone from the first wave. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
   'm:missile': 'One homing missile every 1.7 seconds from the first wave. Seeker Pod boosters make them come faster.',
   'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
