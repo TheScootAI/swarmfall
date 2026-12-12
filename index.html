@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-12.5e85';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-12.ec0b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -888,6 +888,11 @@ const SFX = {
   dock() { deepBoom(0.5, 0.7); tone('sine', 170, 70, 0.4, 0.8); tone('triangle', 320, 150, 0.22, 0.3); noise(0.2, 0.3, 700, 0.01); },   // the clamps catching: a soft low thunk under the docking music (it was two square-wave buzzes and a noise burst, harsh over the music)
   arc() { noise(0.14, 0.2, 3600, 0.004); tone('sawtooth', 980, 240, 0.13, 0.09); tone('square', 1900, 700, 0.07, 0.05, 0.02); },   // the Arc Caster: a short dry crackle
   orb() { tone('sine', 210, 520, 0.32, 0.1); noise(0.22, 0.07, 3200, 0.02); },   // a ball of lightning leaving the ship: a soft rising hum
+  orbZap() {   // a lightning crack: a bright snap that falls fast, a stuttering crackle after it, a faint low rumble; at most about five a second
+    if (!limited('oz', 190)) return;
+    tone('sawtooth', 4200, 900, 0.07, 0.05); tone('square', 2600 + Math.random() * 900, 300, 0.05, 0.03, 0.035);
+    [0.02, 0.06, 0.1].forEach((d, i) => noise(0.04, 0.05 - i * 0.012, 6000 - i * 1200, d)); tone('sine', 110, 60, 0.16, 0.05, 0.03);
+  },
   zap() { if (limited('z', 120)) { noise(0.06, 0.09, 4400, 0.003); tone('square', 1700, 620, 0.05, 0.035); } },   // one of its arcs: a tick of static, never more than eight a second
   // A Cluster Bomb. The owner: "Every explosion needs it's own sound and be staggered VERY slightly. Trying to mimic the
   // explosion of cluster bombs in helldivers 2." The first blast is a low thump, heavier than an ordinary boom. Then each
@@ -2158,7 +2163,7 @@ const TOOT_COL = 0x9fb82a, TOOT_RGB = [0.62, 0.72, 0.16];   // a sickly yellow-g
 // including missles and bosses". every: seconds between balls. speed: how fast it climbs, straight up from where the
 // ship was. zap: seconds between its arcs. arcs: how many things one arc strikes at once. reach: how far it arcs (to a
 // boss, measured from its edge). dmg: each strike, × a shot's damage; a missile it strikes is destroyed.
-const ORB = { every: [7, 6.5, 6], speed: 110, zap: [0.4, 0.36, 0.36], arcs: [1, 1, 2], reach: [95, 105, 115], dmg: [1, 1.25, 1.25] };
+const ORB = { every: [7, 6.5, 6], speed: 110, zap: [0.75, 0.6, 0.5], arcs: [1, 1, 2], reach: [95, 105, 115], dmg: [1, 1.15, 1.25] };
 // The sentry satellite: a gun the ship leaves behind it (the Sentry Satellite booster). Each list is by level 1, 2, 3.
 // life: seconds it lasts. hp: enemy shots it can take (a missile counts as 2; an enemy that flies into it destroys
 // it). rate: volleys a second. dmg: each shot, × your shot damage. shots: barrels. rest: seconds after one is gone
@@ -2383,7 +2388,7 @@ const CODEX = {
     arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
     cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
-    orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.4 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.36 seconds, 105 units, 1.25 times a shot. Level 3: every 6 seconds, and each arc strikes the two nearest at once, 115 units. Never a latcher that has clamped onto your ship.',
+    orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
     emp: 'Every 9 seconds the ship sends a bomb out, slowly, toward wherever its ring would catch the most enemies. It bursts when it gets there, or sooner if an enemy in flight comes within 40 units of it. A ring then spreads 100 units from it over about a second. Every enemy the ring reaches, or that flies into it while it spreads, is knocked out for 3 seconds: it cannot fire or steer and drifts the way it was going, and one sitting in the formation cannot fire or leave to dive. Missiles it reaches fly straight on. Level 2: every 8 seconds, 120 units, 4 seconds. Level 3: every 7 seconds, 140 units, 5 seconds. A knocked-out enemy still hurts if it drifts into you. Bosses are not affected.',
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
@@ -4475,7 +4480,7 @@ function orbZap(c) {   // one arc: it strikes the nearest thing in reach, then (
     if (missile) popMissile(best, false); else { best.orbTag = id; damageEnemy(best, S.dmg * ORB.dmg[lv - 1]); }
     n++; ORBS.hits++; if (!missile) { if (best.dead) ORBS.kills++; if (best.def.boss) ORBS.boss++; }
   }
-  if (n) { flash(c.x, c.y, 50000); SFX.zap(); }
+  if (n) { flash(c.x, c.y, 50000); SFX.orbZap(); }
   return n;
 }
 function updateOrbs(dt) {
