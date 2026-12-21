@@ -1,7 +1,7 @@
 // Puts the promo together: footage from capture.js, animated text from the spec, then voice, music and sound effects.
 //   node compose.js <spec.json> <work-dir> [--frames-only | --mix-only]
 // A segment's start, a pop's at/until and a sound's at are seconds (a pop's counted from its segment's start), or a cue: {"cue": "Sentry", "plus": 0.1} is the moment the voiceover starts
-// saying that word (from the Suno alignment saved as audio.align), shifted by audio.voDelay. A segment's cue is
+// saying that word (from ElevenLabs' word timings for the voiceover, saved as audio.align), shifted by audio.voDelay. A segment's cue is
 // looked for after the previous segment's start; a pop's cue after its own segment's start, so repeated words are fine.
 // Writes <work-dir>/comp/*.jpg, <work-dir>/timeline.txt, a contact sheet and <work-dir>/<spec.out>.
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'); const { execFileSync } = require('child_process');
@@ -11,18 +11,23 @@ const spec = JSON.parse(fs.readFileSync(specPath, 'utf8')), A = spec.audio || {}
 const inWork = f => path.isAbsolute(f) ? f : path.join(WORK, f);
 const delay = A.voDelay || 0;
 
-// the voiceover's words as one string of letters, with the time each letter is spoken
-let letters = '', at = [];
+// the voiceover's words as one string of letters, with the time each letter is spoken. audio.align is a list of words, or an
+// object holding one under "words"; a word is ElevenLabs' {text, type, start, end}, or [word, start_s] or {word, start_s}
+// (the older examples). Entries of any other type than "word" are skipped, and so are voice tags such as [long pause],
+// which ElevenLabs lists as words of their own ("[long", "pause]").
+let letters = '', at = [], tag = false;
 if (A.align && fs.existsSync(inWork(A.align))) {
   let words = JSON.parse(fs.readFileSync(inWork(A.align), 'utf8')); words = words.words || words;
-  for (let w of words) { if (Array.isArray(w)) w = { word: w[0], start_s: w[1] }; const s = w.word.toLowerCase().replace(/[^a-z0-9]/g, ''); for (const ch of s) { letters += ch; at.push(w.start_s + delay); } }
+  for (let w of words) { if (Array.isArray(w)) w = { word: w[0], start_s: w[1] }; if (w.type && w.type !== 'word') continue;
+    const t = w.start_s ?? w.start, word = w.word ?? w.text; if (typeof t !== 'number' || typeof word !== 'string') throw new Error('audio.align: no word or start time in ' + JSON.stringify(w));
+    for (const ch of word.toLowerCase()) { if (ch === '[') tag = true; else if (ch === ']') tag = false; else if (!tag && /[a-z0-9]/.test(ch)) { letters += ch; at.push(t + delay); } } }
 }
 function when(x, after = 0) {
   if (typeof x === 'number') return x;
   if (!x || x.cue == null) throw new Error('a time must be a number or {cue, plus}: ' + JSON.stringify(x));
-  if (!letters) throw new Error(`cue "${x.cue}" needs audio.align (the Suno lyric alignment saved as JSON)`);
+  if (!letters) throw new Error(`cue "${x.cue}" needs audio.align (the voiceover's word timings saved as JSON)`);
   const c = x.cue.toLowerCase().replace(/[^a-z0-9]/g, ''); let from = at.findIndex(t => t >= after - 0.05); if (from < 0) from = at.length;
-  const i = letters.indexOf(c, from); if (i < 0) throw new Error(`cue "${x.cue}" not found in the voiceover after ${after.toFixed(2)}s`);
+  const i = letters.indexOf(c, from); if (i < 0) throw new Error(`cue "${x.cue}" not found in the voiceover after ${after.toFixed(2)}s; heard there: ${letters.slice(from, from + 120)}`);
   return at[i] + (x.plus || 0);
 }
 

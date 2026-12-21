@@ -1,6 +1,6 @@
 ---
 name: swarmfall-promo
-description: Make a high-energy promo or trailer video for Swarmfall (a booster pack, a new enemy or boss, an update, the game itself) from real gameplay, with an announcer voiceover, music and sound effects from Suno, and punchy animated text synced to the voice. Use when the owner asks for a promo, trailer, ad, sales pitch or hype video.
+description: Make a high-energy promo or trailer video for Swarmfall (a booster pack, a new enemy or boss, an update, the game itself) from real gameplay, with an announcer voiceover, music and sound effects from ElevenLabs, and punchy animated text synced to the voice. Use when the owner asks for a promo, trailer, ad, sales pitch or hype video.
 ---
 
 # Making a Swarmfall promo video
@@ -18,9 +18,10 @@ How it works:
 - **Text** is an HTML page (`scripts/template.html`) laid over each frame and photographed by `scripts/compose.js`.
   Text pops in big, overshoots, shakes, pulses, and fades out when its segment ends. There is a white flash and a
   push-in on every cut.
-- **Sound**: the voice, music and sound effects come from Suno. Suno's word timings for the voiceover ("lyric
-  alignment") decide where every cut and every word on screen lands. You write cues such as `{"cue": "Sentry"}` in the
-  spec, never times you worked out by hand.
+- **Sound**: the voice, music and sound effects come from ElevenLabs, the only audio service the owner wants used. The
+  word timings that come back with the voiceover decide where every cut and every word on screen lands. You write cues such as `{"cue": "Sentry"}` in the spec, never times you worked out by
+  hand. (The two example videos were made before this, with another service: their `align.json` is in an older format
+  that `compose.js` still reads.)
 
 Video is 720×1280, 30 fps, H.264 + AAC. Everything goes in the scratchpad (a work directory). Commit only the spec
 and alignment of a promo worth keeping as an example, never frames or audio.
@@ -34,7 +35,11 @@ Copy `examples/uncle-bob/spec.json` to the work directory and change it:
 - **`voice.script`**: about 40 seconds read fast. Shape: a hook ("Pilots! Tired of getting swarmed?"), then the name
   ("Introducing… the X!"), one line per item (its name, then one punchy line about what it does), "and of course… the
   one… the only…" for the best item, then the close ("Get it while it's hot! Swarmfall. Play now!"). Write names in
-  CAPITALS to have them shouted.
+  CAPITALS to have them shouted. The voice model also performs tags in square brackets, placed right before the words
+  they colour: `[excited]`, `[shouting]`, `[dramatically]`, `[laughs]`, `[short pause]`. One every sentence or two is
+  plenty. The examples' scripts have none: add some.
+- **`voice.style`** and **`voice.gender`** describe the announcer. Nothing reads them automatically: they are what you
+  search for when picking the voice in step 2. Note the one you used as `voice.voice_id`.
 - **`scenes`**: one capture per shot. `up` takes booster ids and levels (the `id`s in `UP` in `index.html`). The owner
   may use their own name for a booster: work out which one they mean, and tell them. For example, "toxic toot" was
   Confusion Gas (`gas`), "arc ball" was Ball Lightning (`orb`), and "arc cluster" was taken to be the Arc Caster
@@ -43,7 +48,7 @@ Copy `examples/uncle-bob/spec.json` to the work directory and change it:
     - 9 is busy and colourful, and good for most boosters.
     - 5 is calmer: the Sentry Satellite showed best there.
     - 15 or later for the big finale.
-    - **Avoid 6, 12, 18, 24, 30 unless you want a boss**: those are boss waves.
+    - **Avoid 7, 13, 19, 25, 31, 37 unless you want a boss**: those are boss waves.
   - `dive: true` makes enemies dive often.
   - **`chase: true`** steers the ship under the lowest diver. Short-reach boosters need it (the Arc Caster); without it
     the bolt fired once in nine seconds.
@@ -82,28 +87,61 @@ Copy `examples/uncle-bob/spec.json` to the work directory and change it:
   `"theuncle"` and `"The Uncle"` are the same cue. A segment's cue is looked for after the previous segment's start,
   and a pop's after its own segment's start, so a word that is said twice is not a problem.
 
-### 2. Start Suno (it runs while you record)
+### 2. Make the audio with ElevenLabs (it runs while you record)
 
-Load the tools with ToolSearch (`mcp__Suno__speech-create`, `audio-create`, `sounds-create`, `audio-wait`,
-`audio-download`, `audio-lyrics-alignment`). Then send these three requests in one go:
+(Written 2026-12-21 from the tools' own descriptions and the results of earlier runs in the owner's account. No promo
+has been made this way yet: correct anything here that turns out different.)
 
-- `speech-create`: `script` set to `voice.script`, `style` set to `voice.style`, `vocal_gender` set to `voice.gender`,
-  and no backing music.
-- `audio-create`: `instrumental: true`, `style` set to `music.style`, `duration` set to `music.duration`.
-- `sounds-create` once for each entry in `sounds`. This needs a Pro plan; the owner has one.
+Load the tools with ToolSearch (all start with `mcp__ElevenLabs__`): `account_get_usage`, `creative_list_voices`,
+`creative_create_flow`, `creative_generate_speech`, `creative_generate_in_flow`, `creative_get_flow_run_status`,
+and for step 9 `creative_add_flow_asset_node` and `creative_transcribe_audio`. If a model id or setting below is refused, look it up with
+`creative_get_flow_node_types` and `creative_get_model_schema`.
 
-Each request makes **two versions**. Wait for all of them with one `audio-wait` call (`until: "complete"`).
+1. **Pick the voice:** `creative_list_voices` with `languages: ["en"]`, `gender` from `voice.gender`, and a short
+   `search` such as "movie trailer announcer". `descriptives` (`hyped`, `excited`, `intense`) and `use_cases`
+   (`advertisement`) narrow it. On 2026-12-21 that search gave "Guy - Upbeat TV Radio
+   Announcer" (the infomercial kind) and "Atlas - The Epic Voice" (the movie trailer kind). Always take the `voice_id`
+   from a search, never from memory. The voice matters as much as the script.
+2. **Make one flow** for the promo with `creative_create_flow`, and pass its `flow_id` to every call below, so
+   everything is in one place and a take can be transcribed if need be.
+3. **Price it:** make the calls in 4 with `estimate_only: true` and compare the total with what `account_get_usage` says
+   is left (`character_limit` minus `character_count`). If it doesn't fit, stop and tell the owner. For scale, from
+   earlier runs: one speech take of 1000 characters cost 500 credits (two takes are the default), 80 seconds of music
+   900, and transcribing 57 seconds 315.
+4. **Generate**, all in one go:
+   - **Voice:** `creative_generate_speech` with `prompt` set to `voice.script`, `model_id: "eleven_v4"` and the
+     `voice_id`. It makes two takes.
+   - **Music:** `creative_generate_in_flow` with `node_type: "music"`, `model_id: "eleven_music_v2_5"`, `prompt` set to
+     `music.style`, `generations_count: 1`, and `model_parameters: {"instrumental": true, "lyrics_type":
+     "instrumental", "duration_seconds": <music.duration>}`. Without those settings the music may come with singing.
+   - **Sounds:** `creative_generate_in_flow` once for each entry in `sounds`, with `node_type: "sfx"`,
+     `model_id: "eleven_text_to_sound_v3"`, the entry's text as `prompt` (450 characters at most, one sound each) and
+     `generations_count: 1`. If the length matters, add `model_parameters: {"duration_seconds": 2}` (0.5 to 30).
+5. **Wait:** each call returns at once with `session_ids`. Ask `creative_get_flow_run_status` (with the `flow_id` and
+   those `session_ids`), waiting `poll_after_seconds` between calls, until `all_completed` or `has_failures`. **Never
+   send a generation again to retry or to check on it: that makes and charges for another.**
+6. **Download:** `curl` each `download_url` in `generation_links` (on `elevenlabsusercontent.com`) into the work
+   directory under the names the spec uses (`vo.mp3`, `music.mp3`, ...). Quote the URL. Links expire: ask for the
+   status again to get fresh ones. If that host is blocked, use `fallback_download_url`.
+7. **Choose the voice take.** You can't hear it, and nothing in the result says how it sounds. Measure both files
+   (`ffprobe` for length, `ffmpeg -i vo.mp3 -af ebur128 -f null -` for loudness) and take the faster, louder one unless
+   it is cut short (a rule of thumb, not tried yet); or send both to the owner and let them pick. If both drag, add
+   energy with tags or another voice, and say that it costs another generation.
+8. **Word timings** come with the voiceover, at no extra cost. In the finished speech run's status, find the entry of
+   `media` whose `generation_id` is the chosen take. Its `words` are
+   `[{"text": "Nosedive!", "type": "word", "start": 0.16, "end": 1.12}, ...]`, in seconds, in the script's own spelling.
+   Save them as `align.json` in the work directory, either as returned or as `[["word", start], ...]`. There is no
+   download link for them, so write the file from the result. Tags are in the list too (`"[long"`, `"pause]"`): leave
+   them, `compose.js` skips them.
+9. **Only if `words` is missing, or a cut lands off its word:** transcribe the take, which costs credits. Put it on the
+   flow with `creative_add_flow_asset_node` (`modality: "audio"`, its `generation_id`), then call
+   `creative_transcribe_audio` with the `flow_id`, `connect_from: [<the node id it returned>]` and
+   `model_id: "eleven_scribe_v1"`. Wait as in 5, then `curl` the `words_download_url` in `transcripts[0]` to
+   `align.json`, as it is (`{"words": [...]}`, the same kind of entries). This lists what was *heard*, so check it
+   against the script: a made-up name may be spelled another way ("bollie" came back as "bally"), and a number may be a
+   digit. Correct the `text` of such a word and leave its times alone.
 
-- **Voice:** use the more excited take. Suno describes each take's style in its result: pick the one that says
-  "hyped", not "flat" or "monotone". If both are flat, try again with more energy in `style`.
-- **Music and sounds:** take the first version.
-- **Downloading** costs a Suno download credit per file, so **ask the owner once for all of them** (AskUserQuestion:
-  how many credits, and how many are left). For the first video they said yes to three. Then call `audio-download`
-  with `confirm: true` once at a time (several at once gets rate-limited), and `curl` each URL into the work
-  directory under the names the spec uses (`vo.mp3`, `music.mp3`, ...). The links expire after an hour.
-- **Word timings:** call `audio-lyrics-alignment` on the chosen voiceover. It answers `processing` at first: do
-  something else and ask again. Save its words as `align.json` in the work directory, either as returned or as
-  `[["word", start_s], ...]`.
+A cue takes the start of the word it begins in.
 
 ### 3. Record the footage (start it in the background as soon as the spec's scenes are written)
 
@@ -141,7 +179,8 @@ To check a moment closely: `ffmpeg -ss 37.5 -i <video> -frames:v 1 x.jpg`, then 
 Send the MP4 with SendUserFile (`display: "render"`). In the reply, say:
 
 - what is in it, second by second;
-- where the audio came from and what it cost in Suno credits;
+- where the audio came from (ElevenLabs, and which voice) and what it cost in credits (each generation's `price` in the
+  run status);
 - any name you guessed (like "arc cluster");
 - that the scratchpad can be cleared, so they should save the video somewhere else to keep it.
 
