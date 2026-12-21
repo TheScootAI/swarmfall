@@ -5,7 +5,7 @@ description: How to make, test and ship a change to Swarmfall (the three.js swar
 
 # Making a change to Swarmfall
 
-Read `CLAUDE.md` first. It has the code map, the owner's standing preferences and the conventions. This skill is the workflow.
+Read `CLAUDE.md` first. It has the code map, the owner's standing preferences and the conventions. This skill is the workflow. The history behind each preference (the owner's words, what was tried, where the numbers came from) is in `docs/design-log.md`; `CLAUDE.md` names the entry to read for each rule.
 
 ## 1. Set up (once per session)
 
@@ -83,6 +83,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
   - **Triplet copies:** 0.45 × the parent's health.
   - **Elites:** 3 × the health of the enemy they are built on (violet ring, hive 2: 6 ×; magenta: 12 ×).
 - If a model changed, run `node tools/portraits.js` to regenerate the pictures.
+- **The record of the change** goes in `docs/design-log.md`: a new dated entry at the end, under a bold title, with the owner's words, what was built, what was checked, and what is your own choice and not yet judged. Change `CLAUDE.md` only when a current rule, the code map or a step changes (and keep it short: name the table, point to the log entry).
 
 ## 6. Ship
 
