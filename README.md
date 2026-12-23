@@ -111,4 +111,5 @@ The picture is drawn with glow on chosen objects (bloom), glossy materials that 
 - `artifacts/enemy-guide/` is the source of the enemy guide page.
 - `artifacts/upgrade-guide/` is the booster and station module guide, written by `tools/upgrade-guide.js`. Do not edit it by hand.
 - `CLAUDE.md` has the code map and conventions.
+- `docs/design-log.md` has the history of the design: what the owner asked for, what was tried, and where the numbers came from.
 - `.claude/skills/swarmfall-dev/` has the change, test and publish workflow.
