@@ -180,3 +180,4 @@ These came from playtesting feedback; keep them unless the owner says otherwise.
 
 Add new entries below, newest last, each a bullet starting with a bold title and its date.
 
+- **Smaller formations: 7 by 4 at the most** (25 Dec 2026; not yet judged by the owner). The owner: "I think we still need a few less enemies in each swarm", then, shown a table of counts, "Make 16-28 be the most". `SWARM.maxCols` 7 (was 8), `maxRows` 4 (was 5): from swarm 8 the starting formation is 16 to 28 (was 24 to 40), as swarms 5 and 6 are, and reinforcements (still half) average about 10 (were 15). My reading: the figure was the starting formation's range, not the swarm's total; if they meant the total, `refill` is the lever.

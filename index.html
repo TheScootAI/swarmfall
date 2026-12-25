@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-23.f60b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-25.4550';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1900,7 +1900,7 @@ const SKIP_SCRAP = 10;   // scrap for passing up a booster
 // stops to launch its missiles). So the rest arrive as
 // reinforcements: when the formation is down to `thin` of its places, a fresh flight fills empty places, up to
 // `refill` of the formation. flights: the wave from which there is one such flight, then two, and so on.
-const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 8, rows1: 2, rows0: 3, rowsPer: 0.25, maxRows: 5, flights: [2, 37], thin: 0.35, refill: 0.5, cols: { 3: 5 } };   // cols: per-swarm column count in place of the formula (the owner: "wave three needs a few less mites")
+const SWARM = { cols0: 4, colsPer: 0.5, maxCols: 7, rows1: 2, rows0: 3, rowsPer: 0.25, maxRows: 4, flights: [2, 37], thin: 0.35, refill: 0.5, cols: { 3: 5 } };   // cols: per-swarm column count in place of the formula (the owner: "wave three needs a few less mites")
 // Elites (the red ring). share: the part of a wave's enemies that are elite on the wave they first appear
 // (UNLOCK.elite); more: added each wave after, until every enemy is one (wave 40). hp: times the health.
 // scrap: what its ring is worth; it drops as often as the enemy underneath drops one (it used to drop every
