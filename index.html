@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.be98';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-28.a9d0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6325,6 +6325,28 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let drag = null;
+// The finger's last moments, for telling a flick from steering: a fixed ring of places and times, so nothing is allocated as it
+// moves. A flick is measured back from now over any stretch no longer than its `ms`. (It used to be timed in fixed slices, and
+// a flick that began partway through a slice, as most do while steering, was lost.)
+const TRAIL = { N: 64, n: 0, i: 0, x: new Float64Array(64), y: new Float64Array(64), t: new Float64Array(64) };
+function trailAdd(x, y, t) { TRAIL.i = (TRAIL.i + 1) % TRAIL.N; TRAIL.x[TRAIL.i] = x; TRAIL.y[TRAIL.i] = y; TRAIL.t[TRAIL.i] = t; TRAIL.n = Math.min(TRAIL.N, TRAIL.n + 1); }
+function trailStart(e) { TRAIL.n = 0; trailAdd(e.clientX, e.clientY, e.timeStamp); }
+function trailMove(e) {
+  // A finger that rested sends nothing, so it was still there a moment ago. Not after a short gap or a big jump: that is the phone
+  // skipping frames in mid-stroke, and counting it as a rest would make ordinary steering look fast.
+  const x = TRAIL.x[TRAIL.i], y = TRAIL.y[TRAIL.i]; if (e.timeStamp - TRAIL.t[TRAIL.i] > 80 && Math.abs(e.clientX - x) <= 25 && Math.abs(e.clientY - y) <= 25) trailAdd(x, y, e.timeStamp - 17);
+  trailAdd(e.clientX, e.clientY, e.timeStamp);
+}
+// -1 or 1 if the finger has just gone F.px along the axis (across: sideways; else up or down) within F.ms, straying no more than F.slant of that the other way; else 0.
+function flicked(F, across) {
+  const T = TRAIL, A = across ? T.x : T.y, B = across ? T.y : T.x, a = A[T.i], now = T.t[T.i]; let lo = B[T.i], hi = lo;
+  for (let k = 1; k < T.n; k++) {
+    const j = (T.i - k + T.N) % T.N; if (now - T.t[j] > F.ms) break;
+    lo = Math.min(lo, B[j]); hi = Math.max(hi, B[j]); const d = a - A[j];
+    if (Math.abs(d) >= F.px && hi - lo <= Math.abs(d) * F.slant) return Math.sign(d);
+  }
+  return 0;
+}
 const worldX = cx => clamp((cx - FIELD.vw / 2) * unitsPerPx + W / 2, 14, W - 14);
 addEventListener('pointerdown', e => {
   audioInit(); padTouch();   // touch (or the mouse) puts away a controller's ring
@@ -6333,7 +6355,7 @@ addEventListener('pointerdown', e => {
   if (SIMS.ended && G.state === 'sim') { if (!(e.target.closest && e.target.closest('button, #fb'))) simTap(false); return; }   // the simulation's result: a fresh touch carries on, and steers nothing
   if (G.state === 'cut' && !(e.target.closest && e.target.closest('button, #fb'))) return;   // a touch during a cutscene does nothing: it neither skips the scene nor steers
   if (!inPlay() || (e.target.closest && e.target.closest('button, #fb'))) return;
-  if (e.pointerType === 'mouse') P.target = worldX(e.clientX); else drag = { id: e.pointerId, sx: e.clientX, tx: P.x, fx: e.clientX, fy: e.clientY, ft: e.timeStamp };   // fx, fy, ft: where and when the watch for a flick last began
+  if (e.pointerType === 'mouse') P.target = worldX(e.clientX); else { drag = { id: e.pointerId, sx: e.clientX, tx: P.x }; trailStart(e); }
 });
 addEventListener('pointermove', e => {
   if (!inPlay()) return;
@@ -6343,12 +6365,10 @@ addEventListener('pointermove', e => {
     if (t !== raw) { drag.sx = e.clientX; drag.tx = t; }   // re-anchor at the wall so reversing responds at once
     P.target = t;
     // A flick sideways (Side Thrusters): the drag moves with the ship, or steering would pull it straight back.
-    const H = WARPH.flick, hx = e.clientX - drag.fx, hy = e.clientY - drag.fy;
-    if (e.timeStamp - drag.ft <= H.ms && Math.abs(hx) >= H.px && Math.abs(hy) <= Math.abs(hx) * H.slant && sideWarp(Math.sign(hx))) { drag.sx = e.clientX; drag.tx = P.x; drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }
-    // A flick up or down (Burst Thrusters): far enough, fast enough, and much more up-and-down than sideways (BURST.flick).
-    const F = BURST.flick, fy = e.clientY - drag.fy, fx = e.clientX - drag.fx;
-    if (e.timeStamp - drag.ft > F.ms) { drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }   // too slow to be a flick: start the watch again from here
-    else if (Math.abs(fy) >= F.px && Math.abs(fx) <= Math.abs(fy) * F.slant) { laneGo(fy < 0 ? -1 : 1); drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }
+    trailMove(e);
+    const across = flicked(WARPH.flick, true); if (across && sideWarp(across)) { drag.sx = e.clientX; drag.tx = P.x; trailStart(e); }
+    // A flick up or down (Burst Thrusters, Lane Jets): far enough, fast enough, and much more up-and-down than sideways (BURST.flick).
+    const along = flicked(BURST.flick, false); if (along) { laneGo(along); trailStart(e); }
   }
 });
 const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; if (SIMS.leaving) SIMS.lifted = true; };

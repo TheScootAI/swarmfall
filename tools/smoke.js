@@ -1522,8 +1522,9 @@ const GROUPS = {
     const { page, st, waitFor } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut');
     // Touches are sent as a phone sends them: pointer events on the playfield. Each stroke is a list of [x, y, ms after the touch began].
-    const stroke = pts => page.evaluate(pts => new Promise(res => { const el = document.getElementById('stage'), ev = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y }));
-      let i = 0; const t0 = performance.now(); ev('pointerdown', pts[0][0], pts[0][1]);
+    // They carry the time they are meant to have, as a phone's do, so a slow test machine does not change the stroke.
+    const stroke = pts => page.evaluate(pts => new Promise(res => { let i = 0; const t0 = performance.now(), el = document.getElementById('stage'), ev = (type, x, y) => { const e = new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: t0 + pts[i][2] }); el.dispatchEvent(e); };
+      ev('pointerdown', pts[0][0], pts[0][1]);
       (function f() { while (i + 1 < pts.length && performance.now() - t0 >= pts[i + 1][2]) { i++; ev('pointermove', pts[i][0], pts[i][1]); } if (i + 1 >= pts.length) { ev('pointerup', pts[i][0], pts[i][1]); return res(); } setTimeout(f, 4); })(); }), pts);
     const up = [[195, 620, 0], [195, 600, 30], [196, 575, 60], [197, 548, 90]], down = [[195, 560, 0], [195, 580, 30], [194, 606, 60], [194, 632, 90]];
     const slanted = [[120, 640, 0], [150, 610, 30], [180, 580, 60], [210, 550, 90], [240, 520, 120]];                                             // steering up and across: as much sideways as up
@@ -1594,6 +1595,23 @@ const GROUPS = {
     await clear(); await stroke(side); await page.waitForTimeout(300);
     const quick = await page.evaluate(() => ({ cd: window.__swarmfall.P.sideCd, x: Math.round(window.__swarmfall.P.x) }));
     check(quick.cd > 0 && quick.x > 180 + 80, 'a quick sideways flick warps the ship that way, and the finger does not pull it back', JSON.stringify(quick));
+    // Flicks made while already steering, at every moment: the touches carry made-up times, so this takes no real time.
+    // Each stroke: [px across, px up, ms, ms between touches]; first a second or so of slow steering (or a rest), then the stroke.
+    await clear();
+    const sweep = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, el = document.getElementById('stage'), out = {}; let now = performance.now();
+      const ev = (type, x, y, t) => { const e = new PointerEvent(type, { bubbles: true, pointerId: 9, pointerType: 'touch', clientX: x, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: t }); el.dispatchEvent(e); };
+      const go = (dx, dy, ms, step, lead, rest) => { let side = 0, up = 0, tries = 0;
+        for (let k = 0; k < 40; k++) { tries++; s.G.up = { thrust: 1 }; P.x = 180; P.sideCd = 0; P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; now += 5000; let x = 150, y = 620, t = now, end = now + lead + k * 8.33;
+          ev('pointerdown', x, y, t); while (t < end) { t += step; x += (Math.floor((t - now) / 300) % 2 ? -1 : 1) * 0.1 * step; ev('pointermove', x, y, t); }
+          if (P.sideCd > 0 || P.lane) return 'steering set it off'; if (rest) t += rest;
+          const x0 = x, y0 = y, t0 = t; while (t < t0 + ms) { t = Math.min(t0 + ms, t + step); const f = (t - t0) / ms; ev('pointermove', x0 + dx * f, y0 - dy * f, t); }
+          ev('pointerup', x0 + dx, y0 - dy, t); if (P.sideCd > 0) side++; if (P.lane) up++; }
+        return side + '/' + up; };
+      s.recalc(); s.S.warp = 1;
+      for (const [n, a] of Object.entries({ quick: [70, 0, 60, 8.33, 300], left: [-80, 10, 80, 8.33, 300], wide: [120, 20, 100, 8.33, 300], slowPhone: [90, 0, 80, 16.7, 300], rested: [75, 0, 60, 16.7, 300, 400], up: [0, 60, 80, 8.33, 300], upLong: [8, 45, 100, 8.33, 300], down: [0, -60, 80, 8.33, 300], dodge: [80, 0, 200, 8.33, 300], sweepAcross: [130, 0, 325, 8.33, 300], slant: [90, 90, 90, 8.33, 300], hitch: [120, 0, 400, 100, 300] })) out[n] = go(...a);
+      return out; });
+    check(['quick', 'left', 'wide', 'slowPhone', 'rested'].every(k => sweep[k] === '40/0') && sweep.up === '0/40' && sweep.upLong === '0/40', 'a flick made while steering counts whenever it starts: 40 of 40, sideways and up, at 120 and 60 touches a second and from a resting finger', JSON.stringify(sweep));
+    check(['dodge', 'sweepAcross', 'slant', 'hitch'].every(k => sweep[k] === '0/0'), 'a dodge at 400 px a second, a slanted stroke and steering while the phone skips frames never set one off, whenever they start', JSON.stringify(sweep));
     await clear();
     const w = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, H = s.WARPH, o = {}; o.went = s.sideWarp(1); o.inv = P.inv; o.x = P.x; o.again = s.sideWarp(-1); const hp = P.hp, sh = P.shieldUp; s.hitPlayer(); o.unhurt = P.hp === hp && P.shieldUp === sh && P.alive;
       P.sideCd = 0; P.inv = 1.5; s.sideWarp(-1); o.kept = P.inv; s.G.up = {}; s.recalc(); P.sideCd = 0; o.without = s.sideWarp(1); o.hop = H.hop; return o; });
