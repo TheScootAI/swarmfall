@@ -28,6 +28,12 @@ const RULES = [
   [/\bTOOTS?\b|[tT]oot/, ['toot']],
   [/\bARC\b|updateArc|arcNearest/, ['arc']],
   [/\bBURST\b|burst(Go|Step)/, ['burst']],
+  [/\bLANE\b|laneGo|\bWARPH\b|sideWarp|vertWarp|warpFx|\bTRAIL\b|trail(Add|Start)|flicked/, ['burst']],   // the two lanes, the warp, how a flick is read
+  [/\bRELEASE\b|releaseSafe|diveToLane|\bHIVE\b/, ['released']],   // ships a boss lets loose (the Hive Core's wide missiles too)
+  [/\bNOVA\b|\bnova\b|novaWipe|\bNV\b/, ['stress']],
+  [/\bHARDS?\b|\bMODES\b|hardUnlock/, ['bench']],
+  [/\bSCRAP_FADE\b|scrapFade/, ['waves']],
+  [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],

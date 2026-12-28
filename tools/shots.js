@@ -5,9 +5,9 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2] || path.join(__dirname, 'out', 'shots'), QUERY = '?intro=off&sim=off' + (process.argv[3] ? '&' + process.argv[3] : '');   // enemy introductions off: they would stop the game mid-picture
-const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the four bosses after the Hive Core, and of the clouds
+const BOSSES_ONLY = process.argv[4] === 'bosses';   // only the pictures of the five bosses after the Hive Core, and of the clouds
 const CONSOLE_ONLY = process.argv[4] === 'console';   // only the Console: a fresh save, a save that has met some things, an entry opened, on two phones
-const VERSION_ONLY = process.argv[4] === 'version';   // only the version check's card ("New version ready"), the build stamp on the title and on the pause screen, on three phones
+const VERSION_ONLY = process.argv[4] === 'version';   // only the version check's card ("New version ready"), the build stamp on the pause screen (not on the title), on three phones
 const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
 const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save (every kind flies past), a varied still (a beetle's wall, a wasp's V, a latcher, a lancer), the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, 402 by 874, iPhone 13 and a 1280 by 720 window
 const PWA_ONLY = process.argv[4] === 'pwa';   // only the title's "Play full screen" link and its card, at 320 by 480 and 402 by 874
@@ -30,6 +30,14 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.goto(GAME); await page.waitForTimeout(700); return page;
   };
   const start = async page => { await page.tap('#btnPlay'); await page.waitForTimeout(400); await page.touchscreen.tap(195, 400); await page.waitForFunction(() => window.__swarmfall.G.state === 'play'); await page.evaluate(() => { window.__swarmfall.meta.runs = 9; }); };   // runs = 9: no first-time hint banners over the picture
+  // Swarm numbers for boss pictures are asked of the game (bossAt(k): the swarm boss k is on, 1 the Hive Core … 6 the Swarm
+  // Queen), so they cannot go stale when the boss swarms move. goTo starts the swarm `before` swarms short of boss k's
+  // (nextWave adds one). goBoss also waits for that boss to be on the field: a wrong swarm stops the script there.
+  const goTo = (page, k, before = 0) => page.evaluate(([k, before]) => { const s = window.__swarmfall; s.G.wave = s.bossAt(k) - before - 1; s.nextWave(); }, [k, before]);
+  const goBoss = async (page, k) => { await goTo(page, k);
+    await page.waitForFunction(k => { const s = window.__swarmfall; return s.G.enemies.some(e => !e.dead && e.type === s.BOSSES[k - 1].type); }, k, { timeout: 90000 }); };
+  // A picture that does not show what its name says is listed with the page errors.
+  const shows = async (page, name, test) => { if (!await page.evaluate(test)) errors.push(name + ': does not show what its name says'); };
   // runs the game for `ms` of game time (software rendering is slow, so the wall clock would give a different picture each run) with the ship safe and parked, calling window.__tick each frame if a scene set one
   const hold = (page, ms, x = 120) => page.evaluate(([ms, x]) => new Promise(r => { const s = window.__swarmfall, t0 = performance.now();
     const g0 = s.G.time;
@@ -84,8 +92,8 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.evaluate(() => { const s = window.__swarmfall; for (const e of [...s.G.enemies]) s.despawn(e); s.G.eb.length = 0; s.G.em.length = 0; s.G.queue.length = 0; s.G.flights = 0; s.G.wave = 14; s.nextWave(); });
     await hold(page, 7000, 180); await snap(page, 'safe-' + tag + '-swarm15');
     await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); }); await page.waitForTimeout(400); await snap(page, 'safe-' + tag + '-pause');
-    await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); for (const e of [...s.G.enemies]) s.despawn(e); s.G.eb.length = 0; s.G.em.length = 0; s.G.queue.length = 0; s.G.flights = 0; s.G.wave = 11; s.nextWave(); });
-    await hold(page, 9000, 180); await snap(page, 'safe-' + tag + '-cube');
+    await page.evaluate(() => { const s = window.__swarmfall; s.togglePause(); for (const e of [...s.G.enemies]) s.despawn(e); s.G.eb.length = 0; s.G.em.length = 0; s.G.queue.length = 0; s.G.flights = 0; });
+    await goBoss(page, 2); await hold(page, 9000, 180); await snap(page, 'safe-' + tag + '-cube');
   }
   if (BAY_ONLY) for (const [tag, dev] of [['320', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }], ['se', devices['iPhone SE']], ['402', PHONE], ['390', devices['iPhone 13']], ['375x667', { ...devices['iPhone 13'], viewport: { width: 375, height: 667 } }], ['390x844', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }], ['wide', { viewport: { width: 1280, height: 720 } }], ['2000', { viewport: { width: 2000, height: 1136 } }]]) {
     if (process.env.BAY_SIZES && !process.env.BAY_SIZES.split(',').includes(tag)) continue;   // BAY_SIZES=wide,2000 takes only those
@@ -163,17 +171,18 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   await page.evaluate(() => { const s = window.__swarmfall; const L = s.G.enemies.filter(e => e.laser); if (L[0]) { L[0].laser.phase = 'fire'; L[0].laser.t = 1.6; } s.spawnPick('scrap', 250, 380); s.spawnPick('scrap', 300, 300); s.spawnPick('heart', 200, 330); });
   await hold(page, 500); await snap(page, '4-laser-pickups');
 
-  // a wave where every enemy is an elite: the red rings must leave each enemy's own colour, and the red shots, easy to read
+  // a wave where every enemy is an elite (swarm 40, violet rings): the rings must leave each enemy's own colour, and the red shots, easy to read
   page = await open(); await start(page);
   await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 39; s.nextWave(); s.G.shootT = 0.4; window.__tick = s => { s.P.inv = 9; s.P.fireT = 9; }; });
   await hold(page, 6500); await snap(page, '4a-all-elites');
 
   // a beetle stopped to launch its missiles, behind the wall of three mites that left the formation with it
   page = await open(); await start(page);
-  await page.evaluate(() => { const s = window.__swarmfall, G = s.G; G.wave = 12; s.nextWave(); G.flights = 0; let b = null;
+  await goTo(page, 2, 1);   // the swarm before the Fracture Cube's: beetles are about
+  await page.evaluate(() => { const s = window.__swarmfall, G = s.G; G.flights = 0; let b = null;
     window.__tick = s => { s.P.inv = 9; s.P.fireT = 9; G.diveT = 99; G.shootT = 99;
       if (!b && !G.queue.length && G.waveT > 6) { b = G.enemies.filter(e => e.type === 'beetle' && e.state === 'form').sort((p, q) => Math.abs(p.x - 200) - Math.abs(q.x - 200))[0]; if (b) { s.launchDive(b); s.sendEscort(b, 3); } } }; });
-  await hold(page, 10500, 200); await snap(page, '4c-escort');
+  await hold(page, 10500, 200); await shows(page, '4c-escort', () => window.__swarmfall.G.enemies.some(e => !e.dead && e.type === 'beetle' && e.state !== 'form')); await snap(page, '4c-escort');
 
   // latchers in the back rows, and one clamped onto the ship with its red light on
   page = await open(); await start(page);
@@ -183,14 +192,18 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // the Laser Drone: its thin yellow beam held on an enemy in flight, which is on fire
   page = await open(); await start(page);
-  await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P; G.wave = 12; s.nextWave(); G.flights = 0; G.up.beam = 2; s.recalc();
+  await goTo(page, 2, 1);
+  await page.evaluate(() => { const s = window.__swarmfall, G = s.G, P = s.P; G.flights = 0; G.up.beam = 2; s.recalc();
     let b = null; window.__tick = s => { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 9; for (const e of G.enemies) if (e.def.latch) e.leap = 9; if (P.las) P.las.hp = Math.max(P.las.hp, P.las.maxHp * 0.6);
-      if (!b && !G.queue.length && G.waveT > 6) { b = G.enemies.find(e => e.type === 'beetle' && e.state === 'form'); if (b) s.launchDive(b); } }; });   // it only takes enemies in flight: a beetle is sent down for it
-  await hold(page, 9500, 150); await snap(page, '4e-laser-drone');
+      if ((!b || b.dead || b.state === 'form') && !G.queue.length && G.waveT > 6) { b = G.enemies.find(e => e.type === 'beetle' && !e.dead && e.state === 'form'); if (b) s.launchDive(b); } }; });   // it only takes enemies in flight: a beetle is sent down for it, and another when that one is home
+  await hold(page, 9500, 150);
+  // the picture is taken while the beam holds an enemy that is well on screen
+  await page.waitForFunction(() => { const t = window.__swarmfall.P.las; return t && t.def && t.y > 180 && t.y < 520; }, null, { timeout: 60000, polling: 'raf' }).catch(() => {});
+  await snap(page, '4e-laser-drone'); await shows(page, '4e-laser-drone', () => { const t = window.__swarmfall.P.las; return !!(t && t.def); });
 
   // the simulation after a boss: a neon grid, no station, the ship made of light and lines of holograms in flight
   page = await open(); await start(page);
-  await page.evaluate(() => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.wave = 6; s.startSim(); s.SIMS.waitT = 9; s.simBegin(); window.__tick = s => { s.P.fireT = 9; }; });
+  await page.evaluate(() => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.wave = s.bossAt(1); s.startSim(); s.SIMS.waitT = 9; s.simBegin(); window.__tick = s => { s.P.fireT = 9; }; });
   await hold(page, 8000, 180); await snap(page, '4f-simulation');
 
   // reinforcements: most of the formation destroyed, and a fresh flight on its way in under the word
@@ -203,8 +216,8 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // Hive Core with its fan of shots, missiles homing, seekers and lightning from the ship
   page = await open(); await start(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.up.missile = 1; s.G.up.chain = 3; s.G.up.blast = 1; s.G.up.twin = 1; s.recalc(); s.G.wave = 5; s.nextWave(); window.__tick = s => { s.P.inv = 9; }; });
-  await hold(page, 6600, 190); await page.evaluate(() => { const s = window.__swarmfall; s.fireMissile(90, 220); s.fireMissile(280, 180); });
+  await page.evaluate(() => { const s = window.__swarmfall; s.G.up.missile = 1; s.G.up.chain = 3; s.G.up.blast = 1; s.G.up.twin = 1; s.recalc(); window.__tick = s => { s.P.inv = 9; }; });
+  await goBoss(page, 1); await hold(page, 6600, 190); await page.evaluate(() => { const s = window.__swarmfall; s.fireMissile(90, 220); s.fireMissile(280, 180); });
   await hold(page, 800, 190); await snap(page, '5-hive-core');
   // the kill: big explosion and scrap shower
   await page.evaluate(() => { const s = window.__swarmfall; s.G.boss.hp = 1; });
@@ -228,14 +241,14 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
   const bodies = (page, n) => page.waitForFunction(n => window.__swarmfall.G.enemies.filter(e => !e.dead && e.def.boss).length === n, n, { timeout: 60000 });
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 11; s.nextWave(); window.__tick = s => { s.P.inv = 9; }; });
-  await hold(page, 9000, 150); await snap(page, '10-fracture-cube');
+  await page.evaluate(() => { window.__tick = s => { s.P.inv = 9; }; });
+  await goBoss(page, 2); await hold(page, 9000, 150); await snap(page, '10-fracture-cube');
   await smash(page); await bodies(page, 2); await hold(page, 900, 150);
   await smash(page); await bodies(page, 4); await hold(page, 3200, 150); await snap(page, '11-cube-quarters');
 
   // the Beam Warden: its beams aimed (thin lines), then on
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 17; s.nextWave(); });
+  await goBoss(page, 3);
   const phase = (ph, below) => page.waitForFunction(([ph, below]) => { const b = window.__swarmfall.G.boss; return b && b.bm && b.bm.phase === ph && b.bm.t < below; }, [ph, below], { timeout: 180000 });
   await phase('charge', 0.35); await snap(page, '12-warden-aim');
   await phase('fire', 0.9); await snap(page, '13-warden-beams');
@@ -244,7 +257,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // the Siege Beetle: shell shut, mad (shaking and smoking) before a charge, mid-charge, just after the slam, the beetles it let loose coming back down from the top, and open at the top with its core lit
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 23; s.nextWave(); });
+  await goBoss(page, 4);
   await page.evaluate(() => { const s = window.__swarmfall; (function k() { for (const o of s.G.enemies) if (o.pack) o.hp = o.maxHp; requestAnimationFrame(k); })(); });   // its beetles kept alive for the picture: the ship's gun is on
   const mode = (m, extra) => page.waitForFunction(([m, extra]) => { const b = window.__swarmfall.G.boss; return b && b.mode === m && (!extra || extra === 'settled' && b.intro <= 0 && b.t > 1 || extra === 'low' && b.y > 380 || extra === 'late' && b.pt < 0.45 || extra === 'wide' && b.open > 0.95 && b.pt < 1.8 || extra === 'slam' && b.y > window.__swarmfall.shipY() - 60); }, [m, extra], { timeout: 180000 });
   await mode('guard', 'settled'); await snap(page, '15-siege-shut');
@@ -258,7 +271,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // the Triad: a salvo of triangles of dots in flight (three out, turning) from its guards round the core, then its fling (coming down off the wall)
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 29; s.nextWave(); });
+  await goBoss(page, 5);
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.shots === 1 && b.hub.dot.at > 0; }, null, { timeout: 180000 }); await page.waitForTimeout(250); await snap(page, '19-triad-triangles');
   await page.evaluate(() => { const c = window.__swarmfall.G.boss; c.hp = c.maxHp * 0.45; });
   await page.waitForFunction(() => { const b = window.__swarmfall.G.boss; return b && b.hub && b.hub.wheel.mode === 'down' && b.hub.y > 400; }, null, { timeout: 180000 }); await snap(page, '20-triad-fling');
@@ -266,7 +279,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   // the Swarm Queen (the final boss): phase 1 with its plates and a spread in flight, a phase break, phase 2 with its beams on,
   // phase 3 glowing with a square in flight, then shaking before a charge and low in its charge
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 35; s.nextWave(); });
+  await goBoss(page, 6);
   const fq = fn => page.waitForFunction(fn, null, { timeout: 180000 });
   await fq(() => { const s = window.__swarmfall, b = s.G.boss; return b && b.type === 'final' && b.intro <= 0 && s.FINALS.spreads >= 2 && s.G.eb.length > 6; }); await page.waitForTimeout(300); await snap(page, '20b-queen-armoured');
   await page.evaluate(() => { const s = window.__swarmfall; s.damageEnemy(s.G.boss, 1e7); });
