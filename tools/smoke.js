@@ -58,6 +58,18 @@ async function open(query = '?gfx=low&intro=off&sim=off&prologue=off', device = 
   return { page, st, waitFor, clearWave, playTo, shot };
 }
 
+// A page whose clock is moved by hand (pass STEP as open's init): the game only runs when the test calls __step(n), n frames of a
+// 60th of a second, with nothing really drawn, so a minute of play takes seconds. __go(wave, boosters) starts a bench test run in play on that swarm;
+// __empty() clears the field and leaves one mite nothing can hurt, so that the swarm does not count as cleared; nothing dives or
+// fires by itself from then on, until the next __go.
+const STEP = `(() => { let cb = null, t = 1000; window.requestAnimationFrame = f => { cb = f; return 1; };
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {};
+  window.__step = (n, until) => { for (let i = 0; i < n; i++) { if (window.__quiet) __swarmfall.G.diveT = __swarmfall.G.shootT = 99; if (until && until()) return true; t += 1000 / 60; const f = cb; cb = null; if (f) f(t); } return !!(until && until()); };
+  window.__go = (wave, up = {}) => { const s = window.__swarmfall; s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; window.__quiet = false; s.startRun(true); __step(2000, () => s.G.state === 'play'); };
+  window.__empty = () => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0;
+    const g = s.spawnEnemy('mite', 0, 0); g.hp = g.maxHp = 1e12; window.__quiet = true; __step(1); return g; }; })()`;
+const STEPQ = '?gfx=low&intro=off&sim=off&prologue=off&music=off';
+
 // Drives the pretend controller (fakepad.js) in a page. B: the standard layout's button numbers.
 function padKit(page) {
   const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
@@ -178,6 +190,13 @@ const GROUPS = {
     await page.tap('#btnStation'); await waitFor(x => x.state === 'browse', 3000);
     await page.tap('#btnStationLaunch'); s = await waitFor(x => x.state === 'cut', 3000); check(s.cut === 'launch', 'Launch from the station starts a run');
     await page.context().close();
+    // Restart run in the middle of the opening tease goes on to its rewind and then the first real run, never a test run
+    const pr = (await open('?gfx=low&intro=off&sim=off&prologue=on&music=off', PHONE, STEP)).page;
+    const tease = await pr.evaluate(() => { const s = window.__swarmfall, { G, P, PRO } = s, o = {}; s.meta.prologue = false; P.sideCd = P.vertCd = 2; document.getElementById('btnPlay').click(); o.on = PRO.on; o.cds = [P.sideCd, P.vertCd]; __step(2000, () => G.state === 'play'); __step(60);
+      s.togglePause(); o.paused = G.state; document.getElementById('btnRestart').click(); o.rewind = PRO.on && PRO.phase === 'rewind'; __step(20); o.ship = s.ship.visible; o.real = __step(2400, () => !PRO.on && G.state === 'play'); o.test = G.test; o.wave = G.wave; o.up = Object.keys(G.up).length; o.runs = s.meta.runs; return o; });
+    check(tease.on && tease.paused === 'pause' && tease.rewind && !tease.ship && tease.real && tease.test === false && tease.wave === 1 && tease.up === 0 && tease.runs === 0, 'Restart run during the opening tease plays its rewind and then the first real run, from swarm 1', JSON.stringify(tease));
+    check(tease.cds.every(v => v === 0), 'the opening tease starts with both warps recharged', JSON.stringify(tease.cds));
+    await pr.context().close();
   },
   // Which enemy arrives on which wave, how fast they fly in, and the order of the bosses.
   waves: async () => {
@@ -363,6 +382,15 @@ const GROUPS = {
       return { first: [a, b, c].map(r => Math.round(r.first)), min: Math.round(Math.min(a.min, b.min, c.min)), max: Math.round(Math.max(a.max, b.max, c.max)), fast: Math.round(Math.max(a.fast, b.fast, c.fast)), apart: [apart(a, b), apart(a, c), apart(b, c)].map(Math.round), bothSides: [a, b, c].every(r => r.min < 160 && r.max > 200) }; });
     check(sw.first.every(x => Math.abs(x - 180) <= 2) && sw.min >= 64 && sw.max <= 296 && sw.fast < 120 && sw.bothSides, 'a boss\'s sweep starts from the middle, keeps to its own stretch of the top, visits both sides and never outruns the ship', JSON.stringify(sw));
     check(sw.apart.every(d => d > 60), 'and it is a different sweep every time: three of them end up far apart', JSON.stringify(sw.apart));
+    // The three elite rings, from the formation to what a destroyed or dividing enemy leaves behind.
+    const rings = await page.evaluate(() => { const s = window.__swarmfall, { G, ELITE } = s, out = { tiers: {}, hp: {} }, clear = () => { for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.flights = 0; }; G.wave = 46; clear();
+      const base = s.spawnEnemy('mite', null, null, { x: 60, y: 90 }).maxHp;
+      for (const k of [true, 1, 2, 3, false]) { const e = s.spawnEnemy('mite', null, null, { x: 60, y: 90, elite: k }); out.tiers[k] = e.tier; out.hp[k] = +(e.maxHp / base).toFixed(2); }
+      clear(); const sp = s.spawnEnemy('splitter', null, null, { x: 180, y: 90, elite: 3 }); s.damageEnemy(sp, 1e9); out.mites = G.enemies.filter(e => !e.dead && e.type === 'mite').map(e => e.tier);
+      clear(); const tr = s.spawnEnemy('triplet', null, null, { x: 180, y: 90, elite: 3 }); s.launchDive(tr); out.copies = G.enemies.filter(e => !e.dead && e.type === 'triplet').map(e => e.tier);
+      clear(); const keep = ELITE.t3.share; ELITE.t3.share = 1; G.wave = 46; s.nextWave(); for (const q of G.queue) q.fn(); G.queue.length = 0; ELITE.t3.share = keep; const f = G.enemies.filter(e => !e.dead); out.swarm = [f.length, f.filter(e => e.elite && e.tier === 3).length]; clear(); return out; });
+    check(rings.tiers.true === 1 && rings.tiers[1] === 1 && rings.tiers[2] === 2 && rings.tiers[3] === 3 && rings.tiers.false === 0 && rings.hp[1] === 3 && rings.hp[2] === 6 && rings.hp[3] === 12, 'elites: a red, a violet and a magenta ring, with 3, 6 and 12 times the health', JSON.stringify(rings));
+    check(rings.swarm[0] > 8 && rings.swarm[1] === rings.swarm[0] && rings.mites.length === 2 && rings.mites.every(t => t === 3) && rings.copies.length === 3 && rings.copies.every(t => t === 3), 'magenta elites reach the field in a late swarm, and a splitter\'s mites and a triplet\'s copies keep the ring', JSON.stringify(rings));
     await page.context().close();
   },
   // The Fracture Cube, Beam Warden, Siege Beetle and Triad: every attack, their special rules, docking after each; the station's bottom bar.
@@ -953,6 +981,35 @@ const GROUPS = {
     check(loose.back.length >= 5 && loose.back.every(b => !b.laneKept) && new Set(bx).size >= 4 && Math.max(...bx) - Math.min(...bx) > 60 && new Set(loose.back.map(b => b.pace)).size >= 4 && loose.wander > 4,
       'after their first pass they come back from new places, at different speeds, and they weave on the way down', 'came back at x ' + bx.join(', ') + ' · strayed up to ' + Math.round(loose.wander) + ' from a lane');
     await page.context().close();
+    // ---- in stepped time: missiles thrown out wide are out of reach of every weapon, and none of it is spent on them ----
+    const q = (await open(STEPQ, PHONE, STEP)).page;
+    const wd = await q.evaluate(() => { const s = window.__swarmfall, { G, P } = s, out = {};
+      const run = wide => { __go(3, {}); __empty(); s.fireMissile(180, 300, 0, 0, wide); const m = G.em[0], seen = new Set(); let past = 0;
+        for (let i = 0; i < 240; i++) { P.inv = 9; P.x = P.target = 180; m.x = 180; m.y = 300; m.t = 0; if (wide) m.wide = 1; __step(1); for (const b of G.pb) if (b.kind === 0 && b.y < 280 && !seen.has(b)) { seen.add(b); past++; } } return { past, gone: m.dead }; };
+      out.shot = run(1); out.plain = run(0);   // a missile on its way down still stops a shot
+      const near = wide => { __go(3, { sentry: 1, orb: 1 }); __empty(); const sat = s.sats[0]; sat.cool = 0.01; __step(400, () => { P.inv = 9; P.fireT = 9; return sat.on && Math.abs(sat.y - sat.ty) < 2; }); s.fireMissile(sat.x, sat.y, 0, 0, wide); const m = G.em[0], hp = sat.hp; __step(1); const o = { on: sat.on, sat: sat.hp - hp, m1: m.dead };
+        G.em.length = 0; for (const c of s.orbs) c.on = false; s.launchOrb(1); const b = s.orbs.find(c => c.on); s.fireMissile(b.x + 12, b.y - 40, 0, 0, wide); const m2 = G.em[0]; for (let i = 0; i < 90 && !m2.dead; i++) { m2.x = b.x + 12; m2.y = b.y - 40; m2.t = 0; if (wide) m2.wide = 1; __step(1); } o.m2 = m2.dead; return o; };
+      out.wide = near(1); out.down = near(0); return out; });
+    check(wd.shot.past >= 4 && !wd.shot.gone && wd.plain.gone, 'the ship\'s shots fly on past a missile thrown out wide, and still destroy one on its way down', JSON.stringify(wd));
+    check(wd.wide.on && wd.wide.sat === 0 && !wd.wide.m1 && !wd.wide.m2 && wd.down.sat < 0 && wd.down.m1 && wd.down.m2, 'nor do a satellite or Ball Lightning touch it until it turns down', JSON.stringify(wd));
+    // ---- behind the death screen: the swarm drifts on, but nothing attacks, fires, is let loose or makes a sound ----
+    const dead = await q.evaluate(() => { const s = window.__swarmfall, { G, P } = s, rows = []; let sfx = 0; const said = new Set();
+      for (const k in s.SFX) if (typeof s.SFX[k] === 'function') { const f = s.SFX[k]; s.SFX[k] = (...a) => { sfx++; said.add(k); return f.apply(s.SFX, a); }; }
+      for (const [w, secs] of [[43, 6], [13, 5], [19, 8], [25, 6], [31, 6], [37, 7], [22, 9]]) { __go(w); __step(1200, () => { P.inv = 9; P.fireT = 9; return w === 22 || (G.boss && !(G.boss.intro > 0)); });
+        __step(secs * 60, () => { P.inv = 9; P.fireT = 9; return false; });
+        P.inv = 0; P.hp = 1; P.shieldUp = false; G.revive = 0; for (let i = 0; i < 300 && G.state === 'play'; i++) { P.inv = 0; s.hitPlayer(); __step(1); } const lost = __step(400, () => G.state === 'dead');
+        const had = new Set([...G.eb, ...G.em, ...G.enemies]), r = { w, lost, shots: 0, missiles: 0, ships: 0, beams: 0, far: 0, moved: 0 }, b = G.boss; sfx = 0; said.clear(); let x0 = b ? b.x : 0;
+        for (let i = 0; i < 900; i++) { __step(1); for (const o of G.eb) if (!had.has(o)) { had.add(o); r.shots++; } for (const o of G.em) if (!had.has(o)) { had.add(o); r.missiles++; }
+          for (const o of G.enemies) { if (!had.has(o)) { had.add(o); r.ships++; } if (!o.dead && ((o.bm && o.bm.phase !== 'idle') || (o.laser && o.laser.phase !== 'idle'))) r.beams++; }
+          if (b) { r.moved = Math.max(r.moved, Math.abs(b.x - x0)); if (i > 240 && !(b.x > 0 && b.x < 360 && b.y > 40 && b.y < 330)) r.far++; } }
+        r.moved = Math.round(r.moved); r.sounds = [...said].join(); r.state = G.state; rows.push(r); }
+      return rows; });
+    for (const r of dead) check(r.lost && r.state === 'dead' && !r.shots && !r.missiles && !r.ships && !r.beams && !r.sounds && !r.far && (r.w === 22 || r.moved > 20), 'behind the death screen on swarm ' + r.w + ' nothing attacks, fires, is let loose or makes a sound' + (r.w === 22 ? '' : ', and the boss still drifts'), JSON.stringify(r));
+    // a run ended from the pause screen is over once: nothing behind the death screen can hit the ship that was left there
+    const quit = await q.evaluate(() => { const s = window.__swarmfall, { G, P, meta } = s, o = {}; s.startRun(); __step(2000, () => G.state === 'play'); __empty(); const r0 = meta.runs; P.inv = 0; P.hp = 1; s.togglePause(); document.getElementById('btnQuit').click(); o.state = G.state; P.inv = 0;
+      const e = s.spawnEnemy('wasp', null, null, { x: P.x, y: P.y - 20 }); e.state = 'dive'; e.vx = 0; e.vy = 40; o.changed = __step(240, () => G.state !== 'dead'); o.runs = meta.runs - r0; return o; });
+    check(quit.state === 'dead' && !quit.changed && quit.runs === 1, 'a run ended from the pause screen ends once: nothing hits the ship behind the death screen', JSON.stringify(quit));
+    await q.context().close();
   },
   // Sentry satellites and the Laser Drone.
   sentry: async () => {
@@ -1531,8 +1588,8 @@ const GROUPS = {
     const shake = [[195, 620, 0], [255, 610, 45], [300, 618, 90], [240, 628, 135], [150, 616, 180], [100, 624, 225], [170, 632, 270], [260, 614, 315]];   // the latcher shake: wide and fast, bowing up and down as the thumb pivots
     const slow = [[195, 640, 0], [195, 620, 200], [195, 600, 400], [195, 580, 600], [195, 560, 800]];                                               // a slow slide up
     const dy = () => page.evaluate(() => { const w = window.__swarmfall; return { dy: +w.P.dy.toFixed(1), phase: w.P.bPhase, state: w.G.state }; });
-    const far = (ms, sign) => page.evaluate(([ms, sign]) => new Promise(res => { const w = window.__swarmfall, t0 = performance.now(); let best = 0, home = null;
-      (function f() { const d = w.P.dy * sign; if (d > best) best = d; if (best > 5 && w.P.bPhase === 0 && home === null) home = Math.round(performance.now() - t0); if (performance.now() - t0 > ms || home !== null) return res({ best: +best.toFixed(1), home }); requestAnimationFrame(f); })(); }), [ms, sign]);
+    const far = (ms, sign) => page.evaluate(([ms, sign]) => new Promise(res => { const w = window.__swarmfall, t0 = performance.now(), g0 = w.G.time; let best = 0, home = null;   // home: in game time, which a busy machine runs slower
+      (function f() { const d = w.P.dy * sign; if (d > best) best = d; if (best > 5 && w.P.bPhase === 0 && home === null) home = Math.round((w.G.time - g0) * 1000); if (performance.now() - t0 > ms || home !== null) return res({ best: +best.toFixed(1), home }); requestAnimationFrame(f); })(); }), [ms, sign]);
     // a cutscene (the launch): the booster fitted, a flick does nothing
     await page.evaluate(() => { const w = window.__swarmfall; w.G.up.dash = 1; w.recalc(); });
     await stroke(up); const inCut = await dy(); check(inCut.state === 'cut' && inCut.dy === 0 && inCut.phase === 0, 'Burst Thrusters: a flick during a cutscene does nothing', JSON.stringify(inCut));
@@ -1550,20 +1607,20 @@ const GROUPS = {
     const B = await page.evaluate(() => window.__swarmfall.BURST);
     // (from the high lane: a flick up the way the ship already stands is the burst; from the low lane it is the lane change, checked in the lanes group)
     await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
-    let w1 = far(5000, -1); await stroke(up); await page.waitForTimeout(120);
+    let w1 = far(15000, -1); await stroke(up); await page.waitForTimeout(120);
     const hit = await page.evaluate(() => { const w = window.__swarmfall, P = w.P; return { dy: +P.dy.toFixed(1), atHome: w.shipHit(P.x, w.shipY(), 4), atShip: w.shipHit(P.x, P.y, 4), again: w.burstGo(1) }; });
     const f1 = await w1;
     check(Math.abs(f1.best - B.fwd) < 1 && f1.home !== null && f1.home > 600 && f1.home < 4000, 'a flick up bursts the ship forward by its reach, and it drifts home by itself', JSON.stringify({ reach: B.fwd, went: f1.best, homeAfterMs: f1.home }));
     check(hit.dy < -30 && hit.atHome === false && hit.atShip === true && hit.again === false, 'while it is forward the ship can be hit where it is and not where it was, and a second burst waits until it is home', JSON.stringify(hit));
-    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 0; w.P.ly = 0; });
-    w1 = far(5000, 1); await stroke(down); const f2 = await w1;
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 0; w.P.ly = 0; w.P.vertCd = 0; });   // (recharged: a burst waits for that too)
+    w1 = far(15000, 1); await stroke(down); const f2 = await w1;
     check(Math.abs(f2.best - B.back) < 1 && f2.home !== null, 'a flick down drops it back, by less, and it drifts home', JSON.stringify({ reach: B.back, went: f2.best, homeAfterMs: f2.home }));
-    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
-    w1 = far(5000, -1); await page.keyboard.press('ArrowUp'); const f3 = await w1; check(Math.abs(f3.best - B.fwd) < 1, 'the up key does the same', JSON.stringify(f3));
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; w.P.vertCd = 0; });
+    w1 = far(15000, -1); await page.keyboard.press('ArrowUp'); const f3 = await w1; check(Math.abs(f3.best - B.fwd) < 1, 'the up key does the same', JSON.stringify(f3));
     // not in the training simulation (the bare ship), and a restart in mid-burst starts at home
     const sim = await page.evaluate(() => { const w = window.__swarmfall; w.G.sim = true; w.recalc(); const b = w.S.burst; w.G.sim = false; w.recalc(); return { inSim: b, after: w.S.burst }; });
     check(sim.inSim === 0 && sim.after === 1, 'the bare ship of the training simulation has no burst', JSON.stringify(sim));
-    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; });
+    await page.evaluate(() => { const w = window.__swarmfall; w.P.lane = 1; w.P.ly = w.LANE.up; w.P.vertCd = 0; });
     await stroke(up); await page.waitForTimeout(100); const mid = await dy();
     await page.evaluate(() => { clearInterval(window.__tick); document.getElementById('btnPause').click(); document.getElementById('btnRestart').click(); }); await page.waitForTimeout(200);
     const fresh = await dy(); check(mid.dy < -20 && fresh.dy === 0 && fresh.phase === 0, 'a run restarted in mid-burst starts with the ship at home', JSON.stringify({ mid, fresh }));
@@ -1572,13 +1629,13 @@ const GROUPS = {
     const noJets = await page.evaluate(() => { const w = window.__swarmfall, P = w.P; delete w.meta.up.lanes; w.G.up.dash = 0; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; return { fired: w.laneGo(-1), lane: P.lane }; });
     check(noJets.fired === false && noJets.lane === 0, 'without Lane Jets there is one lane: a flick up does nothing', JSON.stringify(noJets));
     await page.evaluate(() => { window.__swarmfall.meta.up.lanes = 1; });
-    const lanes = await page.evaluate(() => new Promise(done => { const w = window.__swarmfall, { P, G } = w, out = {}, L = w.LANE; let step = 0, t0 = performance.now(), at = performance.now();
+    const lanes = await page.evaluate(() => new Promise(done => { const w = window.__swarmfall, { P, G } = w, out = {}, L = w.LANE; let step = 0, t0 = performance.now(), at = G.time;   // game time: a busy machine runs it slower
       G.up.dash = 0; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; P.inv = 99; out.home = w.shipY(); out.fired = w.laneGo(-1); out.lane1 = P.lane;
       const flares = () => G.parts && 0;
-      (function f() { const el = performance.now() - at;
-        if (step === 0 && el > 700) { out.yUp = Math.round(P.y); out.ly = Math.round(P.ly); out.noBurst = w.laneGo(-1) === false && P.dy === 0; out.sameLaneIgnored = P.lane === 1; w.laneGo(1); step = 1; at = performance.now(); }
-        else if (step === 1 && el > 700) { out.yDown = Math.round(P.y); out.lane0 = P.lane; G.up.dash = 1; w.recalc(); w.laneGo(-1); step = 2; at = performance.now(); }
-        else if (step === 2 && el > 700) { out.up2 = Math.round(P.y); out.burstFromHigh = w.laneGo(-1); step = 3; at = performance.now(); }
+      (function f() { const el = (G.time - at) * 1000;
+        if (step === 0 && el > 700) { out.yUp = Math.round(P.y); out.ly = Math.round(P.ly); out.noBurst = w.laneGo(-1) === false && P.dy === 0; out.sameLaneIgnored = P.lane === 1; w.laneGo(1); step = 1; at = G.time; }
+        else if (step === 1 && el > 700) { out.yDown = Math.round(P.y); out.lane0 = P.lane; G.up.dash = 1; w.recalc(); w.laneGo(-1); step = 2; at = G.time; }
+        else if (step === 2 && el > 700) { out.up2 = Math.round(P.y); P.vertCd = 0; out.burstFromHigh = w.laneGo(-1); step = 3; at = G.time; }
         else if (step === 3 && el > 300) { out.burstY = Math.round(P.y); out.dy = Math.round(P.dy); out.bound = P.y >= L.minY - 1; return done(out); }
         if (performance.now() - t0 > 20000) { out.timeout = step; return done(out); }
         requestAnimationFrame(f); })(); }));
@@ -1586,7 +1643,8 @@ const GROUPS = {
     check(Math.abs(lanes.yDown - lanes.home) < 2 && lanes.lane0 === 0, 'a flick down brings it back to the low lane', JSON.stringify(lanes));
     check(Math.abs(lanes.up2 - (lanes.home - 90)) < 2 && lanes.burstFromHigh === true && lanes.dy < -30 && lanes.bound, 'with Burst Thrusters a flick up from the high lane still bursts forward, and never past the top bound', JSON.stringify(lanes));
     // ---- the warp: Side Thrusters sideways, Burst Thrusters up and down, each untouchable for a moment ----
-    const clear = () => page.evaluate(() => { const w = window.__swarmfall, G = w.G, P = w.P; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; const g = w.spawnEnemy('mite', null, null, { x: 30, y: 60 }); g.def = { ...g.def, speed: 0 }; g.state = 'still';
+    const clear = () => page.evaluate(() => { const w = window.__swarmfall, G = w.G, P = w.P; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; w.spawnEnemy('mite', 0, 0);   // one left in its place, so that the swarm does not count as cleared
+     
       G.up = { thrust: 1 }; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; P.x = 180; P.target = null; P.inv = 0; P.sideCd = 0; P.vertCd = 0; });
     const side = [[150, 620, 0], [175, 621, 30], [200, 621, 60], [225, 622, 90]], easy = [[150, 620, 0], [165, 620, 60], [180, 620, 120], [195, 620, 180], [210, 620, 240]];
     await clear(); await stroke(easy); await page.waitForTimeout(300);
@@ -1617,9 +1675,22 @@ const GROUPS = {
       P.sideCd = 0; P.inv = 1.5; s.sideWarp(-1); o.kept = P.inv; s.G.up = {}; s.recalc(); P.sideCd = 0; o.without = s.sideWarp(1); o.hop = H.hop; return o; });
     check(w.went === w.hop && w.x === 180 + w.hop && w.inv >= 0.2 && w.inv <= 0.25 && w.unhurt && w.again === 0 && w.kept === 1.5 && w.without === 0, 'the warp jumps by its reach with a quarter second untouchable, waits to recharge, never shortens a longer grace, and needs Side Thrusters', JSON.stringify(w));
     await clear();
-    const v = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, o = {}; s.G.up = { dash: 1 }; s.recalc(); o.up = s.burstGo(-1); o.dy = P.dy; o.inv = P.inv; P.bPhase = 0; P.dy = 0; P.inv = 0; s.burstGo(1); o.cooling = P.inv; return o; });
-    check(v.up && v.dy === -110 && v.inv === 0.25 && v.cooling === 0, 'Burst Thrusters warp at once, untouchable as they go, and that recharges before it works again', JSON.stringify(v));
+    const v = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, o = {}; s.G.up = { dash: 1 }; s.recalc(); o.up = s.burstGo(-1); o.dy = P.dy; o.inv = P.inv; P.bPhase = 0; P.dy = 0; P.inv = 0; o.again = s.burstGo(1); o.cooling = P.inv; return o; });
+    check(v.up && v.dy === -110 && v.inv === 0.25 && v.again === false && v.cooling === 0, 'Burst Thrusters warp at once, untouchable as they go, and the next waits for the recharge', JSON.stringify(v));
     await page.context().close();
+    // ---- the recharge (the owner: "burst thrusters should take 3 seconds"), in stepped time, both ways; and a new run starts with everything recharged ----
+    const q = (await open(STEPQ, PHONE, STEP)).page;
+    const rc = await q.evaluate(() => { const s = window.__swarmfall, { P, G } = s, out = []; s.meta.up.lanes = 1; __go(3, { dash: 1 }); __empty();
+      for (const d of [-1, 1]) { P.lane = 0; P.ly = 0; __step(400, () => !P.bPhase && !(P.vertCd > 0)); P.inv = 0; const o = { d, first: s.burstGo(d), t0: G.time }; o.inv1 = P.inv; let home = null;
+        for (let i = 0; i < 400; i++) { __step(1); G.diveT = 99; G.shootT = 99; if (home === null && !P.bPhase) { home = G.time - o.t0; P.inv = 0; o.early = s.burstGo(d); const y = P.ly; o.lane = s.laneGo(-1); o.laneInv = P.inv; __step(40); o.laneMoved = Math.round(P.ly - y); s.laneGo(1); } if (home !== null) { P.inv = 0; if (s.burstGo(d)) { o.again = +(G.time - o.t0).toFixed(2); o.inv2 = P.inv; break; } } }
+        o.home = home && +home.toFixed(2); out.push(o); }
+      return out; });
+    check(rc.every(o => o.first && o.inv1 === 0.25 && o.home < 2.6 && o.early === false && o.again > 2.9 && o.again < 3.1 && o.inv2 === 0.25), 'Burst Thrusters come back 3 seconds after a burst, not when the ship is home, and every burst is untouchable', JSON.stringify(rc));
+    check(rc.every(o => o.lane === true && o.laneMoved > 80 && o.laneInv === 0), 'a lane change works while they recharge, as an ordinary one', JSON.stringify(rc.map(o => [o.lane, o.laneMoved, o.laneInv])));
+    const cd = await q.evaluate(() => { const s = window.__swarmfall, P = s.P, o = {}; __go(3, { thrust: 1, dash: 1 }); s.sideWarp(1); s.burstGo(-1); o.used = [P.sideCd > 1, P.vertCd > 1];
+      s.togglePause(); document.getElementById('btnRestart').click(); o.fresh = [P.sideCd, P.vertCd]; __step(2000, () => s.G.state === 'play'); o.warps = s.sideWarp(1) > 0; o.bursts = s.burstGo(-1); return o; });
+    check(cd.used.every(Boolean) && cd.fresh.every(v => v === 0) && cd.warps && cd.bursts, 'a new run starts with both warps recharged', JSON.stringify(cd));
+    await q.context().close();
   },
   // Attack groups (ATTACK): the wedge (a V of mites in front of a wasp, weaver or splitter) and the pincer (two files
   // from the two halves, mites at the head, on fixed lines out and down the edges, then cutting in across the field).
@@ -2318,6 +2389,16 @@ const GROUPS = {
     check(lt.leap && lt.leap.lane >= 55 && lt.leap.sideways === true, 'it stays out of the ship\'s line of fire on the way down, and comes in from the side', JSON.stringify({ lane: lt.leap && lt.leap.lane, sideways: lt.leap && lt.leap.sideways }));
     check(lt.pinned && lt.pinned.still === true && lt.pinned.flicks === 0, 'a ship pinned at the edge shakes nothing off', JSON.stringify(lt.pinned));
     await shot('17-latcher');
+    // Clamped on, it can only be shaken off: every weapon at level 3, and a hit of any size, leaves it be. In flight it can be shot.
+    { const q = (await open(STEPQ, PHONE, STEP)).page;
+      const wp = await q.evaluate(() => { const s = window.__swarmfall, { G, P, SHK } = s, out = {};
+        const trial = up => { __go(12, up); __empty(); P.x = P.target = 180; const e = s.spawnEnemy('latcher', null, null, { x: P.x + 15, y: P.y }); e.state = 'latch'; e.side = 1; e.hold = 0; e.tick = 1; e.fuse = 9; const hp = e.hp; let i = 0;
+          for (; i < 600 && !e.dead && e.hp === hp; i++) { e.fuse = 9; SHK.off = false; P.inv = 9; P.x = P.target = 180; G.diveT = 99; G.shootT = 99; __step(1); if (i % 60 === 30) s.spawnEnemy('mite', 1, i / 60 % 4 | 0); } return { ok: !e.dead && e.hp === hp && e.state === 'latch', at: i, e }; };
+        out.all = s.UP.map(u => u.id).filter(id => id !== 'nova'); const seek = s.UP.find(u => /Seeker/.test(u.n)).id; let t = trial({ [seek]: 3 }); out.seek = [t.ok, t.at]; t = trial(Object.fromEntries(out.all.map(id => [id, 3]))); out.every = [t.ok, t.at];
+        s.damageEnemy(t.e, 1e6); out.hit = !t.e.dead; t.e.state = 'dive'; s.damageEnemy(t.e, 1e6); out.flying = t.e.dead;
+        const c = s.spawnEnemy('latcher', null, null, { x: P.x + 15, y: P.y }); c.state = 'latch'; c.side = 1; c.fuse = 1.4; c.hold = 0; c.tick = 1; const k0 = G.run.kills; SHK.off = true; P.inv = 9; __step(3); out.shaken = c.dead && G.run.kills === k0 + 1; delete out.all; return out; });
+      check(wp.seek[0] && wp.every[0] && wp.hit && wp.flying && wp.shaken, 'a clamped latcher can only be shaken off: Seeker rockets, every booster at level 3 and any direct hit leave it be; one still in flight can be shot', JSON.stringify(wp));
+      await q.context().close(); }
     // A swarm cleared with a missile still in flight: the missile goes off there and then (the ship holds its fire in the wait).
     const ms = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, { G, P } = s, out = {}, t0 = performance.now();
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; P.inv = 99; P.fireT = 9;
@@ -2378,14 +2459,16 @@ const GROUPS = {
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.enemies.length = 0; G.eb.length = 0; G.em.length = 0; G.queue = []; G.flights = 0; G.diveT = 99; G.shootT = 99; G.enterT = 99; G.up = { nova: 1 }; s.recalc();
       P.x = 180; P.y = 600; P.inv = 0; G.state = 'play'; P.fireT = 9;
       const mk = (dx, dy) => { const e = s.spawnEnemy('wasp', 3, 1); e.state = 'dive'; e.x = P.x + dx; e.y = P.y + dy; e.vx = e.vy = 0; e.z = 0; return e; };
-      const near = mk(0, -100), far = mk(0, -420), side = mk(-120, -40);
+      const near = mk(0, -100), far = mk(0, -420), side = mk(-120, -40), loose = mk(90, -110), boss = mk(-70, -120); loose.relT = 30;   // just let loose by a boss: nothing else can hurt it yet
+      boss.def = { ...boss.def, boss: true }; boss.hp = boss.maxHp = 1000;
       const ball = (dx, dy) => { const b = { x: P.x + dx, y: P.y + dy, vx: 0, vy: 0, dead: false, kind: 0, r: 4 }; G.eb.push(b); return b; };
       const bn = ball(60, -60), bf = ball(0, -440);
       P.hp = 3; P.alive = true; P.shieldUp = false; s.hitPlayer(); P.inv = 99;
-      (function f() { slow = Math.min(slow, G.speed); if (phase === 0 && ((G.speed === 1 && performance.now() - t0 > 1500) || performance.now() - t0 > 25000)) { out.done = true; out.slow = slow; out.nearDead = near.dead; out.sideDead = side.dead; out.farDead = far.dead; out.bnDead = bn.dead; out.bfDead = bf.dead; out.speed = G.speed; out.hp = P.hp; G.eb.length = 0; G.em.length = 0; G.up = {}; s.recalc(); P.hp = s.S.maxHp; P.inv = 0; return res(out); }
+      (function f() { slow = Math.min(slow, G.speed); if (phase === 0 && ((G.speed === 1 && performance.now() - t0 > 1500) || performance.now() - t0 > 25000)) { out.done = true; out.slow = slow; out.nearDead = near.dead; out.sideDead = side.dead; out.looseDead = loose.dead; out.boss = boss.hp; if (!boss.dead) s.despawn(boss); out.farDead = far.dead; out.bnDead = bn.dead; out.bfDead = bf.dead; out.speed = G.speed; out.hp = P.hp; G.eb.length = 0; G.em.length = 0; G.up = {}; s.recalc(); P.hp = s.S.maxHp; P.inv = 0; return res(out); }
         P.inv = 99; for (const e of G.enemies) if (!e.dead) { e.vx = e.vy = 0; }
         requestAnimationFrame(f); })(); }));
     check(nv.nearDead && nv.sideDead && !nv.farDead && nv.bnDead && !nv.bfDead && nv.slow < 0.5 && nv.speed === 1, 'Reactive Nova: a hit slows time and wipes out the enemies and shots inside its circle and none outside it', JSON.stringify(nv));
+    check(nv.looseDead && nv.boss === 955, 'Reactive Nova: ships a boss has just let loose go too, and a boss takes its own share only', JSON.stringify(nv));
     // An offer often holds an upgrade to a booster already picked, and more often after each reroll of it (UPAGAIN).
     const ua = await page.evaluate(() => {
       const s = window.__swarmfall, { G } = s, keep = { up: G.up, rolls: G.rolls }, N = 3000, out = { t: s.UPAGAIN, same: true, bossCommon: 0 };
@@ -2659,7 +2742,7 @@ const GROUPS = {
     const i7 = await through(0.6);
     check(i7.key === 'heart' && i7.name === 'Repair Cross' && i7.kind === 'Repair' && i7.frozen && i7.ring > 20 && i7.cardOnScreen && i7.cardClearOfRing, 'the first repair cross is introduced the same way', JSON.stringify({ key: i7.key, name: i7.name, kind: i7.kind, text: i7.text, ring: i7.ring }));
     // the lanes tip: once a kind has been introduced, from swarm 2, a card on the ship says to flick up and down
-    await ip.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) { e.dead = true; e.g.visible = false; } s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 9; s.IN.cool = 0; delete s.meta.seen.lanes; s.P.lane = 0; });
+    await ip.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) { e.dead = true; e.g.visible = false; } s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 9; s.IN.cool = 0; s.meta.up.lanes = 1; /* Lane Jets: no tip without them */ delete s.meta.seen.lanes; s.P.lane = 0; });
     const i8 = await through(0.6);
     check(i8.key === 'lanes' && i8.name === 'Two Lanes' && i8.kind === 'Tip' && i8.frozen && i8.ring > 20 && i8.cardOnScreen, 'the lanes tip is a card on the ship (flick up for the high lane, down to come back), shown once a kind has been met', JSON.stringify(i8));
     check(await ip.evaluate(() => window.__swarmfall.meta.seen.lanes === true), 'the lanes tip is remembered as seen');
@@ -2678,6 +2761,14 @@ const GROUPS = {
     const seenAfter = await ip.evaluate(() => Object.keys(window.__swarmfall.meta.seen).sort().join());
     check(i4.key === 'boss' && i4.name === 'Hive Core' && i4.kind === 'New boss' && seenAfter === 'heart,lanes,missile,mite,scrap,wasp' && steers, 'test bench: "Introduce enemies" shows them on a test run (a boss here) without touching the save', i4.name + ' · save still has ' + seenAfter);
     await ip.context().close();
+    // the magenta elite's card needs a magenta elite: the Beam Warden, whose own tier is 3, does not bring it up
+    const mg = (await open('?gfx=low&sim=off&prologue=off&music=off', PHONE, STEP)).page;
+    const mag = await mg.evaluate(() => { const s = window.__swarmfall, { G, P, meta } = s, out = {}; for (const k of [...Object.keys(s.INTRO_NAME), ...s.BOSSES.map(b => b.type), 'lanes']) meta.seen[k] = true; delete meta.seen.elite3; meta.prologue = true;
+      s.startRun(); __step(2000, () => G.state === 'play'); for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.wave = 18; s.nextWave();
+      out.early = __step(400, () => { P.inv = 9; P.fireT = 9; return s.IN.on; }); out.boss = G.boss && [G.boss.type, G.boss.tier, G.boss.z]; out.key0 = out.early ? s.IN.key : '';
+      if (!out.early) { for (const e of G.enemies) if (!e.dead) s.despawn(e); G.boss = null; __empty(); s.spawnEnemy('mite', null, null, { x: 180, y: 200, elite: 3 }); out.shown = __step(60, () => { P.inv = 9; return s.IN.on; }); out.key = s.IN.key; } return out; });
+    check(!mag.early && mag.boss && mag.boss[0] === 'warden' && mag.boss[1] === 3 && mag.shown && mag.key === 'elite3', 'the Magenta Elite card waits for a magenta elite: the Beam Warden does not set it off', JSON.stringify(mag));
+    await mg.context().close();
   },
   // A short phone: every screen keeps its main buttons on screen and says when there is more.
   // The version check (checkBuild in index.html): a new run from the title asks a fresh copy of the page for its build
@@ -2891,6 +2982,11 @@ const GROUPS = {
     await page.tap('#btnReset'); await page.tap('#btnReset'); await page.waitForTimeout(300);
     const t2 = await stats(), p2 = await panel();
     check(JSON.stringify(t2) === JSON.stringify(t) && t2.kills > 0 && t2.shots > 0 && p2 === p, 'Start over keeps the stats (the owner: they should not reset)', JSON.stringify({ t, t2 }) + ' ' + p2);
+    // hard mode: Start over locks it for good; only a save from before hard mode is unlocked by its deepest swarm
+    const hardOf = async (save, reset) => { await page.evaluate(v => localStorage.setItem('swarmfall.v1', JSON.stringify(v)), save); await page.reload(); await page.waitForTimeout(500); const a = await page.evaluate(() => window.__swarmfall.meta.hard); if (!reset) return a;
+      await page.evaluate(() => { const b = document.getElementById('btnReset'); b.click(); b.click(); }); await page.reload(); await page.waitForTimeout(500); return [a, await page.evaluate(() => window.__swarmfall.meta.hard), await page.evaluate(() => window.__swarmfall.meta.best)]; };
+    const hd = { over: await hardOf({ scrap: 5, best: 40, runs: 9, hard: true, bossBeaten: 6, prologue: true }, true), old: await hardOf({ scrap: 5, best: 40, runs: 9 }), young: await hardOf({ scrap: 5, best: 12, runs: 9 }) };
+    check(hd.over[0] === true && hd.over[1] === false && hd.old === true && hd.young === false, 'Start over locks hard mode and it stays locked after a reload; a save from before hard mode is unlocked by its deepest swarm', JSON.stringify(hd));
     await page.context().close();
   },
   // The docking bay: the title is the inside of the station, with three stations (the title's three buttons), harmless
@@ -3243,8 +3339,8 @@ const GROUPS = {
     await K.press(K.B.start); await K.press(K.B.start); s = await st(); check(s.state === 'play', 'Start pauses and Start again resumes');
     // ---- Burst Thrusters from a flick of the right stick, or a shoulder button ----
     await page.evaluate(() => { const s = window.__swarmfall; s.G.up.dash = 1; s.recalc(); });
-    const flick = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P, out = {}; const home = async () => { for (let i = 0; i < 400 && P.bPhase; i++) await __frames(1); };
-      P.lane = 1; P.ly = s.LANE.up; __pad.axis(3, 0); await __frames(3); __pad.axis(3, -1); await __frames(4); out.up = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();   // two lanes: a flick the way the ship already stands is the burst, so up from the high lane and down from the low one
+    const flick = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P, out = {}; const home = async () => { for (let i = 0; i < 400 && P.bPhase; i++) await __frames(1); P.vertCd = 0; /* home, and recharged */ };
+      P.vertCd = 0; P.lane = 1; P.ly = s.LANE.up; __pad.axis(3, 0); await __frames(3); __pad.axis(3, -1); await __frames(4); out.up = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();   // two lanes: a flick the way the ship already stands is the burst, so up from the high lane and down from the low one
       P.lane = 0; P.ly = 0; await __frames(2); __pad.axis(3, 1); await __frames(4); out.down = { phase: P.bPhase, to: P.bTo }; __pad.axis(3, 0); await home();
       __pad.axis(3, -0.5); await new Promise(r => setTimeout(r, 350)); __pad.axis(3, -1); await __frames(4); out.slow = P.bPhase; __pad.axis(3, 0); await home();
       __pad.axis(2, -1); __pad.axis(3, 0); await __frames(3); __pad.axis(2, 1); __pad.axis(3, -0.9); await __frames(4); out.slant = P.bPhase; __pad.axis(2, 0); __pad.axis(3, 0); await home();
