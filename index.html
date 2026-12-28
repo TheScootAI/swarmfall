@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.ec6e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-28.5107';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2257,7 +2257,7 @@ const GROUPS = [
   ['salvage', 'Salvage', 'Earn more scrap and steer your boosters.'],
 ];
 // The station starts with two modules fitted. Each boss destroyed earns the next one, in this order.
-const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
+const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
 const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
   { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 50, 125, 310, 780] },
@@ -2271,6 +2271,9 @@ const SHOP = [
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [300] },
   { g: 'shields', id: 'charge', n: 'Fast Recharge', d: ['Shields recharge 15% faster than the base.', 'Shields recharge 30% faster than the base.', 'Shields recharge 45% faster than the base.'], cost: [100, 500, 1000] },
+  // the two lanes: the owner, "make the 2 lane feature a ship upgrade. It is available to purchase from the start but costs 300 scrap". Without it a flick
+  // up or down does nothing but Burst Thrusters (laneGo).
+  { g: 'specials', id: 'lanes', n: 'Lane Jets', d: 'Flick up to fly a little higher, clear of your thumb. Flick down to come back.', cost: [300] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
@@ -2411,6 +2414,7 @@ const CODEX = {
     'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
+    'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
     'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
     'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades.',
@@ -4085,6 +4089,7 @@ function burstGo(dir) {
 function laneGo(dir) {
   if (!P.alive || IN.on || G.sim || (G.state !== 'play' && G.state !== 'clear')) return false;
   const to = dir < 0 ? 1 : 0;
+  if (!mlv('lanes')) return burstGo(dir);   // no Lane Jets: one lane, and a flick is the burst alone
   if (P.lane === to) return burstGo(dir);
   P.lane = to; SFX.dash(dir < 0); rumble('burst');
   burst(P.x, P.y + (dir < 0 ? 18 : -14), THRUST_RGB, 14, 160, 0.3);   // the thrusters flare as it moves
@@ -6017,9 +6022,9 @@ function introScan(dt) {
     const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.tier === 3 && !seen.elite3 ? 'elite3' : '';
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
-  if (IN.laneT && (seen.lanes || !seen.mite || G.wave < 2 || !P.alive || P.lane !== 0 || G.sim || G.boss)) IN.laneT = 0;   // the tip waits a second of clear play (the owner: it came too close to the booster award)
+  if (IN.laneT && (seen.lanes || !mlv('lanes') || !seen.mite || G.wave < 2 || !P.alive || P.lane !== 0 || G.sim || G.boss)) IN.laneT = 0;   // the tip waits a second of clear play (the owner: it came too close to the booster award)
   // the lanes tip: once the first enemy has been introduced (so it never crowds that card), on swarm 2 or later, with the ship free to move
-  if (!seen.lanes && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss && (IN.laneT = (IN.laneT || 0) + dt) >= 1) { IN.laneT = 0; IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
+  if (!seen.lanes && mlv('lanes') && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss && (IN.laneT = (IN.laneT || 0) + dt) >= 1) { IN.laneT = 0; IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
   // then the first missile, once it is clear of whatever launched it, and the first scrap ring and repair cross, once they have stopped rising
   if (!seen.missile) for (const m of G.em) if (!m.dead && m.t > 0.3 && m.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'missile'; IN.e = m; return; }
   if (!seen.scrap || !seen.heart) for (const p of G.picks) if (!seen[p.kind] && p.vy >= 0 && p.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = p.kind; IN.e = p; return; }

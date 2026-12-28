@@ -82,7 +82,7 @@ const GROUPS = {
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await page.waitForTimeout(600);
     check(await page.evaluate(() => !!window.__swarmfall), 'game boots');
     s = await st();
-    check(s.state === 'title' && s.mods.split(',').sort().join() === 'dmg,drone,hull,rate,shield,simrate,speed', 'new save: title screen, seven station modules', JSON.stringify(s));
+    check(s.state === 'title' && s.mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,shield,simrate,speed', 'new save: title screen, eight station modules', JSON.stringify(s));
     await shot('01-title');
 
     await page.tap('#btnPlay');
@@ -141,7 +141,7 @@ const GROUPS = {
     check(!fin.hurt && fin.grace > 0.3, 'the ship cannot be hit during the core\'s death scene, nor for a moment after', 'grace ' + fin.grace);
     check(!fin.on && fin.speed === 1 && Math.abs(fin.z - fin.far) < 0.01, 'speed and camera are back to normal by the time docking starts', JSON.stringify(fin));
     check(fin.sps.length === 14 && fin.worth === 14 && new Set(fin.sps).size >= 10 && Math.max(...fin.sps) === 1 && Math.min(...fin.sps) < 0.6 && fin.gotLast - fin.gotFirst > 0.3 && fin.picksLeft === 0, 'the boss\'s scrap is a shower of 14 single rings, which fly to the ship at different speeds and are all in before docking', fin.sps.length + ' rings worth ' + fin.worth + ', speeds ' + Math.min(...fin.sps) + ' to 1, collected over ' + (fin.gotLast - fin.gotFirst).toFixed(2) + ' s of game time');
-    s = await waitFor(x => x.state === 'station'); check(s.state === 'station' && s.mods.split(',').sort().join() === 'dmg,drone,hull,rate,scrap,shield,simrate,speed', 'docked: Salvage Rig fitted', s.mods);
+    s = await waitFor(x => x.state === 'station'); check(s.state === 'station' && s.mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,scrap,shield,simrate,speed', 'docked: Salvage Rig fitted', s.mods);
     check(s.scrap >= 120, 'docking banks the run\'s scrap', 'scrap ' + s.scrap);
     await shot('05-station');
     // (The run takes the first booster offered at each shuttle. When that was Hull Plate both times the ship was already at its
@@ -167,12 +167,12 @@ const GROUPS = {
     await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000);
     check(s.state === 'browse', 'the dead screen opens the station');
     await page.reload(); await page.waitForTimeout(600);
-    check((await st()).mods.split(',').sort().join() === 'dmg,drone,hull,rate,scrap,shield,simrate,speed', 'station modules survive a reload');
+    check((await st()).mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,scrap,shield,simrate,speed', 'station modules survive a reload');
     const life = await page.evaluate(() => window.__swarmfall.meta.stats);
     check(life.bosses === 1 && life.kills >= 1 && life.shots > 0 && life.hits <= life.shots && life.scrapTotal > 0 && life.bestKills === life.kills, 'the run\'s lifetime stats are saved: one boss beaten (the Hive Core), its kills, shots, hits and scrap', JSON.stringify(life));
     await page.tap('#btnStation'); s = await waitFor(x => x.state === 'browse', 3000);
     const fitted = await page.locator('#shop .item .nm').allTextContents();
-    check(s.state === 'browse' && fitted.length === 8 && await page.isHidden('#btnUndock'), 'the title opens the station: fitted modules listed, no Undock', fitted.join(' | '));
+    check(s.state === 'browse' && fitted.length === 9 && await page.isHidden('#btnUndock'), 'the title opens the station: fitted modules listed, no Undock', fitted.join(' | '));
     await shot('08-station-browse');
     await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000); check(s.state === 'title', 'Back returns to the title');
     await page.tap('#btnStation'); await waitFor(x => x.state === 'browse', 3000);
@@ -964,7 +964,7 @@ const GROUPS = {
     await page.reload(); await page.waitForTimeout(500);
     const gone = () => page.evaluate(() => { const s = window.__swarmfall, m = s.meta; return { scrap: m.scrap, mods: m.mods.join(), up: JSON.stringify(m.up), sold: s.SHOP.some(x => /sentry|satellite/i.test(x.id + x.n + x.d)), sats: s.sats.length, booster: !!s.UP.find(u => u.id === 'sentry') }; });
     const g1 = await gone(); await page.reload(); await page.waitForTimeout(500); const g2 = await gone();
-    check(g1.scrap === 467 && g1.mods === 'dmg,hull,shield,rate,speed,drone,simrate,scrap' && g1.up === '{"dmg":1}' && JSON.stringify(g1) === JSON.stringify(g2), 'a save that had the Sentry Platform module: its scrap comes back, the next module takes its place, and only once', JSON.stringify(g1));
+    check(g1.scrap === 467 && g1.mods === 'dmg,hull,shield,rate,speed,drone,simrate,lanes,scrap' && g1.up === '{"dmg":1}' && JSON.stringify(g1) === JSON.stringify(g2), 'a save that had the Sentry Platform module: its scrap comes back, the next module takes its place, and only once', JSON.stringify(g1));
     check(!g1.sold && g1.sats === 1 && g1.booster, 'the station sells no satellite; the Sentry Satellite booster remains');
     await page.evaluate(() => localStorage.removeItem('swarmfall.v1')); await page.reload(); await page.waitForTimeout(500);
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await waitFor(x => x.state === 'play');
@@ -1568,6 +1568,9 @@ const GROUPS = {
     const fresh = await dy(); check(mid.dy < -20 && fresh.dy === 0 && fresh.phase === 0, 'a run restarted in mid-burst starts with the ship at home', JSON.stringify({ mid, fresh }));
     await waitFor(x => x.state === 'play', 20000);
     // ---- two lanes: a flick up lifts the ship to the high lane, a flick down brings it back; the burst still works from either ----
+    const noJets = await page.evaluate(() => { const w = window.__swarmfall, P = w.P; delete w.meta.up.lanes; w.G.up.dash = 0; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; return { fired: w.laneGo(-1), lane: P.lane }; });
+    check(noJets.fired === false && noJets.lane === 0, 'without Lane Jets there is one lane: a flick up does nothing', JSON.stringify(noJets));
+    await page.evaluate(() => { window.__swarmfall.meta.up.lanes = 1; });
     const lanes = await page.evaluate(() => new Promise(done => { const w = window.__swarmfall, { P, G } = w, out = {}, L = w.LANE; let step = 0, t0 = performance.now(), at = performance.now();
       G.up.dash = 0; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; P.inv = 99; out.home = w.shipY(); out.fired = w.laneGo(-1); out.lane1 = P.lane;
       const flares = () => G.parts && 0;
@@ -3067,8 +3070,8 @@ const GROUPS = {
     check(c.locked === 18 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 18/.test(c.note), 'fresh save: all 18 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
-    const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    check(c.tab === 'u' && c.locked === 39 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate' && !hidU.length && /Logged 7 of 46/.test(c.note), 'fresh save: every booster is "???"; of the modules only the seven a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
+    check(c.tab === 'u' && c.locked === 39 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && /Logged 8 of 47/.test(c.note), 'fresh save: every booster is "???"; of the modules only the seven a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
@@ -3098,13 +3101,13 @@ const GROUPS = {
         if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
-    check(all.shown.join() === '18,46' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 46 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '18,47' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 47 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
     await page.reload(); await page.waitForTimeout(600);
     let old = await page.evaluate(() => { const s = window.__swarmfall; s.openConsole(); const e = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); s.CX.tab = 'u'; s.drawConsole(); return { seenUp: JSON.stringify(s.meta.seenUp), e, u: [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id) }; });
-    check(old.seenUp === '{}' && old.e.join() === 'e:mite' && old.u.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate', 'an older save with no booster log loads with an empty one, its met enemies and fitted modules showing', JSON.stringify(old));
+    check(old.seenUp === '{}' && old.e.join() === 'e:mite' && old.u.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes', 'an older save with no booster log loads with an empty one, its met enemies and fitted modules showing', JSON.stringify(old));
     // ---- a booster offered on a card in a real run is logged, saved and listed ----
     await page.evaluate(() => window.__swarmfall.CX.open = '');
     await page.tap('#cxBack'); await page.tap('#btnPlay'); await waitFor(x => x.state === 'play');

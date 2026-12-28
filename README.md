@@ -63,6 +63,7 @@ All the numbers live in the "game data" section of the script in `index.html`:
 - `ET`: enemy stats.
 - `UP`: boosters.
 - `SHOP`, `GROUPS`, `START_MODS` and `UNLOCK_ORDER`: station modules, their costs and the order they are earned.
+- **Lane Jets.** A station module (300 scrap, in the shop from the start): flick up to fly in a second, higher lane, and down to come back.
 - `SHUTTLE` and `BOSS_EVERY`: when the booster shuttle and the bosses come. `QUIET_EVERY`: how often a wave comes on which nothing fires.
 - `ELITE`: how many enemies are elites as the waves go (all of them from wave 38), and what an elite pays.
 - `SCRAP_RATE`: one number that scales every enemy's scrap chance (bosses pay in full).
