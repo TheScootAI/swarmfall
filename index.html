@@ -2429,7 +2429,7 @@ const CODEX = {
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
 const codexHits = (hp, n, k = MODES.normal.toughness) => Math.ceil(hp * enemyGrowth(n, k) / 10);   // k: the mode's toughness (normal by default)
-const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the swarm an enemy is first met on
+const codexArrives = k => { const n = k === 'mite' ? 1 : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
@@ -6185,7 +6185,7 @@ $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug
 $('dbgMods').onclick = () => { for (const m of SHOP) if (!meta.mods.includes(m.id)) meta.mods.push(m.id); save(); SFX.buy(); drawDebug(); };
 $('dbgGo').onclick = () => startRun(true);
 $('dbgPro').onclick = () => { startPrologue(true); };   // what a new player sees on the first launch, played as a preview: nothing is saved and it ends back at the title
-$('dbgSim').onclick = () => startRun(true, true);   // straight into the simulation that follows the boss on the wave chosen above (6, 12 and so on: each has its own lines)
+$('dbgSim').onclick = () => startRun(true, true);   // straight into the simulation that follows the boss on the wave chosen above (7, 13 and so on; the sixth boss gets the fifth's lines)
 $('dbgBack').onclick = showTitle;
 { let taps = 0, first = 0; $('logo').addEventListener('click', () => { const now = performance.now(); if (!taps || now - first > 3000) { taps = 0; first = now; } if (++taps >= 5) { taps = 0; openDebug(); } }); }   // five taps within three seconds
 
