@@ -39,12 +39,12 @@ const NOTES = {
   rico: 'Each level is 1 bounce: each time it hits, there is a 50% chance the shot glances off (otherwise it is spent), at an angle with a little randomness, like a ball off a wall, and may hit another enemy in its way (it does not aim). Up to 2 bounces per shot; a bounced shot does half damage.',
   flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
   gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
-  dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes (that part recharges in 3 seconds; with Lane Jets the lane change warps the same way). It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
+  dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
   sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
   beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
   scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
   missile: 'One missile every 1.7 seconds, then every 0.85, then every 0.57. Each does 2.5× your shot damage to its target and half of that to enemies close by.',
-  arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first wave or two little comes close enough for it; from about wave 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
+  arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
   toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
   cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
   orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
@@ -52,22 +52,22 @@ const NOTES = {
   chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
   over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
   slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
-  nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2). A boss in the circle takes 45 damage per level.',
+  nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2), ships a boss has just let loose included. A boss in the circle takes 45 damage per level. A latcher clamped onto you stays: only shaking gets it off.',
   // station modules
   'm:dmg': '+10% damage per level: +50% with all 5.',
   'm:rate': '+6% fire rate per level: +30% with all 5.',
   'm:speed': '+8% bullet speed per level: +40% with all 5.',
   'm:twin': 'Start each run with the Split Barrel booster already at level 1, 2 or 3. The booster adds to it, up to level 3 in all.',
   'm:hull': '+1 hull: a new ship takes 1 hit and the 2nd ends the run. It has a single level. A ship can add 2 hull at the most, so one more can come from a Hull Plate booster.',
-  'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.',
+  'm:revive': 'The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and clears a circle round the ship (285 units): enemies and shots in it are destroyed, and a boss in it takes 80 damage.',
   'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
   'm:charge': 'Recharge speed goes up 15%, 30% and 45% over the base at levels 1, 2 and 3: the 15-second recharge becomes about 13, 11.5 and 10.3 seconds.',
-  'm:drone': 'One drone from the first wave. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
-  'm:missile': 'One homing missile every 1.7 seconds from the first wave. Seeker Pod boosters make them come faster.',
+  'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
+  'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
   'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to ' + again(1) + ', then ' + again(2) + ' on a second reroll of the same offer.',
-  'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
+  'm:head': 'A free booster before the first swarm. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
   'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
   'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
   'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
@@ -89,7 +89,7 @@ const boosterCard = u => `
           <div class="stats"><span>${RARITY[u.r]}</span><span>${u.max >= 99 ? 'No limit' : 'Up to <b>' + u.max + '</b> ' + (u.max === 1 ? 'level' : 'levels')}</span></div>
           <p class="detail">${esc(NOTES[u.id])}</p>
         </article>`;
-const rarityBlurb = ['The everyday picks. Most cards you are offered are these.', 'New weapons and systems. These are what the booster after a boss is mostly made of.', 'The strongest and strangest. Rare early, a little more likely each wave.'];
+const rarityBlurb = ['The everyday picks. Most cards you are offered are these.', 'New weapons and systems. These are what the booster after a boss is mostly made of.', 'The strongest and strangest. Rare early, a little more likely each swarm.'];
 const boosters = [0, 1, 2].map(r => { const list = UP.filter(u => u.r === r); return `
     <section class="band ${rarClass[r]}" aria-labelledby="h-r${r}">
       <div class="band-head"><h3 id="h-r${r}">${RARITY[r]}</h3><span>${list.length} boosters</span></div>
@@ -224,8 +224,8 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <h1>Build the <b>ship</b></h1>
     <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} station modules, with what each one really does in numbers.</p>
     <div class="kinds">
-      <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after waves ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} wave (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
+      <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after swarms ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} swarm (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
+      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
     </div>
   </header>
 
@@ -238,9 +238,9 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <table>
         <thead><tr><th scope="col" style="text-align:left">Chance for each card</th><th scope="col" class="common">${RARITY[0]}</th><th scope="col" class="rare">${RARITY[1]}</th><th scope="col" class="proto">${RARITY[2]}</th></tr></thead>
         <tbody>
-          ${shuttleWaves.map((n, i) => oddsRow('Shuttle after wave ' + n + (i === shuttleWaves.length - 1 ? ' and later' : ''), i === 0 ? 'The first one you meet' : i === shuttleWaves.length - 1 ? 'Prototypes stop getting more likely here' : 'Prototypes are creeping up', shuttleW(n))).join('\n          ')}
-          ${oddsRow('Leaving the station after a boss', 'After waves ' + BOSS_EVERY + ', ' + 2 * BOSS_EVERY + ', ' + 3 * BOSS_EVERY + ' and so on', w.slice(0, 3))}
-          ${oddsRow('Head Start', 'The free pick before wave 1, if you own that module', w.slice(3, 6))}
+          ${shuttleWaves.map((n, i) => oddsRow('Shuttle after swarm&nbsp;' + n + (i === shuttleWaves.length - 1 ? ' and later' : ''), i === 0 ? 'The first one you meet' : i === shuttleWaves.length - 1 ? 'Prototypes stop getting more likely here' : 'Prototypes are creeping up', shuttleW(n))).join('\n          ')}
+          ${oddsRow('Leaving the station after a boss', 'After swarms ' + (BOSS_EVERY + 1) + ', ' + (2 * BOSS_EVERY + 1) + ', ' + (3 * BOSS_EVERY + 1) + ' and so on', w.slice(0, 3))}
+          ${oddsRow('Head Start', 'The free pick before swarm 1, if you own that module', w.slice(3, 6))}
         </tbody>
       </table>
     </div>
@@ -250,7 +250,7 @@ ${boosters}
   <section class="part" id="modules" aria-labelledby="h-modules">
     <div class="part-head">
       <h2 id="h-modules">Station modules</h2>
-      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever wave it was. Buying every level of everything costs <b>◆ ${allCost.toLocaleString('en-US')}</b>.</p>
+      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever swarm it was. Buying every level of everything costs <b>◆ ${allCost.toLocaleString('en-US')}</b>.</p>
     </div>
     <div class="timeline">${order.map(moduleCard).join('')}
     </div>
@@ -266,8 +266,8 @@ ${boosters}
       <dt>Fire rate</dt><dd><b>2.75</b> volleys a second × Feed Mechanism × Rapid Feed × Overdrive</dd>
       <dt>Shot speed</dt><dd>Mass Driver × Rail Coils</dd>
       <dt>Hull</dt><dd><b>1</b> + Reinforced Hull + Hull Plate − Overdrive, never less than 1</dd>
-      <dt>Shield</dt><dd><b>15</b> seconds to recharge, less 3.5 for each shield level past the first (Aegis Generator and Aegis Shell both count), less 2 for each Fast Recharge level, never under 4</dd>
-      <dt>Scrap</dt><dd>Salvage Rig × Scavenger</dd>
+      <dt>Shield</dt><dd><b>15</b> seconds to recharge, less 3.5 for each shield level past the first (Aegis Generator and Aegis Shell both count), then Fast Recharge makes it 15, 30 or 45% quicker, never under 4</dd>
+      <dt>Scrap</dt><dd>Salvage Rig × Scavenger, and half as much again on a run started in a hive's second zone, or double in its third</dd>
       <dt>Shots per volley</dt><dd><b>1</b>, plus Split Barrel's extra shots on the volleys its level gives them to</dd>
     </dl>
   </section>

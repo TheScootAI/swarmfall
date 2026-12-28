@@ -3199,6 +3199,31 @@ const GROUPS = {
     check(f0 === '#cxTabE' && onEntry && op === 'e:wasp' && f1 === '#cxBack' && !back1.open && back1.shown && f2 === '#cxBody [data-id="e:wasp"]' && back2.title && !back2.console && f3 === '#btnConsole',
       'controller: the ring starts on the Enemies tab and moves down the list, A opens an entry, B goes back to the list (ring on that entry) and then to the title (ring on Console)', [f0, onEntry, op, f1, JSON.stringify(back1), f2, JSON.stringify(back2), f3].join(' · '));
     await pp.page.context().close();
+
+    // ---- the figures written out by hand (each boss's hits, scrap and swarms, in the Console's words and the enemy guide) against the game's own tables and formulas ----
+    const src = fs.readFileSync(GAME, 'utf8'), shower = (src.match(/n = (Math\.max\(\d+, Math\.round\(.*?\* scrapFade\(G\.wave\)\)\))/) || [])[1];   // the boss's shower, as killEnemy() counts it
+    check(!!shower, 'the scrap a boss showers is still counted by the expression this check reads from index.html');
+    const fg = await open(); await fg.page.tap('#btnPlay'); await fg.waitFor(x => x.state === 'play');
+    const figs = await fg.page.evaluate(shower => { const s = window.__swarmfall, G = s.G, count = new Function('e', 'G', 'FINAL', 'scrapFade', 'return ' + shower);
+      return s.BOSSES.map((b, i) => {
+        for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.enemies = []; G.eb.length = 0; G.em.length = 0; G.wave = s.bossAt(i + 1) - 1; s.nextWave(); for (const q of G.queue) q.fn(); G.queue.length = 0;
+        const e = G.enemies.find(x => x.type === b.type), hits = hp => Math.ceil(hp / s.S.dmg), scrap = 'Scrap ' + count(e, G, s.FINAL, s.scrapFade);
+        let want = ['Hits to destroy ' + hits(e.maxHp), scrap];
+        if (b.type === 'cube') want.push('Each half ' + hits(e.maxHp * s.CUBE.share[1] / s.CUBE.share[0]), 'Each quarter ' + hits(e.maxHp * s.CUBE.share[2] / s.CUBE.share[0]));
+        if (b.type === 'siege') want = ['Hits to destroy ' + hits(e.maxHp) + ' while open', 'Shut, a hit does ' + Math.round(100 * s.SIEGE.armour) + '%', scrap];
+        if (b.type === 'triad') want[0] += ' (the core)';
+        if (b.type === 'final') { const cut = [1].concat(s.FINAL.cut, 0), phase = cut.slice(1).map((c, k) => hits(e.maxHp * (cut[k] - c)));   // no hit carries it past a phase
+          want[0] = 'Hits to destroy ' + phase.reduce((a, n) => a + n, 0) + ' (' + phase[0] + ' a phase)'; }
+        return { type: b.type, want, words: s.CODEX.boss[b.type].stats, again: 'returns on swarms ' + s.bossAt(i + 1 + s.BOSSES.length) + ' and ' + s.bossAt(i + 1 + 2 * s.BOSSES.length) };
+      }); }, shower || '0');
+    const stale = figs.flatMap(f => f.want.filter(w => !f.words.includes(w)).map(w => f.type + ' should say "' + w + '"'));
+    check(figs.length > 0 && !stale.length, 'the Console\'s hits and scrap for every boss are what the tables give', stale.join('; '));
+    const guide = fs.readFileSync(path.join(__dirname, '..', 'artifacts', 'enemy-guide', 'index.html'), 'utf8'), plain = h => h.replace(/<[^>]*>/g, '');
+    const behind = figs.flatMap(f => { const card = guide.split('<div class="stop').find(c => c.includes('src="img/' + f.type + '.png"')) || '';
+      const said = plain((card.match(/<div class="stats">(.*?)<\/div>/) || [, ''])[1].replace(/<\/span>/g, '|')).split('|');
+      return f.want.filter(w => !said.includes(w)).concat(plain(card).includes(f.again) ? [] : [f.again]).map(w => f.type + ' should say "' + w + '"'); });
+    check(!behind.length, 'the enemy guide\'s hits, scrap and return swarms for every boss are what the tables give', behind.join('; '));
+    await fg.page.context().close();
   },
   // A game controller (a pretend one: fakepad.js), from the start screen through a run, every screen, and its limits.
   pad: async () => {
@@ -3638,7 +3663,7 @@ const ABOUT = {
   stats: 'lifetime stats on the title: zeros on a fresh save, the panel\'s numbers and accuracy, only met kinds named, saved and loaded, an older save, a real run added in at its end, none from the simulation\'s bare ship or a test run, Start over keeps them',
   bay: 'the docking bay (the title): three stations on screen on narrow phones, the "Play full screen" link and its card, each opening its screen and coming back, nothing on the field, the ship on the Launch pad, every ordinary kind outside on any save (a V, a wall, a file, a streak) and never a boss or more than the cap, no tag line, the stations a clear 10 to 12 px under the windows and the stats panel the same gap below them, nothing outside on the glow layer, the state lines, hidden in play and back after a lost ship, the logo\'s five taps, a controller, reduced motion',
   small: 'a short phone: bottom bars and "More below" on every screen',
-  console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B',
+  console: 'the Console: question marks on a fresh save with nothing leaking, met enemies, bosses, boosters and modules shown with their words, every entry in swarm wording, boosters logged when a real run offers them and never on a test run, reload and an older save, a short phone, a controller\'s A and B, and each boss\'s written hits and scrap (Console and enemy guide) against the tables',
   pad: 'a game controller (a pretend one): the start screen, steering speed, pause, the pause screen, Burst flicks, a latcher shaken off, touch taking over, a disconnect, the death screen, the station, the bench, an introduction, the simulation\'s cards, the booster choice',
   field: 'the fixed playfield: 727 units high in every window, 402:812 on screen and centred below the safe top, the bars above and below covered, the HUD at its top, a pointer mapped onto it, a drag from a side bar, the bench\'s window line',
   safe: 'the phone\'s safe areas (?safe=62,34): the field fills the window below the status bar, the home-screen app (402 by 812 below the status bar, black-translucent reverted) sized from innerHeight with the field filling it, the HUD, the feedback button, every screen and an introduction\'s card keep out of the status bar and the home indicator; nothing moves without them',
@@ -3659,7 +3684,7 @@ const EST = {
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
   burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 41 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
-  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },
+  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 140 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
 

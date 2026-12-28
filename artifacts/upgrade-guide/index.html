@@ -106,8 +106,8 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <h1>Build the <b>ship</b></h1>
     <p class="lede">Everything that makes your ship stronger: all 30 boosters and all 17 station modules, with what each one really does in numbers.</p>
     <div class="kinds">
-      <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after waves 1 and 4, then after every 6th wave (10, 16 and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ 10.</p><p><a href="#boosters">30 boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has 8; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs or while docked.</p><p><a href="#modules">17 modules</a></p></div>
+      <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after swarms 1 and 4, then after every 6th swarm (10, 16 and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ 10.</p><p><a href="#boosters">30 boosters</a></p></div>
+      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has 8; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs.</p><p><a href="#modules">17 modules</a></p></div>
     </div>
   </header>
 
@@ -120,11 +120,11 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <table>
         <thead><tr><th scope="col" style="text-align:left">Chance for each card</th><th scope="col" class="common">Common</th><th scope="col" class="rare">Rare</th><th scope="col" class="proto">Prototype</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Shuttle after wave 1<small>The first one you meet</small></th><td class="common">56%</td><td class="rare">35%</td><td class="proto">9%</td></tr>
-          <tr><th scope="row">Shuttle after wave 4<small>Prototypes are creeping up</small></th><td class="common">54%</td><td class="rare">34%</td><td class="proto">12%</td></tr>
-          <tr><th scope="row">Shuttle after wave 10 and later<small>Prototypes stop getting more likely here</small></th><td class="common">51%</td><td class="rare">32%</td><td class="proto">17%</td></tr>
-          <tr><th scope="row">Leaving the station after a boss<small>After waves 6, 12, 18 and so on</small></th><td class="common">never</td><td class="rare">60%</td><td class="proto">40%</td></tr>
-          <tr><th scope="row">Head Start<small>The free pick before wave 1, if you own that module</small></th><td class="common">70%</td><td class="rare">30%</td><td class="proto">never</td></tr>
+          <tr><th scope="row">Shuttle after swarm&nbsp;1<small>The first one you meet</small></th><td class="common">56%</td><td class="rare">35%</td><td class="proto">9%</td></tr>
+          <tr><th scope="row">Shuttle after swarm&nbsp;4<small>Prototypes are creeping up</small></th><td class="common">54%</td><td class="rare">34%</td><td class="proto">12%</td></tr>
+          <tr><th scope="row">Shuttle after swarm&nbsp;10 and later<small>Prototypes stop getting more likely here</small></th><td class="common">51%</td><td class="rare">32%</td><td class="proto">17%</td></tr>
+          <tr><th scope="row">Leaving the station after a boss<small>After swarms 7, 13, 19 and so on</small></th><td class="common">never</td><td class="rare">60%</td><td class="proto">40%</td></tr>
+          <tr><th scope="row">Head Start<small>The free pick before swarm 1, if you own that module</small></th><td class="common">70%</td><td class="rare">30%</td><td class="proto">never</td></tr>
         </tbody>
       </table>
     </div>
@@ -184,9 +184,9 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <div class="grid">
         <article class="item rare" id="booster-dash">
           <div class="top"><h4>Burst Thrusters</h4><span class="tag">Specials</span></div>
-          <p class="says">Flick up or down to warp. Nothing can hit you as you go. The ship drifts home by itself. (Keys: up and down.)</p>
+          <p class="says">Flick up or down to warp. Nothing can hit you as you go. Recharges in 3 seconds. The ship drifts home by itself. (Keys: up and down.)</p>
           <div class="stats"><span>Rare</span><span>Up to <b>1</b> level</span></div>
-          <p class="detail">A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes (that part recharges in 3 seconds; with Lane Jets the lane change warps the same way). It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.</p>
+          <p class="detail">A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.</p>
         </article>
         <article class="item rare" id="booster-twin">
           <div class="top"><h4>Split Barrel</h4><span class="tag">Weapons</span></div>
@@ -259,7 +259,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
     <section class="band proto" aria-labelledby="h-r2">
       <div class="band-head"><h3 id="h-r2">Prototype</h3><span>11 boosters</span></div>
-      <p class="note">The strongest and strangest. Rare early, a little more likely each wave.</p>
+      <p class="note">The strongest and strangest. Rare early, a little more likely each swarm.</p>
       <div class="grid">
         <article class="item proto" id="booster-beam">
           <div class="top"><h4>Laser Drone</h4><span class="tag">Specials</span></div>
@@ -277,7 +277,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
           <div class="top"><h4>Arc Caster</h4><span class="tag">Weapons</span></div>
           <p class="says">Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.</p>
           <div class="stats"><span>Prototype</span><span>Up to <b>3</b> levels</span></div>
-          <p class="detail">About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first wave or two little comes close enough for it; from about wave 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.</p>
+          <p class="detail">About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.</p>
         </article>
         <article class="item proto" id="booster-orb">
           <div class="top"><h4>Ball Lightning</h4><span class="tag">Weapons</span></div>
@@ -325,7 +325,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
           <div class="top"><h4>Reactive Nova</h4><span class="tag">Shields</span></div>
           <p class="says">Taking a hit blasts away every enemy and shot in a circle round the ship.</p>
           <div class="stats"><span>Prototype</span><span>Up to <b>2</b> levels</span></div>
-          <p class="detail">When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2). A boss in the circle takes 45 damage per level.</p>
+          <p class="detail">When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2), ships a boss has just let loose included. A boss in the circle takes 45 damage per level. A latcher clamped onto you stays: only shaking gets it off.</p>
         </article>
       </div>
     </section>
@@ -334,7 +334,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <section class="part" id="modules" aria-labelledby="h-modules">
     <div class="part-head">
       <h2 id="h-modules">Station modules</h2>
-      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever wave it was. Buying every level of everything costs <b>◆ 12,155</b>.</p>
+      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever swarm it was. Buying every level of everything costs <b>◆ 12,155</b>.</p>
     </div>
     <div class="timeline">
       <div class="stop start">
@@ -405,7 +405,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
             <p class="says">Start each run with a wing drone that fires fast, aimed shots.</p>
             <div class="stats"><span>Fitted on a <b>new ship</b></span><span><b>1</b> level</span><span class="gold">◆ <b>300</b></span></div>
             
-            <p class="detail">One drone from the first wave. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.</p>
+            <p class="detail">One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.</p>
           </article>
         </div>
       </div>
@@ -489,7 +489,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
             <p class="says">Start each run with homing missiles.</p>
             <div class="stats"><span>Fitted after your <b>5th</b> boss</span><span><b>1</b> level</span><span class="gold">◆ <b>300</b></span></div>
             
-            <p class="detail">One homing missile every 1.7 seconds from the first wave. Seeker Pod boosters make them come faster.</p>
+            <p class="detail">One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.</p>
           </article>
         </div>
       </div>
@@ -513,7 +513,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
             <p class="says">Pick a free booster before leaving the station.</p>
             <div class="stats"><span>Fitted after your <b>7th</b> boss</span><span><b>1</b> level</span><span class="gold">◆ <b>300</b></span></div>
             
-            <p class="detail">A free booster before the first wave. 70% of the cards are common and 30% rare; never a prototype.</p>
+            <p class="detail">A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.</p>
           </article>
         </div>
       </div>
@@ -525,7 +525,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
             <p class="says">Once per run, survive a killing blow.</p>
             <div class="stats"><span>Fitted after your <b>8th</b> boss</span><span><b>1</b> level</span><span class="gold">◆ <b>300</b></span></div>
             
-            <p class="detail">The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and blasts every enemy for 80 damage while wiping their shots.</p>
+            <p class="detail">The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and clears a circle round the ship (285 units): enemies and shots in it are destroyed, and a boss in it takes 80 damage.</p>
           </article>
         </div>
       </div>
@@ -554,8 +554,8 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <dt>Fire rate</dt><dd><b>2.75</b> volleys a second × Feed Mechanism × Rapid Feed × Overdrive</dd>
       <dt>Shot speed</dt><dd>Mass Driver × Rail Coils</dd>
       <dt>Hull</dt><dd><b>1</b> + Reinforced Hull + Hull Plate − Overdrive, never less than 1</dd>
-      <dt>Shield</dt><dd><b>15</b> seconds to recharge, less 3.5 for each shield level past the first (Aegis Generator and Aegis Shell both count), less 2 for each Fast Recharge level, never under 4</dd>
-      <dt>Scrap</dt><dd>Salvage Rig × Scavenger</dd>
+      <dt>Shield</dt><dd><b>15</b> seconds to recharge, less 3.5 for each shield level past the first (Aegis Generator and Aegis Shell both count), then Fast Recharge makes it 15, 30 or 45% quicker, never under 4</dd>
+      <dt>Scrap</dt><dd>Salvage Rig × Scavenger, and half as much again on a run started in a hive's second zone, or double in its third</dd>
       <dt>Shots per volley</dt><dd><b>1</b>, plus Split Barrel's extra shots on the volleys its level gives them to</dd>
     </dl>
   </section>
