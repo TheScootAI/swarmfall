@@ -28,6 +28,12 @@ const RULES = [
   [/\bTOOTS?\b|[tT]oot/, ['toot']],
   [/\bARC\b|updateArc|arcNearest/, ['arc']],
   [/\bBURST\b|burst(Go|Step)/, ['burst']],
+  [/\bLANE\b|laneGo|\bWARPH\b|sideWarp|vertWarp|warpFx|\bTRAIL\b|trail(Add|Start)|flicked/, ['burst']],   // the two lanes, the warp, how a flick is read
+  [/\bRELEASE\b|releaseSafe|diveToLane|\bHIVE\b/, ['released']],   // ships a boss lets loose (the Hive Core's wide missiles too)
+  [/\bNOVA\b|\bnova\b|novaWipe|\bNV\b/, ['stress']],
+  [/\bHARDS?\b|\bMODES\b|hardUnlock/, ['bench']],
+  [/\bSCRAP_FADE\b|scrapFade/, ['waves']],
+  [/\bPROLOGUE\b|\bPRO\b|startPrologue|proAllowed|meta\.prologue/, ['prologue']],
   [/\bLATCH\b|[lL]atch/, ['latcher']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],
@@ -54,6 +60,7 @@ const SECTIONS = {
   'three.js stage': ['gfx'], drawing: ['gfx'], 'docking bay': ['bay'], 'version check': ['version'], zones: ['bench'],
   'the Console': ['console'], 'enemy introductions': ['intro'], 'test bench': ['bench'], controller: ['pad', 'rumble'],
   'play full screen': ['bay'], save: ['stats', 'console'], cutscenes: ['sim'], input: ['burst', 'field'], UI: ['small'],
+  'the prologue': ['prologue'],
 };
 // Code every group runs through. A change here brings in a broader set, and the summary says that --all is the safe choice.
 const SHARED = /^(frame|updateGame|updateEnemies|damageEnemy|killEnemy|sweepDead|show|save|load|resize|syncScene|launchDive|updateDive|shot|onHit)$/;

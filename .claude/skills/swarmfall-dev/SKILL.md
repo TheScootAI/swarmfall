@@ -57,7 +57,8 @@ node smoke.js --only cube,boss-cube     # while iterating on one thing
 node smoke.js --only cube --slow        # its slow bot/fairness checks too, when that is what you changed
 node smoke.js --all                     # every group, fast checks (~18 min): shared code the rules cannot judge, big merges
 node smoke.js --full                    # the full regression: ONLY when the owner asks
-node smoke.js --list                    # groups, tiers, times
+node smoke.js --list                    # every group: tier, time, what it covers
+node smoke.js --changed --plan          # only say which groups --changed would run
 ```
 
 - **Stamp first:** `node tools/stamp.js` after your last edit to `index.html` and before the tests, since every run ends by checking the build stamp.
@@ -74,6 +75,20 @@ node smoke.js --list                    # groups, tiers, times
 node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>\n').pop().split('</script>')[0]);console.log('parses')"
 ```
 
+### How the tests run
+
+`smoke.js` uses headless Chromium in a phone viewport (402 by 874, the iPhone 18 Pro the field is made for: `PHONE`) with software WebGL. Its checks are in named groups. Each group opens its own fresh browser with a new save, so any group runs alone and in any order.
+
+**How the runner works.** Each group runs in a child process with its own browser (a new save), 3 at a time by default (`-j N`; the sandbox has 4 CPUs and each software-rendering browser keeps more than one busy, so 4 at once overloads it and slows every group), the longest first. A group gets a time limit of three times its usual length, at least 5 minutes (`EST` in `smoke.js`; `--timeout S`), and is killed past it. The terminal shows one line a group and only the failing checks; a group's whole output, each check stamped with the second it finished, is in `tools/out/smoke/<group>.log` (`-v` prints every check as it comes). **A group that fails is run once more on its own**; if it passes then, it is reported FLAKY (it failed beside others: load), and the run still passes; `--no-rerun` turns that off. The build stamp is checked once at the end of every run. `--serial` is the old way (one process, one group after another).
+
+**Slow checks.** The checks that play a fight with a bot for a minute or more, or sweep a dodger over many starting places, run only with `--slow` (in the groups chosen) or `--full`; otherwise they print `SKIP` and the summary counts them. In a group they are wrapped in `slow('what it is')`. A new check that takes more than about 20 seconds of play and judges fairness or tuning rather than a rule goes behind `slow()` too.
+
+**Behind `slow()`** (run by `--slow` and `--full` only; nothing was deleted): `warden`, the bot that plays the fight on swarms 19 and 55 with lancers left alone and kept out (about 11 minutes of the group's 13); `cube`, the dodger against single squares from 14 places, against both halves and against four quarters (45 s each); `siege`, the dodger out of the charge from five places, whole and badly hurt, and the whole fight against the dodger bot from five places; `triad`, the dodger against salvos and the whole fight; `sim`, the aiming bot on the other four stages and a whole stage played with the gun held (the paths' climb speed is still checked by number in the fast part). They judge fairness and tuning numbers that change with every tuning pass; the rules (what fires, what is let out, caps, timings) stay in the fast part. Where a skipped part used to leave the field clean for the next check, the fast part does that cleanup itself (the cube's halves and quarters).
+
+**`--changed`** reads `git diff` of `index.html` and `tools/smoke.js` against the point where the branch left `origin/main` (so uncommitted work and the branch's commits both count; `--changed=REF` picks another base) and adds the groups that matter: by the tables and names on the changed lines (`CUBE` brings `cube` and `boss-cube`, `EMP` brings `emp`, `UNLOCK` brings `waves` and so on), by section (the Console, the docking bay, the controller…), the groups whose checks changed, and `small` for any change to the styles or the HTML. It prints why it chose each. Code every group runs through (`frame`, `updateEnemies`, `damageEnemy`, `killEnemy`, `show`, `save`…) and code no rule knows add a broad set (`waves`, `stress`, `boss-cube`), with a note that `--all` is the safe choice there. The rules are in `tools/smoke-plan.js`: when a new table or feature gets a group, add a rule.
+
+**What some names on the debug handle are** (the full list is the `window.__swarmfall = {…}` line in `index.html`): `WARDENS` (counts of the Warden's beam pairs, lancers and packs), `TRIADS` (volleys, balls, salvos, balls per core), `FINALS` (the Queen's phases and when each began, breaks, hits taken while unhurt, spreads, wedges, beam pairs, lancers, packs, squares, charges, slams, splits), `spawnHolo` and `updateHolo` (a hologram flown by hand), `backdrop` (the nebula's sheet, which wears the grid in the simulation), `LATS` (the latcher blast's counts, and missiles popped at a swarm's end), `LK` (the killer-blow scene), `RUM` (what has rumbled), `askRefresh` (shows the version card by hand, as `shots.js version` does), `BAYS` (the docking bay's fliers, room, ring and outside), `bayFlight` (a flight by hand: `'pass'`, `'arc'` or `'group'`), `fieldRect()` (where the playfield is on screen in px, with `W`, `H`, whether the bars above and below are masked, `safeTop`, `safeBottom`), `PWA` (whether "Play full screen" is offered, and why).
+
 ## 5. Keep the docs in step
 
 - `README.md` covers how a run works, the enemy list with arrival waves, and the tuning tables.
@@ -87,7 +102,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 
 ## 6. Ship
 
-1. `tools/ship.sh "message" --push` does steps 1 and 2 at once: stamps, runs `--changed` (`--tests quick|all|full|none` to change that), commits every tracked change (`git commit -a`; add new files first) and pushes only with `--push`. Put your session's attribution lines in the message. By hand: run `node tools/stamp.js` as the last edit before every commit that goes to `main` (and again after merging a branch into `main`; every smoke run fails if it was forgotten), commit with a message that says what changed for the player and why, push. That is the deploy to https://thescootai.github.io/swarmfall/. Then check that the Pages deployment for that commit succeeded.
+1. `tools/ship.sh "message" --push` stamps, tests, commits and pushes in one (publishing is the steps after): it stamps, runs `--changed` (`--tests quick|all|full|none` to change that), commits every tracked change (`git commit -a`; add new files first) and pushes only with `--push`. Put your session's attribution lines in the message. By hand: run `node tools/stamp.js` as the last edit before every commit that goes to `main` (and again after merging a branch into `main`; every smoke run fails if it was forgotten), commit with a message that says what changed for the player and why, push. That is the deploy to https://thescootai.github.io/swarmfall/. Then check that the Pages deployment for that commit succeeded.
 2. `node tools/publish.js <scratchpad>/pub game` builds the game artifact and prints the publish call (url https://claude.ai/artifact/WHbiJLyLcGYMiu2Bddz8s4, `file_path`, `root`, `files` with `vendor/three.min.js` and every `audio/*.mp3`): make it as printed.
    - **A trial for the owner** goes on a branch and the staging artifact, never the live one: `node tools/publish.js <scratchpad>/pub staging`.
 3. If a booster or module changed: add `upgrades` (it runs `tools/upgrade-guide.js`; commit the regenerated `artifacts/upgrade-guide/index.html`) and publish to https://claude.ai/artifact/EALugShxKLeMhoE6pxT3TC.
@@ -95,7 +110,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 
 ## 7. Owner comments on an artifact
 
-- Read the threads with `ArtifactComments` (`action: "read"`).
+- Read the threads with the artifact tool that reads comments (load it with ToolSearch if it is not listed).
 - A comment's `[location]` and `[on text]` lines tell you which card or wave marker it sits on. A comment on a wave marker ("Start at wave 8") applies to the enemies introduced at that stop, except any that have their own comment.
 - Make the change in the game, then update the guide and republish both.
 - Reply on each thread that was sent to Claude, saying what changed (and any interpretation you made), then resolve it.
