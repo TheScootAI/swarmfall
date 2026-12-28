@@ -33,7 +33,7 @@ const RULES = [
   [/\bNOVA\b|\bnova\b|novaWipe|\bNV\b/, ['stress']],
   [/\bHARDS?\b|\bMODES\b|hardUnlock/, ['bench']],
   [/\bSCRAP_FADE\b|scrapFade/, ['waves']],
-  [/\bPROLOGUE\b|\bPRO\b|startPrologue|proAllowed|meta\.prologue/, ['prologue']],
+  [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],
@@ -60,7 +60,6 @@ const SECTIONS = {
   'three.js stage': ['gfx'], drawing: ['gfx'], 'docking bay': ['bay'], 'version check': ['version'], zones: ['bench'],
   'the Console': ['console'], 'enemy introductions': ['intro'], 'test bench': ['bench'], controller: ['pad', 'rumble'],
   'play full screen': ['bay'], save: ['stats', 'console'], cutscenes: ['sim'], input: ['burst', 'field'], UI: ['small'],
-  'the prologue': ['prologue'],
 };
 // Code every group runs through. A change here brings in a broader set, and the summary says that --all is the safe choice.
 const SHARED = /^(frame|updateGame|updateEnemies|damageEnemy|killEnemy|sweepDead|show|save|load|resize|syncScene|launchDive|updateDive|shot|onHit)$/;
