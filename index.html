@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.5107';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-28.306e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1939,7 +1939,12 @@ const SPLIT = [null, { every: 3, add: 1 }, { every: 2, add: 1 }, { every: 1, add
 // and right along. So you can flick up and have the ship be a little higher so your thumb is not in the way. Flick down to go back to where
 // it is now. Have a little thruster animation when it happens." up: how far up the screen the high lane is; rate: how fast it eases there.
 const LANE = { up: 90, rate: 11, minY: 150 };
-const BURST = { fwd: 110, back: 48, out: 0.16, hold: 0.2, home: 2.4, near: 1.5, flick: { px: 34, ms: 160, slant: 0.6 } };
+const BURST = { fwd: 110, back: 48, hold: 0.2, home: 2.4, near: 1.5, flick: { px: 34, ms: 160, slant: 0.6 } };
+// The warp. The owner: "change the side speed boost booster also give you .25 secs of invincibility. It is like a warp. That would get you through the
+// beams!", then "Yes flick sideways. And have the burst thrusters do the same. They warp you up and down". inv: the owner's quarter second. The rest is mine:
+// hop: how far a sideways warp jumps (past a Warden pen's beam, shield and all); cool: its recharge by Side Thrusters level; vert: the recharge of the
+// invincibility up and down; flick: a sideways stroke far faster than ordinary steering, so a dodge does not set it off.
+const WARPH = { inv: 0.25, hop: 90, cool: [3, 2.6, 2.2, 1.8], vert: 3, flick: { px: 60, ms: 110, slant: 0.6 } };
 // A game controller (the controller section). The owner: "Make sure you can use a controller from the opening menu all
 // the way through the game with haptic feedback." Every number here is my choice, not the owner's.
 // dead: how far a stick must lean before it counts (sticks rest a little off centre); curve: the response past that
@@ -2219,10 +2224,10 @@ const HULL_UPGRADES = 2;
 const UP = [
   { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.' },
   { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.' },
-  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed.' },
+  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp.' },
   { id: 'plate', c: 'a', n: 'Hull Plate', r: 0, max: HULL_UPGRADES, d: '+1 max hull, so you can take 1 more hit. Repairs 1 now.', ok: () => mlv('hull') + ulv('plate') < HULL_UPGRADES },
   { id: 'velocity', c: 'w', n: 'Rail Coils', r: 0, max: 4, d: '+25% shot speed and +10% damage.' },
-  { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick your thumb up to burst forward, or down to drop back. The ship drifts home by itself. (Keys: up and down.)' },
+  { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. The ship drifts home by itself. (Keys: up and down.)' },
   { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull scrap in from much farther away.' },
   { id: 'patch', c: 'a', n: 'Patch Kit', r: 0, max: 99, d: 'Repair 2 hull now.', ok: () => P.hp < S.maxHp },
   { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every 2nd volley fires 1 extra shot.', 'Every volley fires 1 extra shot: two solid barrels.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
@@ -2373,7 +2378,7 @@ const CODEX = {
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
     heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
-    thrust: 'Each level adds 15% steering speed. All 4 make the ship 60% quicker side to side.',
+    thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. (Keys: Q and E. Controller: flick the right stick sideways.)',
     plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
     magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
@@ -2387,7 +2392,7 @@ const CODEX = {
     rico: 'Each level is 1 bounce: after a hit the shot glances off at an angle, like a ball off a wall, and may hit another enemy in its way (it does not aim). Up to 2 bounces per shot; a bounced shot does half damage.',
     flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
     gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
-    dash: 'A quick flick of the thumb up the screen lunges the ship 110 units forward, about a seventh of the way up the field; a flick down drops it 48 back, as far as it can go and stay on the screen. It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
+    dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes (that part recharges in 3 seconds; with Lane Jets the lane change warps the same way). It holds there a moment, then drifts home by itself, and the next burst is ready once it is home. On a keyboard: the up and down arrows, or W and S. It makes the ship no harder to hit: it only moves it.',
     sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
     scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
@@ -2440,7 +2445,7 @@ function recalc() {
   S.dmg = 10 * (1 + 0.1 * mlv('dmg')) * (1 + 0.25 * ulv('heavy')) * (1 + 0.1 * ulv('velocity')) * (1 + 0.2 * od);
   S.shotSpeed = SHOT_SPEED * (1 + 0.08 * mlv('speed')) * (1 + 0.25 * ulv('velocity'));
   S.shots = 1; S.split = Math.min(SPLIT.length - 1, mlv('twin') + ulv('twin')); S.pierce = ulv('pierce'); S.rico = ulv('rico');   // Split Barrel: the station's levels and the booster's add up, to 3
-  S.move = 240 * (1 + 0.15 * ulv('thrust')); S.burst = ulv('dash');
+  S.move = 240 * (1 + 0.15 * ulv('thrust')); S.warp = ulv('thrust'); S.burst = ulv('dash');
   S.maxHp = Math.max(1, 1 + Math.min(HULL_UPGRADES, mlv('hull') + ulv('plate')) - od);   // a new ship has 1 hull: one hit ends the run until hull is added
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
   S.crit = 0.15 * ulv('crit'); S.shield = mlv('shield') + ulv('shield'); S.shieldCD = Math.max(4, (15 - 3.5 * (S.shield - 1)) / (1 + [0, 0.15, 0.3, 0.45][mlv('charge')]));
@@ -4081,8 +4086,19 @@ function shot(x, y, ang, kind, dmgMul) {
 // and then it will float back to its home position."
 function burstGo(dir) {
   if (!S.burst || P.bPhase || !P.alive || IN.on || (G.state !== 'play' && G.state !== 'clear')) return false;
-  P.bPhase = 1; P.bT = 0; P.bTo = dir < 0 ? -Math.min(BURST.fwd, Math.max(0, shipY() - P.ly - LANE.minY)) : BURST.back; SFX.dash(dir < 0); rumble('burst');
-  burst(P.x, P.y + (dir < 0 ? 20 : -16), THRUST_RGB, 12, 150, 0.35); return true;
+  P.bPhase = 2; P.bT = 0; P.bTo = dir < 0 ? -Math.min(BURST.fwd, Math.max(0, shipY() - P.ly - LANE.minY)) : BURST.back; SFX.dash(dir < 0); rumble('burst');
+  warpFx(P.x, P.y); P.dy = P.bTo; P.y = shipY() - P.ly + P.dy; warpFx(P.x, P.y); vertWarp(); return true;   // a warp: it is there at once
+}
+function warpFx(x, y) { burst(x, y, THRUST_RGB, 10, 150, 0.3); ringFx(x, y, 6, 26, 0x9ff3ff, 0.22); }
+// Untouchable for a moment as it warps up or down (never shortening a longer grace), when that has recharged.
+function vertWarp() { if (P.vertCd > 0) return false; P.vertCd = WARPH.vert; P.inv = Math.max(P.inv, WARPH.inv); return true; }
+// Side Thrusters: a flick sideways jumps the ship that way, untouchable as it goes. Returns how far it went (0: no warp).
+// Not while a latcher is clamped on: its shake is made of sideways flicks, and a warp would dodge the blast.
+function sideWarp(dir) {
+  if (!S.warp || P.sideCd > 0 || SHK.any || !P.alive || IN.on || (G.state !== 'play' && G.state !== 'clear')) return 0;
+  const from = P.x, to = clamp(from + dir * WARPH.hop, 14, W - 14); if (Math.abs(to - from) < 8) return 0;
+  warpFx(from, P.y); P.x = to; P.target = null; warpFx(to, P.y); SFX.dash(true); rumble('burst');
+  P.sideCd = WARPH.cool[Math.min(4, S.warp) - 1]; P.inv = Math.max(P.inv, WARPH.inv); return to - from;
 }
 // A flick: up from the low lane lifts the ship to the high one, down from the high lane puts it back; a flick the way it is already
 // standing is a burst when Burst Thrusters are fitted (so the booster still works, from either lane).
@@ -4092,6 +4108,7 @@ function laneGo(dir) {
   if (!mlv('lanes')) return burstGo(dir);   // no Lane Jets: one lane, and a flick is the burst alone
   if (P.lane === to) return burstGo(dir);
   P.lane = to; SFX.dash(dir < 0); rumble('burst');
+  if (S.burst && vertWarp()) { warpFx(P.x, P.y); P.ly = to ? LANE.up : 0; P.y = shipY() - P.ly + P.dy; warpFx(P.x, P.y); return true; }   // with Burst Thrusters the lane change warps too
   burst(P.x, P.y + (dir < 0 ? 18 : -14), THRUST_RGB, 14, 160, 0.3);   // the thrusters flare as it moves
   P.fl = 0.3; return true;
 }
@@ -4101,8 +4118,7 @@ function laneStep(dt) {
   if (P.fl > 0) { P.fl -= dt; if (P.alive && G.state === 'play') burst(P.x + rand(-4, 4), P.y + (P.lane ? 18 : -12), THRUST_RGB, 1, 90, 0.25); }   // a short trail while it flies
 }
 function burstStep(dt) {
-  if (P.bPhase === 1) { P.bT += dt; const k = Math.min(1, P.bT / BURST.out); P.dy = P.bTo * (1 - (1 - k) * (1 - k)); if (k >= 1) { P.bPhase = 2; P.bT = 0; } }
-  else if (P.bPhase === 2) { P.bT += dt; if (P.bT >= BURST.hold) P.bPhase = 3; }
+  if (P.bPhase === 2) { P.bT += dt; if (P.bT >= BURST.hold) P.bPhase = 3; }
   else if (P.bPhase === 3) { P.dy -= P.dy * Math.min(1, BURST.home * dt); if (Math.abs(P.dy) < BURST.near) { P.dy = 0; P.bPhase = 0; if (P.alive && G.state === 'play') ringFx(P.x, P.y, 5, 20, 0x9ff3ff, 0.22); } }   // home: a small ring says the thrusters are ready again
 }
 function updatePlayer(dt) {
@@ -4115,6 +4131,8 @@ function updatePlayer(dt) {
   else if (P.target != null) P.x += clamp(P.target - P.x, -S.move * 2.2 * dt, S.move * 2.2 * dt);
   P.x = clamp(P.x, 14, W - 14); P.vx = lerp(P.vx, (P.x - x0) / Math.max(dt, 0.001), 0.3);
   P.inv -= dt;
+  if (P.sideCd > 0 && (P.sideCd -= dt) <= 0 && S.warp) ringFx(P.x, P.y, 5, 20, 0x9ff3ff, 0.22);   // a small ring says the warp is ready again
+  if (P.vertCd > 0) P.vertCd -= dt;
   if (S.shield > 0 && !P.shieldUp) { P.shieldT -= dt; if (P.shieldT <= 0) { P.shieldUp = true; SFX.shield(); drawHud(); } }
   if (G.state !== 'play' && (G.state !== 'sim' || SIMS.ended || SIMS.wait)) return;
   P.fireT -= dt;
@@ -5507,7 +5525,7 @@ function resetField() {
 }
 function titleScene() {   // the docking bay: no enemies on the field (what flies past its windows is bayStep's)
   resetField(); G.wave = 0; G.up = {}; recalc(); G.form = { cols: 6, top: 62 };
-  P.x = W / 2; P.vx = 0; P.alive = true; P.inv = 0; P.shieldUp = false; P.target = null; ship.visible = true; bayPose();
+  P.x = W / 2; P.vx = 0; P.alive = true; P.inv = 0; P.sideCd = P.vertCd = 0; P.shieldUp = false; P.target = null; ship.visible = true; bayPose();
 }
 function showTitle() {
   testMods = null; G.state = 'title'; titleScene(); $('hud').hidden = true;
@@ -6284,6 +6302,7 @@ addEventListener('keydown', e => {
   if (typing(e)) return;               // letters typed into the feedback box are not game keys
   audioInit(); const k = e.key.toLowerCase();
   if (k === 'arrowleft' || k === 'arrowright' || k === 'a' || k === 'd') { keys[k] = true; if (inPlay()) e.preventDefault(); }
+  else if ((k === 'q' || k === 'e') && inPlay()) { if (!e.repeat) sideWarp(k === 'q' ? -1 : 1); }   // Side Thrusters' warp
   else if ((k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's') && inPlay()) { e.preventDefault(); if (!e.repeat) laneGo(k === 'arrowup' || k === 'w' ? -1 : 1); }   // Burst Thrusters; the arrows must not scroll the page
   else if (G.state === 'cut') { /* a cutscene always plays out */ }
   else if (IN.on) { if (k === ' ' || k === 'enter') e.preventDefault(); introDone(); }   // any key carries on from an introduction
@@ -6316,6 +6335,9 @@ addEventListener('pointermove', e => {
     const raw = drag.tx + (e.clientX - drag.sx) * unitsPerPx * 1.35, t = clamp(raw, 14, W - 14);
     if (t !== raw) { drag.sx = e.clientX; drag.tx = t; }   // re-anchor at the wall so reversing responds at once
     P.target = t;
+    // A flick sideways (Side Thrusters): the drag moves with the ship, or steering would pull it straight back.
+    const H = WARPH.flick, hx = e.clientX - drag.fx, hy = e.clientY - drag.fy;
+    if (e.timeStamp - drag.ft <= H.ms && Math.abs(hx) >= H.px && Math.abs(hy) <= Math.abs(hx) * H.slant && sideWarp(Math.sign(hx))) { drag.sx = e.clientX; drag.tx = P.x; drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }
     // A flick up or down (Burst Thrusters): far enough, fast enough, and much more up-and-down than sideways (BURST.flick).
     const F = BURST.flick, fy = e.clientY - drag.fy, fx = e.clientX - drag.fx;
     if (e.timeStamp - drag.ft > F.ms) { drag.fx = e.clientX; drag.fy = e.clientY; drag.ft = e.timeStamp; }   // too slow to be a flick: start the watch again from here
@@ -6462,6 +6484,9 @@ function padPoll(now) {
   if (play) {
     if (padFresh(PAD_B.rb)) laneGo(-1); else if (padFresh(PAD_B.lb)) laneGo(1);
     const F = PAD.flick, ary = Math.abs(PADS.ry);   // a flick of the right stick: from near the middle to far up or down, quickly, and much more up and down than sideways
+    const arx = Math.abs(PADS.rx);
+    if (arx < F.rest) { PADS.sideT = now; PADS.sided = false; }
+    else if (!PADS.sided && arx >= F.v && now - PADS.sideT <= F.ms && ary <= arx * F.slant) { PADS.sided = true; sideWarp(Math.sign(PADS.rx)); }
     if (ary < F.rest) { PADS.restT = now; PADS.flicked = false; }
     else if (!PADS.flicked && ary >= F.v && now - PADS.restT <= F.ms && Math.abs(PADS.rx) <= ary * F.slant) { PADS.flicked = true; laneGo(PADS.ry < 0 ? -1 : 1); }
     return;
@@ -6738,7 +6763,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

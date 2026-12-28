@@ -1584,6 +1584,23 @@ const GROUPS = {
     check(lanes.fired === true && lanes.lane1 === 1 && Math.abs(lanes.yUp - (lanes.home - 90)) < 2 && lanes.noBurst && lanes.sameLaneIgnored, 'two lanes: a flick up lifts the ship 90 units to the high lane, and a second flick up does nothing without the booster', JSON.stringify(lanes));
     check(Math.abs(lanes.yDown - lanes.home) < 2 && lanes.lane0 === 0, 'a flick down brings it back to the low lane', JSON.stringify(lanes));
     check(Math.abs(lanes.up2 - (lanes.home - 90)) < 2 && lanes.burstFromHigh === true && lanes.dy < -30 && lanes.bound, 'with Burst Thrusters a flick up from the high lane still bursts forward, and never past the top bound', JSON.stringify(lanes));
+    // ---- the warp: Side Thrusters sideways, Burst Thrusters up and down, each untouchable for a moment ----
+    const clear = () => page.evaluate(() => { const w = window.__swarmfall, G = w.G, P = w.P; for (const e of G.enemies) { e.dead = true; w.scene.remove(e.g); } G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; const g = w.spawnEnemy('mite', null, null, { x: 30, y: 60 }); g.def = { ...g.def, speed: 0 }; g.state = 'still';
+      G.up = { thrust: 1 }; w.recalc(); P.lane = 0; P.ly = 0; P.dy = 0; P.bPhase = 0; P.x = 180; P.target = null; P.inv = 0; P.sideCd = 0; P.vertCd = 0; });
+    const side = [[150, 620, 0], [175, 621, 30], [200, 621, 60], [225, 622, 90]], easy = [[150, 620, 0], [165, 620, 60], [180, 620, 120], [195, 620, 180], [210, 620, 240]];
+    await clear(); await stroke(easy); await page.waitForTimeout(300);
+    const slowSide = await page.evaluate(() => ({ cd: window.__swarmfall.P.sideCd, x: Math.round(window.__swarmfall.P.x) }));
+    check(!(slowSide.cd > 0), 'an ordinary sideways drag only steers: no warp', JSON.stringify(slowSide));
+    await clear(); await stroke(side); await page.waitForTimeout(300);
+    const quick = await page.evaluate(() => ({ cd: window.__swarmfall.P.sideCd, x: Math.round(window.__swarmfall.P.x) }));
+    check(quick.cd > 0 && quick.x > 180 + 80, 'a quick sideways flick warps the ship that way, and the finger does not pull it back', JSON.stringify(quick));
+    await clear();
+    const w = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, H = s.WARPH, o = {}; o.went = s.sideWarp(1); o.inv = P.inv; o.x = P.x; o.again = s.sideWarp(-1); const hp = P.hp, sh = P.shieldUp; s.hitPlayer(); o.unhurt = P.hp === hp && P.shieldUp === sh && P.alive;
+      P.sideCd = 0; P.inv = 1.5; s.sideWarp(-1); o.kept = P.inv; s.G.up = {}; s.recalc(); P.sideCd = 0; o.without = s.sideWarp(1); o.hop = H.hop; return o; });
+    check(w.went === w.hop && w.x === 180 + w.hop && w.inv >= 0.2 && w.inv <= 0.25 && w.unhurt && w.again === 0 && w.kept === 1.5 && w.without === 0, 'the warp jumps by its reach with a quarter second untouchable, waits to recharge, never shortens a longer grace, and needs Side Thrusters', JSON.stringify(w));
+    await clear();
+    const v = await page.evaluate(() => { const s = window.__swarmfall, P = s.P, o = {}; s.G.up = { dash: 1 }; s.recalc(); o.up = s.burstGo(-1); o.dy = P.dy; o.inv = P.inv; P.bPhase = 0; P.dy = 0; P.inv = 0; s.burstGo(1); o.cooling = P.inv; return o; });
+    check(v.up && v.dy === -110 && v.inv === 0.25 && v.cooling === 0, 'Burst Thrusters warp at once, untouchable as they go, and that recharges before it works again', JSON.stringify(v));
     await page.context().close();
   },
   // Attack groups (ATTACK): the wedge (a V of mites in front of a wasp, weaver or splitter) and the pincer (two files
