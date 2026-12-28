@@ -2,7 +2,7 @@
 
 A roguelite swarm shooter for phones and desktops, built with three.js in a single `index.html`.
 
-Enemy formations fly in, hold, and dive at you. You launch from a space station. A booster shuttle pulls alongside with a choice of three boosters after waves 1 and 4, then after every sixth wave (10, 16, 22 and so on). Wave 7 and every sixth wave after it (13, 19 and so on) is a boss; destroy it and you fly back to the station, dock, and unlock a new module. Scrap you collect upgrades those modules, and it carries over when your ship is destroyed.
+Enemy formations fly in, hold, and dive at you. You launch from a space station. A booster shuttle pulls alongside with a choice of three boosters after waves 1 and 4, then after every sixth wave (10, 16, 22 and so on). Half the time one of the three upgrades a booster you already picked this run, and more often after a reroll. Wave 7 and every sixth wave after it (13, 19 and so on) is a boss; destroy it and you fly back to the station, dock, and unlock a new module. Scrap you collect upgrades those modules, and it carries over when your ship is destroyed.
 
 ## Play
 

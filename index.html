@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.45b9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-28.be98';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1657,6 +1657,8 @@ const CATEGORY = { w: 'Weapons', a: 'Armor', h: 'Shields', s: 'Specials' };
 // (1, 4, 10, 16, 22 and so on). Every BOSS_EVERY-th wave is a boss: it ends at the station, and leaving there
 // gives the rare booster, so no shuttle comes after a boss wave even when the count lands on one (wave 25 if a boss were not there).
 const SHUTTLE = { after: [1, 4], every: 6 }, BOSS_EVERY = 6;
+// The chance that one card of a shuttle's (or a boss's) offer is an upgrade to a booster already picked this run: as first dealt, then after each reroll of that offer.
+const UPAGAIN = [0.5, 0.75, 0.9];
 // The owner: the Hive Core is the 7th swarm, then 8, 9, 10, a booster, 11, 12 and the next boss: swarms 1 to 6, a boss on 7, and one more every 6 (7, 13, 19, ...).
 // bossNo(n) is the number of the boss that swarm n is, or leads to; bossAt(k) is the swarm boss k is on.
 const bossNo = n => Math.max(1, Math.ceil((n - 1) / BOSS_EVERY)), bossAt = k => 1 + k * BOSS_EVERY;
@@ -2283,7 +2285,7 @@ const SHOP = [
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
-  { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run.', cost: [30, 70, 130] },
+  { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.', cost: [30, 70, 130] },
   { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [300] },
   // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
   // twice and four times the dearest module's top level (Emergency Reboot, 300). The owner: "add a new ship upgrade that will
@@ -2431,7 +2433,7 @@ const codexArrives = k => k === 'mite' ? 1 : [].concat(UNLOCK[k])[0];   // the s
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
-  form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null, newMods: [] };
+  form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, rolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null, newMods: [] };
 const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height, and the station's when the ship sits on it
 const P = { x: W / 2, y: shipY(), dy: 0, lane: 0, ly: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
   shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, target: null, alive: true };
@@ -5645,11 +5647,16 @@ function nextWave() {
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
   const avail = UP.filter(u => ulv(u.id) < u.max && (!u.ok || u.ok())), out = [];
-  for (let i = 0; i < 3; i++) {
+  if (kind === 'wave' || kind === 'boss') {   // UPAGAIN: any rarity this offer can hold, so a Prototype comes back as readily as a Common
+    const mine = avail.filter(u => ulv(u.id) && w[u.r]);
+    if (mine.length && Math.random() < UPAGAIN[Math.min(G.rolls, UPAGAIN.length - 1)]) out.push(pick(mine));
+  }
+  while (out.length < Math.min(3, avail.length)) {
     let roll = Math.random() * (w[0] + w[1] + w[2]), rar = roll < w[0] ? 0 : roll < w[0] + w[1] ? 1 : 2;
     let pool = avail.filter(u => u.r === rar && !out.includes(u)); if (!pool.length) pool = avail.filter(u => !out.includes(u));
-    if (pool.length) out.push(pick(pool));
+    out.push(pick(pool));
   }
+  if (out.length > 1) { const i = Math.floor(Math.random() * out.length), u = out[0]; out[0] = out[i]; out[i] = u; }   // that card is not always the first
   return out;
 }
 function drawDraft() {
@@ -5665,7 +5672,7 @@ function drawDraft() {
   fitScreens();
 }
 function openDraft(kind) {
-  G.state = 'draft'; G.draftKind = kind; clearEnemyFire(); G.cards = rollCards(kind);
+  G.state = 'draft'; G.draftKind = kind; G.rolls = 0; clearEnemyFire(); G.cards = rollCards(kind);
   $('draftEyebrow').textContent = kind === 'start' ? zoneLabel(G.zone) + ' · pick ' + (G.start.i + 1) + ' of ' + G.start.n : kind === 'head' ? 'Station workshop · head start' : kind === 'boss' ? 'Station workshop · rare booster' : 'Booster shuttle · swarm ' + G.wave + ' cleared';
   drawDraft(); show('scrDraft'); drawHud();
 }
@@ -5877,7 +5884,7 @@ $('btnReset').onclick = () => {
   meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; meta.prologue = false; save();   // Start over also brings the opening tease back
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
 };
-$('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
+$('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.rolls++; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
 $('btnSkip').textContent = 'Skip for ◆ ' + SKIP_SCRAP;
 $('btnSkip').onclick = () => { if (G.state === 'draft') { G.run.scrap += SKIP_SCRAP; afterDraft(false); } };
 $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+b.dataset.i); };
@@ -6763,7 +6770,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

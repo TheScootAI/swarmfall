@@ -14,6 +14,7 @@ const num = name => +src.match(new RegExp('\\b' + name + ' = (\\d+)'))[1];
 const BOSS_EVERY = num('BOSS_EVERY'), SKIP_SCRAP = num('SKIP_SCRAP');
 const SHUTTLE = (0, eval)('(' + src.match(/const SHUTTLE = (\{[^}]*\})/)[1] + ')');   // the waves the booster shuttle follows
 // the odds line in rollCards(): [common, rare, prototype] weights for the booster after a boss, Head Start, and the shuttle
+const UPAGAIN = table('UPAGAIN'), again = i => Math.round(100 * UPAGAIN[i]) + '%';   // the chance one card upgrades a booster you have
 const W = src.match(/kind === 'boss' \? \[(\d+), (\d+), (\d+)\] : kind === 'head' \? \[(\d+), (\d+), (\d+)\] : (?:kind === 'start' \? \[\d+, \d+, \d+\] : )?\[(\d+), (\d+), (\d+) \+ Math\.min\((\d+), G\.wave\)\]/);
 if (!W) throw new Error('the odds line in rollCards() has changed: update the pattern in tools/upgrade-guide.js');
 const w = W.slice(1).map(Number), shuttleW = wave => [w[6], w[7], w[8] + Math.min(w[9], wave)];
@@ -65,7 +66,7 @@ const NOTES = {
   'm:missile': 'One homing missile every 1.7 seconds from the first wave. Seeker Pod boosters make them come faster.',
   'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
-  'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new boosters of the same kind of offer.',
+  'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to ' + again(1) + ', then ' + again(2) + ' on a second reroll of the same offer.',
   'm:head': 'A free booster before the first wave. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
   'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
   'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
@@ -231,7 +232,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <section class="part" id="boosters" aria-labelledby="h-boosters">
     <div class="part-head">
       <h2 id="h-boosters">Boosters</h2>
-      <p class="note">Each of the three cards is drawn on its own, and the same booster never appears twice in one offer. A booster already at its top level is not offered again. If nothing of the drawn rarity is left, you get a card of another rarity.</p>
+      <p class="note">From a shuttle or after a boss, there is a ${again(0)} chance that one of the three cards upgrades a booster you already picked this run (${again(1)} after one reroll of that offer, ${again(2)} after two), whatever its rarity. The other cards are drawn on their own with the chances below, and the same booster never appears twice in one offer. A booster already at its top level is not offered again. If nothing of the drawn rarity is left, you get a card of another rarity.</p>
     </div>
     <div class="table-wrap">
       <table>

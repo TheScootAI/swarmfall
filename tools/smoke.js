@@ -2368,6 +2368,17 @@ const GROUPS = {
         P.inv = 99; for (const e of G.enemies) if (!e.dead) { e.vx = e.vy = 0; }
         requestAnimationFrame(f); })(); }));
     check(nv.nearDead && nv.sideDead && !nv.farDead && nv.bnDead && !nv.bfDead && nv.slow < 0.5 && nv.speed === 1, 'Reactive Nova: a hit slows time and wipes out the enemies and shots inside its circle and none outside it', JSON.stringify(nv));
+    // An offer often holds an upgrade to a booster already picked, and more often after each reroll of it (UPAGAIN).
+    const ua = await page.evaluate(() => {
+      const s = window.__swarmfall, { G } = s, keep = { up: G.up, rolls: G.rolls }, N = 3000, out = { t: s.UPAGAIN, same: true, bossCommon: 0 };
+      const rate = (kind, id, up, rolls) => { G.up = up; G.rolls = rolls; let k = 0; for (let i = 0; i < N; i++) { const c = s.rollCards(kind); if (c.length !== 3 || new Set(c).size !== 3) out.same = false; if (c.some(u => u.id === id)) k++; if (kind === 'boss') out.bossCommon += c.filter(u => u.r === 0).length; } return k / N; };
+      out.bare = rate('wave', 'orb', {}, 0); out.r = [0, 1, 2, 5].map(n => rate('wave', 'orb', { orb: 1 }, n)); out.head = rate('head', 'rapid', { rapid: 1 }, 2);
+      out.top = rate('wave', 'orb', { orb: 3 }, 2); out.boss = rate('boss', 'orb', { orb: 1 }, 0); rate('boss', 'rapid', { rapid: 1 }, 2);
+      G.up = keep.up; G.rolls = keep.rolls; return out;
+    });
+    const near = (v, i) => v > ua.t[i] - 0.04 && v < ua.t[i] + 0.12;
+    check(ua.bare < 0.12 && near(ua.r[0], 0) && near(ua.r[1], 1) && near(ua.r[2], 2) && near(ua.r[3], 2) && ua.boss > ua.t[0] - 0.04 && ua.top === 0 && ua.head < 0.45 && ua.same && ua.bossCommon === 0,
+      'an offer holds an upgrade to a booster you have at the set chance, higher after each reroll; three different cards, none already at its top, no Common after a boss', JSON.stringify(ua));
     // Hull: two upgrades at the most, counting the station's Reinforced Hull and Hull Plate boosters together
     const hull = await page.evaluate(() => { const s = window.__swarmfall, was = s.meta.up.hull, plate = s.UP.find(u => u.id === 'plate'), out = {};
       for (const [m, b] of [[0, 2], [1, 1], [1, 2], [0, 1], [1, 0]]) { s.meta.up.hull = m; s.G.up = { plate: b }; s.recalc(); out[m + '+' + b] = s.S.maxHp + (plate.ok() ? ' more' : ' full'); }

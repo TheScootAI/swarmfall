@@ -34,7 +34,7 @@ const RULES = [
   [/\bCLOUD\b|[cC]loud|confuse|updateRam|afflicted|\bDART\b/, ['clouds']],
   [/looseFlight|\.loose\b/, ['released']],
   [/\bSENTRY\b|\bsats\b|updateSats|PLATFORM_PAID|\bLASER\b|updateLaser|\bDRONES?\b|[dD]rone/, ['sentry']],
-  [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|drawDraft/, ['stress']],
+  [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|UPAGAIN|drawDraft/, ['stress']],
   [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['boss-triad']],
   [/\bGFX\b|gfxWatch|MIX_SHADER|glowMat|glowing|bloom|\bdraw\(\)/, ['gfx']],
   [/\bDBG\b|drawDebug|openDebug|G\.test|testMods|\bZONES?\b|zone[A-Z]|G\.zone|meta\.zone/, ['bench']],
