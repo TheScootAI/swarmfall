@@ -671,7 +671,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.306e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-28.45b9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2224,7 +2224,7 @@ const HULL_UPGRADES = 2;
 const UP = [
   { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.' },
   { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.' },
-  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp.' },
+  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys: Q and E.)' },
   { id: 'plate', c: 'a', n: 'Hull Plate', r: 0, max: HULL_UPGRADES, d: '+1 max hull, so you can take 1 more hit. Repairs 1 now.', ok: () => mlv('hull') + ulv('plate') < HULL_UPGRADES },
   { id: 'velocity', c: 'w', n: 'Rail Coils', r: 0, max: 4, d: '+25% shot speed and +10% damage.' },
   { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. The ship drifts home by itself. (Keys: up and down.)' },
