@@ -11,7 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#080b1f">
 <meta name="apple-mobile-web-app-title" content="Swarmfall">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
+<!-- The fonts never hold up the game: as a print stylesheet it is fetched without the page's scripts waiting for it, and it is switched on when it arrives (fontsIn() then measures the screens again). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <script>
 /* Visit counter: GoatCounter, no cookies. Loaded only on the live GitHub Pages site, so local runs, the tests and the claude.ai artifact are never counted. */
 if (location.hostname === 'thescootai.github.io') {
@@ -143,6 +144,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 @keyframes introGo{50%{opacity:.35}}
 #toast small{display:block;margin-top:8px;font:500 .95rem/1.2 var(--body);letter-spacing:.04em;color:var(--dim);text-shadow:none}
 @keyframes toast{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+@keyframes toastFade{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}   /* with "reduce motion": the same words for as long, with no movement */
 
 /* Screens */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:auto;overflow-y:auto;touch-action:pan-y;
@@ -400,7 +402,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .fb-row .btn{min-height:44px;padding:0 14px;font-size:.85rem;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
-@media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-duration:.01s;opacity:1}#scrap.pop{animation:none}.more::after{animation:none}}
+@media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-name:toastFade}#scrap.pop{animation:none}.more::after{animation:none}}
 </style>
 </head>
 <body>
@@ -927,24 +929,35 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
 const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
-const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {} };
+const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {}, pro: false };   // pro: the prologue's files are wanted
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
 // they used to wait for the first tap, and the title theme, last of five, could take longer than anyone stays on the
 // title screen. Each is decoded once both its bytes and the audio (started by the first tap) are there.
-const musicRaw = {};
+const musicRaw = {}, musicQ = [];
+let musicBusy = false;
+function musicNext() {   // one file at a time, in the queue's order
+  if (musicBusy || !musicQ.length) return;
+  musicBusy = true; const k = musicQ.shift(), on = () => { musicBusy = false; musicNext(); };
+  try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => { if (a && musicWanted(k)) { musicRaw[k] = a; musicLoad(); } on(); }).catch(on); } catch (e) {}
+}
+// The prologue's three files (a third of all the audio) are fetched only for a save that has the prologue still to come,
+// after Start over, or when the test bench opens (its preview), and are let go once it is over (musicStep).
+const PRO_FILES = ['prochaos', 'prorewind', 'prowind'], musicWanted = k => MU.pro || !PRO_FILES.includes(k);
+function proMusic(on) {
+  if (musicOff || on === MU.pro) return; MU.pro = on;
+  for (const k of PRO_FILES) { delete musicRaw[k]; delete MU.buf[k]; const i = musicQ.indexOf(k); if (i >= 0) musicQ.splice(i, 1); }
+  if (on) { musicQ.unshift(...PRO_FILES); musicNext(); }   // next in line, behind whatever is on its way
+}
 if (!musicOff) {
-  const order = ['title', 'prochaos', 'prorewind', 'prowind', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'];
-  (function next(i) {
-    if (i >= order.length) return; const k = order[i];
-    try { fetch(MUSIC.files[k]).then(r => r.ok ? r.arrayBuffer() : null).then(a => { if (a) { musicRaw[k] = a; musicLoad(); } next(i + 1); }).catch(() => next(i + 1)); } catch (e) {}
-  })(0);
+  musicQ.push('title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'); musicNext();   // the title theme is on its way before anything can go ahead of it
+  if (proAllowed()) proMusic(true);
 }
 function musicLoad() {
   if (!AC || musicOff) return;
   for (const k in musicRaw) {
     const a = musicRaw[k]; delete musicRaw[k];
-    try { AC.decodeAudioData(a, b => { MU.buf[k] = b; }, () => {}); } catch (e) {}
+    try { AC.decodeAudioData(a, b => { if (musicWanted(k)) MU.buf[k] = b; }, () => {}); } catch (e) {}
   }
 }
 // A one-shot cue. Returns false when its file is not there, so the caller can play the synth sound instead.
@@ -959,6 +972,7 @@ const THEME = { title: 'title', browse: 'station', station: 'station', sim: 'tra
 // Once a frame: each theme fades in while its place is on screen and sound is on, and fades out otherwise, so one
 // place hands over to the next with a short crossfade.
 function musicStep() {
+  if (MU.pro && meta.prologue && !PRO.on && screenUp !== 'scrDebug') proMusic(false);   // the prologue is over, or the bench was left without a preview
   if (!AC) return;
   const now = AC.currentTime, cur = meta.mute ? null : PRO.on ? (PRO.phase === 'rewind' ? 'prorewind' : 'prochaos') : THEME[G.state];   // not tied to the audio's state: on an iPhone it can flicker, and each flicker faded the theme out and in
   for (const k of THEMES) {
@@ -1616,7 +1630,7 @@ function resize() {
   if (!$('scrDebug').hidden) dbgField();
   FIELD.lines = (vw - fw) / 2 > FIELD.lineMin * vw; BAYS.walls = FIELD.lines;   // syncScene shows them, but not in the docking bay
   wallL.position.set(-W / 2 - 3, 0, 0); wallR.position.set(W / 2 + 3, 0, 0); wallL.scale.y = wallR.scale.y = visH * (2 * bh - vh) / vh;
-  drewPaused = false;   // resizing clears the canvas, so a paused frame must be drawn again
+  drewPaused = false; BEHIND.at = -1e9;   // resizing clears the canvas, so a paused frame, or one behind a screen, must be drawn again at once
   fitScreens();
   if (IN.on && IN.phase === 'hold') introPlace();
 }
@@ -2263,7 +2277,7 @@ const GROUPS = [
   ['specials', 'Specials', 'Extra systems that fight alongside you.'],
   ['salvage', 'Salvage', 'Earn more scrap and steer your boosters.'],
 ];
-// The station starts with two modules fitted. Each boss destroyed earns the next one, in this order.
+// The station starts with START_MODS in its shop. Each boss destroyed earns the next one of UNLOCK_ORDER, in that order.
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
 const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
@@ -5477,7 +5491,9 @@ function fitScreens() {
   for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // measured as a plain row, so the answer cannot flip back and forth
   moreHint(); bayLayout();
 }
+let screenUp = null;   // the screen on show, if any
 function show(id, focus) {
+  screenUp = id;
   for (const s of screens) $(s).hidden = s !== id;
   if (id) $(id).scrollTop = 0;
   if (id === 'scrTitle') bayRefresh();   // the stations' state lines and the fliers follow the save
@@ -5519,6 +5535,7 @@ function toggleMute() {
 }
 
 function resetField() {
+  MOUSE.off = 0;   // a warp's distance from the mouse belongs to the run it was made in
   FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); introEnd(); simOver(); WARP.k = 0;
   for (const e of G.enemies) scene.remove(e.g);
   for (const p of G.picks) scene.remove(p.mesh);
@@ -5578,7 +5595,7 @@ const PROLOGUE = {
   ],
 };
 const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
-const proAllowed = () => !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search)));
+function proAllowed() { return !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search))); }   // a declaration: the audio section, far above, asks as the page opens
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
   if (preview !== true) { meta.prologue = true; save(); }   // seen from the moment it starts: leaving, reloading or pausing out of it never plays it again (only Start over does)
@@ -5869,7 +5886,10 @@ for (const id of screens) {
   const el = $(id); el.addEventListener('scroll', id === 'scrTitle' ? () => { moreHint(); bayLayout(); } : moreHint, { passive: true });
   el.querySelector('.more').onclick = () => el.scrollBy({ top: el.clientHeight * 0.6, behavior: reduceMotion ? 'auto' : 'smooth' });
 }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitScreens);   // the real fonts change how tall the text is
+// The real fonts change how tall the text is, and may come in long after the page has started (their stylesheet does not
+// block it), each weight the first time a screen uses it: everything placed from text is measured again then.
+function fontsIn() { fitScreens(); if (IN.on && IN.phase === 'hold') introPlace(); }
+if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(fontsIn); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fontsIn); }
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => bayLayout()); ro.observe($('bayWin')); ro.observe($('scrTitle').querySelector('.dockbar')); ro.observe($('bayStats')); }   // the bay follows any change in the title's layout (a longer label, the controller's line)
 $('btnUndock').onclick = () => { if (G.state === 'station') { $('hud').hidden = false; drawHud(); dockPose(); openDraft('boss'); } };
 $('btnQuit').onclick = () => { if (G.state === 'pause') { show(null); endRun(); } };
@@ -5882,7 +5902,8 @@ $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
   meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; meta.prologue = false; save();   // Start over also brings the opening tease back
-  showTitle(); toast('PROGRESS ERASED', 'Back to a new ship and two modules');
+  if (proAllowed()) proMusic(true);
+  showTitle(); toast('PROGRESS ERASED', 'Back to a new ship');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.rolls++; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
 $('btnSkip').textContent = 'Skip for ◆ ' + SKIP_SCRAP;
@@ -6145,7 +6166,7 @@ function dbgDisplay() {
   ].join('\n');
 }
 function dbgField() { winSize(); dbgDisplay(); $('dbgField').textContent = 'Window ' + window.innerWidth + ' x ' + window.innerHeight + (WIN.sw && (WIN.standalone || WIN.sw !== window.innerWidth || WIN.sh !== window.innerHeight) ? ' · screen ' + WIN.sw + ' x ' + WIN.sh : '') + (WIN.standalone ? ' · standalone' : '') + (WIN.fix ? ' · drawn ' + FIELD.vw + ' x ' + FIELD.vh : '') + (BGH.h > FIELD.vh ? ' · background ' + BGH.h : '') + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%' + (FIELD.st || FIELD.sb ? ' · safe ' + Math.round(FIELD.st) + '/' + Math.round(FIELD.sb) : ''); }   // the safe areas: what the phone really reports
-function openDebug() { if (G.state !== 'title') return; drawDebug(); show('scrDebug', 'dbgGo'); }
+function openDebug() { if (G.state !== 'title') return; proMusic(true); drawDebug(); show('scrDebug', 'dbgGo'); }
 document.querySelector('.wavepick').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.wave = clamp(DBG.wave + +b.dataset.d, 1, 99); drawDebug(); } };
 $('dbgSimStage').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.simStage = +b.dataset.s; drawDebug(); if (DBG.simStage > 0) startRun(true, true); } };   // a stage chip goes straight into that stage; By swarm only selects
 $('dbgZone').onclick = e => { const b = e.target.closest('button'); if (b) { DBG.zone = +b.dataset.z; DBG.wave = ZONES.start[DBG.zone - 1]; drawDebug(); } };
@@ -6303,13 +6324,19 @@ $('fbSend').addEventListener('click', e => {
 
 // ---------- input ----------
 const keys = {};
+let gateKey = '';   // the key that passed the start screen, until it comes up
 const inPlay = () => G.state === 'play' || G.state === 'clear' || G.state === 'sim';
 const typing = e => !!(e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName));
 addEventListener('keydown', e => {
   if (typing(e)) return;               // letters typed into the feedback box are not game keys
-  audioInit(); const k = e.key.toLowerCase();
+  const k = e.key.toLowerCase();
+  // The start screen: a key does what a tap there does, and nothing else (Launch, behind it, has the focus, and Enter used
+  // to press it unseen). Not a browser's own key (Ctrl+R, F5, Tab), nor Escape, which a browser does not take as a tap.
+  if (!$('gate').hidden) { if (e.ctrlKey || e.metaKey || e.altKey || /^(f\d+|tab|shift|control|alt|meta|capslock|escape|dead|unidentified)$/.test(k)) return; e.preventDefault(); gateKey = k; gateGo(); return; }
+  if (gateKey && gateKey === k && e.repeat) { e.preventDefault(); return; }   // still held from the start screen: it must not go on to press Launch
+  audioInit();
   if (k === 'arrowleft' || k === 'arrowright' || k === 'a' || k === 'd') { keys[k] = true; if (inPlay()) e.preventDefault(); }
-  else if ((k === 'q' || k === 'e') && inPlay()) { if (!e.repeat) sideWarp(k === 'q' ? -1 : 1); }   // Side Thrusters' warp
+  else if ((k === 'q' || k === 'e') && inPlay()) { if (!e.repeat && sideWarp(k === 'q' ? -1 : 1)) mouseHold(); }   // Side Thrusters' warp
   else if ((k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's') && inPlay()) { e.preventDefault(); if (!e.repeat) laneGo(k === 'arrowup' || k === 'w' ? -1 : 1); }   // Burst Thrusters; the arrows must not scroll the page
   else if (G.state === 'cut') { /* a cutscene always plays out */ }
   else if (IN.on) { if (k === ' ' || k === 'enter') e.preventDefault(); introDone(); }   // any key carries on from an introduction
@@ -6322,8 +6349,8 @@ addEventListener('keydown', e => {
   else if (k === 'm') toggleMute();
   else if (G.state === 'draft' && (k === '1' || k === '2' || k === '3')) choose(+k - 1);
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (gateKey) { if (gateKey === k) e.preventDefault(); gateKey = ''; } });   // a button takes the space bar as it comes up
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; gateKey = ''; });
 let drag = null;
 // The finger's last moments, for telling a flick from steering: a fixed ring of places and times, so nothing is allocated as it
 // moves. A flick is measured back from now over any stretch no longer than its `ms`. (It used to be timed in fixed slices, and
@@ -6348,6 +6375,19 @@ function flicked(F, across) {
   return 0;
 }
 const worldX = cx => clamp((cx - FIELD.vw / 2) * unitsPerPx + W / 2, 14, W - 14);
+// The mouse says where the ship should be, so after a warp its next twitch brought the ship straight back. Instead the ship
+// keeps its new distance from the pointer (MOUSE.off), and half of every move of the mouse goes to closing it: it starts from
+// where the warp left it and is under the pointer again after about half the field's width, with no jump on the way.
+const MOUSE = { x: null, off: 0 };
+function mouseHold() { MOUSE.off = MOUSE.x === null ? 0 : P.x - worldX(MOUSE.x); }
+function mouseTo(cx) {
+  const to = worldX(cx);
+  if (MOUSE.off && MOUSE.x !== null) {
+    MOUSE.off = Math.sign(MOUSE.off) * Math.max(0, Math.abs(MOUSE.off) - Math.abs(to - worldX(MOUSE.x)) * 0.5);
+    MOUSE.off = clamp(to + MOUSE.off, 14, W - 14) - to;   // against a wall there is nothing to keep: moving away from it answers at once
+  }
+  MOUSE.x = cx; P.target = to + MOUSE.off;
+}
 addEventListener('pointerdown', e => {
   audioInit(); padTouch();   // touch (or the mouse) puts away a controller's ring
   if (IN.on && !(e.target.closest && e.target.closest('#fb'))) introDone();   // a fresh touch carries on from an introduction, and then steers as usual
@@ -6355,11 +6395,11 @@ addEventListener('pointerdown', e => {
   if (SIMS.ended && G.state === 'sim') { if (!(e.target.closest && e.target.closest('button, #fb'))) simTap(false); return; }   // the simulation's result: a fresh touch carries on, and steers nothing
   if (G.state === 'cut' && !(e.target.closest && e.target.closest('button, #fb'))) return;   // a touch during a cutscene does nothing: it neither skips the scene nor steers
   if (!inPlay() || (e.target.closest && e.target.closest('button, #fb'))) return;
-  if (e.pointerType === 'mouse') P.target = worldX(e.clientX); else { drag = { id: e.pointerId, sx: e.clientX, tx: P.x }; trailStart(e); }
+  if (e.pointerType === 'mouse') mouseTo(e.clientX); else { drag = { id: e.pointerId, sx: e.clientX, tx: P.x }; trailStart(e); }
 });
 addEventListener('pointermove', e => {
-  if (!inPlay()) return;
-  if (e.pointerType === 'mouse') P.target = worldX(e.clientX);
+  if (!inPlay()) { if (e.pointerType === 'mouse') { MOUSE.x = e.clientX; MOUSE.off = 0; } return; }
+  if (e.pointerType === 'mouse') mouseTo(e.clientX);
   else if (drag && drag.id === e.pointerId) {
     const raw = drag.tx + (e.clientX - drag.sx) * unitsPerPx * 1.35, t = clamp(raw, 14, W - 14);
     if (t !== raw) { drag.sx = e.clientX; drag.tx = t; }   // re-anchor at the wall so reversing responds at once
@@ -6695,6 +6735,7 @@ $('dbgRumbleTest').onclick = () => {
 
 // ---------- loop ----------
 let last = 0;
+const BEHIND = { rate: 20, id: null, at: 0, dt: 0, real: 0, draws: 0 };   // the field behind a nearly solid screen (see frame); draws counts every frame drawn, for the tests
 let gateOn = true, gateFrames = 0;   // the start screen is up (see frame)
 function frame(now) {
   requestAnimationFrame(frame);
@@ -6717,8 +6758,16 @@ function frame(now) {
   // Behind the start screen the room is drawn only now and then (after a warm-up so the shaders still compile there):
   // a busy phone struggled to register the tap to start, and nobody is looking at the room through a full-screen button.
   if (gateOn && !$('gate').hidden && ++gateFrames > 30 && gateFrames % 10) return;
-  syncScene(paused ? 0 : dt);
-  draw(dt);
+  // Every other screen but the title lies over the field at 88% and hides nearly all of it: drawing the field sixty times a
+  // second there only warmed the phone. It is drawn BEHIND.rate times a second instead, with the time that has gone by, so
+  // it moves at its own pace; at once when a screen has just come or gone; and a paused frame is drawn once, as ever.
+  if (!paused) {
+    BEHIND.dt += dt; BEHIND.real += real;
+    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
+    realDt = BEHIND.real;
+  }
+  syncScene(paused ? 0 : BEHIND.dt);
+  draw(BEHIND.dt); BEHIND.id = screenUp; BEHIND.at = now; BEHIND.dt = BEHIND.real = 0; BEHIND.draws++;
   if (G.state === 'play') gfxWatch(ms);
 }
 resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
@@ -6790,7 +6839,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

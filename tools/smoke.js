@@ -18,7 +18,7 @@
 // The game loads three.js from vendor/three.min.js, so nothing is fetched. WebGL runs on SwiftShader, so it
 // works without a GPU.
 const { chromium, devices } = require('playwright');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const GAME = path.join(__dirname, '..', 'index.html');
 const FAKE_PAD = require('./fakepad.js');   // a pretend game controller (the pad and rumble groups)
 const ARGS = process.argv.slice(2), flag = name => { const i = ARGS.findIndex(a => a === name || a.startsWith(name + '=')); if (i < 0) return null; const a = ARGS[i]; return a.includes('=') ? a.split('=')[1] : ARGS[i + 1] || ''; };
@@ -2462,6 +2462,21 @@ const GROUPS = {
     check(pic.q === 2 && pic.lit > 200 && pic.bright > 3 && pic.lit < pic.of * 0.9, 'all effects on: level 2, and a picture reaches the screen', JSON.stringify(pic));
     if (OUT) await fx.screenshot({ path: path.join(OUT, '10-effects-on.png') });
 
+    // Behind a nearly solid screen the field is drawn less often; its time goes by as before, and it is live again the moment the screen goes.
+    // (Software rendering may not reach the real rate, so the count is taken at 4 a second, without the effects.)
+    const drawn = id => fx.evaluate(id => new Promise(res => { const s = window.__swarmfall, B = s.BEHIND, d0 = B.draws, g0 = s.G.time, t0 = performance.now(); let n = 0, last = t0, long = 0;
+      requestAnimationFrame(function f(now) { n++; long += Math.min(0.034, (now - last) / 1000); last = now; if (now - t0 < 1500) return requestAnimationFrame(f); res({ id, state: s.G.state, frames: n, draws: B.draws - d0, time: +(s.G.time - g0).toFixed(2), of: +long.toFixed(2) }); }); }), id);
+    await fx.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await fx.waitForTimeout(600);
+    const rate = await fx.evaluate(() => { const r = window.__swarmfall.BEHIND.rate; window.__swarmfall.BEHIND.rate = 4; return r; });
+    const seen = [await drawn('title')];
+    await fx.tap('#btnConsole'); seen.push(await drawn('Console')); await fx.tap('#cxBack'); seen.push(await drawn('title again'));
+    await fx.tap('#btnStation'); seen.push(await drawn('Upgrade bay')); await fx.tap('#btnStationBack');
+    await startRun(); seen.push(await drawn('play')); await fx.tap('#btnPause'); await fx.waitForTimeout(200); await fx.tap('#btnQuit'); await fx.waitForTimeout(200); seen.push(await drawn('death screen'));
+    const full = x => x.draws >= x.frames - 2, few = x => x.draws >= 3 && x.draws <= 9 && x.frames >= x.draws * 1.5, clock = x => Math.abs(x.time - x.of) < 0.15;
+    check(rate >= 15 && rate <= 30 && seen.every(x => /Console|Upgrade|death/.test(x.id) ? few(x) && clock(x) : full(x)), 'behind the Console, the Upgrade bay and the death screen the field is drawn less often and its time runs as ever; the title and play are drawn every frame', JSON.stringify({ rate, seen }));
+    const jump = await fx.evaluate(() => new Promise(res => { const s = window.__swarmfall, B = s.BEHIND; B.rate = 0.2; setTimeout(() => { const d0 = B.draws; window.dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(() => res(B.draws - d0))); }, 300); }));
+    check(jump >= 1, 'a change of window behind a screen is drawn at once (it clears the canvas)', String(jump));
+
     // auto: a device that cannot keep up (software rendering here) must step the effects down by itself
     await fx.goto('file://' + GAME + '?intro=off&sim=off&prologue=off'); await fx.waitForTimeout(600);
     await fx.evaluate(() => { const s = window.__swarmfall; s.meta.gfx = 'auto'; s.meta.autoQ = 2; s.GFX.mode = 'auto'; window.dispatchEvent(new Event('resize')); });
@@ -3069,6 +3084,37 @@ const GROUPS = {
       const { page } = await open(undefined, { ...PHONE, reducedMotion: 'reduce' });
       const f = await fly(page, 40);
       check(f.most >= 1 && f.most <= 3 && Object.keys(f.kinds).join() === 'pass', 'reduce motion: at most 3 fliers outside, and only straight passes', JSON.stringify(f));
+      // Start over's words: seen for as long as ever, without moving, and saying nothing that a change to the starting modules could make untrue
+      const t = await page.evaluate(async () => { const b = document.getElementById('btnReset'), el = document.getElementById('toast'); b.click(); b.click(); el.getAnimations()[0].pause();
+        const cs = getComputedStyle(el), at = ms => { el.getAnimations()[0].currentTime = ms; return { o: +(+cs.opacity).toFixed(2), t: cs.transform }; }, first = [100, 300, 900, 1200, 1690].map(at), dur = {};
+        for (const k of ['go', 'slow', 'long']) { el.className = 'go ' + k; dur[k] = cs.animationDuration + ' ' + cs.animationName; } return { text: el.textContent, first, dur }; });
+      check(t.first.slice(1, 4).every(x => x.o === 1) && t.first[4].o < 0.1 && t.first.every(x => x.t === 'none' || x.t === 'matrix(1, 0, 0, 1, 0, 0)') && t.dur.go === '1.7s toastFade' && t.dur.slow === '3.4s toastFade' && t.dur.long === '3.7s toastFade', 'reduce motion: short messages stay up as long as ever and only fade, never move', JSON.stringify(t));
+      check(/^PROGRESS ERASED/.test(t.text) && !/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten) modules?/i.test(t.text), 'Start over\'s message gives no number of modules', t.text);
+      await page.context().close();
+    }
+    // Google Fonts slow to answer: the game starts without them, and when they come what is placed from text is measured again
+    {
+      const page = await (await browser.newContext(PHONE)).newPage(); page.on('pageerror', e => errors.push('[bay] ' + e.message));
+      let font = null; try { font = fs.readFileSync(execFileSync('fc-match', ['-f', '%{file}', 'DejaVu Sans Mono:bold'], { encoding: 'utf8' })); } catch (e) {}   // any font whose letters are another size will do
+      let let_ = null; const held = new Promise(ok => { let_ = ok; });
+      await page.route('**/fonts.gstatic.com/**', r => r.fulfill({ body: font, contentType: 'font/ttf', headers: { 'access-control-allow-origin': '*' } }));
+      await page.route('**/fonts.googleapis.com/**', async r => { await held; await r.fulfill({ contentType: 'text/css', body: ['Chakra Petch', 'Barlow', 'Later'].map(f => "@font-face{font-family:'" + f + "';font-weight:400 700;src:url(https://fonts.gstatic.com/t.ttf)}").join('') }).catch(() => {}); });
+      const t0 = Date.now(); page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off', { waitUntil: 'commit' }).catch(() => {});
+      let up = false; while (!up && Date.now() - t0 < 12000) { up = await page.evaluate(() => !!window.__swarmfall && !document.getElementById('scrTitle').hidden).catch(() => false); if (!up) await page.waitForTimeout(50); }
+      const ms = Date.now() - t0;
+      check(up, 'the fonts\' stylesheet held back: the game starts without it', up ? 'the title is up ' + ms + ' ms after opening' : 'nothing after ' + ms + ' ms');
+      let_();
+      if (font) {
+        await page.waitForFunction(() => [...document.fonts].some(f => f.status === 'loaded'), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(700);
+        const m = await page.evaluate(() => { const s = window.__swarmfall, kits = s.BAYS.group.children.flatMap(c => c.children), at = () => kits.map(k => k.position.y.toFixed(2) + ' ' + k.scale.y.toFixed(3)).join('|') + document.getElementById('scrTitle').className;
+          const now = at(), px = getComputedStyle(document.getElementById('btnPlay')).fontFamily; s.bayLayout(); return { same: now === at(), kits: kits.length, px, loaded: [...document.fonts].filter(f => f.status === 'loaded').length }; });
+        check(m.loaded > 0 && m.kits > 10 && m.same, 'and when they come the room is placed again from the new text', JSON.stringify(m));
+        // a weight that a later screen is the first to use comes in after the page has loaded and settled: the screens are measured again
+        await page.waitForLoadState('load', { timeout: 20000 }); await page.waitForTimeout(1000);
+        const late = await page.evaluate(async () => { const c = document.getElementById('scrTitle').classList, no = c.contains('scrolls'); c.add('scrolls');   // a wrong answer to "does this screen scroll", which only a new look puts right
+          await document.fonts.load('16px Later'); await new Promise(r => setTimeout(r, 400)); return { no, now: c.contains('scrolls') }; });
+        check(!late.no && !late.now, 'a font that comes in later still has the screens measured again', JSON.stringify(late));
+      } else console.log('SKIP the fonts arriving late: no font on this machine to stand in');
       await page.context().close();
     }
   },
@@ -3401,6 +3447,23 @@ const GROUPS = {
       if (name === '300 by 800' || name === '402 by 874') await shot('field-' + name.replace(/ /g, ''));
       await page.context().close();
     }
+    // a mouse and a warp (Side Thrusters, E): the ship stays where the warp put it, and comes back under the pointer without a jump
+    {
+      const { page, waitFor } = await open(undefined, { viewport: { width: 1280, height: 800 } });
+      await page.click('#btnPlay'); await waitFor(x => x.state === 'play', 30000);
+      const m = await page.evaluate(async () => { const s = window.__swarmfall, P = s.P, r = s.fieldRect(), u = 360 / r.w, y = r.y + r.h * 0.6, frames = n => new Promise(ok => (function f() { P.inv = 9; s.G.god = true; n-- > 0 ? requestAnimationFrame(f) : ok(); })());
+        const mv = x => window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: r.x + x / u, clientY: y })), key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+        const settle = async () => { for (let i = 0; i < 200 && P.target != null && Math.abs(P.target - P.x) > 0.5; i++) await frames(1); };
+        s.G.up.thrust = 0; s.recalc(); mv(60); await frames(1); key('e'); const none = s.MOUSE.off; s.G.up.thrust = 1; s.recalc(); P.sideCd = 5; key('e'); const cool = s.MOUSE.off; P.sideCd = 0; mv(180); await settle(); const before = P.x; key('e'); const warped = P.x; await frames(4); const held = P.x;
+        mv(181); await settle(); const nudged = P.x;
+        let step = 0, last = P.target, x = 181; for (; x >= 21; x -= 4) { mv(x); step = Math.max(step, Math.abs(P.target - last)); last = P.target; } for (x = 25; x <= 81; x += 4) { mv(x); step = Math.max(step, Math.abs(P.target - last)); last = P.target; } await settle(); const under = P.x, at = x - 4;
+        mv(300); const far = P.target;
+        P.x = 300; P.sideCd = 0; key('e'); const wall = P.x; mv(301); const inWall = P.target; mv(271); return { none, cool, before, warped, held, nudged, step, under, at, far, wall, inWall, back: P.target }; });
+      const n = (a, b, t) => Math.abs(a - b) <= t;
+      check(m.none === 0 && m.cool === 0 && m.warped > m.before + 80 && n(m.held, m.warped, 0.5) && n(m.nudged, m.warped, 2), 'a warp with a mouse holds: a twitch of the mouse does not bring the ship back', JSON.stringify(m));
+      check(m.step <= 6.5 && n(m.under, m.at, 0.6) && n(m.far, 300, 0.6) && m.inWall === 346 && m.back <= 331.6, 'then the mouse steers as usual: no jump, the ship under the pointer again, and away from a wall at once', JSON.stringify(m));
+      await page.context().close();
+    }
     // the bench says what this window gives
     const { page } = await open('?gfx=low&intro=off&sim=off&prologue=off&debug'); await page.waitForTimeout(300);
     const line = await page.textContent('#dbgField');
@@ -3608,8 +3671,73 @@ const GROUPS = {
     check(die.n === 1 && die.fx, 'a boss\'s death: one long deep rumble, as long as its slow-motion scene', JSON.stringify(die));
     await bp.page.context().close();
   },
+  // The opening tease and the start screen before it, on the page served over http (a page opened as a file has neither).
+  prologue: async () => {
+    const ROOT = path.join(__dirname, '..'), ORIGIN = 'http://swarmfall.test', ctx = await browser.newContext(PHONE), page = await ctx.newPage(), PRO3 = ['prochaos', 'prorewind', 'prowind'];
+    let asked = [];   // the audio files asked for, in order
+    page.on('pageerror', e => errors.push('[prologue] ' + e.message)); page.on('console', m => { if (m.type() === 'error') errors.push('[prologue] ' + m.text()); });
+    await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+    await page.route(ORIGIN + '/**', r => { const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
+      if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); if (f.endsWith('.mp3')) asked.push(path.basename(f, '.mp3'));
+      r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : f.endsWith('.mp3') ? 'audio/mpeg' : 'application/octet-stream' }); });
+    const URL_ = ORIGIN + '/?gfx=low&intro=off&sim=off&version=off';
+    const st = () => page.evaluate(() => { const s = window.__swarmfall, v = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /save|swarmfall/.test(k) && !/debug/.test(k))) || '{}');
+      return { state: s.G.state, wave: s.G.wave, test: s.G.test, on: s.PRO.on, phase: s.PRO.phase, gate: !document.getElementById('gate').hidden, screens: [...document.querySelectorAll('.screen')].filter(x => !x.hidden).map(x => x.id).join(), rewind: !document.getElementById('proRewind').hidden,
+        num: document.getElementById('proNum').textContent, saved: !!v.prologue, runs: s.meta.runs, kills: s.meta.stats.kills, scrap: s.meta.scrap, up: Object.keys(s.G.up).length, want: s.MU.pro, held: Object.keys(s.MU.buf).filter(k => /^pro/.test(k)).length }; });
+    const until = async (pred, ms = 40000) => { const t0 = Date.now(); let x; do { x = await st(); if (pred(x)) return x; await page.waitForTimeout(50); } while (Date.now() - t0 < ms); return { ...x, late: true }; };
+    const J = JSON.stringify, tapGate = async () => { await page.tap('#gate'); await page.waitForTimeout(700); };   // a tap that lands as it goes presses nothing for a moment
+
+    // the start screen: a key passes it, as a tap does, and reaches nothing behind it
+    await page.goto(URL_); await page.waitForTimeout(500);
+    const files = []; for (let i = 0; i < 100 && asked.length < 5; i++) await page.waitForTimeout(100); files.push(...asked);
+    check(files[0] === 'title' && files.slice(1, 4).join() === PRO3.join(), 'a new save: the title theme is fetched first and then the prologue\'s own files', files.join());
+    const keyed = {};
+    for (const k of ['Enter', ' ', '`']) {
+      if (Object.keys(keyed).length) { await page.reload(); await page.waitForTimeout(500); }
+      const up = await until(x => x.gate, 5000); await page.keyboard.down(k); const a = await st(); await page.waitForTimeout(600); await page.keyboard.down(k); await page.keyboard.up(k); await page.waitForTimeout(300); const b = await st();   // the second press is the key repeating as it is held
+      keyed[k] = { up: up.gate, gone: !a.gate, state: b.state, on: b.on, saved: b.saved, screens: b.screens };
+    }
+    check(Object.values(keyed).every(x => x.up && x.gone && x.state === 'title' && !x.on && !x.saved && x.screens === 'scrTitle'), 'a key on the start screen (Enter, held; the space bar; the test bench\'s key) goes on to the title and does nothing else', J(keyed));
+    await page.keyboard.press('Enter'); const en = await until(x => x.on, 5000);
+    check(en.on, 'a fresh Enter on the title then launches', J(en));
+
+    // the first Launch of a new save plays the tease, once
+    await page.evaluate(() => localStorage.clear()); await page.goto(URL_); await page.waitForTimeout(500); await tapGate();
+    const ready = await until(x => x.held === 3, 20000);
+    await page.evaluate(() => Object.assign(window.__swarmfall.PROLOGUE, { queenAt: 1, rageAfter: 0.3, seconds: 3 }));   // the same tease, cut short: software rendering plays it slowly
+    await page.tap('#btnPlay'); const go = await until(x => x.on, 5000);
+    check(ready.held === 3 && go.on && go.test && go.saved && !ready.saved && go.up > 10, 'the first Launch of a new save plays the prologue: a loaded ship, its music ready, and marked as seen in the save as it starts', J({ ready: ready.held, go }));
+    const play = await until(x => x.state === 'play'); check(play.on && play.wave >= 71, 'it is played deep in the second hive', J(play));
+    const rw = await until(x => x.phase === 'rewind' || !x.on, 90000);
+    check(rw.phase === 'rewind' && rw.rewind && rw.screens === '' && rw.runs === 0 && rw.kills === 0 && rw.scrap === 0, 'the ship is lost and the rewind plays: no death screen, no run, kill or scrap counted', J(rw));
+    const back = await until(x => +x.num < 40, 30000); check(+back.num < +rw.num, 'the swarm counter runs back down', rw.num + ' to ' + back.num);
+    const one = await until(x => !x.on && x.state === 'play', 60000);
+    const bare = await page.evaluate(() => { const s = window.__swarmfall; return { hp: s.S.maxHp, god: s.G.god, zone: s.G.zone }; });
+    check(one.state === 'play' && one.wave === 1 && !one.test && one.up === 0 && !one.rewind && bare.hp === 1 && !bare.god, 'then a real swarm 1 on a new ship, not a test run', J({ one, bare }));
+    await page.waitForTimeout(2500); const th = await page.evaluate(() => ['prochaos', 'prorewind'].map(k => { const T = window.__swarmfall.MU.th[k]; return { played: !!T, on: !!T && T.on, sounding: !!T && !!T.src }; }));
+    check(!one.want && one.held === 0 && th.every(x => x.played && !x.on && !x.sounding), 'the prologue\'s music has played, fallen silent and been let go', J({ want: one.want, held: one.held, th }));
+    const end = async () => { await page.evaluate(() => { window.__swarmfall.togglePause(); document.getElementById('btnQuit').click(); }); return until(x => x.screens === 'scrDead', 5000); };
+    const dead = await end(); check(dead.runs === 1, 'that run counts', J(dead));
+
+    // not again: not on the next launch, nor after a reload, which fetches none of its files
+    await page.evaluate(() => document.getElementById('btnAgain').click()); const again = await until(x => x.state === 'cut' || x.state === 'play', 5000);
+    asked = []; await page.reload(); await page.waitForTimeout(500); await tapGate(); for (let i = 0; i < 150 && !asked.includes('training'); i++) await page.waitForTimeout(100);
+    const later = asked.slice(); await page.tap('#btnPlay'); const re = await until(x => x.state === 'cut' || x.state === 'play', 5000);
+    check(!again.on && !again.test && !re.on && !re.test && again.state !== 'dead' && re.state !== 'title', 'a second launch, and one after a reload, are ordinary runs', J({ again, re }));
+    check(later[0] === 'title' && later.includes('training') && !later.some(k => PRO3.includes(k)), 'and a save that has seen it does not download its music', later.join());
+
+    // the bench's preview has it, and leaving the bench lets it go; Start over brings the tease back
+    await until(x => x.state === 'play'); await end(); await page.evaluate(() => { document.getElementById('btnDeadStation').click(); document.getElementById('btnStationBack').click(); });
+    asked = []; await page.keyboard.press('`'); const bench = await until(x => x.held === 3, 20000); await page.evaluate(() => document.getElementById('dbgBack').click()); const left = await until(x => !x.want, 5000);
+    check(bench.held === 3 && left.held === 0, 'opening the test bench fetches it for the preview, and leaving lets it go', J({ bench: bench.held, left: left.held }));
+    asked = []; await page.evaluate(() => { const b = document.getElementById('btnReset'); b.click(); b.click(); }); const over = await until(x => x.held === 3, 20000);
+    await page.tap('#btnPlay'); const third = await until(x => x.on, 5000);
+    check(!over.saved && asked.join() === PRO3.join() && third.on && third.saved, 'Start over: its music is fetched and the next Launch plays it again', J({ over: over.held, asked, third: third.on }));
+    await ctx.close();
+  },
 };
 const ABOUT = {
+  prologue: 'the opening tease on a new save: played once, marked seen as it starts, the ship lost, the rewind, a real swarm 1, not again until Start over; its music fetched only for it; keys on the start screen',
   core: 'a whole run: launch, shuttle, booster, Hive Core and its death scene, docking, station, death, reload',
   waves: 'which enemy arrives on which wave, how fast they fly in, the order of the bosses, the beetle\'s numbers, escorts, reinforcements, a boss\'s sweep',
   bosses: 'the four later bosses: attacks, special rules, docking; the station\'s bottom bar',
@@ -3658,8 +3786,8 @@ const EST = {
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 }, final: { s: 200 },
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
-  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 41 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
-  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 },
+  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
+  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 108 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
 
@@ -3667,7 +3795,6 @@ const JOBS = 3;   // groups at once by default (at most the CPU count): each bro
 // A child (--child) runs its groups in this process, one after another, and prints a line a check. The parent (every
 // other way of calling this script) picks the groups, runs each in a child of its own, several at once, and sums up.
 const PLAN = require('./smoke-plan.js');
-const { spawn, execFileSync } = require('child_process');
 
 async function runHere(want) {   // the old way: this process, one group after another
   browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
