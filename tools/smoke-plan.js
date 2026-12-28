@@ -33,6 +33,7 @@ const RULES = [
   [/\bNOVA\b|\bnova\b|novaWipe|\bNV\b/, ['stress']],
   [/\bHARDS?\b|\bMODES\b|hardUnlock/, ['bench']],
   [/\bSCRAP_FADE\b|scrapFade/, ['waves']],
+  [/\bET\b|\bSCRAP_FADE\b|scrapFade|\bBOSSES\b|const (CUBE|WARDEN|SIEGE|TRIAD|FINAL) /, ['console']],   // the bosses' written hits and scrap are checked there against these tables
   [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
