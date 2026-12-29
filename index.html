@@ -884,7 +884,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.d022';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.49b3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -7802,7 +7802,7 @@ $('cxBack').onclick = () => { if (CX.open) cxGo(''); else show('scrTitle', 'btnC
 // down it, from UPX.D; depth is how far along z a thing stands, and the models are turned (aim), never the camera.
 const PICB = 3, PICG = 4;
 for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(PICB); l.layers.enable(PICG); }
-const UPX = { got: {}, want: [], key: '', off: new URLSearchParams(location.search).get('pics') === 'off', rt: null, glow: null, mat: null, aa: true, q: null, back: null, shots: 0, ms: 0, keep: 160000,
+const UPX = { got: {}, want: [], key: '', off: new URLSearchParams(location.search).get('pics') === 'off', rt: null, glow: null, mat: null, aa: true, q: null, back: null, shots: 0, ms: 0, keep: 160000, ghosts: {}, clouds: [],
   D: 110, cam: new THREE.PerspectiveCamera(40, 1, 5, 4000), tint: [[0.60, 0.66, 0.84], [0.16, 0.78, 1.0], [1.0, 0.62, 0.16]],   // tint: the backdrop's light by rarity: steel, cyan, gold
   v: new THREE.Vector3(), v2: new THREE.Vector3(), v3: new THREE.Vector3(), mx: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, col: new THREE.Color(), size: new THREE.Vector2() };
 const upxOn = id => !UPX.off && GFX.q > 0 && !!UPSHOT[id];
@@ -7811,18 +7811,38 @@ const upxOn = id => !UPX.off && GFX.q > 0 && !!UPSHOT[id];
 function upxStage(id) {
   const U = UPSHOT[id], root = new THREE.Group(), D = UPX.D;
   if (!UPX.q) { const mk = (src, max, back) => { const im = new THREE.InstancedMesh(geo.plane, src.material, max); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.frustumCulled = false; im.count = 0; im.renderOrder = src.renderOrder; im.layers.set(back ? PICB : PIC); im.layers.enable(PICG); return im; };
-    UPX.q = { pb: mk(pbMesh, 48), fx: mk(fx, 160), pbB: mk(pbMesh, 48, true), fxB: mk(fx, 160, true) };
+    UPX.q = { pb: mk(pbMesh, 48), fx: mk(fx, 160), eb: mk(ebMesh, 16), pbB: mk(pbMesh, 48, true), fxB: mk(fx, 160, true), ebB: mk(ebMesh, 16, true) };
     UPX.back = new THREE.Mesh(geo.plane, sheetMat({ order: 0, glow: false, uniforms: { tint: { value: new THREE.Color() }, hot: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2(0, 1) }, lum: { value: 1 } }, head: '\n    uniform vec3 tint; uniform vec2 hot, dir; uniform float lum;', frag: `
       vec2 q = vQ * vec2(vZ.x / vZ.y, 1.0); float d = length(q - hot), al = dot(q, dir), ac = dot(q, vec2(-dir.y, dir.x)), cloud = nz(q * 0.33 + 0.21).r;
       float th = nz(vec2(ac * 1.9 + 0.13, al * 0.045 + 0.4)).b * 0.6 + nz(vec2(ac * 4.3 + 0.61, al * 0.07 + 0.1)).b * 0.4;
       c = tint * (0.014 + 0.05 * cloud * cloud + (exp(-d * d * 2.4) * 0.17 + exp(-d * 5.0) * 0.07) * lum + th * 0.06 * smoothstep(1.5, 0.1, d)) + vec3(0.004, 0.006, 0.02);
       c *= 1.0 - 0.5 * smoothstep(0.45, 1.5, length(vQ)); a = 1.0;` })); UPX.back.frustumCulled = false; UPX.back.renderOrder = -1; UPX.back.layers.set(PICB); }
-  const Q = UPX.q, n = { pb: 0, fx: 0, pbB: 0, fxB: 0 }, lay = (o, back) => { o.traverse(m => { m.layers.set(back ? PICB : PIC); if (m.material && m.material.userData.glow) m.layers.enable(PICG); }); return o; };
+  const Q = UPX.q, n = { pb: 0, fx: 0, eb: 0, pbB: 0, fxB: 0, ebB: 0 }; let clouds = 0;
+  const lay = (o, back) => { o.traverse(m => { m.layers.set(back ? PICB : PIC); if (m.material && m.material.userData.glow) m.layers.enable(PICG); }); return o; };
   const K = { root, U,
     put(o, x, y, z, s = 1, back) { o.position.set(x, y, z); o.scale.multiplyScalar(s); root.add(lay(o, back)); return o; },
     // Turns a model so that its +y (a craft's nose, an enemy's back) points along `nose` and its +z (its top) as near `top` as that allows.
     aim(o, nose, top) { const y = UPX.v.set(nose[0], nose[1], nose[2]).normalize(), z = UPX.v2.set(top[0], top[1], top[2]); z.addScaledVector(y, -z.dot(y)).normalize(); const x = UPX.v3.crossVectors(y, z), e = UPX.mx.elements; e[0] = x.x; e[1] = x.y; e[2] = x.z; e[4] = y.x; e[5] = y.y; e[6] = y.z; e[8] = z.x; e[9] = z.y; e[10] = z.z; o.quaternion.setFromRotationMatrix(UPX.mx); return o; },
-    ship() { const g = new THREE.Group(); g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow), part(geo.plane, SHIPM.flame, 8, 15, 1, 0, -12.5, 0)); return g; },
+    ship(flame = 15) { const g = new THREE.Group(); g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow)); if (flame) g.add(part(geo.plane, SHIPM.flame, 8, flame, 1, 0, -12.5, 0)); return g; },
+    // The ship as a trace of light where it was a moment ago (the warp's afterimage). o: how strong.
+    ghost(o) { return new THREE.Mesh(kit('ship', SHIP_KIT.body), UPX.ghosts[o] || (UPX.ghosts[o] = addMat(0x38cfff, o))); },
+    shield(ship) { ship.add(part(geo.ball, M.shield, 23, 23, 23)); return ship; },
+    sat() { const g = new THREE.Group(); g.add(kitMesh('sat', SAT_KIT, M.craft), kitMesh('sat-glow', [], M.foeGlow)); return g; },
+    laser() { return kitMesh('laserDrone', LASER_KIT, M.craft, 0); },
+    // A pickup in its halo: 'heart', or 'scrap' (the amber; worth over 1 is the richer lump). halo: false leaves the halo out.
+    pick(kind, worth = 1, halo = true) { const col = kind === 'heart' ? 0x2dff74 : 0x35c8ff, p = pickModel(kind, worth, PICM[kind] || (PICM[kind] = haloMat(col, true))); p.halo.visible = halo; p.core.rotation.set(0.24, -0.5, 0); return p.mesh; },
+    // A model made of kits blinks as it is hit.
+    hit(o) { o.traverse(m => { if (m.isMesh && m.material === M.foe) m.material = M.flashKit; }); return o; },
+    // A kit of this picture's own (a part on the bench, a plate): parts as in any kit, kept under its key.
+    kit(key, parts, mat = M.craft) { return kitMesh('upx-' + key, parts, mat, 0); },
+    // A cloud as the game's (kind 1 flame, 0 gas; col its colour), r across, o how thick.
+    cloud(x, y, z, r, col, kind, o, back) { const m = UPX.clouds[clouds] || (UPX.clouds[clouds] = part(geo.plane, cloudMat(0xffffff, 1), 1, 1, 1)), u = m.material.uniforms; clouds++; u.color.value.set(col); u.hot.value = kind; u.opacity.value = o; u.time.value = U.time || 0; m.scale.set(r * 2, r * 2, 1); m.frustumCulled = false; return K.put(m, x, y, z, 1, back); },
+    // The Laser Drone's beam from p0 to p1, w wide.
+    beam(p0, p1, w) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, m = part(geo.plane, M.laserOn, w, Math.hypot(x1 - x0, y1 - y0), 1); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2; return K.put(m, (x0 + x1) / 2, (y0 + y1) / 2, zc); },
+    // Enemy fire: a ball of radius r.
+    eshot(x, y, z, r, back) { const k = back ? 'ebB' : 'eb'; setQuad(Q[k], n[k], 0, x, y, z, 0, 1, r * 2.6, r * 2.6, x * 0.031, 0, r, 1, 0, 1, 1, 1); Q[k].instanceMatrix.array[n[k]++ * 16 + 13] = 0; },
+    // Lightning between two points of one depth.
+    zap(p0, p1, seed, back) { const m = back ? 'fxB' : 'fx', len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; setQuad(Q[m], n[m]++, FXK.bolt, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, p0[2], (p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len, len / 2, 20, seed, 0, 0, 0.32, 1, 0.12, 0.42, 1); },
     drone() { return kitMesh('drone', DRONE_KIT, M.craft, 0); },
     bomb() { return kitMesh('cluster-bomb', CLUSTER_KIT, M.foe); },
     foe(type) { return buildEnemy(type, BOSS_TINT[0]); },
@@ -7830,7 +7850,7 @@ function upxStage(id) {
     along(p, dir, a) { const l = Math.hypot(dir[0], dir[1], dir[2]) || 1; return [p[0] + dir[0] / l * a, p[1] + dir[1] / l * a, p[2] + dir[2] / l * a]; },
     // One of your shots from tail p0 to head p1, as the eye sees it: kd as in the game (0 cannon, 2 drone, 4 shrapnel). wide: its thickness against the game's.
     bolt(p0, p1, kd, wide = 1, back) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, len = Math.hypot(x1 - x0, y1 - y0) || 1;
-      const c = PB_RGB[kd], w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * wide, k = back ? 'pbB' : 'pb';
+      const c = PB_RGB[kd], w = (kd === 5 ? 1.25 : kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * wide, k = back ? 'pbB' : 'pb';
       setQuad(Q[k], n[k]++, 0, (x0 + x1) / 2, (y0 + y1) / 2, zc, (x1 - x0) / len, (y1 - y0) / len, len / 2, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]); },
     // One quad of the effects, exactly as setQuad takes it (kind: a name in FXK; c: an rgb constant such as SEEKER_RGB).
     fx(kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, c, q = 0, back) { const m = back ? 'fxB' : 'fx'; setQuad(Q[m], n[m]++, FXK[kind], x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, lin(c[0]), lin(c[1]), lin(c[2]), q); },
@@ -7864,18 +7884,18 @@ function upxShoot(id, cv) {
   renderer.getClearColor(UPX.col); const alpha = renderer.getClearAlpha(), time = FXU.fxTime.value, sl = [shipLight.intensity, shipLight.color.getHex(), shipLight.distance], fl = [flashLight.intensity, flashLight.color.getHex(), flashLight.distance], sp = shipLight.position.clone(), fp = flashLight.position.clone(); renderer.getSize(UPX.size);
   const over = UPX.aa ? 1 : 1.5, lit = (L, a) => { if (a) { L.position.set(a[0], a[1], a[2]); L.intensity = a[3]; L.color.setHex(a[4]); L.distance = a[5] || 400; } else L.intensity = 0; };
   try {
-    shipDim(false); FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
+    shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
     const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
     const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55); cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
     cam.position.set(wide ? wide[0] : 0, wide ? wide[1] : 0, UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
-    scene.add(K.root, B, Q.pb, Q.fx, Q.pbB, Q.fxB); renderer.setClearColor(0x000000, 1);
+    scene.add(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); renderer.setClearColor(0x000000, 1);
     UPX.rt.setSize(Math.round(w * over), Math.round(h * over)); UPX.glow.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); UPX.mat.uniforms.px.value.set(2 / w, 2 / h);
     renderer.setRenderTarget(UPX.rt); cam.layers.set(PICB); renderer.render(scene, cam);
     renderer.autoClear = false; renderer.clearDepth(); cam.layers.set(PIC); renderer.render(scene, cam); renderer.autoClear = true;
     FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, w / pr, h / pr); bakeSheet.material = UPX.mat; renderer.render(bakeScene, camera);
     const g = cv.getContext('2d'); g.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
-  } finally { scene.remove(K.root, B, Q.pb, Q.fx, Q.pbB, Q.fxB); FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
+  } finally { scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
     shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
   UPX.shots++; UPX.ms = performance.now() - t0;
 }
@@ -7914,18 +7934,129 @@ const UPSHOT = {
       for (let i = 0; i < 3; i++) { const a = 5 + i * 27 + (side > 0 ? 0 : 11); K.bolt(K.along(tip, nose, a), K.along(tip, nose, a + 20), 2, 1.6 + i * 0.14); }
       K.star(tip[0], tip[1], tip[2], 6, [0.67, 0.55, 1], 0.6, 0.6); K.light(tip[0], tip[1], tip[2], 9, [0.67, 0.55, 1], 0.4); }
   } },
-  // Cluster Bomb: the blast, its small bombs flung out of it in a ring, shrapnel from the first of them to burst, and enemies caught in its light.
-  cluster: { r: 2, time: 0.7, wide: [0, 2], lum: 0.45, hot: [0, 0.05], dir: [0.3, 0.95], warm: [0, 2, 6, 16000, 0xffb070, 420], build(K) {
-    const cx = 0, cy = 2, n = 5;
-    K.boom(cx, cy, -20, 40, SEEKER_RGB, 0.42, 0.63, true); K.boom(cx, cy, -20, 30, SEEKER_RGB, 0.14, 0.37, true); K.ring(cx, cy, -20, 50, [1, 0.6, 0.3], 0.5, 0.3, 0.2, true); K.star(cx, cy, -20, 34, SEEKER_RGB, 0.6, 0.6, true); K.light(cx, cy, -20, 17, [1, 0.86, 0.6], 0.8, true);
-    for (let k = 0; k < n; k++) { const a = 0.45 + k * TAU / n, z = [14, 2, 22, 6, 18][k], far = 28 - z * 0.12, s = 5.3 + z * 0.07, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far;
-      if (k === 3) {   // this one has gone off: a small blast and its shrapnel
-        K.boom(x, y, z, 11, SEEKER_RGB, 0.2, 0.81); K.star(x, y, z, 10, SEEKER_RGB, 0, 0.7);
-        for (let j = 0; j < 8; j++) { const b = 0.2 + j * TAU / 8; K.bolt([x + Math.cos(b) * 8, y + Math.sin(b) * 8, z], [x + Math.cos(b) * 19, y + Math.sin(b) * 19, z], 4, 1.7); }
-        continue; }
+  // Cluster Bomb: the blast and its four small bombs flung out of it, with one enemy caught in its light.
+  cluster: { r: 2, time: 0.7, wide: [0, 2], lum: 0.45, hot: [0, 0.05], dir: [0.3, 0.95], warm: [0, 2, 6, 14000, 0xff9a40, 420], build(K) {
+    const cx = -3, cy = -2;
+    K.boom(cx, cy, -20, 38, SEEKER_RGB, 0.42, 0.63, true); K.boom(cx, cy, -20, 29, SEEKER_RGB, 0.14, 0.37, true); K.ring(cx, cy, -20, 50, [1, 0.6, 0.3], 0.3, 0.3, 0.2, true); K.star(cx, cy, -20, 36, SEEKER_RGB, 0.6, 0.7, true); K.light(cx, cy, -20, 17, [1, 0.86, 0.6], 0.8, true);
+    for (let k = 0; k < 4; k++) { const a = 0.95 + k * TAU / 4 + (k === 0 ? 0.5 : 0), z = [8, 4, 22, 14][k], far = 29 - z * 0.12, s = 6.2 + z * 0.08, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far;
       const b = K.put(K.bomb(), x, y, z, s); b.rotation.set(a * 1.3, a * 2.1, a); K.light(x, y, z, s * 2.3, [1, 0.5, 0.18], 0.4);
-      K.spark([x - Math.cos(a) * s, y - Math.sin(a) * s, z], Math.cos(a), Math.sin(a), 10, 2.6, SEEKER_RGB, 0.2, k * 0.37); }   // its trail, back toward the blast
-    K.put(K.aim(K.foe('beetle'), [0.15, 1, 0.1], [0.3, -0.3, 1]), 30, 30, -46, 1.25); K.put(K.aim(K.foe('triplet'), [-0.3, 1, 0], [-0.4, -0.2, 1]), -33, -27, -34, 1.2);
+      K.spark([x - Math.cos(a) * s, y - Math.sin(a) * s, z], Math.cos(a), Math.sin(a), 11, 3, SEEKER_RGB, 0.2, k * 0.37); }   // its trail, back toward the blast
+    K.put(K.aim(K.foe('beetle'), [0.15, 1, 0.1], [0.3, -0.3, 1]), 27, 27, -40, 1.35);
+  } },
+  // Heavy Rounds: one fat round just clear of the gun, close up.
+  heavy: { r: 0, time: 1.1, wide: [4, 0], hot: [0.2, 0.2], dir: [0.7, 0.71], cool: [-2, 0, 40, 9000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.62, 0.66, -0.42], pos = [-30, -32, 14], tip = K.along(pos, nose, 36);
+    K.put(K.aim(K.ship(), nose, [-0.3, 0.4, 0.86]), pos[0], pos[1], pos[2], 2.1);
+    K.bolt(K.along(tip, nose, 12), K.along(tip, nose, 56), 0, 2.9); K.bolt(K.along(tip, nose, 12), K.along(tip, nose, 56), 0, 2.9); K.bolt(K.along(tip, nose, 84), K.along(tip, nose, 130), 0, 3.2);
+    K.star(tip[0], tip[1], tip[2], 13, HIT_RGB, 0.7, 0.8);
+    for (let i = 0; i < 7; i++) { const a = 0.8 + (i - 3) * 0.5, d = 6 + (i * 7 % 5); K.spark([tip[0] + Math.cos(a) * d, tip[1] + Math.sin(a) * d, tip[2]], Math.cos(a), Math.sin(a), 3.4, 1, HIT_RGB, 0.2 + 0.1 * (i % 3), i * 0.29); }
+  } },
+  // Side Thrusters: the ship banked hard over at the end of a sideways warp, its afterimages strung out behind it.
+  thrust: { r: 0, time: 0.4, wide: [-4, 0], hot: [0.3, 0], dir: [1, 0.04], lum: 0.8, cool: [26, 4, 40, 9000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.1, 0.9, -0.42], y = -3;
+    [[-30, 0.04], [-16, 0.08], [-2, 0.15]].forEach(([x, o], i) => K.put(K.aim(K.ghost(o), nose, [0.35 + i * 0.1, 0.1, 0.85]), x, y, 0, 1.3, true));
+    K.put(K.aim(K.ship(12), nose, [0.72, 0.1, 0.7]), 16, y, 8, 1.4);
+    for (let i = 0; i < 8; i++) K.spark([-8 + (i * 13 % 17), y + 12 + (i - 3.5) * 5.6, 0], 1, 0, 9 + (i * 5 % 7), 1.1, HIT_RGB, 0.35, i * 0.3, true);
+    K.fx('jet', -4, y + 1, 9, 1, 0, 9, 4.2, 0.3, 0, 0, 0.4, 1, [0.6, 0.95, 1]);
+  } },
+  // Hull Plate: the ship close up under bolted plates, an enemy's shot breaking on one.
+  plate: { r: 0, time: 0.9, hot: [0.1, 0.1], dir: [0.2, 0.98], lum: 0.8, warm: [18, 14, 34, 9000, 0xffd0c0, 300], build(K) {
+    const s = K.ship(10), pos = [-4, -8, 12];
+    s.add(K.kit('plate', [...both(['shipWing', 0xdfe4fa, 0.84, 0.84, 1.4, 0.9, -0.9, 1.6, 0, 0, -0.06, 'metal'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 6, -4, 2.9, 0, 0, 0, 'dark'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 10.4, -7.4, 2.7, 0, 0, 0, 'dark'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 5, -7.6, 2.9, 0, 0, 0, 'dark']), ['hullS', 0xdfe4fa, 4.3, 7, 3.7, 0, 1.5, 0.5, 0, 0, 0, 'metal'], ['slab', 0x232a55, 9, 0.7, 4, 0, 4.4, 0.6, 0, 0, 0, 'dark'], ['slab', 0x232a55, 9, 0.7, 4, 0, -1.6, 0.6, 0, 0, 0, 'dark']]));
+    K.put(K.aim(s, [-0.22, 0.86, -0.46], [0.2, 0.35, 0.9]), pos[0], pos[1], pos[2], 1.8);
+    const h = K.along(K.along(pos, K.way(s, 1, 0, 0), 17), K.way(s, 0, 0, 1), 6);
+    K.eshot(h[0] + 3, h[1] + 4, h[2], 5.5); K.star(h[0], h[1], h[2], 15, HIT_RGB, 0.6, 0.9); K.ring(h[0], h[1], h[2], 9, HIT_RGB, 0.8, 0.2, 0);
+    for (let i = 0; i < 7; i++) { const a = 0.3 + i * 0.75, d = 9 + (i * 7 % 4); K.spark([h[0] + Math.cos(a) * d, h[1] + Math.sin(a) * d, h[2]], Math.cos(a), Math.sin(a), 4, 1.1, HIT_RGB, 0.25, i * 0.31); }
+    K.eshot(30, 34, -20, 5, true);
+  } },
+  // Rail Coils: a shot stretched long by its speed, driven through three coils.
+  velocity: { r: 0, time: 0.6, wide: [6, 2], hot: [0.3, 0.3], dir: [0.75, 0.66], cool: [0, 4, 40, 8000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.66, 0.6, -0.45], pos = [-38, -35, 26], tip = K.along(pos, nose, 22), up = [-0.3, 0.4, 0.86];
+    K.put(K.aim(K.ship(), nose, up), pos[0], pos[1], pos[2], 1.3);
+    [14, 40, 72].forEach((a, i) => { const p = K.along(tip, nose, a); K.put(K.aim(K.kit('coil', [['torus', 0x38cfff, 8.5, 8.5, 8.5, 0, 0, 0, 0, Math.PI / 2, 0, 'lit'], ['torus', 0x2b3470, 10.5, 10.5, 7, 0, -1.8, 0, 0, Math.PI / 2, 0, 'metal'], ['torus', 0x2b3470, 10.5, 10.5, 7, 0, 1.8, 0, 0, Math.PI / 2, 0, 'metal']]), nose, up), p[0], p[1], p[2], 1 + i * 0.12); K.light(p[0], p[1], p[2], 13, HIT_RGB, 0.3, true); });
+    K.bolt(K.along(tip, nose, 20), K.along(tip, nose, 150), 0, 1.5); K.bolt(K.along(tip, nose, 2), K.along(tip, nose, 14), 0, 1.2);
+  } },
+  // Burst Thrusters: the ship leaping up the picture on a long flame, out from among the enemy's shots, its afterimages below it.
+  dash: { r: 1, time: 0.8, wide: [0, -6], hot: [0.1, 0.3], dir: [0.04, 1], cool: [8, 4, 44, 9000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.1, 0.92, -0.38], up = [-0.2, 0.35, 0.9];
+    K.put(K.aim(K.ghost(0.09), nose, up), 0, -34, 0, 1.3, true); K.put(K.aim(K.ghost(0.2), nose, up), 2, -16, 2, 1.3, true);
+    K.put(K.aim(K.ship(34), nose, up), 5, 12, 8, 1.4);
+    K.ring(0, -34, 0, 17, HIT_RGB, 0.6, 0.3, 0, true); K.eshot(-9, -27, 0, 5, true); K.eshot(11, -14, 0, 5, true); K.eshot(-17, -6, -6, 5, true);
+    for (let i = 0; i < 6; i++) K.spark([-22 + i * 9 + (i % 2) * 3, 4 + (i * 11 % 23), 0], 0, 1, 9 + (i * 5 % 7), 1.1, HIT_RGB, 0.35, i * 0.3, true);
+  } },
+  // Tractor Field: lumps of amber bending in toward the ship from far off.
+  magnet: { r: 0, time: 0.5, wide: [2, 0], hot: [-0.35, -0.35], dir: [0.7, 0.71], lum: 0.8, cool: [-18, -16, 30, 7000, 0x5fe8ff, 260], build(K) {
+    const sx = -24, sy = -24; K.put(K.aim(K.ship(), [0.35, 0.85, -0.4], [-0.25, 0.4, 0.88]), sx, sy, 0, 1.05);
+    K.ring(sx, sy, 0, 30, HIT_RGB, 0.55, 0.2, 0.5, true); K.ring(sx, sy, 0, 52, HIT_RGB, 0.35, 0.7, 0.5, true); K.ring(sx, sy, 0, 74, HIT_RGB, 0.2, 0.5, 0.5, true);
+    [[20, 18, 26, 1.7, 1], [10, -16, 6, 1.0, 1], [-14, 14, 0, 0.8, 1]].forEach(([x, y, z, s, worth], i) => { K.put(K.pick('scrap', worth), x, y, z, s);
+      for (let j = 1; j < 4; j++) { const u = j * 0.22, px = lerp(x, sx, u), py = lerp(y, sy, u) + Math.sin(u * 3) * 4; K.spark([px, py, z * (1 - u)], sx - x, sy - y, 4.5, 1, HIT_RGB, 0.3 + 0.15 * j, i + j * 0.3, true); } });
+  } },
+  // Patch Kit: the repair cross, large, and the ship it mends.
+  patch: { r: 0, time: 0.3, wide: [0, 0], hot: [0.1, 0.1], dir: [0.3, 0.95], lum: 0.7, build(K) {
+    K.put(K.aim(K.ship(), [0.3, 0.86, -0.42], [-0.25, 0.4, 0.88]), -22, -22, -14, 1.1);
+    K.put(K.pick('heart'), 8, 6, 34, 2.5);
+    for (let i = 0; i < 6; i++) { const a = 0.4 + i * 1.05; K.spark([-20 + Math.cos(a) * 9, -16 + Math.sin(a) * 9, -8], Math.cos(a), Math.sin(a), 3, 0.9, [0.4, 1, 0.55], 0.3, i * 0.3); }
+  } },
+  // Split Barrel: two shots abreast, volley after volley, from the ship seen from behind.
+  twin: { r: 1, time: 1.6, wide: [0, 4], hot: [0, 0.3], dir: [0.1, 1], cool: [0, -6, 40, 8000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.14, 0.84, -0.52], pos = [-4, -19, 10], s = K.put(K.aim(K.ship(), nose, [-0.12, 0.5, 0.86]), pos[0], pos[1], pos[2], 1.3), right = K.way(s, 1, 0, 0), tip = K.along(pos, nose, 22);
+    for (const side of [-1, 1]) { const o = K.along(tip, right, side * 7);
+      for (let i = 0; i < 4; i++) { const a = 5 + i * 30; K.bolt(K.along(o, nose, a), K.along(o, nose, a + 21), 0, 1.7 + i * 0.12); }
+      K.star(o[0], o[1], o[2], 7, HIT_RGB, 0.6, 0.7); }
+  } },
+  // Piercing Core: one shot straight through three enemies in a row.
+  pierce: { r: 1, time: 0.2, wide: [0, 0], hot: [0.3, 0.3], dir: [0.7, 0.71], build(K) {
+    const d = [0.6, 0.56, -0.57], p0 = [-36, -34, 30];
+    [30, 64, 106].forEach((a, i) => { const p = K.along(p0, d, a), m = K.put(K.aim(K.foe('mite'), [0.4, 0.8, 0.1], [-0.25, -0.3, 0.9]), p[0], p[1], p[2], 1.55); if (i < 2) K.hit(m);
+      K.star(p[0], p[1], p[2] + 8, 13 - i * 2, HIT_RGB, i < 2 ? 0.6 : 0, 0.9); for (let j = 0; j < 4; j++) { const b = 2.2 + j * 0.7; K.spark([p[0] + Math.cos(b) * 9, p[1] + Math.sin(b) * 9, p[2] + 8], Math.cos(b), Math.sin(b), 3.4, 1, HIT_RGB, 0.25, i + j * 0.3); } });
+    [[0, 22], [38, 56], [72, 98], [114, 170]].forEach(([a, b], i) => K.bolt(K.along(p0, d, a), K.along(p0, d, b), 0, 1.7 + i * 0.25));
+  } },
+  // Aegis Shell: the ship in its shield, and an enemy's shot breaking on it.
+  shield: { r: 1, time: 1.3, wide: [0, 2], hot: [0, 0], dir: [0.3, 0.95], lum: 0.8, build(K) {
+    K.put(K.aim(K.shield(K.ship(12)), [-0.15, 0.88, -0.45], [0.15, 0.4, 0.9]), -5, -7, 10, 1.5);
+    K.eshot(10, 9, 22, 5); K.star(7.5, 6.5, 22, 13, HIT_RGB, 0.6, 0.9); K.ring(7.5, 6.5, 22, 8, HIT_RGB, 0.8, 0.2, 0);
+    K.eshot(29, 30, -14, 5, true); K.eshot(-26, 31, -34, 5, true); K.eshot(31, -4, -30, 5, true);
+  } },
+  // Weak-Point Scanner: the golden shot of a critical hit, home on a beetle's weak point.
+  crit: { r: 1, time: 0.5, wide: [0, 0], hot: [0.25, 0.25], dir: [0.7, 0.71], build(K) {
+    K.put(K.aim(K.foe('beetle'), [0.3, 0.9, 0.1], [-0.3, -0.25, 0.9]), 13, 12, -4, 2.2);
+    K.bolt([-38, -40, 22], [-18, -19, 16], 5, 1.7); K.bolt([-14, -15, 15], [3, 2, 12], 5, 2.1);
+    K.star(6, 5, 12, 24, CRIT_RGB, 0.6, 1);
+    for (let i = 0; i < 8; i++) { const a = 0.2 + i * TAU / 8; K.spark([6 + Math.cos(a) * 15, 5 + Math.sin(a) * 15, 12], Math.cos(a), Math.sin(a), 4.5, 1.2, CRIT_RGB, 0.2, i * 0.3); }
+  } },
+  // Volatile Payload: a destroyed enemy goes up and takes the ones beside it with it.
+  blast: { r: 1, time: 0.4, wide: [0, 0], lum: 0.5, hot: [0, 0], dir: [0.2, 0.98], warm: [0, 0, 16, 12000, 0xffb070, 300], build(K) {
+    const c = pale(ET.mite.col, HUE.fire);
+    K.boom(0, 0, -8, 27, c, 0.2, 0.41, true); K.ring(0, 0, -8, 36, [1, 0.6, 0.3], 0.8, 0.3, 0.4, true); K.star(0, 0, -8, 30, c, 0.6, 0.8, true);
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.3, 0.9, 0], [-0.4, -0.2, 0.9]), -25, 8, 2, 1.6)); K.hit(K.put(K.aim(K.foe('mite'), [-0.3, 0.9, 0], [0.4, -0.3, 0.9]), 25, -9, 6, 1.6)); K.put(K.aim(K.foe('weaver'), [0, 1, 0], [0.1, -0.3, 0.9]), 7, 30, -24, 1.4);
+    for (let i = 0; i < 9; i++) { const a = 0.3 + i * TAU / 9, d = 20 + (i * 7 % 6); K.spark([Math.cos(a) * d, Math.sin(a) * d, 0], Math.cos(a), Math.sin(a), 5, 1.3, pale(ET.mite.col), 0.25, i * 0.3); }
+  } },
+  // Ricochet: a shot strikes one enemy and bounces off into another.
+  rico: { r: 1, time: 0.7, wide: [2, 0], hot: [-0.1, -0.1], dir: [0.5, 0.86], build(K) {
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.3, 0.92, 0.1], [-0.3, -0.3, 0.9]), -14, 8, 0, 1.6)); K.put(K.aim(K.foe('triplet'), [0.2, 0.9, 0], [-0.3, -0.2, 0.9]), 27, 22, -14, 1.5);
+    K.bolt([-4, -44, 10], [-7, -30, 10], 0, 1.6); K.bolt([-8, -27, 10], [-10.5, -14, 10], 0, 1.8);
+    K.star(-11, -10, 10, 15, HIT_RGB, 0.6, 0.9);
+    K.bolt([-7, -8, 10], [5, 0, 6], 0, 1.6); K.bolt([8, 2, 5], [19, 10, 0], 0, 1.5);
+  } },
+  // Flame Cloud: a wasp dives through the fire and comes out burning.
+  flame: { r: 1, time: 3, wide: [0, 2], lum: 0.4, hot: [0, 0.2], dir: [0, 1], warm: [0, 10, 26, 12000, 0xff9a40, 300], build(K) {
+    K.cloud(-2, 8, -12, 40, CLOUD_COL[1], 1, 1, true); K.boom(-10, 14, -12, 20, FLAME_RGB, 0.3, 0.2, true, 1); K.boom(10, 20, -12, 16, FLAME_RGB, 0.36, 0.7, true, 1); K.boom(-2, -4, -12, 15, FLAME_RGB, 0.3, 0.5, true, 1); K.light(0, 10, -12, 40, FLAME_RGB, 0.35, true);
+    K.put(K.aim(K.foe('wasp'), [0.25, 0.9, 0.3], [0.3, -0.35, 0.85]), 6, -12, 14, 2.1);
+    for (let i = 0; i < 7; i++) { const x = 9 + Math.sin(i * 2.1) * 9 + i, y = -2 + i * 5; K.fx('puff', x, y, 10 - i * 2, 0, 1, 6 + i, 6 + i, i * 0.37, 0.15 + i * 0.1, 0, 0.1, 0.9, FLAME_RGB); K.spark([x - 3, y + 2, 12], 0.3, 1, 4, 1.1, FLAME_RGB, 0.2 + i * 0.08, i * 0.3); }
+    K.put(K.foe('mite'), -19, 20, -16, 1.2, true);
+  } },
+  // Scavenger: an enemy goes up and leaves a haul of amber.
+  scav: { r: 1, time: 0.5, wide: [0, 0], lum: 0.6, hot: [-0.2, 0.2], dir: [0.6, 0.8], build(K) {
+    const c = pale(ET.beetle.col, HUE.fire); K.boom(-14, 14, -30, 24, c, 0.32, 0.4, true); K.star(-14, 14, -30, 22, c, 0, 0.6, true);
+    K.put(K.pick('scrap', 4), 11, -7, 30, 1.75); K.put(K.pick('scrap', 1), -24, -17, 4, 1.25); K.put(K.pick('scrap', 2), 14, 25, -12, 1.2); K.put(K.pick('scrap', 1), -30, 26, -30, 1);
+  } },
+  // Sentry Satellite: the satellite, close, firing up into the swarm.
+  sentry: { r: 1, time: 0.9, wide: [2, 4], hot: [0.2, 0.2], dir: [0.6, 0.8], cool: [-4, -2, 44, 9000, 0x7dffc8, 300], build(K) {
+    const nose = [0.5, 0.74, -0.45], pos = [-12, -15, 6], tip = K.along(pos, nose, 19);
+    K.put(K.aim(K.sat(), nose, [-0.15, 0.3, 0.94]), pos[0], pos[1], pos[2], 1.35);
+    for (let i = 0; i < 3; i++) { const a = 5 + i * 27; K.bolt(K.along(tip, nose, a), K.along(tip, nose, a + 19), 3, 2 + i * 0.2); }
+    K.star(tip[0], tip[1], tip[2], 8, [0.49, 1, 0.78], 0.6, 0.7);
+    K.put(K.foe('wasp'), 33, 30, -40, 1.2); K.put(K.foe('mite'), 2, 36, -60, 1.2);
   } },
 };
 // ---------- enemy introductions ----------
