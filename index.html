@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.4447';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.3160';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2347,6 +2347,10 @@ const ET = {
   beetle: { hp: 85, r: 15, speed: 75, scrap: 1, col: [0.18, 0.84, 0.71], missiles: 1, missileGap: 0.8, budget: 99, aside: 70, asideSpeed: 160, slope: 0.8 },
   lancer: { hp: 34, r: 12, scrap: 0.7, col: [1, 0.25, 0.35] },
   latcher: { hp: 16, r: 10, speed: 420, scrap: 0.5, col: [0.86, 0.9, 1], latch: true },   // very fast: leaps at the ship, clamps on and blows up (LATCH)
+  // The Void Ray, met only on a chase swarm (CHASE): about a third of the field across. hull: its body for every hit, fitted to the drawn wings
+  // and turning with it (bodyD2); its tail is no part of it, so a shot passes through. r: half the thickness a blast or a ring is measured from.
+  // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
+  ray: { hp: 200, r: 14, scrap: 2, col: [0.2, 0.86, 0.8], span: 53, hull: [[0, -42, 9, 0, 4, 10], [10, -14, 20, 28, -10, 15], [28, -10, 15, 50, 1, 5]] },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -2601,6 +2605,27 @@ const UNLOCK = {
   triplet: 13,         // after the second boss
   lancer: [15, 20, 25] // the first, second and third lancer
 };
+// A chase, now and then in place of a formation. The owner: "What if they had their own stages? ... flying along and you are catching up to their
+// formation and attacking them. Like a 1941 type game", and "bigger. Like how manta rays are these big majestic creatures of the sea". The Void
+// Rays fly the same way as the ship, their tails toward the player. on: the swarms that are one (never a boss's). flights: what comes, each when
+// no ray is left and no more than `left` mites are, or `late` seconds after the last ray went; mites: how many with each ray; turns: its rays turn on the ship.
+// No ray is ever an elite: the ring stops at a small size (ELITE.ring) and would not go round one. Its mites follow the usual odds.
+const CHASE = {
+  on: [9], says: 'Giants ahead', sky: 2.8,   // sky: how fast the sky runs (1 is usual)
+  flights: [{ rays: 1, mites: 5 }, { rays: 1, mites: 5, turns: true }, { rays: 2, mites: 3, turns: true }], left: 2, late: 5,
+  from: -80, secs: 2.8, apart: 0.9,   // where they come into view from, how long to slide down to their stations, and how far apart two set out
+  at: [[140], [118, 226]],            // how far down the field a ray holds: one alone, or two
+  glide: { reach: 112, pace: 0.6, bob: 9 },   // from side to side: how far each way and how fast
+  // Its fire: balls let fall straight behind it, in pairs with a clear gap after each. It slows (`calm`) so that they fall in a line.
+  fire: { first: 1.4, gap: [2.6, 3.6], pairs: 3, close: 0.34, open: 0.8, speed: 125, r: 5.5, calm: 0.25, tail: 44 },
+  // It turns on the ship, one ray at a time: round in a wide arc (`wide` across, `tall` up), which is the warning, then down at a place within `near` of
+  // where the ship was as the arc ended. It has settled on its line after `bend` of the way down. edge: the nearest its middle comes to a wall.
+  turn: { first: 1.4, every: [4, 6], secs: 2.3, wide: 150, tall: 62, speed: 235, bend: 0.62, near: 26, edge: 58 },
+  // Its mites: places round and below it, each drifting in under its body and out again. follow: how many dive as their ray turns. go: seconds between two that leave.
+  mite: { x: [-46, 46, 0, -78, 78], y: [76, 76, 100, 44, 44], drift: 0.34, pull: 2.6, follow: 2, go: 0.7 },
+  ram: 0.25, worth: 2,   // ram: the share of its health it loses to a confused enemy that rams it. worth: its one scrap ring
+};
+const chaseWave = n => CHASE.on.includes(n) && !isBossWave(n);
 const SKIP_SCRAP = 10;   // scrap for passing up a booster
 // How fast enemies fly into their places in the formation, and back to them after a dive. faster: the share
 // quicker each wave. max: it never gets quicker than this many times the wave-1 pace, which it reaches on wave 51;
@@ -3050,6 +3075,9 @@ const CODEX = {
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
+    ray: { where: 'Only on a chase: swarm 9 has no formation. You catch up with the rays from behind, one, then another, then two together, with mites round them.', scrap: 'One ring worth 2, every time',
+      threat: 'A third of the field wide, and it takes a lot of hits. It glides slowly from side to side and lets slow red shots fall straight behind it, two at a time with a gap after each pair. From the second ray on it also turns on you, one ray at a time: it wheels round in a wide arc, then glides down the screen at where you were. It goes off the bottom and catches up again from the top.',
+      beat: 'Its tail does not count: shoot the body and the wings. Slip through a gap between the pairs. It picks its line as the arc ends and does not follow you after, so move then, a wing\'s width to either side.' },
     beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One ring worth 2, half the time',
       threat: 'Armoured and slow. It stops partway down the screen and launches one homing missile. Then it slides to one side, clear of its missile, and dives fast on a diagonal back across the field. More often than not it brings three mites, which hold a wall in front of it while it launches. You hear a beeping alarm while a missile is homing in.',
       beat: 'Shoot the missile down, or lead it sideways and let it overshoot. A missile stops turning once it is level with you.' },
@@ -3141,7 +3169,7 @@ const CODEX = {
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
 const codexHits = (hp, n, k = MODES.normal.toughness) => Math.ceil(hp * enemyGrowth(n, k) / 10);   // k: the mode's toughness (normal by default)
-const codexArrives = k => { const n = k === 'mite' ? 1 : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
+const codexArrives = k => { const n = k === 'mite' ? 1 : k === 'ray' ? CHASE.on[0] : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
@@ -3193,6 +3221,15 @@ const mini = (parts, k, x, y, z, rot = 0, flat = 1) => parts.map(p => { const q 
 const WYRM = { r: [2.25, 2.15, 2.0, 1.85, 1.7, 1.5, 1.25, 1.0], lap: 0.62, follow: 24, swim: [2.4, 8], wave: [1.05, 0.55], more: 0.06, phase: 1.5, nod: [0.3, 0.12], turn: 20, ahead: 0.5, face: [40, 130], lim: 10.1, nose: 5.2, skull: 2.4, len: [], at: [], xy: new Float32Array(22), pad: [] };
 for (let i = 0; i < 4; i++) { const a = WYRM.r[i * 2], b = WYRM.r[i * 2 + 1], k = WYRM.lap; WYRM.at.push(k * a, k * (2 * a + b)); WYRM.len.push(k * 2 * (a + b)); }
 WYRM.pad = [1.1, 3.8, ...WYRM.r.map(r => r + 0.2), 0.6];
+// The Void Ray: a stand-in model, to be replaced. It faces down the screen like every other; RAY_SIZE makes it as big as ET.ray says.
+shape('ryWing', [[1.1, -7.8], [5, -6.2], [10.6, -0.6], [10.3, 1.3], [6.2, 0.4], [1.1, 2.8]], 0.12, 0.3);
+shape('ryMark', [[2.4, -5.4], [4.8, -4.6], [8.6, -0.6], [5.6, -1.4], [2.4, 0.4]], 0.2, 0);
+const RAY = (() => { const T = 0x25cfc4, TM = 0x0f8288, TD = 0x07333d, TP = 0xc8fff6;
+  const wing = [['ryWing', T, 1, 1, 1.2, 0, 0, 0, 0, 0, 0, 'shell'], ['ryMark', TM, 1, 1, 0.8, 0, 0, 0.75, 0, 0, 0, 'std'], ['slab', TP, 4.4, 0.55, 0.6, 8, 0.5, 0.6, 0.2, 0, 0, 'lit'], ['oct', TP, 0.7, 0.7, 0.5, 5.6, -3, 1.2, 0, 0, 0, 'lit'], ['oct', TP, 0.6, 0.6, 0.5, 7.4, -1.4, 1.1, 0, 0, 0, 'lit']];
+  return { body: [['drop', 0x35d9cc, 2.5, 6.3, 1.9, 0, -3.5, 0.5, 0, 0, 0, 'shell'], ['leaf', TP, 1.3, 7.6, 0.8, 0, -2.6, 2, 0, 0, 0, 'lit'], ['hex', TD, 1.5, 1.7, 0.9, 0, -5.6, 2, 0, 0, 0, 'dark'],
+      ...both(['fang', TD, 1.5, 2.1, 1.5, 2, -8.6, 0.3, 0.2, 0, 0, 'dark'], ['oct', 0xeafffb, 0.75, 0.75, 0.75, 2.2, -6.9, 1.5, 0, 0, 0, 'lit'], ['slab', TD, 1.6, 0.4, 0.5, 2.3, -2.6, 1.5, 0.3, 0, 0, 'dark'], ['slab', TD, 1.6, 0.4, 0.5, 2.2, -1.4, 1.5, 0.3, 0, 0, 'dark'])],
+    parts: { wingR: wing, wingL: wing.map(mir), tail1: [['cyl', TM, 0.75, 4.4, 0.75, 0, 2.1, 0, 0, 0, 0, 'std'], ['oct', TD, 1.1, 0.9, 1, 0, 0.2, 0, 0, 0, 0, 'dark']],
+      tail2: [['cyl', T, 0.55, 3, 0.55, 0, 1.5, 0, 0, 0, 0, 'std'], ['fang', TP, 2, 1.6, 0.9, 0, 3.7, 0, Math.PI, 0, 0, 'lit']] } }; })();
 const FOE = (() => {
   const P = Math.PI, H = P / 2;
   // the outlines these models are cut from (the right-hand one of a pair: its mirror image is made with it)
@@ -3253,6 +3290,7 @@ const FOE = (() => {
           ['slab', 0x0a3f38, 5.4, 1.5, 1.5, 11.2, 8, 0, 0.5, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4.2, 1.4, 13.8, 10.6, 0, -0.35, 0, 0, 'dark'])],
       glow: both(['oct', 0xd9fff6, 1.2, 1.2, 1.2, 2.3, -12.4, 5.6]) },   // (in flight its body is another kit, and its wing cases are apart: BEETLE)
     // A cannon like a tuning fork: a long cut crystal held between two dark tines that reach past it, yoked at the back, finned at the sides. Its eye, at the crystal's point, is a part of its own (it swells as the beam charges)
+    ray: RAY,
     lancer: { body: [['crystal', 0xff3355, 1, 1, 7.4, 0, 0, 0, 0, 0, 0, 'glass'], ...both(['tine', 0x9274b8, 1, 1, 4.6, 0, 0, 0, 0, 0, 0, 'std'], ['slab', 0xd8b8ff, 0.7, 6, 0.8, 7.4, -9.4, 2.2, -0.42, 0, 0, 'lit'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, 4, 0.4, 0, 0, 0, 'dark'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, -3.2, 0.4, 0, 0, 0, 'dark'],
           ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 3.6, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 1.2, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 10.8, -1.2, 0, 0, 0, 0, 'dark']),
         ['yoke', 0x6a4a80, 1, 1, 5.2, 0, 0, -0.4, 0, 0, 0, 'std']] },
@@ -3389,6 +3427,15 @@ function partsBuild(g, key, parts) {
   const u = g.userData; for (const n in parts) { u[n] = kitMesh(key + '-' + n, parts[n], M.foe); g.add(u[n]); }
   if (u.seg1) { u.coil = new THREE.Group(); u.head = g.children[0]; u.segs = [u.seg1, u.seg2, u.seg3, u.seg4]; u.coil.add(u.head, ...u.segs); g.add(u.coil); u.lx = u.ly = null; u.bank = u.yaw = u.spd = 0; u.wp = 0.9; u.a = [0, 0, 0, 0, 0]; wyrmLook(g, 0, 0, 0, 0); u.lx = u.ly = null; }   // a rest pose, for a model the game's motion never reaches (a portrait); its first frame in play starts its wave from its own clock
   if (u.halfR) { u.halfL = g.children[0]; coonLook(g, 0, 0, 0); }
+  if (key === 'ray') { u.tail1.position.set(0, 1.4, 0); u.tail1.add(u.tail2); u.tail2.position.set(0, 4.3, 0); g.scale.setScalar(RAY_SIZE); g.rotation.order = 'ZYX'; rayPose(g, 0, 1, 0, 0, 0); }
+}
+// How the Void Ray is posed, in play, in the Console and past the title's windows. t: its own clock; beat: how deep its wings beat (0 holds them out);
+// bank: how far it rolls; curl: how far its tail bends; heading: the way it faces (0 down the screen, Math.PI flying away). rotation.order: it rolls about its own length.
+const RAY_SIZE = 5;
+function rayPose(g, t, beat, bank, curl, heading) {
+  const u = g.userData, up = 0.1 + 0.3 * beat * Math.sin(t * 1.6);
+  g.rotation.set(0.1, bank, heading); u.wingR.rotation.y = -(up - bank * 0.2); u.wingL.rotation.y = up + bank * 0.2;
+  u.tail1.scale.y = 1.3; u.tail1.rotation.z = curl + Math.sin(t * 2 - 1) * 0.14; u.tail2.rotation.z = curl + Math.sin(t * 2 - 2.2) * 0.22;
 }
 // How the wyrm moves. It is given where the model is (x across, y down the screen), and works out its own speed from the last place it was: a weaver's weave
 // is added straight to its place and is in no speed the game keeps. Its head points the way it flies, whichever way that is, and looks a little into the turn (the owner:
@@ -3502,7 +3549,7 @@ function buildEnemy(type, tint) {
 function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
-  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null, wing: -1, head: 0 };   // head: the way it faces, for one that turns right round (0 is down the screen, as every model is built; Math.PI flies away)
+  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null, wing: -1, head: 0, cr: null };   // head: the way it faces, for one that turns right round (0 is down the screen, as every model is built; Math.PI flies away)
   // wing: how far a beetle has opened its wings, for looks only (-1: not drawn yet)
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 3 ? ELITE.t3.hp : e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
@@ -4804,6 +4851,7 @@ const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
+  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = 0; CHASES.busy = false; CHASES.at.length = 0; CHASES.balls = CHASES.turns = 0; G.flights = CHASE.flights.length - 1; G.queue.push({ t: 0.2, fn: chaseFlight }); return; }   // no formation, no reinforcements, no lancers
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
@@ -4817,8 +4865,87 @@ function buildWave(n) {
   for (let i = 0; i < lancers; i++) G.queue.push({ t: (0.6 + i * 0.5) / pace, fn: () => { const e = spawnEnemy('lancer', null, null, { elite: Math.random() < eliteShare(n) && eliteTier(n) }); e.ph = i * 2.1 + rand(0.6); startEnter(e, 2, i % 2 === 1); } });
   G.queue.sort((a, b) => a.t - b.t);
 }
+// ---- the chase (numbers in CHASE) ----
+// Nothing here has a place in the formation (e.c is null): a ray and its mites are in the state `cruise` from the moment they come into view, and
+// everything that asks whether an enemy is in flight (Laser Drone, a bomb's fuse) is told yes. e.cr holds what each is doing: a ray's mode is
+// 'in' (sliding down to its station), 'hold' (gliding there, the only time it fires), 'turn' (the arc) or 'down' (the glide at the ship);
+// a mite's is 'in' or 'hold', and once its ray has gone it leaves as an ordinary diver, so a flight's leftovers can always be shot.
+const CHASES = { n: 0, busy: false, late: 0, turnT: 0, at: [], balls: 0, turns: 0 };   // n: flights sent; at: when each set out; the counts are for the tests
+const calmNow = () => G.state === 'play' && P.alive;
+function chaseFlight() {
+  const F = CHASE.flights[CHASES.n++], n = G.wave, pElite = eliteShare(n), M = CHASE.mite; CHASES.late = CHASE.late; CHASES.turnT = CHASE.turn.first + CHASE.secs; CHASES.at.push(G.waveT);
+  for (let i = 0; i < F.rays; i++) {
+    const side = F.rays > 1 ? (i ? 1 : -1) : Math.random() < 0.5 ? -1 : 1, e = spawnEnemy('ray', null, null, { x: W / 2 + (F.rays > 1 ? side * 60 : 0), y: CHASE.from }), wait = i * CHASE.apart;
+    e.state = 'cruise'; e.head = Math.PI; e.z = -100; e.cr = { mode: 'in', t: -wait, k: side > 0 ? 0.3 : Math.PI + 0.3, x0: e.x, y0: e.y, y1: CHASE.at[F.rays - 1][i], calm: 1, fireT: rand(...CHASE.fire.gap), left: 0, dir: 1, wide: 0, tall: 0, vx: 0, lane: 0, bank: 0, met: false, turns: !!F.turns };
+    e.cr.fireT = CHASE.fire.first + i * 1.5;
+    for (let j = 0; j < F.mites; j++) {
+      const m = spawnEnemy('mite', null, null, { x: clamp(e.x + M.x[j], 14, W - 14), y: CHASE.from - 30, elite: Math.random() < pElite && eliteTier(n) });
+      m.state = 'cruise'; m.head = Math.PI; m.z = -100; m.cr = { mode: 'in', ray: e, x: M.x[j], y: M.y[j], ax: e.x, ay: e.y, go: 0 };
+    }
+  }
+}
+// Called every frame of a chase, in place of reinforce(): sends the next flight, and picks which ray turns on the ship.
+function chaseStep(dt) {
+  let rays = 0, mites = 0, turning = false, firing = false, next = null, n = 0;
+  for (const e of G.enemies) { if (e.dead) continue; if (e.type !== 'ray') { mites++; continue; }
+    rays++; const c = e.cr; if (c.mode === 'turn' || c.mode === 'down') turning = true; else if (c.left) firing = true; else if (c.mode === 'hold' && c.turns && !(e.emp > 0) && Math.random() * ++n < 1) next = e; }
+  CHASES.busy = turning;   // one thing to read at a time: no ray starts a line of balls while another is turned on the ship, and none turns while a line is falling
+  if (!rays && G.flights && !G.queue.length && (mites <= CHASE.left || (CHASES.late -= dt) <= 0)) { G.flights--; chaseFlight(); return; }
+  if (!turning && !firing && calmNow() && (CHASES.turnT -= dt) <= 0 && next) { rayTurn(next); CHASES.turnT = rand(...CHASE.turn.every); }
+}
+function rayTurn(e) {
+  const c = e.cr, Q = CHASE.turn; c.mode = 'turn'; c.t = 0; c.dir = e.x < W / 2 ? 1 : -1; c.x0 = e.x; c.y0 = e.y; c.met = false; CHASES.turns++; SFX.split();
+  c.wide = Math.min(Q.wide, c.dir > 0 ? W - Q.edge - e.x : e.x - Q.edge); c.tall = Math.min(Q.tall, e.y - 55);
+  let k = 0; for (const m of G.enemies) if (!m.dead && m.state === 'cruise' && m.cr.ray === e && !m.cr.go && k < CHASE.mite.follow) m.cr.go = 0.3 + CHASE.mite.go * k++;
+}
+const homeX = k => W / 2 + CHASE.glide.reach * Math.sin(k);
+function cruiseRay(e, dt) {
+  const c = e.cr, D = CHASE.glide, F = CHASE.fire, Q = CHASE.turn, x0 = e.x; let want = 0;
+  if (e.emp > 0 && c.mode !== 'down') { c.left = 0; e.x = clamp(e.x + e.vx * dt, Q.edge, W - Q.edge); e.vx *= 1 - Math.min(1, 0.8 * dt); c.k = Math.asin(clamp((e.x - W / 2) / D.reach, -1, 1)); if (c.mode === 'turn') { c.x0 = e.x - c.dir * c.wide * (1 - Math.cos(arcAt(c.t))) / 2; c.vx = 0; } return; }   // knocked out: it drifts on the way it was going, with no fire and no turn, and its lights are out
+  if (c.mode === 'in') {
+    c.t += dt; const u = clamp(c.t / CHASE.secs, 0, 1), w = 1 - (1 - u) ** 2; c.k += D.pace * u * dt;
+    e.y = lerp(c.y0, c.y1, w); e.x = lerp(c.x0, homeX(c.k), smooth(u)); if (u >= 1) { c.mode = 'hold'; c.t = 0; }
+  } else if (c.mode === 'hold') {
+    c.t += dt; c.calm += ((c.left ? F.calm : 1) - c.calm) * Math.min(1, 2 * dt); c.k += D.pace * c.calm * dt;
+    e.x = homeX(c.k); e.y = c.y1 + D.bob * Math.sin(c.t * 0.7);
+    if (calmNow() && !quietWave(G.wave)) {
+      if (c.left || !CHASES.busy) c.fireT -= dt;
+      if (c.fireT <= 0) { if (!c.left) c.left = F.pairs * 2; c.left--; CHASES.balls++; fireE(e.x, e.y + F.tail, Math.PI / 2, F.speed * S.ebMul, F.r); SFX.eshoot(); c.fireT = c.left ? (c.left & 1 ? F.close : F.open) : rand(...F.gap); }
+    }
+  } else if (c.mode === 'turn') {
+    c.t += dt / Q.secs; const a = arcAt(c.t); c.x0 += c.vx * dt; c.vx *= 1 - Math.min(1, 3 * dt);
+    e.x = c.x0 + c.dir * c.wide * (1 - Math.cos(a)) / 2; e.y = c.y0 - c.tall * Math.sin(a); e.head = c.dir * (Math.PI - a); want = -c.dir * 0.75 * Math.sin(a);
+    if (c.t >= 1) { c.mode = 'down'; c.t = 0; c.x0 = e.x; c.y0 = e.y; e.vy = Math.PI * 1.65 / Q.secs * c.tall; c.lane = clamp(P.x + rand(-Q.near, Q.near), Q.edge, W - Q.edge); SFX.dive(); }   // from here it does not follow the ship
+  } else {   // down the screen, on a line it does not leave
+    const sp = e.vy + (Q.speed - e.vy) * Math.min(1, 1.6 * dt), far = Q.bend * (shipY() - c.y0), u = clamp((e.y - c.y0) / far, 0, 1), slope = 6 * u * (1 - u) * (c.lane - c.x0) / far; e.vy = sp;
+    e.y += sp / Math.hypot(1, slope) * dt; e.x = lerp(c.x0, c.lane, smooth(clamp((e.y - c.y0) / far, 0, 1))); e.head = Math.atan2(slope, 1); want = -e.head * 0.7;
+    if (e.y > H + 75) { c.mode = 'in'; c.t = 0; c.x0 = e.x; c.y0 = e.y = CHASE.from; c.k = Math.asin(clamp((e.x - W / 2) / D.reach, -1, 1)); c.calm = 1; c.fireT = Math.max(c.fireT, F.first); e.head = Math.PI; c.bank = 0; return; }   // off the bottom: it catches up again from the top
+  }
+  if (dt > 0) { const v = (e.x - x0) / dt; if (c.mode !== 'down') { if (c.mode === 'hold') c.vx = v; e.vx = v; } if (c.mode === 'in' || c.mode === 'hold') want = clamp(v / 170, -0.4, 0.4); }
+  c.bank += (want - c.bank) * Math.min(1, 3 * dt);
+}
+const arcAt = t => Math.PI * t * (0.35 + 0.65 * t);   // how far round its arc a turning ray is: it gathers pace as it comes round
+function cruiseMite(e, dt) {
+  const c = e.cr, M = CHASE.mite, ray = c.ray;
+  if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 14, W - 14); e.vx *= 1 - Math.min(1, dt); return; }
+  if (ray.dead) { if (!c.go) { let k = 0; for (const m of G.enemies) if (m !== e && !m.dead && m.state === 'cruise' && m.cr.ray === ray && m.cr.go) k++; c.go = 0.5 + M.go * k; } }
+  else if (ray.cr.mode === 'in' || ray.cr.mode === 'hold') { c.ax = ray.x; c.ay = ray.cr.t < 0 ? c.ay : ray.y; if (ray.cr.mode === 'hold') c.mode = 'hold'; }   // (with its ray away on a turn it waits where the ray was)
+  if (c.go && calmNow() && (c.go -= dt) <= 0) { launchDive(e); return; }
+  const t = G.time + e.ph, near = 0.72 + M.drift * Math.cos(t * 0.5), k = Math.min(1, M.pull * dt), tx = clamp(c.ax + c.x * near + 9 * Math.sin(t * 0.9), 14, W - 14), ty = c.ay + c.y * (0.86 + 0.14 * near) + 7 * Math.sin(t * 1.1);
+  const vx = (tx - e.x) * M.pull; e.vx += (vx - e.vx) * Math.min(1, 6 * dt); e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
+  if (Math.random() < 9 * dt) burst(e.x + rand(-2, 2), e.y + 9, WAKE_RGB, 1, 26, 0.3);
+}
+const WAKE_RGB = [0.35, 0.85, 0.8];
+function updateCruise(e, dt) { if (e.type === 'ray') cruiseRay(e, dt); else cruiseMite(e, dt); if (e.state === 'cruise') e.z = e.y < -20 ? -100 : 0; }   // above the top edge it is out of everything's reach
+// A ray is destroyed: an event a size above any ordinary enemy's, and well below a boss's. Blasts run out along its wings.
+function rayFx(e) {
+  const c = pale(e.def.col, HUE.fire), n = e.def.span; flash(e.x, e.y, 300000); killFx(e.x, e.y, c, 30, 1); shards(e.x, e.y, c, 16, 250, 5.4, 0.9); ringFx(e.x, e.y, 10, 120, pale(e.def.col), 0.5);
+  for (let i = 0; i < 6; i++) { const k = (i % 2 ? -1 : 1) * (0.35 + 0.28 * (i >> 1)), x = e.x + Math.cos(e.head) * n * k, y = e.y - Math.sin(e.head) * n * k; boomFx(x, y, 34 - 5 * (i >> 1), c, 0.55, 0.9, 0.06 + 0.08 * (i >> 1)); }
+  SFX.big(); shake(8);
+}
 // Reinforcements: once the formation has been thinned (or is gone), the next flight sets off into its empty places.
-function reinforce() {
+function reinforce(dt) {
+  if (chaseWave(G.wave)) { chaseStep(dt); return; }
   if (!G.flights || G.queue.length) return;
   let held = 0; for (const e of G.enemies) if (e.c != null && !e.dead) held++;
   if (held > G.form.size * SWARM.thin) return;
@@ -4913,9 +5040,10 @@ function killEnemy(e) {
   despawn(e); G.run.kills++;
   const boss = !!e.def.boss;
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
+  if (e.type === 'ray') rayFx(e);
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, pale(e.def.col), boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
-  killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
+  if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
   if (boss) {
     // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
@@ -4932,8 +5060,8 @@ function killEnemy(e) {
     spawnPick('heart', e.x, e.y);
     return;
   }
-  SFX.boom(); shake(e.elite ? 5 : 2);
-  if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE * scrapFade(G.wave)) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
+  if (e.type !== 'ray') { SFX.boom(); shake(e.elite ? 5 : 2); }
+  if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE * scrapFade(G.wave)) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : e.type === 'ray' ? CHASE.worth : 1);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
   if (P.hp < S.maxHp && !e.bare) {
     if (!e.elite) { if (Math.random() < ELITE.plain) spawnPick('heart', e.x, e.y); }
     else if (G.repairs < ELITE.repairs && Math.random() < ELITE.repair) { G.repairs++; spawnPick('heart', e.x, e.y); }
@@ -5165,7 +5293,7 @@ function updateSats(dt) {
 // Flame Cloud's, this fire does finish an enemy off.
 // A missile is a target too (the owner: "should target missiles"): held in the beam for LASER.missile seconds, it
 // burns up. An enemy has a `def`; a missile has none, and is in flight for as long as it exists.
-const inFlight = e => !e.def || e.state === 'dive' || e.state === 'ram' || !!e.ward;   // a lancer the Beam Warden let loose counts: it is something a boss let loose
+const inFlight = e => !e.def || e.state === 'dive' || e.state === 'ram' || e.state === 'cruise' || !!e.ward;   // a lancer the Beam Warden let loose counts: it is something a boss let loose
 // Arc Caster (numbers in ARC). The bolt goes from the ship to the nearest enemy in reach and jumps on from each to the
 // nearest not yet struck. It never takes a latcher that has clamped onto the ship (that one has to be shaken off),
 // nor an enemy still flying in from far off.
@@ -5282,7 +5410,7 @@ function launchEmp(tx, ty, lv) {
 // arrives: those it catches with its fuse, on the way.
 const BOMB_AT = { x: 0, y: 0 };   // where thickest() last pointed
 const empOk = e => !e.dead && !e.def.boss && !e.holo && e.state !== 'latch' && e.z > -60 && !(e.emp > 0);
-const empFly = e => e.state === 'dive' || e.state === 'ram';
+const empFly = e => e.state === 'dive' || e.state === 'ram' || e.state === 'cruise';
 // thickest(reach, ok, clear): the enemy with the most others within `reach` of it, counting only those `ok` passes; of
 // equals, the nearest to the ship; never one less than `clear` above the ship. Its place is left in BOMB_AT. False if there is none.
 function thickest(reach, ok, clear) {
@@ -5523,7 +5651,7 @@ function afflicted(e, dt) {
 // Confusion: the enemy drops what it was doing and goes for the enemy furthest from it.
 function furthestFrom(e) { let t = null, far = 0; for (const o of G.enemies) { if (o === e || o.dead || o.z < -60 || o.state === 'ram' || o.state === 'latch') continue; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d > far) { far = d; t = o; } } return t; }
 function confuse(e) {
-  if (e.state === 'latch') return;   // clamped onto the ship: it stays there
+  if (e.state === 'latch' || e.type === 'ray') return;   // clamped onto the ship: it stays there. A Void Ray is too big to turn on its own
   const t = furthestFrom(e); if (!t) return;   // alone on the field: nobody to turn on
   e.conf = CLOUD.conf; e.state = 'ram'; e.ramAt = t; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; SFX.dive();   // it leaves whatever group it was flying in
   if (e.pack) { e.launch = false; e.popT = 0; }   // a Siege Beetle's beetle: no longer launching, nor rising out of its back
@@ -5540,7 +5668,8 @@ function updateRam(e, dt) {
     if (e.c != null) {   // it flies home from where it is (startReturn would bring it in from the top of the screen)
       const sl = slotPos(e), hx = sl.x, hy = sl.y;
       e.p0 = { x: e.x, y: e.y }; e.p1 = { x: e.x, y: e.y - 70 }; e.p2 = { x: hx, y: hy + 60 }; e.state = 'enter'; e.u = 0; e.dur = 1.5 / enterPace(); e.z0 = 0;
-    } else if (e.pack) { e.state = 'dive'; e.t = 0; e.asideLeft = 0; e.lane = clamp(e.x, 16, W - 16); }   // a Siege Beetle's beetle flies on down from here, keeping what missiles it has left (kidFly applies `late`)
+    } else if (e.cr && !e.cr.ray.dead && !e.cr.go) e.state = 'cruise';   // a Void Ray's mite: back to its side
+    else if (e.pack) { e.state = 'dive'; e.t = 0; e.asideLeft = 0; e.lane = clamp(e.x, 16, W - 16); }   // a Siege Beetle's beetle flies on down from here, keeping what missiles it has left (kidFly applies `late`)
     else startDive(e);
     return;
   }
@@ -5548,7 +5677,7 @@ function updateRam(e, dt) {
   e.vx += (dx / d * C.ramSpeed - e.vx) * k; e.vy += (dy / d * C.ramSpeed - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt;
   if (bodyD2(t, e.x, e.y) < (e.rad + t.rad) ** 2) {   // it rams: the rammer is destroyed, and its target is badly hurt
     e.conf = 0; e.ramAt = null;
-    ringFx(e.x, e.y, 6, 44, 0xb4ff4d, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : C.ramShare)); killEnemy(e);
+    ringFx(e.x, e.y, 6, 44, 0xb4ff4d, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : t.type === 'ray' ? CHASE.ram : C.ramShare)); killEnemy(e);
   }
 }
 function onHit(b, e) {
@@ -5739,13 +5868,14 @@ function updateEnemies(dt) {
       else { if (e.laser) updateLancer(e, dt); else formed.push(e);
         if (e.def.latch && G.state === 'play' && P.alive && (e.leap -= dt) <= 0) { launchDive(e); SFX.leap(); rumble('leap'); } } }   // a latcher does not wait to be picked: it leaps on its own
     else if (e.state === 'dive') { updateDive(e, dt); diving++; }
+    else if (e.state === 'cruise') updateCruise(e, dt);
     else if (e.state === 'ram') { if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 12, W - 12); e.y += e.vy * dt; } else updateRam(e, dt); if (e.dead) continue; }
     else if (e.state === 'latch') { updateLatch(e, dt); if (e.dead) continue; latched++; }
     else if (e.state === 'sim') { updateHolo(e, dt); if (e.dead) continue; }
     else updateBoss(e, dt);
     if (P.alive && e.state !== 'latch' && !e.holo && e.z > -25 && !(e.popT > 0) && bodyHitsShip(e, 2)) {   /* a beetle popping out of the Siege Beetle's back cannot touch the ship yet */
       if (e.def.latch) { if (!(e.emp > 0)) latchOn(e); }   // a latcher never hurts by touching: it clamps on, or (no room, the ship is blinking, or an EMP has knocked it out) flies on by
-      else { hitPlayer(); if (!e.def.boss) damageEnemy(e, 40); }
+      else { hitPlayer(); if (e.cr && e.type === 'ray') { if (!e.cr.met) { e.cr.met = true; damageEnemy(e, 40); } } else if (!e.def.boss) damageEnemy(e, 40); }   // a ray is so big that it is on the ship for many frames: it takes the knock once a pass
     }
     if (e.dead) continue;
     // model
@@ -5754,7 +5884,8 @@ function updateEnemies(dt) {
     if (e.type === 'beetle') {   // in its place it is shut; flying anywhere its cases are open and its wings beat (held still while an EMP has it)
       const fly = e.state !== 'form'; e.wing = e.wing < 0 ? (fly && !e.pack ? 1 : 0) : clamp(e.wing + (fly ? dt : -dt) / BEETLE.secs, 0, 1); beetlePose(g, e.wing, e.emp > 0 ? 0 : t);   // (one the Siege Beetle lets loose opens as it pops out)
     }
-    if (e.emp > 0 && !e.laser) g.rotation.z += (e.ph > Math.PI ? 0.9 : -0.9) * dt;   // knocked out: it stops what it was doing and turns slowly, adrift
+    if (e.type === 'ray') { g.position.z = 6; rayPose(g, t, e.emp > 0 ? 0 : e.cr.mode === 'down' ? 0.15 : 1, e.cr.bank, clamp(-e.vx / 400, -0.3, 0.3), e.head); }   // (before the EMP's slow spin: its body for hits turns with e.head, so what is drawn must too)
+    else if (e.emp > 0 && !e.laser) g.rotation.z += (e.ph > Math.PI ? 0.9 : -0.9) * dt;   // knocked out: it stops what it was doing and turns slowly, adrift
     else if (e.laser) {
       const L = e.laser, len = (H + 60 - e.y) / g.scale.y, eye = g.userData.eye, on = e.state === 'form' && L.phase !== 'idle';
       g.rotation.set(0, Math.sin(t * 1.3) * 0.25, 0); e.beam.visible = on; e.core.visible = on && L.phase === 'fire';
@@ -5766,7 +5897,7 @@ function updateEnemies(dt) {
         if (L.phase === 'fire' && Math.random() < 0.5) burst(e.x + rand(-5, 5), rand(e.y + 20, H), ENEMY_RED_RGB, 1, 60, 0.25);
       } else eye.scale.set(3, 3, 3);
     }
-    else if (e.type === 'mite') { g.rotation.y = Math.sin(t * 2.6 + e.ph) * 0.55; g.rotation.x = Math.sin(t * 1.7 + e.ph) * 0.18; g.rotation.z = tilt; }   // it rocks and never turns its back: its eye is a light, and a light shows through whatever covers it
+    else if (e.type === 'mite') { g.rotation.y = Math.sin(t * 2.6 + e.ph) * 0.55; g.rotation.x = Math.sin(t * 1.7 + e.ph) * 0.18; if (e.head && e.state !== 'cruise') e.head = Math.max(0, e.head - 7 * dt); g.rotation.z = tilt + e.head; if (e.state === 'cruise') g.position.z = 0; }   // it rocks and never turns its back: its eye is a light, and a light shows through whatever covers it
     else if (e.type === 'wasp') { g.rotation.y = Math.sin(t * 3) * 0.5; g.rotation.z = tilt; }
     else if (e.type === 'weaver') wyrmLook(g, e.x, e.y, t, e.emp > 0 ? 0 : dt);   // knocked out by an EMP, it stops swimming
     else if (e.type === 'latcher') {
@@ -5863,7 +5994,7 @@ function updateGame(dt) {
   updatePlayer(dt); updateClouds(dt); updateEmps(dt); updateOrbs(dt); updateClusters(dt); updateToots(dt); updateSats(dt); updateEnemies(dt); updateShots(dt); updatePicks(dt); introScan(dt);
   sweepDead(G.enemies);
   if (G.boss) { const f = Math.round(clamp(bossLeft() / G.bossMax, 0, 1) * 400) / 400; if (f !== bossFrac) { bossFrac = f; $('bossbar').firstElementChild.style.transform = 'scaleX(' + f + ')'; } }
-  if (G.state === 'play') reinforce();
+  if (G.state === 'play') reinforce(dt);
   else if (G.state === 'sim') simStep(dt);
   if (G.state === 'play' && !G.queue.length && !G.enemies.length && !G.flights) { G.state = 'clear'; G.clearT = G.bossDown ? CLEAR.boss : CLEAR.wave; if (!G.bossDown) popAllMissiles(); clearedToast(); }
   else if (G.state === 'clear') {
@@ -6288,7 +6419,7 @@ function syncScene(dt) {
   for (const b of booms) { const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
   commitInst(fx, n);
   // background
-  const sp = G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
+  const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room);
 }
 
@@ -6374,7 +6505,7 @@ function bayRefresh() {
 // The stats panel under the stations: lifetime stats (meta.stats), most important first, since rows that do not fit
 // are hidden from the last (bayFitStats). Kills by kind list only the kinds this save has met (meta.seen), so nothing
 // is spoiled; the total counts everything (bosses and what goes with them too), so the kinds need not add up to it.
-const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
+const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['ray', 'Void Rays'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
 let pwaRow = () => '';   // the Launch screen's add-to-home-screen row; filled in at the end of the script, where PWA lives
 function bayStats() {
   const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b>' + val + '</b></div>';
@@ -6662,8 +6793,8 @@ function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
-  if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : ''), true);
-  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
+  if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : chaseWave(G.wave) ? ' · ' + CHASE.says.toLowerCase() : ''), true);
+  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : chaseWave(G.wave) ? CHASE.says : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
 }
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
@@ -6938,7 +7069,7 @@ const cxCol = c => 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255
 const cxOrd = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 const CX_RAR = ['var(--ink)', 'var(--arc)', 'var(--gold)'];   // a booster's rarity, coloured as its card is
 const CX_GOOD = { scrap: 'var(--gold)', heart: '#5be37a', missile: 'var(--hot)' };
-const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'beetle', 'latcher', 'triplet', 'lancer'];   // the order they are met
+const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'ray', 'beetle', 'latcher', 'triplet', 'lancer'];   // the order they are met
 const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // the save's own lists, never mlv() (a test run's bench levels)
 // The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, colour.
 function cxLists(tab) {
@@ -7025,6 +7156,7 @@ function cxPose(m, t, live) {
   if (m.type === 'mite') { r.y = sin(t * 2.6) * 0.45; r.x = sin(t * 1.7) * 0.18; }
   else if (m.type === 'wasp') r.y = sin(t * 3) * 0.5;
   else if (m.type === 'weaver') { u.wp = 0.9 + t * WYRM.swim[0]; wyrmLook(m.g, 0, 0, t, 0); }   // swimming in its place (no time passes, so the same t is always the same pose)
+  else if (m.type === 'ray') rayPose(m.g, t * 1.6, 1, sin(t * 0.7) * 0.25, sin(t * 0.5) * 0.12, 0);
   else if (m.type === 'latcher') r.y = sin(t * 2.4) * 0.5;
   else if (m.type === 'splitter') coonLook(m.g, t, 0, 0);
   else if (m.type === 'triplet') { r.z = t * 1.6; r.y = sin(t * 1.4) * 0.4; }
@@ -7171,6 +7303,7 @@ const INTRO_TEXT = {
   elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its scrap ring is worth 3.'],
   elite3: ['A magenta ring marks the toughest elite, with twice a violet one\'s health.', 'Save your best shots for it. Its scrap ring is worth 3.'],
   beetle: ['Armoured. It stops partway down and launches a homing missile.', 'Shoot the missile down, or slip past it.'],
+  ray: ['A giant that flies ahead of you, dropping red shots behind it. Then it turns on you.', 'Stay out from under its tail. When it wheels round, get clear of its wings.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
@@ -7186,7 +7319,7 @@ const INTRO_TEXT = {
   missile: ['A homing missile. It turns to follow you.', 'Shoot it down, or slip past it.'],
   lanes: ['Your ship has two lanes. Flick up and it flies a little higher, so your thumb is out of the way.', 'Flick down to come back to the low lane.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
 const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
@@ -7205,7 +7338,7 @@ function introScan(dt) {
   const seen = introSeen();
   for (const e of G.enemies) {
     if (e.dead || e.z < -25) continue;
-    if (!(e.state === 'form' || (e.state === 'boss' && !(e.intro > 0) && !(e.hub && e.hub.intro > 0) && !(e.gen > 0)))) continue;   // sitting in the formation, or a boss whose entrance is over
+    if (!(e.state === 'form' || (e.state === 'cruise' && e.cr.mode === 'hold') || (e.state === 'boss' && !(e.intro > 0) && !(e.hub && e.hub.intro > 0) && !(e.gen > 0)))) continue;   // sitting in the formation, or a boss whose entrance is over
     const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.elite && e.tier === 3 && !seen.elite3 ? 'elite3' : '';   // (a boss has a tier too, of another kind: the third boss's is 3)
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
@@ -7222,7 +7355,7 @@ function introPlace() {
   const cx = e.hub ? e.hub.x : e.x, cy = e.hub ? e.hub.y : e.y;
   introV.set(TX(cx), TY(cy), 0).project(camera);
   const vw = winW(), vh = winH(), px = (introV.x * 0.5 + 0.5) * vw, py = (0.5 - introV.y * 0.5) * (BGH.h || vh);
-  const r = Math.round(((e.hub ? TRIAD.orbit : 0) + (e.type === 'final' ? FINAL.orbit + 10 - e.rad : 0) + (e.rad || 12) + 14) / unitsPerPx), ring = $('introRing'), card = $('introCard');
+  const r = Math.round(((e.hub ? TRIAD.orbit : 0) + (e.type === 'final' ? FINAL.orbit + 10 - e.rad : 0) + (e.def && e.def.span || e.rad || 12) + 14) / unitsPerPx), ring = $('introRing'), card = $('introCard');
   ring.style.left = px + 'px'; ring.style.top = py + 'px'; ring.style.width = ring.style.height = r * 2 + 'px';
   $('intro').style.background = 'radial-gradient(circle at ' + px + 'px ' + py + 'px, rgba(8,11,31,0) ' + r + 'px, rgba(8,11,31,.66) ' + (r + 46) + 'px)';
   const h = card.offsetHeight, below = py + r + 22;
@@ -7273,7 +7406,7 @@ function drawDebug() {
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
   $('dbgSimStage').innerHTML = ['By swarm'].concat(SIM.stages.map((_, i) => 'Stage ' + (i + 1))).map((t, i) => '<button class="chip' + (DBG.simStage === i ? ' on' : '') + '" data-s="' + i + '">' + t + '</button>').join('');
   $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">' + zoneLabel(i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + zoneScrapNote(i) + '</button>').join('');
-  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = bossAt(i + 1); return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).join('');
+  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = bossAt(i + 1); return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).concat(CHASE.on.map(w => '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · Chase</button>')).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
@@ -7984,7 +8117,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { CHASE, CHASES, chaseWave, chaseFlight, rayTurn, rayPose, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
