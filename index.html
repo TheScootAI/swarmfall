@@ -255,7 +255,7 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 .btn.sm{min-height:44px;padding-inline:8px;font-size:clamp(.72rem,calc(var(--colw) * .034),.84rem);letter-spacing:.06em;white-space:nowrap}
 .btn.quiet{min-height:44px;background:transparent;color:var(--dim);clip-path:none}
 .btn.quiet::before,.btn.bay::before{content:none}   /* words only, and the title's stations: no plate */
-.btn.quiet.warn{color:var(--hot)}
+.btn.quiet.warn{color:#ffb070}   /* the warm orange of a warning, as Hard mode: red is the enemy's */
 .quietrow{gap:0 4px}.quietrow>.btn{flex:0 1 auto;padding-inline:14px}
 .btn:disabled{opacity:.45;cursor:default}
 /* a card of words that floats over the scene: a plate that is not pressed */
@@ -878,7 +878,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.b6f4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.4283';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
