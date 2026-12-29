@@ -1,13 +1,15 @@
 // The camera for the menus: the same pictures of every screen, card and line of words the game can show, each set up from
 // a fresh save, so the menus can be compared before and after a change.
 //   node tools/menus.js <out> [names,comma,separated] [--size 402|320|wide|all] [--game <other index.html>] [--vs <before dir>]
-//                       [--gfx low|high] [--safe] [--sheets]
+//                       [--gfx low|high] [--safe] [--sheets] [--alone]
 // Writes <out>/<size>/<name>.png, then contact sheets: <out>/sheet-<size>.png with every picture, and the same in parts of
 // ten that can be read (sheet-<size>-1.png and on). names: a picture's name, or the start of one ("draft" is every draft-…);
 // --list prints them. --size: 402 (402 by 874, the owner's iPhone, and the default), 320 (320 by 480, the smallest) and wide
 // (1280 by 800, a mouse), or several with commas. --vs: a folder an earlier run wrote; the parts are then pairs, before on
 // the left and after on the right, and a pair whose two files are the same to the byte says so. --safe: the status bar and
 // home indicator of that iPhone (?safe=62,34) at 402. --sheets: takes no picture, only makes the sheets again.
+// --alone: every view on a page of its own, not one shared (see VIEWS): three times as slow, and what a run falls back to by
+// itself when a changed menu stops __m.fresh() from getting back to the title.
 // How it works: chance is seeded and the game's clock is moved by hand (as in look.js), and nothing is drawn until the
 // picture, so a run is quick and two runs of one page give the same files. CSS animations run on the browser's own clock:
 // before each picture the ones that end are finished and the endless ones are put back to their start (__m.still).
@@ -17,7 +19,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); if (i < 0) return d; const v = A[i + 1]; A.splice(i, 2); return v; }, flag = n => { const i = A.indexOf('--' + n); if (i < 0) return false; A.splice(i, 1); return true; };
-const GAME = path.resolve(opt('game', path.join(__dirname, '..', 'index.html'))), VS = opt('vs', null), GFX = opt('gfx', 'low'), SIZE = opt('size', '402'), SAFE = flag('safe'), SHEETS = flag('sheets'), LIST = flag('list');
+const GAME = path.resolve(opt('game', path.join(__dirname, '..', 'index.html'))), VS = opt('vs', null), GFX = opt('gfx', 'low'), SIZE = opt('size', '402'), SAFE = flag('safe'), SHEETS = flag('sheets'), LIST = flag('list'); let share = !flag('alone');
 const OUT = path.resolve(A[0] || path.join(__dirname, 'out', 'menus')), ONLY = A[1] ? A[1].split(',') : null, JOBS = 2;
 const phone = (d, w, h) => ({ ...devices[d], viewport: { width: w, height: h }, screen: { width: w, height: h }, deviceScaleFactor: 2 });
 const SIZES = { 402: phone('iPhone 13', 402, 874), 320: phone('iPhone SE', 320, 480), wide: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 } };
@@ -79,12 +81,13 @@ const INIT = `(() => {
 // A view starts at the title of a new save. on: the page it shares with the other views of that name, one after another with
 // __m.fresh() between, because loading the page and its first frame are most of the time a picture takes (without: a page of
 // its own). q (more of the address), intro, sim (with introductions, with the simulation), pad (a pretend controller) and
-// gate (left on the start screen) are the page's, so views that share one agree on them. pics: its pictures in order,
+// gate (left on the start screen) are the page's, so views that share one agree on them. phone: the game
+// shows it on a touch screen only, so it is left out at wide. pics: its pictures in order,
 // [name, what to do in the page, ok (a true answer means it shows what it says), toast (the words over the field are the subject)].
 const LONG = '{ rapid: 3, heavy: 2, thrust: 1, velocity: 2, twin: 1, pierce: 2, shield: 1, drone: 2, crit: 1, blast: 1, rico: 1, arc: 2, orb: 1, cluster: 1, slow: 1, dash: 1 }';
 const VIEWS = [
   { gate: 1, pics: [['gate', () => { __m.step(5); }, () => __m.vis('gate') && !__m.vis('gateHelp')]] },
-  { gate: 1, q: 'pwa=show', pics: [['gate-pwa', () => { __m.step(5); }, () => __m.vis('gate') && __m.vis('gateHelp')]] },
+  { gate: 1, phone: 1, q: 'pwa=show', pics: [['gate-pwa', () => { __m.step(5); }, () => __m.vis('gate') && __m.vis('gateHelp')]] },
   { on: 'menu', pics: [['title-fresh', () => __m.title(), () => __m.vis('btnPlay') && __m.has('bayStats', 'nothing destroyed yet')]] },
   { on: 'menu', pics: [['title-met', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPlay') && __m.has('bayStats', '4,821')]] },
   { q: 'pwa=show', pics: [['title-pwa', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPwa')],
@@ -102,7 +105,7 @@ const VIEWS = [
   { on: 'early', pics: [['pause-early', () => { __m.play(3, null, 5); __swarmfall.togglePause(); __m.step(2); }, () => __m.has('scrPause', 'Swarm 3', 'No boosters yet')]] },
   { on: 'late', pics: [['pause-long', () => { __m.rich(); __m.play(34, LONGUP, 5); __swarmfall.togglePause(); __m.step(2); }, () => __m.has('scrPause', 'Swarm 34', 'Ball Lightning')],
     ['pause-long-end', () => { __m.scroll('scrPause', 1); }, () => __m.vis('btnResume')]] },
-  { on: 'early', pics: [['dead-first', () => { __m.play(2, null, 4); __m.lose({ scrap: 9, got: 9, kills: 14, kinds: { mite: 12, wasp: 2 }, shots: 74, hits: 31 }); __m.step(30); }, () => __m.has('scrDead', 'Ship lost', 'swarm 2') && __m.vis('btnDeadStation')]] },
+  { on: 'early', pics: [['dead-first', () => { __m.play(2, null, 4); __m.lose({ scrap: 9, got: 9, kills: 14, kinds: { mite: 12, wasp: 2 }, shots: 700, hits: 301 }); __m.step(30); }, () => __m.has('scrDead', 'Ship lost', 'swarm 2') && __m.vis('btnDeadStation')]] },
   { on: 'late', pics: [['dead-late', () => { __m.rich({ hard: true, lastHard: true }); __m.play(39, LONGUP, 4); __m.lose({ scrap: 512, got: 470, kills: 733, bosses: 6, banked: 300, kinds: { mite: 331, wasp: 120, weaver: 77, splitter: 64, triplet: 51, beetle: 43, lancer: 22, latcher: 19 }, shots: 9120, hits: 6011 }); __m.step(30); }, () => __m.has('scrDead', 'new record', 'hard mode', 'swarm 39', 'Bosses')],
     ['dead-late-end', () => { __m.scroll('scrDead', 1); __m.step(4); }, () => __m.has('deadMods', 'Tuned Cannons')]] },
   { on: 'menu', pics: [['zone-few', () => { __m.rich(); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Zone 3') && !__m.vis('zoneHard')]] },
@@ -215,8 +218,11 @@ async function main() {
     // One shared page's views, in order. All of them are gone through even if only some are wanted, so a picture is the same
     // whichever others were asked for. After one that fails, the rest go on with a new page.
     const chain = async views => { const t1 = Date.now(); let at = null; const end = views.findLastIndex(v => v.pics.some(p => wanted(p[0]))) + 1;
-      for (let i = 0; i < end; i++) { const v = views[i]; let k = 0;
-        try { if (at) await at.page.evaluate(() => __m.fresh()); else at = await open(v);
+      for (let i = 0; i < end; i++) { const v = views[i]; let k = 0; if (!share && !v.pics.some(p => wanted(p[0]))) continue;
+        if (at) { let why = ''; if (share) try { await at.page.evaluate(() => __m.fresh()); at.noise.length = 0; } catch (e) { why = e.message.split('\n')[0]; }
+          if (why && share) console.log('NOTE: __m.fresh() no longer gets back to the title (' + why + '), so every view from here on has a page of its own: slower, and the scenery behind a menu may differ. Mend fresh() in tools/menus.js.');
+          if (why || !share) { share = false; await at.ctx.close(); at = null; } }
+        try { if (!at) at = await open(v);
           for (; k < v.pics.length; k++) { const [name, f, ok, toast] = v.pics[k], want = wanted(name);
             await at.page.evaluate(`(() => { const LONGUP = ${LONG}; return (${f})(); })()`); if (!want) { await at.page.evaluate(() => __m.skip()); continue; }
             await at.page.evaluate(t => __m.shoot(t), !!toast); await at.page.screenshot({ path: path.join(dir, name + '.png') });
@@ -226,7 +232,7 @@ async function main() {
           for (const p of v.pics.slice(k)) if (wanted(p[0])) wrong(p[0], p[0] === here ? why : 'not reached (' + here + ' failed)'); if (!wanted(here)) wrong(here, why);
           if (at) { await at.ctx.close(); at = null; } } }
       if (at) await at.ctx.close(); slow.push([(Date.now() - t1) / 1000, views[0].on || views[0].pics[0][0]]); };
-    for (const v of SHEETS ? [] : VIEWS) { const key = v.on || v; by.set(key, [...(by.get(key) || []), v]); }
+    for (const v of SHEETS ? [] : VIEWS) { if (v.phone && !SIZES[size].hasTouch) continue; const key = v.on || v; by.set(key, [...(by.get(key) || []), v]); }
     const chains = [...by.values()].filter(c => c.some(v => v.pics.some(p => wanted(p[0])))).sort((a, b) => b.length - a.length);   // the longest first, so both hands finish together
     for (const v of SHEETS ? [] : VIEWS) for (const p of v.pics) if (wanted(p[0])) fs.rmSync(path.join(dir, p[0] + '.png'), { force: true });   // an old picture never stands in for one that failed
     const work = async () => { for (let c; (c = chains.shift());) await chain(c); };
