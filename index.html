@@ -1413,7 +1413,6 @@ const shape = (name, pts, bevel, ridge) => { let a = 0; pts.forEach((p, i) => { 
 const lathe = (name, prof, seg) => { geo[name] = turned(prof, seg); };
 // an outline made from another: k times the size, moved by (dx, dy)
 const grow = (name, from, k, bevel, ridge, dx = 0, dy = 0) => shape(name, from.map(p => [p[0] * k + dx, p[1] * k + dy]), bevel, ridge);
-const QZ = [[0, -11], [4.4, -5], [4.4, 4.6], [0, 8], [-4.4, 4.6], [-4.4, -5]];   // the splitter's crystal, and the Fracture Cube's
 // A part's mirror image across the model's middle (no negative sizes: the part is moved and turned the other way, and wears its shape's mirror image).
 const mir = p => { const q = [p[0], p[1], p[2], p[3], p[4], -(p[5] || 0), p[6] || 0, p[7] || 0, -(p[8] || 0), p[9] || 0, -(p[10] || 0), p[11]]; if (geo[q[0] + '~']) q[0] += '~'; else if (q[0].endsWith('~')) q[0] = q[0].slice(0, -1); return q; };
 const both = (...ps) => ps.flatMap(p => [p, mir(p)]);
@@ -1429,6 +1428,7 @@ lathe('bell', [[0, 0.5], [0.62, 0.5], [0.62, 0.5], [0.74, 0.1], [1, -0.5], [1, -
 lathe('spike', [[0, -1], [0.5, -0.1], [1, 1], [1, 1], [0, 1]], 6);
 shape('leaf', [[0, -0.5], [0.34, -0.28], [0.5, 0.1], [0.3, 0.42], [0, 0.5], [-0.3, 0.42], [-0.5, 0.1], [-0.34, -0.28]], 0.3, 0.2);
 shape('scythe', [[0, 0.1], [0.5, 0.2], [0.86, 0.14], [1, -0.12], [0.62, -0.04], [0, -0.12]], 0.2, 0.3);   // a curved blade, root at the origin, its point hooking down
+geo.block = cutBox(1, 1, 1, 0.09);   // a block with a narrow cut along its edges, for crystal: stretched to size in a kit, as the plain shapes are
 shape('fang', [[0, -1], [0.5, 0.2], [0.34, 1], [-0.34, 1], [-0.5, 0.2]], 0.3, 0.2);
 shape('hex', [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i * TAU / 6), Math.sin(i * TAU / 6)]), 0.3, 0);
 shape('tri', [0, 1, 2].map(i => [Math.cos(Math.PI / 2 + i * TAU / 3), Math.sin(Math.PI / 2 + i * TAU / 3)]), 0.3, 0.15);
@@ -2599,9 +2599,8 @@ const WARDEN_EYE = 26;              // how far below the Beam Warden's centre it
 const FOE = (() => {
   const P = Math.PI, H = P / 2;
   // the outlines these models are cut from (the right-hand one of a pair: its mirror image is made with it)
-  shape('miteWing', [[2.2, -0.5], [7.5, -2.2], [12.8, -8.5], [11.8, 1.5], [7.2, 6.2], [2.2, 4.6]], 0.22, 0.25);
+  shape('miteWing', [[2, -3.5], [7.5, -1.5], [12.8, 7.5], [11.2, 10.5], [6.2, 6.2], [2, 5.5]], 0.2, 0.3); shape('miteHead', [[-3.8, -5.4], [-2, -10.6], [2, -10.6], [3.8, -5.4], [2.3, -3.4], [-2.3, -3.4]], 0.3, 0.3);
   lathe('sting', [[0, -1], [0.16, -0.62], [0.5, -0.2], [0.86, 0.25], [1, 0.6], [0.8, 0.9], [0, 1]], 10);
-  const QT = 0.3, QC = Math.cos(QT), QS = Math.sin(QT); shape('quartz', QZ, 0.5, 0.3); grow('quartzIn', QZ, 0.5, 0.3, 0.3, 0, -1);
   lathe('hoopW', [[0.8, -0.1], [0.92, -0.2], [0.92, -0.2], [1.02, -0.2], [1.02, -0.2], [1.12, -0.08], [1.12, -0.08], [1.12, 0.08], [1.12, 0.08], [1.02, 0.2], [1.02, 0.2], [0.92, 0.2], [0.92, 0.2], [0.8, 0.1], [0.8, 0.1], [0.8, -0.1]], 16);
   shape('blade3', [[-2.4, 2.6], [2.8, 2.2], [4.6, 7], [3.6, 13.2], [-0.6, 8.4]], 0.3, 0.3);
   shape('elytron', [[0.5, -5.6], [6.2, -5.2], [9.2, -0.6], [8.6, 5.6], [5.4, 10.2], [0.5, 10.8]], 0.3, 0.3);
@@ -2612,11 +2611,10 @@ const FOE = (() => {
   shape('claw1', [[5.4, -1.5], [7.6, -6.5], [10.6, -9.5], [11.4, -4.5], [8.6, 0.5]], 0.25, 0.2);
   shape('claw2', [[10.9, -8.2], [7.8, -7.6], [6.2, -11.8], [3.6, -13.6], [8.2, -14.6]], 0.25, 0.2);
   return {
-    // The pawn: a moth of a bug. Two pale blades a side, the front pair hooking forward like pincers, round a lacquered teardrop of a body; a dark head with one pale eye, two fangs
-    mite: { body: [['drop', 0xff62a0, 4.2, 7.6, 3.8, 0, 3, 0, 0, 0, 0, 'paint'], ['oct', 0x7a1a44, 4.4, 4, 3.4, 0, -6.6, 0.2, 0, 0, 0, 'std'], ['fang', 0x6a1638, 1.6, 2.2, 1.8, 0, 11, 0, P, 0, 0, 'dark'],
-        ...both(['scythe', 0xffb4cd, 12, 19, 2, 2.2, 1.4, 0.5, -0.5, 0, -0.12, 'shell'], ['scythe', 0xff7aa8, 9.4, 15, 1.6, 2.2, 3.6, -0.2, 0.45, 0, -0.12, 'shell'], ['box', 0x6a1638, 3, 4.6, 2.6, 3.2, 2.4, 1.2, -0.1, 0, 0, 'dark'],
-          ['fang', 0x6a1638, 1.5, 2.5, 1.5, 2.5, -11, 0.2, -0.3, 0, 0, 'dark'])],
-      glow: [['oct', 0xffe6ee, 2.2, 2.2, 1.5, 0, -6.8, 3.1]] },
+    // The pawn: a moth of a bug, an arrowhead flying point first. A dark wedge of a head with one pale eye and two fangs, a lacquered teardrop of a body, and one pair of pale wings swept back from dark shoulders
+    mite: { body: [['drop', 0xff62a0, 3.7, 7.4, 3.6, 0, 3.4, 0, 0, 0, 0, 'paint'], ['miteHead', 0x6a1638, 1, 1, 5.6, 0, 0, 0.4, 0, 0, 0, 'std'],
+        ...both(['miteWing', 0xffb4cd, 1, 1, 2, 0, 0, 0.4, 0, 0, -0.14, 'shell'], ['box', 0x6a1638, 3, 5, 2.8, 3, 1, 1.3, -0.12, 0, 0, 'dark'], ['fang', 0x6a1638, 1.4, 2.2, 1.5, 2.1, -11.4, 0.2, -0.3, 0, 0, 'dark'])],
+      glow: [['oct', 0xffe6ee, 2.2, 2.2, 1.5, 0, -7.4, 3.4]] },
     // A dart with a sting: a long banded body that comes to a point, a thorax and a dark head at the back, two pairs of narrow glass wings, two small eyes
     wasp: { body: [['sting', 0xffb02e, 3.6, 9.5, 3.4, 0, -2.6, 0, 0, 0, 0, 'paint'], ['collar', 0x5a2c00, 3.7, 1.5, 3.5, 0, 1.2, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 2.75, 1.4, 2.6, 0, -2.6, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 1.65, 1.3, 1.6, 0, -6, 0, 0, 0, 0, 'dark'],
         ['pod', 0xd98a12, 3.5, 3.1, 3.7, 0, 7, 0.6, 0, 0, 0, 'shell'], ['oct', 0x5a2c00, 2.8, 2, 2.6, 0, 10.4, 1, 0, 0, 0, 'dark'],
@@ -2627,11 +2625,11 @@ const FOE = (() => {
         ...round(4, ['box', 0x3a1f78, 4.4, 3.4, 4.2, 9.5, 0, 0, 0, 0, 0, 'dark']), ...round(4, ['oct', 0xe2d0ff, 0.9, 0.9, 2.5, 9.5, 0, 0, 0, 0, 0, 'lit']), ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, 6.6, 0, 0, 0, 0, 'dark'], ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, -6.6, 0, 0, 0, 0, 'dark'],
         ['sph', 0x7a4ad8, 3.1, 3.1, 3.1, 0, 0, 0, 0, 0, 0, 'glass']],
       glow: [['ico', 0xf0e4ff, 2, 2, 2]] },
-    // Two long crystals locked side by side, one pointing each way: each cut to a point with a paler facet let into it, pinned by a dark six-sided lock with a hot light in it
-    splitter: { ao: 0, body: [...[[0xff7a3c, 0xffb088, 1], [0xffd23c, 0xffec9a, -1]].flatMap(([c, c2, k]) => { const x = k * (-4.3 * QC - 1.2 * QS), y = k * (-4.3 * QS + 1.2 * QC), r = QT + (k < 0 ? P : 0);
-          return [['quartz', c, 1, 1, 7.6, x, y, 0, r, 0, 0, 'gem'], ['quartzIn', c2, 1, 1, 2.4, x, y, 3.6, r, 0, 0, 'gem'], ['quartzIn', c2, 1, 1, 2.4, x, y, -3.6, r, 0, 0, 'gem']]; }),
-        ['hex', 0x4a1c0a, 3.3, 3.3, 9.6, 0, 0, 0, QT, 0, 0, 'dark']],
-      glow: [['oct', 0xfff1c0, 1.3, 1.3, 1, 0, 0, 5], ['oct', 0xfff1c0, 1.3, 1.3, 1, 0, 0, -5]] },
+    // Two crystal blocks locked corner into corner, of the Fracture Cube's make: each bevelled, with a paler facet let into its faces and a dark band round it where it will come apart, and a hot seam between
+    splitter: { ao: 0, body: [...[[0xff7a3c, 0xff9a5c, -1], [0xffd23c, 0xffe066, 1]].flatMap(([c, c2, k]) => [['block', c, 10.4, 10.4, 10.4, k * 4.3, k * -2.3, 0, 0, 0, 0, 'shell'], ['block', c2, 6.4, 6.4, 11.6, k * 4.5, k * -2.5, 0, 0, 0, 0, 'gem'],
+          ['slab', 0x4a1c0a, 10.9, 1.5, 10.9, k * 4.3, k * -2.3, 0, 0, 0, 0, 'dark']]),
+        ['slab', 0x4a1c0a, 2.2, 6.6, 9, 0, 0, 0, 0, 0, 0, 'dark']],
+      glow: [['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, 4.6], ['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, -4.6]] },
     // A throwing star: three swept blades round a dark hub, pale at their tips, a fin between each pair, and a bright core
     triplet: { body: [...round(3, ['blade3', 0x3d7bff, 1, 1, 3.6, 0, 0, 0, 0, 0, 0, 'shell']), ...round(3, ['oct', 0xa9c6ff, 1.3, 1.3, 1.3, 3.3, 12.2, 0.4, 0, 0, 0, 'lit']),
         ...round(3, ['fang', 0x16307a, 2.2, 2.6, 2.6, 0, -5.4, 0, 0, 0, 0, 'dark']), ['hex', 0x16307a, 5, 5, 3.4, 0, 0, 0.4, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 3.4, 2.6, 3.4, 0, 0, 1.6, 0, H, 0, 'glass']],
@@ -2682,28 +2680,34 @@ const BOSSKIT = (() => {
       ['slab', TD, 2, 33, 9, -12, 0, 1, 0, 0, 0, 'dark'], ['oct', TP, 1.2, 1.2, 1.2, 5.6, -10, 7, 0, 0, 0, 'lit'], ['oct', TP, 1.2, 1.2, 1.2, 8.8, -1, 7, 0, 0, 0, 'lit'], ['oct', TP, 1.2, 1.2, 1.2, 5, 9, 7, 0, 0, 0, 'lit']] };
   // One of the Triad's three guards: the triplet's star, larger and plated, with a bright heart; and the spoke that ties it to the core
   const BL = 0x3d7bff, BD = 0x16307a, BP = 0xa9c6ff;
-  grow('gBlade', [[-2.4, 2.6], [2.8, 2.2], [4.6, 7], [3.6, 13.2], [-0.6, 8.4]], 1.42, 0.3, 0.3); grow('gBladeIn', [[-1, 4], [2.2, 3.8], [3.4, 7], [2.8, 10.6], [0.2, 8]], 1.42, 0.25, 0.2);
+  grow('gBlade', [[-3.6, 2.6], [3.8, 2.2], [5.6, 7.2], [3.6, 13.2], [-1.8, 8.8]], 1.42, 0.3, 0.3); grow('gBladeIn', [[-1, 4], [2.2, 3.8], [3.4, 7], [2.8, 10.6], [0.2, 8]], 1.42, 0.25, 0.2);
   out.triadGuard = { body: [...round(3, ['gBlade', BL, 1, 1, 5.4, 0, 0, 0, 0, 0, 0, 'shell']), ...round(3, ['gBladeIn', 0x2a56c8, 1, 1, 2.4, 0, 0, 3, 0, 0, 0, 'metal']), ...round(3, ['oct', BP, 1.8, 1.8, 1.8, 4.7, 17.4, 0.6, 0, 0, 0, 'lit']),
-      ...round(3, ['fang', BD, 3.2, 3.8, 3.8, 0, -7.8, 0, 0, 0, 0, 'dark']), ['hex', BD, 7.2, 7.2, 5, 0, 0, 0.6, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 4.8, 3.6, 4.8, 0, 0, 2.4, 0, H, 0, 'glass']],
+      ...round(3, ['fang', BD, 3.2, 3.8, 3.8, 0, -7.8, 0, 0, 0, 0, 'dark']), ['hex', BD, 8.4, 8.4, 6, 0, 0, 0.6, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 5.6, 3.8, 5.6, 0, 0, 3, 0, H, 0, 'glass']],
     glow: [['ico', 0xdfeaff, 2.6, 2.6, 2.6, 0, 0, 5.2]],
     spoke: [['slab', 0x3a4086, TRIAD.orbit, 1.2, 1.6, -TRIAD.orbit / 2, 1.5, -3, 0, 0, 0, 'metal'], ['slab', 0x3a4086, TRIAD.orbit, 1.2, 1.6, -TRIAD.orbit / 2, -1.5, -3, 0, 0, 0, 'metal'],
       ...[0.25, 0.5, 0.75].map(k => ['box', BD, k === 0.5 ? 5 : 3.6, k === 0.5 ? 7 : 5.6, 4.4, -TRIAD.orbit * k, 0, -3, 0, 0, 0, 'dark']), ['oct', BP, 1.1, 1.1, 1.1, -TRIAD.orbit * 0.5, 0, -0.4, 0, 0, 0, 'lit']] };
-  // The Triad's core, the part to hit: a pale white-teal gem cut in a triangle, in a dark ring with three sockets where the spokes meet it and three
-  // claws between, and a warm heart. Not enemy red, gold, green or a blue halo
+  // The Triad's core, the part to hit: a reactor. A pale white-teal gem cut in six sides under a three-sided crown, in a broad machined ring with a pale
+  // bezel, three dark sockets where the spokes meet it, three claws between them, bolts, and a warm heart. It fills its hit circle. Not enemy red, gold, green or a blue halo
   const ring3 = k => H + k * TAU / 3;
-  out.triad = { body: [['tri', 0xbff5ee, 13.5, 13.5, 11, 0, 0, 0, 0, 0, 0, 'glass'], ['tri', 0xe9fffb, 7, 7, 5, 0, 0, 6.5, P, 0, 0, 'glass'], ['hoopB', 0x1d4f58, 16.4, 22, 16.4, 0, 0, -1, 0, H, 0, 'metal'],
-      ...[0, 1, 2].map(k => ['box', BD, 6, 6, 6, Math.cos(ring3(k) + P) * 16.6, Math.sin(ring3(k) + P) * 16.6, -1.5, ring3(k), 0, 0, 'dark']),
-      ...round(3, ['fang', 0x2a7480, 3.4, 4, 4, 0, -19, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.6, 1.6, 1.6, 0, -15.6, 2.6, 0, 0, 0, 'lit'], P)],
-    glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 9.6]] };
-  // The Fracture Cube: the splitter's two crystals, grown. Each is cut in two layers, strapped by the dark band it will break along and bolted, with a hot seam between
-  const QT = 0.3, QC = Math.cos(QT), QS = Math.sin(QT), at = (x, y) => [x * QC - y * QS, x * QS + y * QC];
-  grow('cQuartz', QZ, 3.3, 0.4, 0.1); grow('cQuartzIn', QZ, 1.9, 0.3, 0.3, 0, -3); grow('cQuartzTip', [[0, -11], [2.4, -7.6], [-2.4, -7.6]], 3.3, 0.3, 0.3);
-  const half = (c, c2, k) => { const [x, y] = at(k * -14.2, k * 4), r = QT + (k < 0 ? P : 0), put = (px, py) => { const [a, b2] = at(k * px, k * py); return [x + a, y + b2]; };
-    return [['cQuartz', c, 1, 1, 25, x, y, 0, r, 0, 0, 'gem'], ['cQuartzIn', c2, 1, 1, 6, x, y, 12.4, r, 0, 0, 'gem'], ['cQuartzIn', c2, 1, 1, 6, x, y, -12.4, r, 0, 0, 'gem'], ['cQuartzTip', 0x3a2420, 1, 1, 9, x, y, 0, r, 0, 0, 'metal'],
-      ['box', 0x3a2420, 30.4, 3.4, 33, ...put(0, 4), 0, r, 0, 0, 'dark'], ...[-9, 0, 9].flatMap(px => [-1, 1].map(z => ['oct', 0xffe0c8, 1.3, 1.3, 1.3, ...put(px, 4), z * 16.6, 0, 0, 0, 'lit']))]; };
-  out.cube = { body: [...half(0xff7a3c, 0xffb088, 1), ...half(0xffd23c, 0xffec9a, -1), ['hex', 0x3a2420, 11, 11, 30, 0, 0, 0, QT, 0, 0, 'dark'], ['hex', 0x6a4a3a, 7.6, 7.6, 32, 0, 0, 0, QT + 0.52, 0, 0, 'metal'],
-      ...round(6, ['oct', 0xffe0c8, 1.2, 1.2, 1.2, 9, 0, 15.2, 0, 0, 0, 'lit']), ...round(6, ['oct', 0xffe0c8, 1.2, 1.2, 1.2, 9, 0, -15.2, 0, 0, 0, 'lit'])],
-    glow: [['oct', 0xfff1c0, 4.2, 4.2, 2.4, 0, 0, 16.6], ['oct', 0xfff1c0, 4.2, 4.2, 2.4, 0, 0, -16.6]] };
+  out.triad = { body: [['hex', 0xbff5ee, 12.4, 12.4, 12, 0, 0, 0, H, 0, 0, 'gem'], ['tri', 0xe9fffb, 9.4, 9.4, 5, 0, 0, 7, P, 0, 0, 'gem'], ...round(3, ['oct', 0xe9fffb, 1.5, 1.5, 1.5, 0, 9, 6.4, 0, 0, 0, 'lit']),
+      ['hoopW', 0x2a6a76, 17.6, 19, 17.6, 0, 0, -1, 0, H, 0, 'metal'], ['hoopB', 0x8fe6dc, 13, 12, 13, 0, 0, 2.4, 0, H, 0, 'metal'],
+      ...[0, 1, 2].map(k => ['box', BD, 7.6, 7.6, 8.4, Math.cos(ring3(k) + P) * 17.4, Math.sin(ring3(k) + P) * 17.4, -1, ring3(k), 0, 0, 'dark']),
+      ...[0, 1, 2].map(k => ['oct', BP, 1.4, 1.4, 1.4, Math.cos(ring3(k) + P) * 17.4, Math.sin(ring3(k) + P) * 17.4, 3.6, 0, 0, 0, 'lit']),
+      ...round(3, ['fang', 0x2a7480, 4.4, 3.4, 5, 0, -20.4, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.5, 1.5, 1.5, 0, -17.2, 3.4, 0, 0, 0, 'lit'], P),
+      ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], 0.262), ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], -0.262)],
+    glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 10]] };
+  // The Fracture Cube: one great block of crystal, cracked. Eight bevelled blocks, orange on one side and yellow on the other, each with a paler facet let
+  // into its faces, held in a dark metal cage that runs along the three planes it will break on; light shows in the cracks, and a caged core on each face.
+  // Halves and quarters are the same model scaled down, so it is made to read small too: big blocks, broad bands
+  const cube = [], cg = [], CB = 0x3a2420, CL = 0xfff1c0;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = x < 0 ? 0xff7a3c : 0xffd23c, c2 = x < 0 ? 0xff9a5c : 0xffe066;
+    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['block', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['block', c2, 14, 14, 2.4, x * 13.6, y * 13.6, z * 21.4, 0, 0, 0, 'gem'], ['block', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['block', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
+  cube.push(['box', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the crystal's faces
+    ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],                                   // the light in the cracks
+    ...[-1, 1].flatMap(z => [['hex', CB, 8.6, 8.6, 3.4, 0, 0, z * 21.6, 0, 0, 0, 'metal'], ['hoopB', 0x7a5a48, 5.6, 8, 5.6, 0, 0, z * 23.4, 0, H, 0, 'metal'], ...round(6, ['oct', 0xffe0c8, 1, 1, 1, 7, 0, z * 23.2, 0, 0, 0, 'lit'], 0.52),
+      ...round(4, ['box', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
+  for (const z of [-1, 1]) cg.push(['ico', CL, 3.6, 3.6, 2.2, 0, 0, z * 23.6]);
+  out.cube = { body: cube, glow: cg };
   // The Beam Warden: the lancer's crystal between its tines, with armour on them, fins, clamps and a yoke that carries two drums; and the ring it rides in, set with six nodes
   const WM = 0x5a3a66, WD = 0x2a1230, WP = 0xd8b8ff;
   shape('wCrystal', [[0, -26], [8, -9], [8, 11], [0, 23], [-8, 11], [-8, -9]], 0.45, 0.45);
@@ -2760,7 +2764,7 @@ function buildEnemy(type, tint) {
     g.add(spin); g.userData.spin = spin;
   }
   else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
-    g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 0), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
+    g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
   } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
     const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
     const core = part(geo.sph, M.finalCore, 8, 8, 6, 0, 3, 12); core.visible = false; body.add(core);
@@ -4137,10 +4141,12 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
 // worth: how much scrap one ring is. An elite or a beetle, which pay more than 1, drop a single richer ring, a
 // little larger and with a gem at its centre, in place of several: mid-wave, the field was filling up with rings.
 // A boss's shower is the exception: lots of single rings, because by then the field is empty.
-// The pickups' models: a thick gold ring with a cut edge and four bolts (a richer one carries a gem), and a green cross with a paler one let into each face. They turn, so they have no back.
-lathe('coin', [[0.6, -0.16], [0.72, -0.3], [0.72, -0.3], [0.94, -0.3], [0.94, -0.3], [1.06, -0.12], [1.06, -0.12], [1.06, 0.12], [1.06, 0.12], [0.94, 0.3], [0.94, 0.3], [0.72, 0.3], [0.72, 0.3], [0.6, 0.16], [0.6, 0.16], [0.6, -0.16]], 20);
-const PICK_KIT = (() => { const H = Math.PI / 2, G = 0xffc93a, ring = [['coin', G, 7.6, 7.6, 7.6, 0, 0, 0, 0, H, 0, 'gold'], ...round(4, ['oct', 0xfff0b0, 1, 1, 2.9, 6.3, 0, 0, 0, 0, 0, 'lit'], TAU / 8)], GR = 0x2fe868;
-  return { scrap: ring, rich: [...ring, ['oct', 0xffe27a, 2.6, 3.4, 2.6, 0, 0, 0, 0, 0, 0, 'lit']],
+// The pickups' models. Scrap is a machined gold part, a gear: a thick ring with a cut inner edge, eight teeth and a groove stamped between each pair on both
+// faces; a richer one has a paler rim of studs and a cut gem held on four spokes. The repair cross is green with a paler one let into each face. They turn, so they have no back.
+lathe('coin', [[0.56, -0.14], [0.7, -0.3], [0.7, -0.3], [0.96, -0.3], [0.96, -0.3], [1.04, -0.2], [1.04, -0.2], [1.04, 0.2], [1.04, 0.2], [0.96, 0.3], [0.96, 0.3], [0.7, 0.3], [0.7, 0.3], [0.56, 0.14], [0.56, 0.14], [0.56, -0.14]], 16);
+const PICK_KIT = (() => { const H = Math.PI / 2, G = 0xffc93a, GD = 0xa86a12, GR = 0x2fe868;
+  const ring = [['coin', G, 6.9, 6.9, 6.9, 0, 0, 0, 0, H, 0, 'gold'], ...round(8, ['box', G, 2.6, 2.5, 3.4, 7.7, 0, 0, 0, 0, 0, 'gold']), ...round(8, ['slab', GD, 1.7, 0.8, 4.5, 5.7, 0, 0, 0, 0, 0, 'gold'], TAU / 16)];
+  return { scrap: ring, rich: [...ring, ...round(4, ['slab', G, 4.4, 1.1, 1.6, 2.6, 0, 0, 0, 0, 0, 'gold'], TAU / 8), ['oct', 0xfff0b0, 2.5, 2.5, 3, 0, 0, 0, 0, 0, 0, 'lit'], ...round(8, ['oct', 0xfff0b0, 0.8, 0.8, 2.3, 8.3, 0, 0, 0, 0, 0, 'lit'])],
     heart: [['box', GR, 13, 5, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['box', GR, 5, 13, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['slab', 0xa8ffc8, 9.4, 2, 5.6, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', 0xa8ffc8, 2, 9.4, 5.6, 0, 0, 0, 0, 0, 0, 'lit']] }; })();
 function spawnPick(kind, x, y, worth = 1) {
   // everything worth grabbing sits inside a pulsing halo: blue (the ship's own colour) round scrap, green round a repair cross
