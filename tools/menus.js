@@ -65,6 +65,7 @@ const INIT = `(() => {
     lose(run) { const s = S(); Object.assign(s.G.run, run); s.G.god = false; s.G.revive = 0; s.P.shieldUp = false; s.P.inv = 0; s.P.hp = 1; s.S.nova = 0; s.hitPlayer(); M.to('dead', 2000, s => s.G.state === 'dead'); },
     sim(hits, lines) { const s = S(); M.step(150); s.simBegin(); M.step(200); s.G.queue.length = 0; for (const e of s.G.enemies) if (!e.dead) s.despawn(e); s.SIMS.hits = hits; s.SIMS.lines = lines; M.to('the result', 1500, s => s.SIMS.step === 5); M.step(30); },
     press(i) { const p = window.__pad; p.set(i, true); if (!p.pad.connected) p.connect(); M.step(3); p.set(i, false); M.step(3); },
+    again(id, n) { const s = S(); s.UPX.got = {}; s.upxAsk($(id)); M.draw(() => M.step(n)); },   // the booster pictures of a screen, drawn afresh: one asked for while nothing was drawn (the clock being moved) is blank
     scroll(id, k) { const e = $(id); e.scrollTop = k * (e.scrollHeight - e.clientHeight); },   // k: 0 the top, 1 the end
     console(tab, key) { M.draw(() => { M.click('btnConsole'); if (tab === 'u') M.click('cxTabU'); if (key) { const b = document.querySelector('#cxBody [data-id="' + key + '"]'); if (!b) throw new Error('no ' + key + ' in the Console'); M.click(b); } M.step(2); }); },   // its pictures are read off the canvas, so these frames are drawn
     // Every animation of the page where it can be compared: those that end at their end, endless ones at their start, and the
@@ -96,6 +97,11 @@ const VIEWS = [
   { q: 'pwa=show', phone: 1, pics: [['title-new', () => { __m.title(); }, () => __m.vis('#bayStats .pw')]] },   // a phone's browser and a new save: the steps for the home screen in the stats panel
   { on: 'menu', pics: [['version-card', () => { __m.step(30); __swarmfall.askRefresh('2099-01-01.beef'); __m.step(10); }, () => __m.has('scrNew', '2099-01-01.beef')]] },
   { on: 'offer', pics: [['draft-first', () => { __m.cards('slow', 'velocity', 'thrust'); __m.draft(1); }, () => __m.has('scrDraft', 'Time Dilation', 'Rail Coils', 'Side Thrusters', 'No boosters yet') && __m.vis('btnSkip') && !__m.vis('btnReroll')]] },
+  // The booster pictures (scenes drawn by the game itself: UPSHOT), which need --gfx high: the same offer without them and with them, and a booster's page in the Console.
+  { q: 'pics=off', pics: [['draft-pics-off', () => { __m.rich(); __m.cards('rapid', 'drone', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Rapid Feed', 'Wing Drone', 'Cluster Bomb') && !document.querySelector('#cards .photo')]] },
+  { pics: [['draft-pics', () => { __m.rich(); __m.cards('rapid', 'drone', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); __m.again('cards', 8); }, () => __m.has('scrDraft', 'Rapid Feed', 'Wing Drone', 'Cluster Bomb') && document.querySelectorAll('#cards .photo canvas').length === (__swarmfall.GFX.q ? 3 : 0)],
+    ['draft-pics-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.vis('draftLoadout')]] },
+  { pics: [['console-pic', () => { __m.rich(); __swarmfall.meta.seenUp.cluster = true; __m.console('u', 'b:cluster'); __m.again('cxBody', 4); }, () => __m.has('cxTitle', 'Cluster Bomb') && !!document.querySelector('#cxBody .shot.photo canvas') === !!__swarmfall.GFX.q]] },
   { on: 'offer', pics: [['draft-mid', () => { __m.rich(); __m.cards('rapid', 'toot', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Level 1 → 2', 'Common', 'Rare', 'Prototype') && __m.has('btnReroll', '2 left')],
     ['draft-mid-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.has('draftLoadout', 'Rapid Feed')]] },
   { on: 'offer', pics: [['draft-long', () => { __m.rich(); __m.cards('twin', 'arc', 'emp'); __m.draft(34, LONGUP); }, () => __m.has('draftLoadout', 'Time Dilation', 'Cluster')]] },
@@ -201,7 +207,7 @@ async function main() {
   for (const size of sizes) {
     const dir = path.join(OUT, size), t0 = Date.now(), failed = new Set(), by = new Map(), slow = []; fs.mkdirSync(dir, { recursive: true });
     const wrong = (n, m) => { failed.add(n); errors.push(size + ' ' + n + ': ' + m); console.log('FAILED ' + size + ' ' + n + ': ' + m); };
-    const open = async v => { const ctx = await browser.newContext(SIZES[size]), page = await ctx.newPage(), asked = [], noise = []; page.setDefaultTimeout(45000);
+    const open = async v => { const ctx = await browser.newContext(SIZES[size]), page = await ctx.newPage(), asked = [], noise = []; page.setDefaultTimeout(120000);
       try {
         page.on('pageerror', e => noise.push(e.message)); page.on('console', m => { if (m.type() === 'error') noise.push(m.text().slice(0, 300)); });
         await page.addInitScript(INIT); if (v.pad) await page.addInitScript(require('./fakepad.js')); await fonts(page, asked);

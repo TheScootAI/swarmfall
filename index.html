@@ -68,7 +68,7 @@ if (location.hostname === 'thescootai.github.io') {
   --face-lit:linear-gradient(180deg,#9df3ff 0,#5fe8ff 44%,#3cc2de 100%);
   --gloss:linear-gradient(180deg,rgba(255,255,255,.06) 0,rgba(255,255,255,.02) 46%,rgba(255,255,255,0) 46%);
   --rim:1.5px; --cut:12px; --gap:12px;
-  --art:clamp(64px,calc(var(--colw) * .229),92px); --art-s:54px;   /* a cassette's picture, a module's */
+  --art:clamp(64px,calc(var(--colw) * .229),92px); --art-s:54px; --art-p:clamp(76px,calc(var(--colw) * .27),112px);   /* a cassette's picture, a module's */
   --enemy:#ff2f45;
   color-scheme:dark;
 }
@@ -315,6 +315,12 @@ div.card{cursor:default}
 .stage>.upic{width:calc(var(--ph) * .62);height:calc(var(--ph) * .62)}
 .stage>.lamps{position:absolute;left:0;right:0;bottom:11px;justify-content:center}
 .card .art{grid-row:1/span 4;width:var(--art);height:var(--art)}
+/* a cassette whose picture is a scene from the game (booster pictures): a larger well, and the picture fills it to its lip */
+.card.pix{--art:var(--art-p)}
+.stage>.shot{position:absolute;inset:0}
+.art.photo{position:relative;padding:0;overflow:hidden}
+.photo canvas{display:block;width:100%;height:100%}
+.photo::after{content:"";position:absolute;inset:0;border-radius:3px;pointer-events:none;box-shadow:inset 0 2px 0 rgba(var(--rgb,226,231,255),.85),inset 0 7px 9px -4px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6)}
 /* An upgrade's picture (upPic): one 48 grid, a key colour (currentColor, set by what holds it) and at most one colour
    that means something: e an enemy or its shot, g scrap, r the repair cross. The classes are listed with PICS. */
 .upic{display:block;width:100%;height:100%;overflow:visible}
@@ -878,7 +884,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.640a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.c00e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -7233,13 +7239,13 @@ function drawDraft() {
   if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
     const off = u.id === 'twin' || u.id === 'missile' ? mlv(u.id) : 0, lv = ulv(u.id) + (ulv(u.id) ? off : 0), to = upNext(u) + off;   // Split Barrel: the card says the level the ship will really have
-    return '<button class="card rise r' + u.r + '" data-i="' + i + '" style="--i:' + i + '"><span class="art">' + upPic(u.id) + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="nm">' + u.n + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
+    return '<button class="card rise r' + u.r + (upxOn(u.id) ? ' pix' : '') + '" data-i="' + i + '" style="--i:' + i + '"><span class="art"' + (upxOn(u.id) ? ' data-upx="' + u.id + '"' : '') + '>' + upPic(u.id) + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="nm">' + u.n + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
       (u.id === 'patch' ? '' : '<span class="lv">' + lamps(lv || off, to, u.max) + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
   const st = G.draftKind === 'start';   // the starting picks cannot be skipped or rerolled
   $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll') || st; $('btnSkip').hidden = st;
   $('draftLoadout').innerHTML = loadoutHtml();
-  fitScreens();
+  fitScreens(); upxAsk($('cards'));   // the cards' pictures, for those that have one (booster pictures)
 }
 function openDraft(kind) {
   G.state = 'draft'; G.draftKind = kind; G.rolls = 0; clearEnemyFire(); G.cards = rollCards(kind);
@@ -7522,7 +7528,7 @@ function cxLists(tab) {
   return boost.concat([['Station modules', mods]]);
 }
 const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + cxEsc(t) + '</span>').join('') + '</div>';
-const cxStage = (id, r, foot) => '<div class="stage up' + (r < 0 ? '' : ' r' + r) + '">' + upPic(id) + foot + '</div>';   // an upgrade's picture, large, in its rarity's light; a module's level under it
+const cxStage = (id, r, foot) => '<div class="stage up' + (r < 0 ? '' : ' r' + r) + '">' + upPic(id) + (upxOn(id) ? '<span class="shot" data-upx="' + id + '"></span>' : '') + foot + '</div>';   // an upgrade's picture, large, in its rarity's light; a module's level under it
 const cxPart = (head, body) => '<h3 class="grp">' + head + '</h3>' + body;
 // The detail of one entry: only ever drawn for one this save has seen.
 function cxDetail(key) {
@@ -7665,7 +7671,7 @@ function cxPicOpen(id) {
   if (id === 'beetle') { m.shut = true; const near = fit(); m.shut = false; m.far = fit(); m.near = near; } else fit();   // the beetle: the camera steps back a little as its wings open
   CXP.live = m;
 }
-function cxRedo() { CXP.got = {}; CXP.dirty = true; if (screenUp === 'scrConsole' && !CX.open) cxPicList(); }   // the graphics chip lost everything: draw them again
+function cxRedo() { CXP.got = {}; UPX.got = {}; CXP.dirty = true; if (screenUp === 'scrConsole' && !CX.open) cxPicList(); }   // the graphics chip lost everything: draw them again
 // From frame(), just before the room behind the Console is drawn. dt: the real time since the last time.
 function cxPics(dt) {
   if (renderer.getContext().isContextLost()) return;
@@ -7693,7 +7699,7 @@ function drawConsole() {
   if (open) {
     const d = cxDetail(open);
     $('cxEyebrow').textContent = d.eyebrow; $('cxTitle').textContent = d.name; $('cxBody').innerHTML = '<div class="cxd">' + d.html + '</div>';
-    const id = open.slice(2); cxPicOpen(open[0] === 'e' ? id : '');
+    const id = open.slice(2); cxPicOpen(open[0] === 'e' ? id : ''); upxAsk($('cxBody'));   // a booster's page: its picture, wide (booster pictures)
   } else {
     let seen = 0, all = 0;
     $('cxBody').innerHTML = lists.map(([head, list]) => {
@@ -7724,6 +7730,146 @@ $('cxTabE').onclick = () => cxTab('e'); $('cxTabU').onclick = () => cxTab('u');
 $('cxBody').onclick = e => { const b = e.target.closest('button.cx'); if (b && !CX.open) { SFX.pick(); cxGo(b.dataset.id); } };
 $('cxBack').onclick = () => { if (CX.open) cxGo(''); else show('scrTitle', 'btnConsole'); };
 
+// ---------- booster pictures ----------
+// A booster's picture for its card: not a sign drawn by hand (PICS) but a small staged scene of the game's own models,
+// shots and blasts: the ship with that weapon firing. UPSHOT holds one stage per booster id; a booster without one, a
+// phone with the effects off (GFX.q 0), ?pics=off and any failure keep the flat picture, which is always in the card
+// first. A picture is drawn by the game's own renderer the first time a card asks for it, one a frame (upxStep, from
+// frame() just before the frame itself), and kept as a small canvas (UPX.got) for as long as the page lives.
+// How one is drawn (upxShoot): as the Console's (cxShoot), into a high-range buffer and through one small pass to a corner
+// of the game's canvas, and copied from there. Three draws: what is behind (layer PICB: the backdrop in the rarity's
+// light, and blasts that models must stand in front of, since the effects are never hidden by a model), the models and
+// the effects over them (PIC), and the glowing things alone (PICG) into a small buffer whose blurred copies (its own
+// mipmaps) are added as halos. The effects are flat quads that face down the z axis, so the camera always looks straight
+// down it, from UPX.D; depth is how far along z a thing stands, and the models are turned (aim), never the camera.
+const PICB = 3, PICG = 4;
+for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(PICB); l.layers.enable(PICG); }
+const UPX = { got: {}, want: [], key: '', off: new URLSearchParams(location.search).get('pics') === 'off', rt: null, glow: null, mat: null, aa: true, q: null, back: null, shots: 0, ms: 0, keep: 160000,
+  D: 110, cam: new THREE.PerspectiveCamera(40, 1, 5, 4000), tint: [[0.60, 0.66, 0.84], [0.16, 0.78, 1.0], [1.0, 0.62, 0.16]],   // tint: the backdrop's light by rarity: steel, cyan, gold
+  v: new THREE.Vector3(), v2: new THREE.Vector3(), v3: new THREE.Vector3(), mx: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, col: new THREE.Color(), size: new THREE.Vector2() };
+const upxOn = id => !UPX.off && GFX.q > 0 && !!UPSHOT[id];
+// The stage a picture is set on. Everything is placed in the world round its middle: x right, y up, z toward the eye; the
+// plane z = 0 shows 80 units from top to bottom. back: true puts a thing in the draw behind the models.
+function upxStage(id) {
+  const U = UPSHOT[id], root = new THREE.Group(), D = UPX.D;
+  if (!UPX.q) { const mk = (src, max, back) => { const im = new THREE.InstancedMesh(geo.plane, src.material, max); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.frustumCulled = false; im.count = 0; im.renderOrder = src.renderOrder; im.layers.set(back ? PICB : PIC); im.layers.enable(PICG); return im; };
+    UPX.q = { pb: mk(pbMesh, 48), fx: mk(fx, 160), pbB: mk(pbMesh, 48, true), fxB: mk(fx, 160, true) };
+    UPX.back = new THREE.Mesh(geo.plane, sheetMat({ order: 0, glow: false, uniforms: { tint: { value: new THREE.Color() }, hot: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2(0, 1) }, lum: { value: 1 } }, head: '\n    uniform vec3 tint; uniform vec2 hot, dir; uniform float lum;', frag: `
+      vec2 q = vQ * vec2(vZ.x / vZ.y, 1.0); float d = length(q - hot), al = dot(q, dir), ac = dot(q, vec2(-dir.y, dir.x)), cloud = nz(q * 0.33 + 0.21).r;
+      float th = nz(vec2(ac * 1.9 + 0.13, al * 0.045 + 0.4)).b * 0.6 + nz(vec2(ac * 4.3 + 0.61, al * 0.07 + 0.1)).b * 0.4;
+      c = tint * (0.014 + 0.05 * cloud * cloud + (exp(-d * d * 2.4) * 0.17 + exp(-d * 5.0) * 0.07) * lum + th * 0.06 * smoothstep(1.5, 0.1, d)) + vec3(0.004, 0.006, 0.02);
+      c *= 1.0 - 0.5 * smoothstep(0.45, 1.5, length(vQ)); a = 1.0;` })); UPX.back.frustumCulled = false; UPX.back.renderOrder = -1; UPX.back.layers.set(PICB); }
+  const Q = UPX.q, n = { pb: 0, fx: 0, pbB: 0, fxB: 0 }, lay = (o, back) => { o.traverse(m => { m.layers.set(back ? PICB : PIC); if (m.material && m.material.userData.glow) m.layers.enable(PICG); }); return o; };
+  const K = { root, U,
+    put(o, x, y, z, s = 1, back) { o.position.set(x, y, z); o.scale.multiplyScalar(s); root.add(lay(o, back)); return o; },
+    // Turns a model so that its +y (a craft's nose, an enemy's back) points along `nose` and its +z (its top) as near `top` as that allows.
+    aim(o, nose, top) { const y = UPX.v.set(nose[0], nose[1], nose[2]).normalize(), z = UPX.v2.set(top[0], top[1], top[2]); z.addScaledVector(y, -z.dot(y)).normalize(); const x = UPX.v3.crossVectors(y, z), e = UPX.mx.elements; e[0] = x.x; e[1] = x.y; e[2] = x.z; e[4] = y.x; e[5] = y.y; e[6] = y.z; e[8] = z.x; e[9] = z.y; e[10] = z.z; o.quaternion.setFromRotationMatrix(UPX.mx); return o; },
+    ship() { const g = new THREE.Group(); g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow), part(geo.plane, SHIPM.flame, 8, 15, 1, 0, -12.5, 0)); return g; },
+    drone() { return kitMesh('drone', DRONE_KIT, M.craft, 0); },
+    bomb() { return kitMesh('cluster-bomb', CLUSTER_KIT, M.foe); },
+    foe(type) { return buildEnemy(type, BOSS_TINT[0]); },
+    // A point `a` units from p along dir (both [x, y, z]; dir need not be of length one).
+    along(p, dir, a) { const l = Math.hypot(dir[0], dir[1], dir[2]) || 1; return [p[0] + dir[0] / l * a, p[1] + dir[1] / l * a, p[2] + dir[2] / l * a]; },
+    // One of your shots from tail p0 to head p1, as the eye sees it: kd as in the game (0 cannon, 2 drone, 4 shrapnel). wide: its thickness against the game's.
+    bolt(p0, p1, kd, wide = 1, back) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const c = PB_RGB[kd], w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * wide, k = back ? 'pbB' : 'pb';
+      setQuad(Q[k], n[k]++, 0, (x0 + x1) / 2, (y0 + y1) / 2, zc, (x1 - x0) / len, (y1 - y0) / len, len / 2, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]); },
+    // One quad of the effects, exactly as setQuad takes it (kind: a name in FXK; c: an rgb constant such as SEEKER_RGB).
+    fx(kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, c, q = 0, back) { const m = back ? 'fxB' : 'fx'; setQuad(Q[m], n[m]++, FXK[kind], x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, lin(c[0]), lin(c[1]), lin(c[2]), q); },
+    boom(x, y, z, r, c, age, seed, back, own = 0) { K.fx('fire', x, y, z, 0, 1, r, r, seed, age, clamp(r / 40, 0, 2), own ? 0.15 : 0.26, 1, c, own, back); },
+    ring(x, y, z, r, c, k, seed, soft, back) { const h = r + 2 + 10 * soft; K.fx('ring', x, y, z, 0, 1, h, h, seed, 0, r, 0.16, k, c, soft, back); },
+    star(x, y, z, r, c, spikes, k = 0.9, back) { K.fx('star', x, y, z, 0.924, 0.383, r, r, 0, 0, spikes, 0.10, k, c, 0, back); },
+    light(x, y, z, r, c, k, back) { K.fx('light', x, y, z, 0, 1, r, r, 0, 0, 0, 0.2, k, c, 0, back); },
+    // A spark whose head is at p, flying along dir (seen flat): len its length, w its width.
+    spark(p, dx, dy, len, w, c, age, seed, back) { const l = Math.hypot(dx, dy) || 1; K.fx('spark', p[0] - dx / l * (len - w), p[1] - dy / l * (len - w), p[2], dx / l, dy / l, len, w, seed, age, 0, 0.26, 1, c, 0, back); },
+    // The model's own direction [x, y, z] in the world, once it has been turned.
+    way(o, x, y, z) { const v = UPX.v.set(x, y, z).applyQuaternion(o.quaternion); return [v.x, v.y, v.z]; },
+    done() { for (const k in Q) commitInst(Q[k], n[k]); } };
+  U.build(K); K.done();
+  return K;
+}
+// Draws the picture of booster `id` over the whole of a 2D canvas, whatever its shape (a wider one shows more to the
+// sides of the same scene). It must run just before draw(), which paints over the corner of the game's canvas it used.
+// Everything it sets is put back.
+function upxShoot(id, cv) {
+  const w = cv.width, h = cv.height, pr = renderer.getPixelRatio(), U = UPSHOT[id], cam = UPX.cam, t0 = performance.now();
+  if (GFX.q === 0 || w > canvas.width || h > canvas.height) throw new Error('no room for a picture');
+  const K = upxStage(id), Q = UPX.q, B = UPX.back, bu = B.material.uniforms;
+  if (!UPX.rt) { const gl = renderer.getContext(); UPX.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;
+    UPX.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: UPX.aa ? 4 : 0 });
+    UPX.glow = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    UPX.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: UPX.rt.texture }, g: { value: UPX.glow.texture }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D t, g; uniform vec2 px; varying vec2 vUv;
+        vec3 halo(float lod) { vec2 o = px * exp2(lod) * 0.5; return (textureLod(g, vUv + o, lod).rgb + textureLod(g, vUv - o, lod).rgb + textureLod(g, vUv + vec2(o.x, -o.y), lod).rgb + textureLod(g, vUv + vec2(-o.x, o.y), lod).rgb) * 0.25; }
+        void main() { vec3 c = texture2D(t, vUv).rgb + halo(1.0) * 0.40 + halo(2.0) * 0.28 + halo(3.0) * 0.16 + halo(4.0) * 0.08; vec2 q = vUv * 2.0 - 1.0; c *= 1.0 - 0.22 * dot(q, q) * dot(q, q);
+          gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }); }
+  renderer.getClearColor(UPX.col); const alpha = renderer.getClearAlpha(), time = FXU.fxTime.value, sl = [shipLight.intensity, shipLight.color.getHex(), shipLight.distance], fl = [flashLight.intensity, flashLight.color.getHex(), flashLight.distance], sp = shipLight.position.clone(), fp = flashLight.position.clone(); renderer.getSize(UPX.size);
+  const over = UPX.aa ? 1 : 1.5, lit = (L, a) => { if (a) { L.position.set(a[0], a[1], a[2]); L.intensity = a[3]; L.color.setHex(a[4]); L.distance = a[5] || 400; } else L.intensity = 0; };
+  try {
+    shipDim(false); FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
+    const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
+    const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55); cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
+    cam.position.set(wide ? wide[0] : 0, wide ? wide[1] : 0, UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
+    scene.add(K.root, B, Q.pb, Q.fx, Q.pbB, Q.fxB); renderer.setClearColor(0x000000, 1);
+    UPX.rt.setSize(Math.round(w * over), Math.round(h * over)); UPX.glow.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); UPX.mat.uniforms.px.value.set(2 / w, 2 / h);
+    renderer.setRenderTarget(UPX.rt); cam.layers.set(PICB); renderer.render(scene, cam);
+    renderer.autoClear = false; renderer.clearDepth(); cam.layers.set(PIC); renderer.render(scene, cam); renderer.autoClear = true;
+    FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, w / pr, h / pr); bakeSheet.material = UPX.mat; renderer.render(bakeScene, camera);
+    const g = cv.getContext('2d'); g.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+  } finally { scene.remove(K.root, B, Q.pb, Q.fx, Q.pbB, Q.fxB); FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
+    shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
+  UPX.shots++; UPX.ms = performance.now() - t0;
+}
+// The wells of a screen just written ([data-upx]: a card's .art, a Console page's .shot) wait their turn: one a frame.
+function upxAsk(box) {
+  UPX.want.length = 0; if (UPX.off || GFX.q === 0) return;
+  for (const el of box.querySelectorAll('[data-upx]')) if (UPSHOT[el.dataset.upx]) UPX.want.push({ id: el.dataset.upx, el, tries: 0 });
+}
+// From frame(), just before the frame is drawn: the next well gets its picture, the kept one if there is one of its size.
+function upxStep() {
+  const a = UPX.want.shift(), el = a.el; if (!el.isConnected || GFX.q === 0 || renderer.getContext().isContextLost()) return;
+  const key = GFX.q + ' ' + dpr(); if (key !== UPX.key) { UPX.key = key; UPX.got = {}; }
+  const k = Math.min(3, Math.max(2, dpr())), w = Math.round(el.clientWidth * k), h = Math.round(el.clientHeight * k), name = a.id + ' ' + w + ' ' + h;
+  if (!w || !h) { if (++a.tries < 40) UPX.want.push(a); return; }   // its screen is not up yet
+  let cv = UPX.got[name];
+  try { if (!cv) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; upxShoot(a.id, cv); if (w * h <= UPX.keep) UPX.got[name] = cv; } el.replaceChildren(cv); el.classList.add('photo'); }   // a card's is kept; a Console page's, which is large, is drawn each time
+  catch (e) { console.warn('booster picture', e); }   // the flat picture stays
+  if (!UPX.want.length && UPX.rt) { UPX.rt.setSize(4, 4); UPX.glow.setSize(4, 4); }   // done: give the buffers' memory back
+}
+// The stages. r: the rarity whose light the backdrop has. hot: where that light is brightest (-1 to 1 across the picture's
+// height, from its middle), dir: the way the backdrop's streaks run. time: the moment of the effects' own motion. cool, warm:
+// the two lights that are always in the scene, for this picture only: [x, y, z, power, colour, reach].
+const UPSHOT = {
+  // Rapid Feed: the ship from behind and above, low in the corner, and one unbroken stream of its shots running away up the picture.
+  rapid: { r: 0, time: 2.3, wide: [8, -5], lum: 0.8, hot: [0.1, 0.15], dir: [0.63, 0.78], cool: [-6, -2, 30, 7000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.52, 0.66, -0.54], pos = [-14, -15, 8], tip = K.along(pos, nose, 22.5);
+    K.put(K.aim(K.ship(), nose, [-0.30, 0.42, 0.86]), pos[0], pos[1], pos[2], 1.25);
+    for (let i = 0; i < 18; i++) { const a = 3 + i * 12.5; K.bolt(K.along(tip, nose, a), K.along(tip, nose, a + 16), 0, 1.15 + i * 0.045); }
+    K.star(tip[0] + 0.6, tip[1] + 0.8, tip[2], 8, HIT_RGB, 0.6, 0.7); K.light(tip[0] + 0.6, tip[1] + 0.8, tip[2], 11, HIT_RGB, 0.35);
+    for (let i = 0; i < 6; i++) { const a = 0.9 + (i - 2.5) * 0.42, d = 3 + (i * 7 % 5); K.spark([tip[0] + Math.cos(a) * d, tip[1] + Math.sin(a) * d, tip[2]], Math.cos(a), Math.sin(a), 2.6, 0.8, HIT_RGB, 0.2 + 0.1 * (i % 3), i * 0.29); }
+  } },
+  // Wing Drone: the ship with a drone off each wing, the drones' violet shots leaving and the ship's own gun silent.
+  drone: { r: 1, time: 1.2, wide: [0, -4], hot: [0.1, 0.1], dir: [0.45, 0.89], cool: [10, -4, 50, 12000, 0xc7b0ff, 300], build(K) {
+    const nose = [0.36, 0.74, -0.57], sp = [-5, -11, -2], s = K.put(K.aim(K.ship(), nose, [-0.25, 0.45, 0.86]), sp[0], sp[1], sp[2], 1), right = K.way(s, 1, 0, 0);
+    for (const side of [-1, 1]) { const dp = K.along(K.along(sp, right, side * 27), nose, side > 0 ? 3 : 9), d = K.put(K.aim(K.drone(), nose, [side * 0.7, 0.2, 0.7]), dp[0], dp[1], dp[2], 2.5), tip = K.along(dp, nose, 16);
+      for (let i = 0; i < 3; i++) { const a = 5 + i * 27 + (side > 0 ? 0 : 11); K.bolt(K.along(tip, nose, a), K.along(tip, nose, a + 20), 2, 1.6 + i * 0.14); }
+      K.star(tip[0], tip[1], tip[2], 6, [0.67, 0.55, 1], 0.6, 0.6); K.light(tip[0], tip[1], tip[2], 9, [0.67, 0.55, 1], 0.4); }
+  } },
+  // Cluster Bomb: the blast, its small bombs flung out of it in a ring, shrapnel from the first of them to burst, and enemies caught in its light.
+  cluster: { r: 2, time: 0.7, wide: [0, 2], lum: 0.45, hot: [0, 0.05], dir: [0.3, 0.95], warm: [0, 2, 6, 16000, 0xffb070, 420], build(K) {
+    const cx = 0, cy = 2, n = 5;
+    K.boom(cx, cy, -20, 40, SEEKER_RGB, 0.42, 0.63, true); K.boom(cx, cy, -20, 30, SEEKER_RGB, 0.14, 0.37, true); K.ring(cx, cy, -20, 50, [1, 0.6, 0.3], 0.5, 0.3, 0.2, true); K.star(cx, cy, -20, 34, SEEKER_RGB, 0.6, 0.6, true); K.light(cx, cy, -20, 17, [1, 0.86, 0.6], 0.8, true);
+    for (let k = 0; k < n; k++) { const a = 0.45 + k * TAU / n, z = [14, 2, 22, 6, 18][k], far = 28 - z * 0.12, s = 5.3 + z * 0.07, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far;
+      if (k === 3) {   // this one has gone off: a small blast and its shrapnel
+        K.boom(x, y, z, 11, SEEKER_RGB, 0.2, 0.81); K.star(x, y, z, 10, SEEKER_RGB, 0, 0.7);
+        for (let j = 0; j < 8; j++) { const b = 0.2 + j * TAU / 8; K.bolt([x + Math.cos(b) * 8, y + Math.sin(b) * 8, z], [x + Math.cos(b) * 19, y + Math.sin(b) * 19, z], 4, 1.7); }
+        continue; }
+      const b = K.put(K.bomb(), x, y, z, s); b.rotation.set(a * 1.3, a * 2.1, a); K.light(x, y, z, s * 2.3, [1, 0.5, 0.18], 0.4);
+      K.spark([x - Math.cos(a) * s, y - Math.sin(a) * s, z], Math.cos(a), Math.sin(a), 10, 2.6, SEEKER_RGB, 0.2, k * 0.37); }   // its trail, back toward the blast
+    K.put(K.aim(K.foe('beetle'), [0.15, 1, 0.1], [0.3, -0.3, 1]), 30, 30, -46, 1.25); K.put(K.aim(K.foe('triplet'), [-0.3, 1, 0], [-0.4, -0.2, 1]), -33, -27, -34, 1.2);
+  } },
+};
 // ---------- enemy introductions ----------
 // The first time a kind of enemy takes its place, the game slows quickly to a stop, the field dims but for a
 // spotlight on that enemy, and a card says what it is and what to do about it. It stays until the player touches
@@ -8480,10 +8626,11 @@ function frame(now) {
   // it moves at its own pace; at once when a screen has just come or gone; and a paused frame is drawn once, as ever.
   if (!paused) {
     BEHIND.dt += dt; BEHIND.real += real;
-    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
+    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4 && !UPX.want.length) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
     realDt = BEHIND.real;
   }
   if (screenUp === 'scrConsole') cxPics(BEHIND.real);   // before the frame, which paints over what it leaves on the canvas
+  if (UPX.want.length) upxStep();   // a card's picture, one a frame (booster pictures)
   syncScene(paused ? 0 : BEHIND.dt);
   draw(BEHIND.dt); BEHIND.id = screenUp; BEHIND.at = now; BEHIND.dt = BEHIND.real = 0; BEHIND.draws++;
   if (G.state === 'play') gfxWatch(ms);
@@ -8557,7 +8704,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { UPX, UPSHOT, upxShoot, upxAsk, nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
