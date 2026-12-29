@@ -26,7 +26,7 @@ For a branch, `tools/setup-worktree.sh <dir> <branch>` makes the worktree and li
 - **Boosters** (in-run picks): `UP`, plus `recalc()` for how they change stats. Any one-off effect at the moment of picking goes in `applyUpgrade()`.
 - **Station modules:** `SHOP` and `recalc()`. `UNLOCK_ORDER` sets which module each boss earns, and `START_MODS` sets what a new save starts with. Nothing is bought while docked (`MIDRUN_SHOP` is false); with it true, a module bought there applies at once in the `#shop` click handler.
 - **Cutscene timing:** `CUTS`. Choreography is in `updateCut()`. A boss's death scene (slow motion and follow-up blasts; no camera move, at the owner's request) is `FINALE` and the `finale…` functions.
-- **Anything drawn** (materials, glow, lights, backdrop, effects): read the Graphics section of `CLAUDE.md` first. A three.js name missing from the bundle goes in `tools/three-entry.js`, then `node tools/build-three.js`.
+- **Anything drawn** (models, materials, glow, lights, backdrop, effects): use the `swarmfall-graphics` skill, and read the Graphics section of `CLAUDE.md` first. `node tools/look.js <out>` takes the pictures. A three.js name missing from the bundle goes in `tools/three-entry.js`, then `node tools/build-three.js`.
 - **Sounds:** the `SFX` table. Keep them short and quiet, and call them through `limited()` if they can fire many times a second.
 - **New enemy type:** it needs an entry in each of these, or it will throw every frame:
   - `ET`
