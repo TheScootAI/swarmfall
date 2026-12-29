@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.c3ae';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.22e3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1119,6 +1119,7 @@ const SFX = {
   card() { tone('triangle', 520, 520, 0.1, 0.3); tone('triangle', 660, 660, 0.1, 0.3, 0.08); tone('triangle', 880, 880, 0.18, 0.3, 0.16); },
   shield() { tone('sine', 1200, 300, 0.25, 0.35); },
   warn() { for (let i = 0; i < 3; i++) tone('square', 150, 140, 0.22, 0.3, i * 0.32); },
+  sting() { if (limited('sting', 120)) { tone('sine', 1150, 380, 0.11, 0.05); tone('triangle', 420, 190, 0.09, 0.05, 0.02); } },   // a ray's barb: a soft flick
   eshoot() { if (limited('e', 90)) tone('square', 300, 200, 0.06, 0.08); },
   missile() { if (limited('m', 150)) { noise(0.35, 0.22, 1800, 0.02); tone('sawtooth', 240, 520, 0.3, 0.12); } },
   alarm() { tone('square', 1320, 1240, 0.05, 0.06); },
@@ -2213,6 +2214,10 @@ const pbMesh = quads(PB_MAX, FX_ORDER.mine, `
 const ebMesh = quads(EB_MAX, FX_ORDER.enemy, `
       vec2 P = vQ * vS; float R = vA.z, y = P.y - vB.y, tail = step(0.5, vK) * step(y, 0.0), t = mix(1.0, max(0.02, 1.0 + y / (R * 5.0)), tail), d = mix(length(vec2(P.x, y)) / R, abs(P.x) / (R * t), tail), aa = 0.42 / (R * max(t, 0.25)), thin = smoothstep(0.02, 0.35, t);
       float disc = (1.0 - smoothstep(1.0 - aa, 1.0 + aa * 0.4, d)) * thin, pulse = 0.5 + 0.5 * sin(fxTime * 13.0 + vA.x * 6.28), cr = mix(0.38 + 0.10 * pulse, 0.32, step(0.5, vK)), core = (1.0 - smoothstep(cr - 0.12, cr + 0.14, d)) * smoothstep(0.3, 0.95, t);
+      if (vK > 1.5) {   // a ray's stinger: a barbed spine. q: its half, in its own size; sd: how far from its edge
+        vec2 q = vec2(abs(P.x), y) / R; float u1 = clamp((q.y - 0.2) / 3.0, 0.0, 1.0), u2 = clamp((0.2 - q.y) / 5.0, 0.0, 1.0), u3 = clamp(dot(q - vec2(0.25, 1.0), vec2(1.15, -2.0)) / 5.3225, 0.0, 1.0), u4 = clamp(dot(q - vec2(0.2, -1.0), vec2(0.95, -1.8)) / 4.1425, 0.0, 1.0);
+        float sd = min(length(q - vec2(0.0, 0.2 + 3.0 * u1)) - 0.66 * (1.0 - u1), length(q - vec2(0.0, 0.2 - 5.0 * u2)) - mix(0.66, 0.1, u2)); sd = min(sd, min(length(q - vec2(0.25, 1.0) - u3 * vec2(1.15, -2.0)) - mix(0.4, 0.04, u3), length(q - vec2(0.2, -1.0) - u4 * vec2(0.95, -1.8)) - mix(0.32, 0.04, u4))) * R;
+        t = 1.0; thin = 1.0; d = 1.0 + sd / R; disc = 1.0 - smoothstep(-0.35, 0.3, sd); core = smoothstep(0.4, 0.05, q.x) * smoothstep(-3.4, 0.2, q.y) * smoothstep(2.8, 0.9, q.y) * 0.85; }
       float rim = smoothstep(0.72, 0.84, d) * disc, out1 = (d - 1.0) * R * t;
       vec3 red = vec3(1.0, 0.018, 0.045); c = red * (0.46 + 0.5 * rim) * disc; c = mix(c, vec3(1.3, 0.86, 0.90), core * disc);
       a = max(disc, 0.70 * smoothstep(1.9, 0.3, out1) * step(0.0, out1) * thin); c += red * (1.0 - disc) * exp(-max(out1, 0.0) * 0.55) * smoothstep(1.0, 0.7, length(vQ)) * 0.5 * t * thin;
@@ -2952,10 +2957,12 @@ const CHASE = {
   rise: { from: 0.86, to: 0.66, z: 520 },
   call: [6, 9.5],   // seconds between two of the herd's calls
   shy: { reach: 230, push: 70 },   // how far away, and how hard, others start aside when one is destroyed
-  // A ray that has lost `at` of its health turns on the ship, once, one ray at a time (never a young one): round in a wide arc (`wide` across, `tall` up), which is the warning, then
-  // down at a place within `near` of where the ship was as the arc ended. It has settled on its line after `bend` of the way down. edge: the nearest its middle comes to a wall.
-  // As it wheels it lashes `balls` red shots off the end of its tail (`tail` behind its middle) at the ship, at `ball` of the usual speed: the herd's only fire.
-  turn: { at: 0.42, secs: 2.3, wide: 150, tall: 62, speed: 235, bend: 0.62, near: 26, edge: 58, balls: 6, ball: 1, tail: 62 },
+  // Its stinger, the herd's only fire (the owner: "the rays maybe shoot out some type of stingers, but they stay in their herd formation"). A ray in the plane of play gathers its tail into a hook for
+  // `wind` seconds while the barb at its end grows and glows red, which is the warning, then lashes it straight (`lash` seconds) and the barb flies off at where the ship is. It swims on all the while.
+  // first: the swarm's first; every: seconds between two; most: how many rays gather at once; rest: seconds before the same one can again. Never with the ship nearer than `near` to its tail or
+  // further aside than `cone` (radians off straight down), nor from a young one. r, speed: the barb's size for hits, and its pace against usual fire. One that has lost `sore` of its health answers `soon`, once.
+  // curl: how far the tail hooks round; back: seconds in which it swings to rest.
+  sting: { first: 5, every: [2, 3], most: 2, rest: 6, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
   // Its mites: how many go with each ray in turn, their places tucked in behind its wings, and when they peel off and dive at the ship (seconds after they have risen; within `near` of it).
   // pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
   mite: { with: [1, 1, 0, 2, 0, 1], x: [-27, 27], y: 25, pull: 3.4, peel: [1, 6], near: 22, pace: 1.25, passes: 2 },
@@ -2969,8 +2976,10 @@ const CHASE = {
   amber: 1.2,   // its ring comes when the fold is over, and for this long drifts gently out from where it was before it falls as any other
   // Glimmers, the small creatures that live on a ray. The owner: "smaller creatures that are harmless but they glow and follow the rays, feeding off them like birds on an elephant ...
   // They are sad and then disperse when a ray dies. It is a beautiful emotional experience". Not enemies: nothing hits them or aims at them. per: how many to a ray (low: at gfx=low).
+  // The owner: "The lights around the rays should also just be floating behind them and beside them, not just on them": `loose` is the share that swims free of it, in a stream trailing `behind` it (`wide` to a
+  // side at its end), `beside` its wing tips, or (`alone` of those) well out in open water; each falls back and catches up in its own time (`drift` units), and at a move may go from wing to water or back.
   // hop: seconds between two moves of one. mourn: seconds they circle where it was, within `ring` of it. part: seconds in which one drifts away and fades.
-  glim: { pool: 96, per: [5, 8], low: [3, 4], hop: [1.6, 6], mourn: [2, 3.2], ring: [18, 38], part: 2.6 },
+  glim: { pool: 170, per: [9, 13], low: [6, 8], loose: 0.6, behind: [34, 150], wide: 34, beside: [60, 84], alone: 0.12, drift: 26, hop: [1.6, 6], mourn: [2, 3.2], ring: [18, 44], part: 2.6 },
   ram: 0.25, worth: [2, 1], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. worth: its one scrap ring, from one at least `great` in size, and from a smaller one
 };
 const chaseWave = n => CHASE.on.includes(n) && !isBossWave(n);
@@ -3486,9 +3495,9 @@ const CODEX = {
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
-    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed along their wings are glimmers: harmless, and nothing hits them. When their ray dies they circle the place for a while, then drift apart.', scrap: 'One ring every time, worth 2 or 1',
-      threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. Hurt one badly and it turns on you, once: it wheels round, lashing red shots off its tail, then glides down the screen at where you were. If it lives, it goes back to the herd. The mites that shelter under its wings peel off and dive.',
-      beat: 'Its tail does not count: shoot the body and the wings. It picks its line as its turn ends and does not follow you after, so move then, a wing\'s width to either side. The swarm ends when the herd has gone by, whether you shoot them or not.' },
+    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they circle the place for a while, then drift apart.', scrap: 'One ring every time, worth 2 or 1',
+      threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. They never leave the herd, but now and then one curls its tail, the barb at its end glows red, and it lashes a stinger at where you are. Hurt one and it stings back sooner. The young ones never do. The mites that shelter under its wings peel off and dive.',
+      beat: 'Its tail does not count: shoot the body and the wings. A stinger flies straight, so once it is on its way a small step aside is enough. The swarm ends when the herd has gone by, whether you shoot them or not.' },
     beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One ring worth 2, half the time',
       threat: 'Armoured and slow. It stops partway down the screen and launches one homing missile. Then it slides to one side, clear of its missile, and dives fast on a diagonal back across the field. More often than not it brings three mites, which hold a wall in front of it while it launches. You hear a beeping alarm while a missile is homing in.',
       beat: 'Shoot the missile down, or lead it sideways and let it overshoot. A missile stops turning once it is level with you.' },
@@ -4024,11 +4033,11 @@ function rayBuild(g) {
 }
 // the tail, bent in place: a curve that turns more toward its end, and its own slow wave running down it
 function ryWhip(u, t, curl) {
-  const W = RYW, T = RAY.tail, n = T.n, seg = T.len / n, P = W.pos, N = W.nor, ap = u.soft.geometry.attributes.position, an = u.soft.geometry.attributes.normal, p = ap.array, q = an.array, w = t * T.rate;
-  for (let i = 0; i <= n; i++) { const v = i / n; const a = W.th[i] = -curl * T.bend * Math.pow(v, 0.9) + T.swing * v * Math.sin(w - T.lag * v); W.co[i] = Math.cos(a); W.si[i] = Math.sin(a); }
+  const st = u.stW || 0, W = RYW, T = RAY.tail, n = T.n, seg = T.len / n, P = W.pos, N = W.nor, ap = u.soft.geometry.attributes.position, an = u.soft.geometry.attributes.normal, p = ap.array, q = an.array, w = t * T.rate;
+  for (let i = 0; i <= n; i++) { const v = i / n; let a = -curl * T.bend * Math.pow(v, 0.9) + T.swing * v * Math.sin(w - T.lag * v); if (st > 0) a = lerp(a, u.stA * smooth(Math.min(1, v * 2.4)) + u.stC * Math.pow(v, 1.3), st); W.th[i] = a; W.co[i] = Math.cos(a); W.si[i] = Math.sin(a); }
   W.cx[0] = W.cy[0] = 0; for (let i = 0; i < n; i++) { const a = (W.th[i] + W.th[i + 1]) / 2; W.cx[i + 1] = W.cx[i] - Math.sin(a) * seg; W.cy[i + 1] = W.cy[i] + Math.cos(a) * seg; }
   for (let k = 0, j = 0; k < W.nt; k++, j += 3) {
-    const y = P[j + 1] - T.y0, s = y <= 0 ? 0 : y >= T.len ? n : y / seg, i = s >= n ? n - 1 : s | 0, f = s - i, c = W.co[i] + (W.co[i + 1] - W.co[i]) * f, sn = W.si[i] + (W.si[i + 1] - W.si[i]) * f, d = y - s * seg, x = P[j];
+    const y = P[j + 1] - T.y0, s = y <= 0 ? 0 : y >= T.len ? n : y / seg, i = s >= n ? n - 1 : s | 0, f = s - i, c = W.co[i] + (W.co[i + 1] - W.co[i]) * f, sn = W.si[i] + (W.si[i + 1] - W.si[i]) * f, d = y - s * seg, x = P[j] * (1 + st);   // (it swells as it gathers, so the hook shows)
     p[j] = W.cx[i] + (W.cx[i + 1] - W.cx[i]) * f + x * c - sn * d; p[j + 1] = T.y0 + W.cy[i] + (W.cy[i + 1] - W.cy[i]) * f + x * sn + c * d; q[j] = N[j] * c - N[j + 1] * sn; q[j + 1] = N[j] * sn + N[j + 1] * c; }
   ap.needsUpdate = an.needsUpdate = true;
 }
@@ -5449,7 +5458,7 @@ const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
-  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.turns = CHASES.gone = 0; CHASES.busy = false; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
+  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.gone = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
@@ -5465,15 +5474,15 @@ function buildWave(n) {
 }
 // ---- the chase (numbers in CHASE) ----
 // Nothing here has a place in the formation (e.c is null): a ray and its mites are in the state `cruise` from the moment they come into view, and
-// everything that asks whether an enemy is in flight (Laser Drone, a bomb's fuse) is told yes. e.cr holds what each is doing: a ray's mode is 'swim'
-// (with the herd), 'turn' (the arc) or 'down' (the glide at the ship, after which it swims in again from below). cr.deep: how far under the plane of play it still is, 1 to 0.
-const CHASES = { n: 0, up: 0, busy: false, nextT: 0, callT: 0, turns: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, turns: how many turned on the ship, gone: how many swam away
+// everything that asks whether an enemy is in flight (Laser Drone, a bomb's fuse) is told yes. e.cr holds what each is doing: a ray's mode is 'curve' (in from a side)
+// or 'swim' (with the herd, which it never leaves). cr.deep: how far under the plane of play it still is, 1 to 0. cr.st: seconds into its sting, 0 when it is not at it.
+const CHASES = { n: 0, up: 0, nextT: 0, callT: 0, stingT: 0, stings: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, stings: barbs let fly, gone: how many swam away
 const calmNow = () => G.state === 'play' && P.alive;
 const deepAt = y => { const R = CHASE.rise; return 1 - smooth(clamp((R.from * H - y) / ((R.from - R.to) * H), 0, 1)); };
 const rayClock = e => G.time * (e.cr ? e.cr.rate : 1) + e.ph;   // each beats its wings at its own pace, a small one faster
 function rayJoin(x, y, sz) {
   const C = CHASE, S = C.sway; CHASES.n++; const e = spawnEnemy('ray', null, null, { x, y, sz, hpMul: sz * sz }); e.state = 'cruise'; e.head = Math.PI; e.z = -100;
-  e.cr = { mode: 'swim', t: 0, deep: 1, low: 0, hx: x, sp: rand(...C.speed), k: rand(TAU), far: rand(...S[0]), fast: rand(...S[1]), veer: rand(-C.veer, C.veer), rate: rand(0.85, 1.15) / Math.sqrt(sz), lean: rand(TAU), mum: null, at: 0, kid: 0, ox: 0, ov: 0, dir: 1, wide: 0, tall: 0, x0: x, y0: y, lane: 0, bank: 0, curl: 0, met: false, called: 0, tight: false };
+  e.cr = { mode: 'swim', t: 0, deep: 1, low: 0, hx: x, sp: rand(...C.speed), k: rand(TAU), far: rand(...S[0]), fast: rand(...S[1]), veer: rand(-C.veer, C.veer), rate: rand(0.85, 1.15) / Math.sqrt(sz), lean: rand(TAU), mum: null, at: 0, kid: 0, ox: 0, ov: 0, dir: 1, wide: 0, tall: 0, x0: x, y0: y, bank: 0, curl: 0, vy: 0, tight: false, sore: 0, st: 0, rest: 0, side: 1, aim: 0, barb: 0, let: false, tx: x, ty: y, ta: 0 };
   glimJoin(e); return e;
 }
 // One more ray joins from below or a side, in the place with the most room, with its mites, and now and then a young one.
@@ -5483,71 +5492,84 @@ function herdRay(up) {
   const side0 = !up && !kid && Math.random() < L.share ? (x < W / 2 ? -1 : 1) : 0;   // which side it comes in from, if either: the nearer to its place
   const e = rayJoin(x, y, kid ? rand(...Y.mum) : rand(...C.size)), c = e.cr;
   if (side0) { c.mode = 'curve'; c.low = 1; c.x0 = e.x = side0 < 0 ? -70 : W + 70; c.y0 = e.y = rand(...L.y) * H; c.dir = -side0; c.wide = Math.abs(x - c.x0); c.tall = c.wide * L.up; e.head = Math.PI + side0 * Math.PI / 2; }
-  if (kid) { const s = x < W / 2 ? 1 : -1, b = rayJoin(x + s * Y.x, y + Y.y, rand(...Y.size)); b.cr.mum = e; b.cr.at = s; b.cr.called = 2; c.kid = 1; }
+  if (kid) { const s = x < W / 2 ? 1 : -1, b = rayJoin(x + s * Y.x, y + Y.y, rand(...Y.size)); b.cr.mum = e; b.cr.at = s; c.kid = 1; }
   const side = Math.random() < 0.5 ? 0 : 1;
   for (let j = 0; j < k; j++) {
     const q = (j + side) % 2, mx = M.x[q] * e.sz, my = M.y * e.sz + rand(-3, 5), m = spawnEnemy('mite', null, null, { x: e.x + (side0 ? 0 : mx), y: e.y + my });
     m.state = 'cruise'; m.head = Math.PI; m.z = -100; m.cr = { mode: 'swim', ray: e, deep: 1, low: c.low, x: mx, y: my, go: rand(...M.peel), passes: M.passes };
   }
 }
-// Called every frame of a chase, in place of reinforce(): sends the rays, and lets one that has been hurt turn on the ship.
+// Called every frame of a chase, in place of reinforce(): sends the rays, and says which of them stings next.
 function chaseStep(dt) {
-  const C = CHASE; let rays = 0, up = 0, turning = false, next = null;
+  const C = CHASE; const Q = C.sting; let rays = 0, up = 0, at = 0, next = null, best = -1;
   for (const e of G.enemies) { if (e.dead || e.type !== 'ray') continue; rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
-    if (c.mode === 'turn' || c.mode === 'down') turning = true; else if (c.called === 1 && !(e.emp > 0) && e.y > 95 && !next) next = e; }
-  CHASES.busy = turning; CHASES.up = up;
+    if (c.st > 0) at++; else if (canSting(e)) { const q = c.sore === 1 ? 9 : 1 - ((e.ph * 7.3 + CHASES.stings * 0.618) % 1); if (q > best) { best = q; next = e; } } }   // (whose turn it is goes round, one that is hurt first)
+  CHASES.up = up;
   if (G.flights) { if (CHASES.sent >= C.lead.length && G.waveT > C.secs) G.flights = 0; else if ((CHASES.nextT -= dt) <= 0 && rays < C.most + 4) { herdRay(0); CHASES.nextT = rand(...C.every); } }
-  if (!turning && next && calmNow()) rayTurn(next);
+  if (next && next.cr.sore === 1) CHASES.stingT = Math.min(CHASES.stingT, Q.soon);
+  if ((CHASES.stingT -= dt) <= 0 && next && at < Q.most) { rayStart(next); CHASES.stingT = rand(...Q.every); }
   if (rays && (CHASES.callT -= dt) <= 0) { SFX.whale(); CHASES.callT = rand(...C.call); }
 }
 const MOTE_RGB = [0.16, 0.26, 0.36];   // the dust a ray comes apart into
-function rayTurn(e) {
-  const c = e.cr, Q = CHASE.turn; c.mode = 'turn'; c.called = 2; CHASES.busy = true; c.t = 0; c.dir = e.x < W / 2 ? 1 : -1; c.x0 = e.x; c.y0 = e.y; c.met = false; CHASES.turns++; SFX.whale(1);
-  c.wide = Math.min(Q.wide, c.dir > 0 ? W - Q.edge - e.x : e.x - Q.edge); c.tall = Math.min(Q.tall, e.y - 55);
+// ---- a ray's stinger (numbers in CHASE.sting) ----
+const stingOff = (e, x, y) => wrapAngle(Math.atan2(x - P.x, y - P.y) - e.head);   // how far off its tail's straight line the ship is, seen from (x, y)
+function canSting(e) {   // in the plane of play and in sight, whole enough, rested, grown, and with the ship behind it, not too near nor too far aside
+  const c = e.cr, Q = CHASE.sting, y = e.y + 40 * e.sz;
+  return calmNow() && c.mode === 'swim' && !c.mum && c.deep < 0.02 && c.rest <= 0 && !(e.emp > 0) && e.y > 24 && e.x > 20 && e.x < W - 20 && P.y - y > 0 && Math.hypot(P.x - e.x, P.y - y) > Q.near + CHASE.speed[1] * Q.wind && Math.abs(stingOff(e, e.x, y)) < Q.cone;
+}
+function rayStart(e) { const c = e.cr; c.st = 0.0001; c.sore = c.sore ? 2 : 0; c.aim = stingOff(e, e.x, e.y + 40 * e.sz); c.side = c.aim > 0 ? -1 : 1; c.barb = 0; }
+// The gathering, the lash and the swing back: how its tail is held, for ryWhip to bend it by. u.stW: how much of the tail's own trailing gives way to this; u.stA: the way it points; u.stC: its hook.
+function raySting(e, dt) {
+  const c = e.cr, Q = CHASE.sting, u = e.g.userData; if (c.rest > 0) c.rest -= dt;
+  if (!(c.st > 0)) { if (u.stW > 0) u.stW = Math.max(0, u.stW - 2 * dt); c.barb = Math.max(0, c.barb - 4 * dt); return; }
+  if ((e.emp > 0 || !calmNow()) && c.st < Q.wind + Q.lash) { c.st = 0; return; }   // knocked out, or no ship to sting: the barb goes dark again
+  c.st += dt; const t = c.st;
+  if (t < Q.wind) { const k = t / Q.wind; c.aim += (clamp(stingOff(e, e.x, e.y + 40 * e.sz), -Q.cone - 0.2, Q.cone + 0.2) - c.aim) * Math.min(1, 5 * dt); u.stW = smooth(Math.min(1, k * 1.6)); u.stC = c.side * Q.curl * smooth(k) * (1 + 0.06 * Math.sin(t * 34) * k); c.barb = smooth(clamp((k - 0.15) / 0.6, 0, 1)); }
+  else if (t < Q.wind + Q.lash) { const k = (t - Q.wind) / Q.lash; u.stW = 1; u.stC = c.side * Q.curl * (1 - k * k); c.barb = 1; }
+  else { if (c.barb > 0) { c.barb = 0; c.let = true; c.rest = Q.rest; } const k = (t - Q.wind - Q.lash) / Q.back; u.stW = 1 - smooth(clamp((k - 0.3) / 0.7, 0, 1)); u.stC = -c.side * 0.9 * Math.exp(-3.5 * k) * Math.sin(Math.min(1, k * 5) * 1.57) * Math.cos(k * 9); if (k >= 1) { c.st = 0; u.stW = 0; } }
+  u.stA = c.aim;
+}
+// Once its tail has been bent for this frame: where the end of it is on the field and the way it points (c.ta), and, as the lash ends, the barb flies.
+function stingTip(e) {
+  const c = e.cr, Q = CHASE.sting, W0 = RYW, n = RAY.tail.n; if (!(c.barb > 0) && !c.let) return;
+  const x = W0.cx[n] * Math.cos(c.bank), y = RAY.tail.y0 + W0.cy[n] + 1.5, cs = Math.cos(e.head), sn = Math.sin(e.head); c.tx = e.x + (x * cs - y * sn) * e.sz; c.ty = e.y - (x * sn + y * cs) * e.sz; c.ta = W0.th[n] + e.head;
+  if (c.let) { c.let = false; if (calmNow()) { fireE(c.tx, c.ty, aimAt(c.tx, c.ty), ebSpeed() * Q.speed, Q.r, 2); CHASES.stings++; SFX.sting(); burst(c.tx, c.ty, ENEMY_RED_RGB, 4, 50, 0.25); } }
 }
 function cruiseRay(e, dt) {
-  const c = e.cr, C = CHASE, Q = C.turn, x0 = e.x; let want = 0, curl = 0;
-  if (e.emp > 0 && c.mode !== 'down') { e.x = clamp(e.x + e.vx * dt, Q.edge, W - Q.edge); e.vx *= 1 - Math.min(1, 0.8 * dt); if (c.mode === 'turn') c.x0 += e.x - x0; else { e.y -= c.sp * 0.4 * dt; c.hx += e.x - x0; } return; }   // knocked out: it drifts on the way it was going, and its lights are out
+  const c = e.cr, C = CHASE, x0 = e.x, yy = e.y, worn = 1 - e.hp / e.maxHp; let want = 0, curl = 0; raySting(e, dt);
+  if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, C.edge, W - C.edge); e.vx *= 1 - Math.min(1, 0.8 * dt); e.y -= c.sp * 0.4 * dt; c.hx += e.x - x0; c.vy = -c.sp * 0.4; return; }   // knocked out: it drifts on the way it was going, and its lights are out
   if (c.mode === 'swim') {
     // with the herd: up the field, swaying, and giving its neighbours' wings room; what startled it (herdShy) carries it aside and lets it back
-    const mum = c.mum && !c.mum.dead && c.mum.cr.mode === 'swim' ? c.mum : null, wait = !mum && c.deep > 0.5 && CHASES.up + 1 + c.kid > C.most;   // wait: the plane of play is full
-    let pace = 1 + C.below * c.deep; c.t += dt; c.k += c.fast * dt; if (c.low > 0 && !wait && !c.tight) c.low = Math.max(0, c.low - dt / C.side.rise); if (wait && c.deep < 0.85) pace = 0.25; c.tight = false;   // tight: another is right above it, so it stays under until there is room
+    const mum = c.mum && !c.mum.dead ? c.mum : null, wait = !mum && c.deep > 0.5 && CHASES.up + 1 + c.kid > C.most;   // wait: the plane of play is full
+    let pace = 1 + C.below * c.deep; c.t += dt; c.k += c.fast * dt; if (worn > 0.35 && c.deep < 0.02 && Math.random() < 5 * worn * dt) burst(e.x + rand(-26, 26) * e.sz, e.y + 10, MOTE_RGB, 1, 14, 1.6); if (c.low > 0 && !wait && !c.tight) c.low = Math.max(0, c.low - dt / C.side.rise); if (wait && c.deep < 0.85) pace = 0.25; c.tight = false;   // tight: another is right above it, so it stays under until there is room
     for (const o of G.enemies) { if (o === e || o.dead || o.type !== 'ray' || o.cr.mode !== 'swim' || o === mum || o.cr.mum === e) continue; const w = (e.sz + o.sz) / 2, dx = e.x - o.x, dy = e.y - o.y, ax = Math.abs(dx) / (C.room[0] * w), ay = Math.abs(dy) / (C.room[1] * w); if (ax < 1 && ay < 1.3) { if (ax < 0.8 && ay < 0.7) c.tight = true; if (ay < 1) c.hx += (dx < 0 || (dx === 0 && e.ph < o.ph) ? -1 : 1) * 48 * (1 - ax) * dt; if (dy > 0) pace -= 0.5 * (1 - ax) * (1.3 - ay); } }
     if (mum) { const Y = C.young; if ((mum.x + c.at * Y.x - W / 2) * c.at > W / 2 - 30) c.at = -c.at; c.hx += (mum.x + c.at * Y.x - c.hx) * Math.min(1, 1.5 * dt); pace = clamp(pace + (e.y - mum.y - Y.y) * 0.03, 0.2, 2.6); }
     else { c.hx += c.veer * dt; if (c.hx < C.edge || c.hx > W - C.edge) c.veer = Math.abs(c.veer) * (c.hx < W / 2 ? 1 : -1); }
     c.hx = clamp(c.hx, C.edge * e.sz, W - C.edge * e.sz); c.ov += (-1.3 * c.ox - 1.5 * c.ov) * dt; c.ox += c.ov * dt;
-    e.y -= c.sp * pace * (1 + 0.1 * Math.sin(rayClock(e) * RAY.rate)) * dt; const tx = clamp(c.hx + c.far * (mum ? 0.3 : 1) * Math.sin(c.k) + c.ox, 50 * e.sz, W - 50 * e.sz); e.x += (tx - e.x) * Math.min(1, 1.6 * dt);
-    if (dt > 0) e.vx += ((e.x - x0) / dt - e.vx) * Math.min(1, 6 * dt); e.head = Math.PI - clamp(e.vx / 62, -0.45, 0.45); want = clamp(-e.vx / 48, -0.45, 0.45) + 0.16 * Math.sin(G.time * 0.6 * c.rate + c.lean); curl = clamp(e.vx / 60, -0.4, 0.4);
+    e.y -= c.sp * pace * (1 - 0.14 * worn) * (1 + 0.1 * Math.sin(rayClock(e) * RAY.rate)) * dt; const tx = clamp(c.hx + c.far * (mum ? 0.3 : 1) * Math.sin(c.k) + c.ox, 50 * e.sz, W - 50 * e.sz); e.x += (tx - e.x) * Math.min(1, 1.6 * dt);
+    if (dt > 0) e.vx += ((e.x - x0) / dt - e.vx) * Math.min(1, 6 * dt); e.head = Math.PI - clamp(e.vx / 62, -0.45, 0.45); want = clamp(-e.vx / 48, -0.45, 0.45) + 0.16 * Math.sin(G.time * 0.6 * c.rate + c.lean) + 0.2 * worn * (0.6 + 0.4 * Math.sin(G.time * 1.3 + c.lean)); curl = clamp(e.vx / 60, -0.4, 0.4);
     if (e.y < C.gone) { CHASES.gone++; despawn(e); return; }   // out of the top: it swims away, which is no kill
-  } else if (c.mode === 'curve') {   // in from a side, low down and still under the ship: a quarter of a turn that ends in the herd's way up
+  } else {   // in from a side, low down and still under the ship: a quarter of a turn that ends in the herd's way up
     c.t += c.sp * (1 + C.below) / (0.82 * (c.wide + c.tall)) * dt; const u = Math.min(1, c.t); e.x = c.x0 + c.dir * c.wide * u * (2 - u); e.y = c.y0 - c.tall * u * u;
     const a = Math.atan2(c.tall * u, c.wide * (1 - u)); e.head = Math.PI - c.dir * (Math.PI / 2 - a); want = c.dir * 0.55 * Math.sin(Math.PI * Math.min(1, u * 1.1)); curl = want * 0.8; if (dt > 0) e.vx = (e.x - x0) / dt;
     if (u >= 1) { c.mode = 'swim'; c.t = 0; c.hx = e.x; c.ox = c.ov = 0; c.k = 0; }   // (cr.low: still under the plane of play, wherever it is)
-  } else if (c.mode === 'turn') {
-    const n0 = Math.floor(c.t * Q.balls + 0.5); c.t += dt / Q.secs; const a = arcAt(c.t); e.x = c.x0 + c.dir * c.wide * (1 - Math.cos(a)) / 2; e.y = c.y0 - c.tall * Math.sin(a); e.head = c.dir * (Math.PI - a); want = -c.dir * 0.75 * Math.sin(a); curl = want * 0.7;
-    if (Math.floor(c.t * Q.balls + 0.5) > n0 && n0 < Q.balls && calmNow()) { const x = e.x - Math.sin(e.head) * Q.tail * e.sz, y = e.y - Math.cos(e.head) * Q.tail * e.sz; fireE(x, y, aimAt(x, y), ebSpeed() * Q.ball); SFX.eshoot(); }
-    if (c.t >= 1) { c.mode = 'down'; c.t = 0; c.x0 = e.x; c.y0 = e.y; e.vy = Math.PI * 1.65 / Q.secs * c.tall; c.lane = clamp(P.x + rand(-Q.near, Q.near), Q.edge, W - Q.edge); SFX.dive(); }   // from here it does not follow the ship
-  } else {   // down the screen, on a line it does not leave
-    const sp = e.vy + (Q.speed - e.vy) * Math.min(1, 1.6 * dt), far = Q.bend * (shipY() - c.y0), u = clamp((e.y - c.y0) / far, 0, 1), slope = 6 * u * (1 - u) * (c.lane - c.x0) / far; e.vy = sp;
-    e.y += sp / Math.hypot(1, slope) * dt; e.x = lerp(c.x0, c.lane, smooth(clamp((e.y - c.y0) / far, 0, 1))); e.head = Math.atan2(slope, 1); want = e.head * 0.7; curl = want * 0.7;
-    if (e.y > H + 75) { if (!G.flights) { CHASES.gone++; despawn(e); return; } e.burn = e.tox = e.lit = 0; c.mode = 'swim'; c.deep = 1; c.low = 0; c.hx = e.x; c.ox = c.ov = 0; e.vx = 0; e.y = H + C.start; e.head = Math.PI; c.bank = c.curl = 0; return; }   // off the bottom: it goes on with the herd, under the ship again, or if the last of them has come by, it is gone
   }
-  const k = Math.min(1, 3 * dt); c.bank += (want - c.bank) * k; c.curl += (curl - c.curl) * k;   // it leans the way it goes; its tail trails behind it, or swings out behind a turn
+  if (dt > 0) c.vy += ((e.y - yy) / dt - c.vy) * Math.min(1, 6 * dt);
+  const k = Math.min(1, 3 * dt); c.bank += (want - c.bank) * k; c.curl += (curl - c.curl) * k;   // it leans the way it goes; its tail trails behind it
 }
 // One is destroyed: those near it start away from it, then close up again.
 function herdShy(e) { const S = CHASE.shy; for (const o of G.enemies) { if (o === e || o.dead || o.type !== 'ray' || o.cr.mode !== 'swim') continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < S.reach) o.cr.ov += (o.x < e.x ? -1 : 1) * S.push * (1 - d / S.reach); } }
-const arcAt = t => Math.PI * t * (0.35 + 0.65 * t);   // how far round its arc a turning ray is: it gathers pace as it comes round
 function cruiseMite(e, dt) {
   const c = e.cr, M = CHASE.mite, ray = c.ray;
   if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 14, W - 14); e.vx *= 1 - Math.min(1, dt); return; }
-  if (c.deep < 0.02 && calmNow() && ((c.go -= dt) <= 0 || ray.dead || ray.cr.mode === 'turn' || ray.cr.mode === 'down' || e.y < 60)) { if (c.go > 0.6) c.go = rand(0.1, 0.6); if (c.go <= 0) { SFX.dive(); diveToLane(e, clamp(P.x + rand(-M.near, M.near), 20, W - 20), -30, true); e.pace = M.pace * rand(0.95, 1.1); return; } }   // it peels off when its time comes, or soon after its ray has gone or turned
-  const t = G.time + e.ph, k = Math.min(1, M.pull * dt), on = !ray.dead && (ray.cr.mode === 'swim' || ray.cr.mode === 'curve'), tx = clamp((on ? ray.x + c.x : e.x) + 4 * Math.sin(t * 0.9), on && ray.cr.mode === 'curve' ? -90 : 14, on && ray.cr.mode === 'curve' ? W + 90 : W - 14), ty = on ? ray.y + c.y + 3 * Math.sin(t * 1.1) : e.y - 45 * dt / (k || 1);
-  if (on) c.low = ray.cr.low;
+  if (c.deep < 0.02 && calmNow() && ((c.go -= dt) <= 0 || ray.dead || e.y < 60)) { if (c.go > 0.6) c.go = rand(0.1, 0.6); if (c.go <= 0) { SFX.dive(); diveToLane(e, clamp(P.x + rand(-M.near, M.near), 20, W - 20), -30, true); e.pace = M.pace * rand(0.95, 1.1); return; } }   // it peels off when its time comes, or soon after its ray has gone
+  const t = G.time + e.ph, k = Math.min(1, M.pull * dt), on = !ray.dead, tx = clamp((on ? ray.x + c.x : e.x) + 4 * Math.sin(t * 0.9), on && ray.cr.mode === 'curve' ? -90 : 14, on && ray.cr.mode === 'curve' ? W + 90 : W - 14), ty = on ? ray.y + c.y + 3 * Math.sin(t * 1.1) : e.y - 45 * dt / (k || 1);
+  if (on) c.low = ray.cr.low; else { c.low = Math.max(0, c.low - dt / CHASE.side.rise); if (e.y < -50) { despawn(e); return; } }   // its ray is gone: it comes up into the plane of play by itself, or, off the top already, goes with the herd (held under for good, it would hold the swarm up for ever)
   const vx = (tx - e.x) * M.pull; e.vx += (vx - e.vx) * Math.min(1, 6 * dt); e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
   if (c.deep < 0.1 && Math.random() < 9 * dt) burst(e.x + rand(-2, 2), e.y + 9, WAKE_RGB, 1, 26, 0.3);
 }
 const WAKE_RGB = [0.35, 0.85, 0.8];
-function updateCruise(e, dt) { if (e.type === 'ray') cruiseRay(e, dt); else cruiseMite(e, dt); if (e.state === 'cruise') { const c = e.cr, was = c.deep; c.deep = c.mode === 'turn' || c.mode === 'down' ? 0 : Math.max(deepAt(e.y), smooth(c.low)); if (e.type === 'ray' && was >= 0.5 && c.deep < 0.5) CHASES.up += 1 + c.kid; e.z = e.y < -20 || c.deep > 0.02 ? -100 : 0; } }   // above the top edge, or still under the ship, it is out of everything's reach
+function updateCruise(e, dt) { if (e.type === 'ray') cruiseRay(e, dt); else cruiseMite(e, dt); if (e.state === 'cruise') { const c = e.cr, was = c.deep; c.deep = Math.max(deepAt(e.y), smooth(c.low)); if (e.type === 'ray' && was >= 0.5 && c.deep < 0.5) CHASES.up += 1 + c.kid; e.z = e.y < -20 || c.deep > 0.02 ? -100 : 0; } }   // above the top edge, or still under the ship, it is out of everything's reach
 // A ray is destroyed. Not a fireball: a soft burst, its lights go out one side after the other, and it folds its wings, dims and sinks, then comes apart
 // (rayFallStep). It counts as gone at once; only its model stays for a moment (RAYFALL), taken off the field for good at the end, never put back.
 const RAYFALL = [], GLIM_RGB = [0.92, 0.80, 0.95];
@@ -5559,15 +5581,15 @@ function rayFallStep(dt) {
   for (let i = RAYFALL.length - 1; i >= 0; i--) {
     const e = RAYFALL[i], u = e.g.userData, t = e.fall += dt / e.fallT, q = smooth(clamp(t / 0.62, 0, 1)), z = -40 - 240 * q * q, k = bayK(z);
     if (t >= 1) { scene.remove(e.g); RAYFALL.splice(i, 1); continue; }
-    e.y += 14 * dt; e.x += e.vx * 0.4 * dt; e.g.position.set(TX(e.x) * k, TY(e.y) * k, z); rayPose(e.g, e.ph, 0, lerp(e.cr.bank, 0.35, q), 0.7 * q, e.head + 0.25 * q * (e.ph > Math.PI ? 1 : -1));
+    e.y += 14 * dt; e.x += e.vx * 0.4 * dt; e.g.position.set(TX(e.x) * k, TY(e.y) * k, z); u.stW = Math.max(0, (u.stW || 0) - 3 * dt); rayPose(e.g, e.ph, 0, lerp(e.cr.bank, 0.35, q), 0.7 * q, e.head + 0.25 * q * (e.ph > Math.PI ? 1 : -1));
     ryTurn(u.wingR, 0, 1, 0.1 - 0.95 * q, 0); ryTurn(u.midR, 1, 1, -0.75 * q, 0); ryTurn(u.tipR, 2, 1, -0.5 * q, 0); ryTurn(u.wingL, 0, -1, 0.1 - 0.95 * q, 0); ryTurn(u.midL, 1, -1, -0.75 * q, 0); ryTurn(u.tipL, 2, -1, -0.5 * q, 0);
     setDeep(e, clamp(0.5 + t * 0.8, 0, 1));   // from the first moment it no longer looks solid: it can hurt nobody now
     if (t > 0.62) { e.g.scale.setScalar(e.sz * Math.max(0.05, 1 - (t - 0.62) / 0.38)); if (Math.random() < 26 * dt) { const a = rand(TAU), d = rand(26); shards(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.6, pale(e.def.col), 1, 30, 3, 0.7); burst(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.6, MOTE_RGB, 2, 16, 1.4); } }
   }
 }
 // ---- the glimmers (numbers in CHASE.glim) ----
-// Kept in one fixed list and drawn in one go. m: 0 free, 1 feeding on its ray, 2 mourning it, 3 drifting away. (sx, sy): its place on the ray, in the model's own units.
-const GLIM = { list: Array.from({ length: CHASE.glim.pool }, () => ({ m: 0, e: null, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, hop: 0, up: 0, ph: 0, sd: 0, light: 0, deep: 0, t: 0, cx: 0, cy: 0, r: 0, w: 0, dx: 0, dy: 1, big: 1 })), on: 0,
+// Kept in one fixed list and drawn in one go. m: 0 free, 1 living on its ray, 2 mourning it, 3 drifting away. (sx, sy): its place on the ray, in the model's own units; for a loose one (q.go) its place in the water behind or beside it.
+const GLIM = { list: Array.from({ length: CHASE.glim.pool }, () => ({ m: 0, e: null, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, go: 0, far: 0, bt: 0, hop: 0, up: 0, ph: 0, sd: 0, light: 0, deep: 0, t: 0, cx: 0, cy: 0, r: 0, w: 0, dx: 0, dy: 1, big: 1 })), on: 0,
   col: [[1, 0.86, 0.95], [0.87, 0.78, 1], [1, 0.80, 0.88]], mesh: null };
 GLIM.mesh = quads(CHASE.glim.pool, FX_ORDER.fx, `
       vec2 P = vQ * vS / vB.y; float ax = abs(P.x), op = 0.5 + 0.5 * vA.y, L = vA.z; g = vA.w;   // op: how far its fins are open
@@ -5581,17 +5603,21 @@ function glimSpot(q) {   // a place along the edges of its wings or on its shoul
   let best = -1, bx = 0, by = 0;
   for (let i = 0; i < 4; i++) {
     const x = Math.random() < 0.3 ? rand(4, 12) : rand(12, 48), front = Math.random() < 0.6, sx = Math.random() < 0.5 ? -x : x, sy = front ? RYS.lead(x) + rand(-2, 3) : RYS.trail(x) + rand(-2, 3); let d = 1e9;
-    for (const o of GLIM.list) if (o !== q && o.m === 1 && o.e === q.e) d = Math.min(d, (o.sx - sx) ** 2 + (o.sy - sy) ** 2);
+    for (const o of GLIM.list) if (o !== q && o.m === 1 && !o.go && o.e === q.e) d = Math.min(d, (o.sx - sx) ** 2 + (o.sy - sy) ** 2);
     if (d > best) { best = d; bx = sx; by = sy; }
   }
   q.sx = bx; q.sy = by;
 }
-function glimJoin(e) {
-  const T = CHASE.glim; let k = Math.round(rand(...(GFX.q ? T.per : T.low)) * (e.sz < 0.7 ? 0.45 : 1));   // (a young one has fewer)
- 
-  for (const q of GLIM.list) { if (!k) break; if (q.m) continue; k--; q.m = 1; q.e = e; glimSpot(q); q.x = e.x + rand(-40, 40); q.y = e.y + rand(0, 40); q.vx = q.vy = 0; q.hop = rand(...T.hop); q.up = 0; q.ph = rand(TAU); q.sd = rand(1); q.light = 1; q.deep = e.cr.deep; q.big = rand(1.05, 1.5); q.dx = 0; q.dy = 1; }
+function glimLoose(q) {   // a place in the water: in the stream behind it, narrow at first and wider further back, beside a wing tip, or well out on its own. far: how much deeper than the ray it swims
+  const T = CHASE.glim, u = Math.random(), s = Math.random() < 0.5 ? -1 : 1, z = q.e.sz; q.go = 1; q.far = Math.random() < 0.25 ? rand(-0.15, 0) : rand(0, 1);
+  if (u < T.alone) { q.sx = s * rand(70, 130); q.sy = rand(40, 170); } else if (u < 0.42) { q.sx = s * rand(...T.beside) * z; q.sy = rand(-22, 46); } else { const v = Math.random(); q.sy = lerp(T.behind[0] * z, T.behind[1], v); q.sx = s * rand(4, 14 + T.wide * v); }
 }
-function glimMourn(e) { const T = CHASE.glim; for (const q of GLIM.list) if (q.m === 1 && q.e === e) { const a = Math.atan2(q.y - e.y, q.x - e.x) + rand(-0.4, 0.4), v = reduceMotion ? 20 : rand(60, 110); q.m = 2; q.e = null; q.t = rand(...T.mourn); q.cx = e.x; q.cy = e.y; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.r = rand(...T.ring); q.w = rand(0.75, 1.1); q.up = 0; } }
+function glimMove(q, loose) { if (Math.random() < loose) glimLoose(q); else { q.go = 0; q.far = 0; glimSpot(q); } }
+function glimJoin(e) {
+  const T = CHASE.glim; let k = Math.round(rand(...(GFX.q ? T.per : T.low)) * (e.sz < 0.7 ? 0.35 : 1));   // (a young one has fewer)
+  for (const q of GLIM.list) { if (!k) break; if (q.m) continue; k--; q.m = 1; q.e = e; glimMove(q, T.loose); q.x = e.x + (q.go ? q.sx : rand(-40, 40)); q.y = e.y + (q.go ? q.sy : rand(0, 40)); q.vx = q.vy = 0; q.hop = rand(...T.hop); q.up = 0; q.ph = rand(TAU); q.sd = rand(1); q.light = 1; q.deep = e.cr.deep; q.big = rand(1.05, 1.5); q.dx = 0; q.dy = 1; }
+}
+function glimMourn(e) { const T = CHASE.glim; for (const q of GLIM.list) if (q.m === 1 && q.e === e) { const a = Math.atan2(q.y - e.y, q.x - e.x) + rand(-0.4, 0.4), v = reduceMotion ? 20 : rand(60, 110); q.m = 2; q.go = 0; q.e = null; q.t = rand(...T.mourn); q.cx = e.x; q.cy = e.y; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.r = rand(...T.ring); q.w = rand(0.75, 1.1); q.up = 0; } }
 function glimStep(dt) {
   const L = GLIM.list, T = CHASE.glim; let n = 0;
   if (G.state === 'title' || G.state === 'browse' || SIMS.on) { if (GLIM.on) for (const q of L) { q.m = 0; q.e = null; } GLIM.on = 0; commitInst(GLIM.mesh, 0); return; }
@@ -5599,15 +5625,21 @@ function glimStep(dt) {
     const q = L[i]; if (!q.m) continue;
     let beat = 7, droop = 0, fade = 1, tx, ty, k, d; q.ph += dt * (reduceMotion ? 0.5 : 1);
     if (q.m === 1) {
-      const e = q.e; if (e.dead) { q.m = 0; q.e = null; continue; }   // its ray has swum away, and it with it
-      const c = e.cr, hurt = 1 - e.hp / e.maxHp, wild = clamp((hurt - 0.45) * 3, 0, 1), away = c.mode === 'turn' || c.mode === 'down', wing = Math.cos(c.bank) * (0.95 - 0.06 * Math.sin(rayClock(e) * RAY.rate)) * e.sz, cs = Math.cos(e.head), sn = Math.sin(e.head);
-      if ((q.hop -= dt * (1 + 3 * wild)) <= 0) { q.hop = rand(...T.hop); glimSpot(q); q.up = 1; for (let j = i + 1; j < L.length && j < i + 3; j++) if (L[j].m === 1 && L[j].e === e && Math.random() < 0.5) L[j].hop = Math.min(L[j].hop, 0.12 * (j - i) + 0.05); }   // it lifts off, and a neighbour or two with it
-      q.up = Math.max(0, q.up - dt * 0.9); q.deep = c.deep;
-      const sx = q.sx * wing * (1 - 0.35 * wild), sy = q.sy * e.sz + (away ? 26 : 0), fl = (4 * q.up + 9 * wild) * (reduceMotion ? 0.3 : 1); tx = e.x + sx * cs - sy * sn + fl * Math.sin(q.ph * 5.1 + q.sd * 9); ty = e.y - sx * sn - sy * cs + fl * Math.cos(q.ph * 4.3 + q.sd * 5);
-      k = away ? 9 : 26; d = away ? 4.5 : 8; const bx = e.vx, by = c.mode === 'swim' ? -c.sp : 0;   // carried with it; in a turn they are left trailing
-      q.vx += ((tx - q.x) * k - (q.vx - (away ? 0 : bx)) * d) * dt; q.vy += ((ty - q.y) * k - (q.vy - (away ? 0 : by)) * d) * dt;
-      beat = q.up > 0.05 || wild > 0.2 || away ? 15 : 4.5; const rx = q.vx - bx, ry = q.vy - by, sp = Math.hypot(rx, ry), m = Math.min(1, 6 * dt), hx = sp > 14 ? rx / sp : sn, hy = sp > 14 ? -ry / sp : -cs; q.dx += (hx - q.dx) * m; q.dy += (hy - q.dy) * m;
-      q.light += ((q.up > 0.05 || away || wild > 0.2 ? 1 : 0.5) + 0.12 * Math.sin(q.ph * 1.7 + q.sd * 20) - 0.25 * wild * Math.abs(Math.sin(q.ph * 9)) - q.light) * Math.min(1, 5 * dt); fade = e.y > H * 0.66 && c.deep < 0.02 ? 0.4 : 1 - 0.5 * c.deep;
+      const e = q.e; if (e.dead) { q.e = null; if (q.y < -14) q.m = 0; else { q.m = 3; q.t = T.part; } continue; }   // its ray has swum away: those still in sight swim after it until their light is gone
+      const c = e.cr, wild = clamp((1 - e.hp / e.maxHp - 0.45) * 3, 0, 1), wing = Math.cos(c.bank) * (0.95 - 0.06 * Math.sin(rayClock(e) * RAY.rate)) * e.sz, cs = Math.cos(e.head), sn = Math.sin(e.head), calm = reduceMotion ? 0.3 : 1;
+      if ((q.hop -= dt * (1 + 3 * wild)) <= 0) {   // it moves: along the wing, off into the water or back; now and then to another ray that is near. A neighbour or two lift off with it
+        q.hop = rand(...T.hop); q.up = 1; if (q.go) for (const o of G.enemies) if (o !== e && o.type === 'ray' && !o.dead && Math.abs(o.cr.deep - c.deep) < 0.1 && (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < (e.x - q.x) ** 2 + (e.y - q.y) ** 2) { q.e = o; break; }
+        glimMove(q, T.loose); if (!q.go) for (let j = i + 1; j < L.length && j < i + 3; j++) if (L[j].m === 1 && L[j].e === e && Math.random() < 0.5) L[j].hop = Math.min(L[j].hop, 0.12 * (j - i) + 0.05);
+        if (q.e !== e) continue;
+      }
+      q.up = Math.max(0, q.up - dt * 0.9); q.deep += (c.deep - q.deep) * Math.min(1, (q.go ? 2.5 : 30) * dt); const bx = e.vx, by = c.vy;
+      if (q.go) {   // loose: where the ray was a moment ago, so the stream bends the way it came; each falls back and catches up, and is slow to follow
+        const w = q.ph * 0.42 * (0.7 + 0.6 * q.sd), fall = T.drift * Math.sin(w + q.sd * 40) * calm, back = Math.max(0, q.sy + fall); tx = e.x + q.sx + 12 * Math.sin(w * 1.7 + q.sd * 17) * calm - bx * back / Math.max(20, -by) * 0.7; ty = e.y + q.sy + fall + 6 * Math.sin(w * 2.3 + q.sd * 31) * calm; k = 2.6; d = 2.4;
+      } else { const sx = q.sx * wing * (1 - 0.35 * wild), sy = q.sy * e.sz, fl = (4 * q.up + 9 * wild) * calm; tx = e.x + sx * cs - sy * sn + fl * Math.sin(q.ph * 5.1 + q.sd * 9); ty = e.y - sx * sn - sy * cs + fl * Math.cos(q.ph * 4.3 + q.sd * 5); k = q.up > 0.3 ? 9 : 26; d = q.up > 0.3 ? 5 : 8; }
+      q.vx += ((tx - q.x) * k - (q.vx - bx) * d) * dt; q.vy += ((ty - q.y) * k - (q.vy - by) * d) * dt;   // carried along with it
+      const rx = q.go ? q.vx : q.vx - bx, ry = q.go ? q.vy : q.vy - by, sp = Math.hypot(rx, ry), m = Math.min(1, (q.go ? 3 : 6) * dt), hx = sp > 14 ? rx / sp : sn, hy = sp > 14 ? -ry / sp : -cs; q.dx += (hx - q.dx) * m; q.dy += (hy - q.dy) * m;
+      beat = wild > 0.2 || (q.up > 0.05 && !q.go) ? 15 : q.go ? 5.5 + 3 * Math.sin(q.ph * 0.9 + q.sd * 11) : 4.5;
+      q.light += ((q.up > 0.05 || wild > 0.2 ? 1 : q.go ? 0.72 : 0.5) + 0.12 * Math.sin(q.ph * 1.7 + q.sd * 20) - 0.25 * wild * Math.abs(Math.sin(q.ph * 9)) - q.light) * Math.min(1, 5 * dt); fade = (1 - 0.5 * q.deep) * (1 - 0.3 * Math.max(0, q.far)) * (1 - 0.6 * smooth(clamp((q.y / H - 0.64) / 0.14, 0, 1)) * (1 - q.deep));   // dim where the ship flies
     } else if (q.m === 2) {   // thrown out by the blast, then back to circle slowly where it was, its light low
       q.t -= dt; const a = Math.atan2(q.y - q.cy, q.x - q.cx) + q.w * 0.6; q.cy += 5 * dt; tx = q.cx + Math.cos(a) * q.r; ty = q.cy + Math.sin(a) * q.r * 0.7; k = 3.2; d = 2.6;
       q.vx += ((tx - q.x) * k - q.vx * d) * dt; q.vy += ((ty - q.y) * k - q.vy * d) * dt; beat = 2.6; droop = 1; q.light += (0.46 - q.light) * Math.min(1, 2.2 * dt); q.deep = 0;
@@ -5619,7 +5651,7 @@ function glimStep(dt) {
       const sp = Math.hypot(q.vx, q.vy) || 1, m = Math.min(1, 1.6 * dt); q.dx += (q.vx / sp - q.dx) * m; q.dy += (-q.vy / sp - q.dy) * m;
     }
     q.x += q.vx * dt; q.y += q.vy * dt; q.bt = (q.bt || 0) + beat * dt;
-    const z = -CHASE.rise.z * q.deep + 22, kz = bayK(z), l = Math.hypot(q.dx, q.dy) || 1, c = GLIM.col[i % 3], h = 8.6 * q.big; setQuad(GLIM.mesh, n++, 0, TX(q.x) * kz, TY(q.y) * kz, z, q.dx / l, q.dy / l, h, h, q.sd, Math.sin(q.bt + q.sd * 6) * (droop ? 0.5 : 1) - droop * 0.4, q.light, 0.16 * q.light * q.light * fade, fade, c[0], c[1], c[2], q.big);
+    const z = -CHASE.rise.z * q.deep + 22 - 170 * q.far, kz = bayK(z), l = Math.hypot(q.dx, q.dy) || 1, c = GLIM.col[i % 3], h = 8.6 * q.big; setQuad(GLIM.mesh, n++, 0, TX(q.x) * kz, TY(q.y) * kz, z, q.dx / l, q.dy / l, h, h, q.sd, Math.sin(q.bt + q.sd * 6) * (droop ? 0.5 : 1) - droop * 0.4, q.light, 0.16 * q.light * q.light * fade, fade, c[0], c[1], c[2], q.big);
   }
   GLIM.on = n; commitInst(GLIM.mesh, n);
 }
@@ -5664,7 +5696,7 @@ function bodyHitsShip(e, slack) {
   const q = (r + 4) ** 2; return bodyD2(e, P.x, P.y - 13) < q || bodyD2(e, P.x, P.y) < q || bodyD2(e, P.x, P.y + 11) < q || bodyD2(e, P.x - 12, P.y + 5) < q || bodyD2(e, P.x + 12, P.y + 5) < q;
 }
 
-function rayWorn(e) { const k = 1 - e.hp / e.maxHp; if (e.hp > 0 && k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } if (e.cr && k >= CHASE.turn.at && !e.cr.called) e.cr.called = 1; }   // a Void Ray's shoulder plates come away as it is hurt
+function rayWorn(e) { const k = 1 - e.hp / e.maxHp; if (e.hp > 0 && k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } if (e.cr && k >= CHASE.sting.sore && !e.cr.sore) e.cr.sore = 1; }   // a Void Ray's shoulder plates come away as it is hurt
 function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
@@ -6965,7 +6997,7 @@ function updateEnemies(dt) {
     else updateBoss(e, dt);
     if (P.alive && e.state !== 'latch' && !e.holo && e.z > -25 && !(e.popT > 0) && bodyHitsShip(e, 2)) {   /* a beetle popping out of the Siege Beetle's back cannot touch the ship yet */
       if (e.def.latch) { if (!(e.emp > 0)) latchOn(e); }   // a latcher never hurts by touching: it clamps on, or (no room, the ship is blinking, or an EMP has knocked it out) flies on by
-      else { hitPlayer(); if (e.cr && e.type === 'ray') { if (!e.cr.met) { e.cr.met = true; damageEnemy(e, 40); } } else if (!e.def.boss) damageEnemy(e, 40); }   // a ray is so big that it is on the ship for many frames: it takes the knock once a pass
+      else { hitPlayer(); if (!e.def.boss) damageEnemy(e, 40); }
     }
     if (e.dead) continue;
     // model
@@ -6975,8 +7007,8 @@ function updateEnemies(dt) {
       const fly = e.state !== 'form'; e.wing = e.wing < 0 ? (fly && !e.pack ? 1 : 0) : clamp(e.wing + (fly ? dt : -dt) / BEETLE.secs, 0, 1); beetlePose(g, e.wing, e.emp > 0 ? 0 : t);   // (one the Siege Beetle lets loose opens as it pops out)
     }
     if (e.cr) {   // one still under the ship is drawn further off, dim and hazy, over the same place on the field
-      const d = e.state === 'cruise' ? e.cr.deep : 0, z = -CHASE.rise.z * d + (e.type === 'ray' ? e.cr.mode === 'turn' || e.cr.mode === 'down' ? 24 : 6 : 0), k = bayK(z); g.position.set(TX(e.x) * k, TY(e.y) * k, z); setDeep(e, d); }
-    if (e.type === 'ray' && e.cr) { rayPose(g, rayClock(e), e.emp > 0 ? 0 : e.cr.mode === 'down' ? 0.15 : e.cr.mode === 'turn' ? 1 : clamp(0.68 + 0.5 * Math.sin(G.time * 0.45 * e.cr.rate + e.cr.lean * 3), 0.2, 1), e.cr.bank, e.cr.curl, e.head); }   // (before the EMP's slow spin: its body for hits turns with e.head, so what is drawn must too)
+      const d = e.state === 'cruise' ? e.cr.deep : 0, z = -CHASE.rise.z * d + (e.type === 'ray' ? 6 : 0), k = bayK(z); g.position.set(TX(e.x) * k, TY(e.y) * k, z); setDeep(e, d); }
+    if (e.type === 'ray' && e.cr) { rayPose(g, rayClock(e), e.emp > 0 ? 0 : lerp(clamp(0.68 + 0.5 * Math.sin(G.time * 0.45 * e.cr.rate + e.cr.lean * 3) + 0.4 * (1 - e.hp / e.maxHp), 0.2, 1), 0.2, e.cr.barb), e.cr.bank, e.cr.curl, e.head); stingTip(e); }   // (before the EMP's slow spin: its body for hits turns with e.head, so what is drawn must too)
     else if (e.emp > 0 && !e.laser) g.rotation.z += (e.ph > Math.PI ? 0.9 : -0.9) * dt;   // knocked out: it stops what it was doing and turns slowly, adrift
     else if (e.laser) {
       const L = e.laser, len = (H + 60 - e.y) / g.scale.y, eye = g.userData.eye, on = e.state === 'form' && L.phase !== 'idle';
@@ -7374,6 +7406,7 @@ function skyStep(dt, sp, room) {
 }
 nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
 const mineLit = m => !m.live ? 1 : m.hot ? (G.time * 4) % 1 < 0.55 ? 1 : 0 : Math.max(0, 1 - ((G.time * 0.9 + m.tx * 0.013) % 1) * 3.2);   // how bright a mine's lamp is: a slow pulse, one after another, and a quick hard blink once it is red
+function barbQuad(n, x, y, vx, vy, r) { const v = Math.hypot(vx, vy) || 1, dx = vx / v, dy = -vy / v; setQuad(ebMesh, n, 2, TX(x) - dx * r, TY(y) - dy * r, 0, dx, dy, r * 5.2, r * 3.2, 0, 0, r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n * 16 + 13] = r; return n + 1; }   // a ray's stinger, in the air or on its tail
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -7471,8 +7504,10 @@ function syncScene(dt) {
   for (const b of G.eb) {
     if (b.dead) continue;
     if (b.kind === 1) { const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, hl = b.r * 4.4; setQuad(ebMesh, n, 1, TX(b.x) - dx * b.r * 2.2, TY(b.y) - dy * b.r * 2.2, 0, dx, dy, hl, b.r * 2.3, 0, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = b.r * 2.2; }   // a dart: the hit is its round head, and the needle trails behind
+    else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
     else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
   }
+  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22)));   // one that is growing on a tail, not let go yet
   commitInst(ebMesh, n);
   n = 0;
   for (const m of G.em) {
@@ -9095,7 +9130,7 @@ const INTRO_TEXT = {
   elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its scrap ring is worth 3.'],
   elite3: ['A magenta ring marks the toughest elite, with twice a violet one\'s health.', 'Save your best shots for it. Its scrap ring is worth 3.'],
   beetle: ['Armoured. It stops partway down and launches a homing missile.', 'Shoot the missile down, or slip past it.'],
-  ray: ['A peaceful giant. Its herd comes from behind, passes under you and swims on.', 'It pays well, but hurt it badly and it wheels round and comes at you, once.'],
+  ray: ['A peaceful giant. Its herd comes from behind, passes under you and swims on.', 'It pays well. When the end of its tail curls up and glows red, a stinger is coming: step aside.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
@@ -9917,7 +9952,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { nova, CHASE, CHASES, chaseWave, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { rayClock, herdRay, deepAt, FARHERD, GLIM, RAYFALL });
