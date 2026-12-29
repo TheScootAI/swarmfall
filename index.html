@@ -91,27 +91,29 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   padding-block:10px;padding-left:var(--gut-l);padding-right:calc(var(--gut-r) + 46px);   /* room for the feedback button */
   font:700 .95rem/1 var(--display);letter-spacing:.08em;font-variant-numeric:tabular-nums}
 #hull{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
-#hull i{width:13px;height:9px;background:var(--arc);transform:skewX(-18deg)}
-#hull i.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
-#hull i.sh{width:9px;border-radius:50%;transform:none;background:transparent;box-shadow:inset 0 0 0 2px var(--violet)}
-#hull i.sh.off{box-shadow:inset 0 0 0 1.5px var(--line)}
-#wave{color:var(--dim);white-space:nowrap}
+#hull i{width:13px;height:9px;background:linear-gradient(180deg,#d9fbff 0,var(--arc) 50%,#2fa6c4 100%);box-shadow:0 0 0 1px rgba(3,5,22,.7);transform:skewX(-18deg)}
+#hull i.off{background:rgba(3,5,22,.7);box-shadow:inset 0 0 0 1.5px #4d57ad}
+#hull i.sh{width:9px;border-radius:50%;transform:none;background:rgba(3,5,22,.7);box-shadow:inset 0 0 0 2px var(--violet)}
+#hull i.sh.off{box-shadow:inset 0 0 0 1.5px #4d57ad}
+#wave{color:#c6ccf6;white-space:nowrap}
+#wave,#scrap{text-shadow:0 1px 2px rgba(3,5,22,.95),0 0 5px rgba(3,5,22,.8)}
 #wave.long{font-size:.8rem;letter-spacing:.03em}   /* a long boss name, set smaller so it stays clear of the scrap count */
 .hud-r{display:flex;justify-content:flex-end;align-items:center;gap:10px;min-width:0}
 #scrap{color:var(--gold);white-space:nowrap;display:inline-block}
 #scrap.pop{animation:pop .25s ease-out}
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:none}}
 #btnPause{pointer-events:auto;width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:transparent;color:var(--ink);
-  font:700 .9rem/1 var(--display);cursor:pointer}
-#bossbar{grid-column:1/-1;height:6px;margin-right:-46px;background:var(--panel)}
-#bossbar i{display:block;height:100%;width:100%;background:var(--hot);transform-origin:left}
+  padding:0;font-size:0;cursor:pointer}
+#btnPause::before{content:"";display:block;width:11px;height:13px;margin:auto;background:linear-gradient(90deg,currentColor 3.5px,rgba(0,0,0,0) 3.5px 7.5px,currentColor 7.5px)}   /* its two bars, drawn: the letters II came out thin */
+#bossbar{grid-column:1/-1;height:6px;margin-right:-46px;border-radius:1px;background:rgba(3,5,22,.8);box-shadow:0 0 0 1px rgba(3,5,22,.85),0 0 0 2px rgba(140,152,232,.32)}
+#bossbar i{display:block;height:100%;width:100%;border-radius:1px;background:linear-gradient(180deg,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 45%,rgba(0,0,0,.28) 100%),var(--hot);transform-origin:left}
 #bossbar.final{position:relative}
-#bossbar.final::before,#bossbar.final::after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink,#fff);opacity:.7;left:33.33%}
+#bossbar.final::before,#bossbar.final::after{content:"";position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(3,5,22,.85);left:33.33%}
 #bossbar.final::after{left:66.67%}
-#bossbar.ph2 i{background:#c77dff}
-#bossbar.ph3 i{background:#f6dcff}
+#bossbar.ph2 i{background-color:#c77dff}
+#bossbar.ph3 i{background-color:#f6dcff}
 #toast{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 1.9rem/1.1 var(--display);letter-spacing:.14em;
-  color:var(--ink);text-shadow:0 0 18px rgba(95,232,255,.55);opacity:0;pointer-events:none;padding-inline:16px}
+  color:var(--ink);text-shadow:0 2px 1px rgba(3,5,22,.9),0 0 18px rgba(95,232,255,.5);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
 #toast.go.long{animation-duration:3.7s}   /* a new swarm's words: 2 seconds longer than the rest (the owner) */
 #toast.go.slow{animation-duration:3.4s}   /* words that must be read, not glanced at: a boss's name and tip as it arrives */
@@ -119,12 +121,12 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    what it is. The ring is white: a blue one would look like the halo that marks something good to grab. */
 #intro{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}   /* touches pass through: any new touch on the field carries on, and goes on to steer */
 #intro.on{opacity:1}
-#introRing{position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--ink),0 0 18px 2px rgba(238,240,255,.45);animation:introRing 1.2s ease-in-out infinite}
-@keyframes introRing{50%{box-shadow:0 0 0 3px var(--ink),0 0 28px 6px rgba(238,240,255,.6)}}
-#introCard{position:absolute;left:50%;transform:translateX(-50%);width:min(calc(100% - 32px),350px);display:flex;flex-direction:column;gap:8px;padding:16px 16px 14px;
-  background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset}
-#introCard h2{margin:0;font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
-#introCard p{margin:0}
+#introRing{position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--ink),0 0 18px 2px rgba(238,240,255,.45)}
+#introRing::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 3px var(--ink),0 0 28px 6px rgba(238,240,255,.6);opacity:0;animation:introRing 1.2s ease-in-out infinite}
+@keyframes introRing{50%{opacity:1}}
+#introCard{position:absolute;left:50%;transform:translateX(-50%);width:min(calc(100% - 32px),350px)}
+#introA,#introB,#simHelloCard p:not(.eyebrow,.go){font:var(--f-body)}
+#introB,#simHelloB{color:#a5f1ff}
 /* The simulation's result: how many were hit and what it paid, counted up a line at a time. Like an introduction's
    card it has no button and takes no touches itself: a fresh touch anywhere carries on. */
 #simEnd,#simHello{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .25s}
@@ -134,21 +136,16 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #proNum{margin:0;font:700 6.5rem/1 var(--display);letter-spacing:.04em;color:#cfe9ff;text-shadow:0 0 28px rgba(95,232,255,.45);font-variant-numeric:tabular-nums}
 #proCap{margin:0;min-height:2.6em;font:700 1.25rem/1.25 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#fff}
 #proSub{margin:0;min-height:2.6em;font-size:1rem;line-height:1.4;color:var(--dim)}
-#simCard,#simHelloCard{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(calc(100% - 32px),330px);display:flex;flex-direction:column;gap:10px;padding:18px 18px 16px;
-  background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset;text-align:center}
-#simCard p,#simHelloCard p{margin:0}
-#simHelloCard h2{margin:0;font:700 1.5rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
-#simHelloCard p{font-size:1rem;line-height:1.4}
-#simHelloB{color:var(--arc)}
+#simCard,#simHelloCard{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(calc(100% - 32px),340px);text-align:center}
 #simCount{margin:2px 0 0;font:700 3.2rem/1 var(--display);letter-spacing:.04em;font-variant-numeric:tabular-nums}
 #simCount small{font-size:1.3rem;letter-spacing:.1em;color:var(--dim)}
 #simWord{font:700 .8rem/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
 .simrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:10px;box-shadow:0 1.5px 0 var(--line) inset;font-size:1rem;line-height:1.3;text-align:left;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
 .simrow b{color:var(--gold);font:700 1.15rem/1 var(--display);letter-spacing:.04em;white-space:nowrap}
-.simrow.on,#simGo.on{opacity:1;transform:none}
+.simrow.on{opacity:1;transform:none}
 #simMiss{color:var(--dim);font-size:.9rem}
-#simGo,#simHelloGo{margin-top:4px!important;font:700 .8rem/1 var(--display)!important;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);opacity:0}
-#simGo.on,#simHelloGo.on{opacity:1;animation:introGo 1.2s ease-in-out infinite}
+#simGo,#simHelloGo{color:rgba(207,213,251,0)}   /* the words wait until a touch counts */
+#simGo.on,#simHelloGo.on{color:#cfd5fb}
 /* The simulation's frame: fine lines down the screen, a mark in each corner and the count of hits. It does not move
    and uses plain see-through colour only, so it costs the phone nothing each frame. */
 #simFx{position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,210,255,.04) 0 1px,transparent 1px 4px)}
@@ -162,11 +159,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #simFx i:nth-of-type(3){left:10px;bottom:calc(var(--safe-bottom) + var(--ftop) + 10px);border-left-width:2px;border-bottom-width:2px}
 #simFx i:nth-of-type(4){right:10px;bottom:calc(var(--safe-bottom) + var(--ftop) + 10px);border-right-width:2px;border-bottom-width:2px}
 #simTally{position:absolute;left:0;right:0;top:calc(var(--safe-top) + var(--ftop) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
-#introA{font-size:1rem;line-height:1.4}
-#introB{font-size:1rem;line-height:1.4;color:var(--arc)}
-#introGo{margin-top:6px!important;font:700 .8rem/1 var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--dim);animation:introGo 1.2s ease-in-out infinite}
 @keyframes introGo{50%{opacity:.35}}
-#toast small{display:block;margin-top:8px;font:500 .95rem/1.2 var(--body);letter-spacing:.04em;color:var(--dim);text-shadow:none}
+#toast small{display:block;margin-top:8px;font:500 .96rem/1.25 var(--body);letter-spacing:.03em;color:#ccd2f8;text-shadow:0 1px 2px rgba(3,5,22,.95),0 0 6px rgba(3,5,22,.9);text-wrap:balance}
 @keyframes toast{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 @keyframes toastFade{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}   /* with "reduce motion": the same words for as long, with no movement */
 
@@ -243,9 +237,9 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 @keyframes nudge{50%{transform:translateY(4px) rotate(45deg)}}
 
 /* ---- plates: keys, cassettes and modules ---- */
-.btn,.card,.item{--cin:calc(var(--cut) - var(--rim) * .414);position:relative;border:0;color:var(--ink);cursor:pointer;background:var(--edge);transition:transform .16s cubic-bezier(.3,1.7,.5,1);
+.btn,.card,.item,.panel{--cin:calc(var(--cut) - var(--rim) * .414);position:relative;border:0;color:var(--ink);cursor:pointer;background:var(--edge);transition:transform .16s cubic-bezier(.3,1.7,.5,1);
   clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
-.btn::before,.card::before,.item::before{content:"";position:absolute;inset:var(--rim);z-index:-1;background:var(--gloss),var(--face);   /* under the words: the plate's clip-path makes it a stacking context */
+.btn::before,.card::before,.item::before,.panel::before{content:"";position:absolute;inset:var(--rim);z-index:-1;background:var(--gloss),var(--face);   /* under the words: the plate's clip-path makes it a stacking context */
   clip-path:polygon(var(--cin) 0,100% 0,100% calc(100% - var(--cin)),calc(100% - var(--cin)) 100%,0 100%,0 var(--cin))}
 .btn:active,button.card:active,.item:active{transform:translateY(3px) scale(.978);transition-duration:.03s;--gloss:linear-gradient(rgba(2,3,16,.3),rgba(2,3,16,.3))}   /* pressed: the plate sinks at once, its gloss goes and its face darkens; let go, it springs back */
 .btn{min-height:52px;padding:0 18px;--face:var(--face-key);font:var(--f-key);letter-spacing:.08em;text-transform:uppercase}
@@ -256,11 +250,18 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 .btn.quiet.warn{color:var(--hot)}
 .quietrow{gap:0 4px}.quietrow>.btn{flex:0 1 auto;padding-inline:14px}
 .btn:disabled{opacity:.45;cursor:default}
+/* a card of words that floats over the scene: a plate that is not pressed */
+.panel{--cut:14px;--face:linear-gradient(180deg,#222b78 0,#171d58 64px,#0f1340 100%);display:flex;flex-direction:column;gap:10px;padding:17px 18px 15px;cursor:default}
+.panel h2{font-size:1.5rem}
+.panel p{text-wrap:pretty}
+.go{margin:4px -18px -15px!important;padding:13px 18px 14px;background:rgba(3,5,26,.62);box-shadow:inset 0 1px 0 rgba(0,0,0,.7),inset 0 2px 0 rgba(170,186,255,.1);text-align:center;font:var(--f-label);letter-spacing:.18em;text-transform:uppercase;color:#cfd5fb;position:relative}   /* the card's foot: a fresh touch carries on */
+.go::before{content:"";position:absolute;left:calc(50% - 20px);top:0;width:40px;height:3px;background:var(--arc);animation:introGo 1.2s ease-in-out infinite}
+#simGo:not(.on)::before,#simHelloGo:not(.on)::before{content:none}
 /* a setting: a low key with its state at the right, a lamp (data-on) or the mark of a key that steps through choices */
 .btn.set{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:0 14px 0 16px;--cut:7px;
   --edge:linear-gradient(135deg,#6f7acb 0,#333c8a 26%,#171c4e 70%,#0a0d2c 100%);font:600 1rem/1.15 var(--body);letter-spacing:.01em;text-transform:none;text-align:left}
-.btn.set::after{content:"";flex:none;width:22px;height:8px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit)}
-.btn.set[data-on="1"]::after{background:linear-gradient(180deg,#fff,var(--arc) 60%);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.btn.set::after,.lamp{content:"";flex:none;width:22px;height:8px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit)}
+.btn.set[data-on="1"]::after,.on>.lamp{background:linear-gradient(180deg,#fff,var(--lit,var(--arc)) 60%);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 .btn.set:not([data-on])::after{width:8px;height:8px;margin-right:6px;border-radius:0;background:none;box-shadow:none;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg)}
 .sets{display:flex;flex-direction:column;gap:4px}
 @media (hover:hover){.btn:not(:disabled):hover,.card:hover,.item:not(:disabled):hover{filter:brightness(1.12)}}
@@ -278,14 +279,14 @@ body.pad .btn.padfocus:not(.quiet):not(.bay),body.pad .card.padfocus,body.pad .i
   background:linear-gradient(180deg,rgba(170,186,255,.2),rgba(170,186,255,0) 24px),var(--s-pit)}
 .card{display:grid;grid-template-columns:var(--art) minmax(0,1fr);column-gap:12px;align-content:start;width:100%;min-height:calc(var(--art) + 22px);
   padding:11px 25px 12px 11px;text-align:left;font:inherit;--rgb:226,231,255;--tint:176,192,255}
-.card.r1{--rgb:95,232,255;--tint:95,232,255;--edge:var(--edge-1)}
-.card.r2{--rgb:255,200,87;--tint:255,200,87;--edge:var(--edge-2)}
+.r1{--rgb:95,232,255;--tint:95,232,255;--edge:var(--edge-1)}
+.r2{--rgb:255,200,87;--tint:255,200,87;--edge:var(--edge-2)}
 .card::before{background:var(--gloss),radial-gradient(130% 80% at 20% -14%,rgba(var(--tint),.26),rgba(var(--tint),0) 62%),var(--face)}
 /* the end cap: bare ribs for Common, a lit bar for Rare, hazard lacquer for a Prototype */
-.card::after{content:"";position:absolute;right:var(--rim);top:var(--rim);bottom:13px;width:11px;box-shadow:-1px 0 0 rgba(0,0,0,.6),-2px 0 0 rgba(170,186,255,.12);
+.card::after,.cx.r0::after,.cx.r1::after,.cx.r2::after{content:"";position:absolute;right:var(--rim);top:var(--rim);bottom:13px;width:11px;box-shadow:-1px 0 0 rgba(0,0,0,.6),-2px 0 0 rgba(170,186,255,.12);
   background:repeating-linear-gradient(180deg,rgba(190,202,255,.3) 0 1px,rgba(0,0,0,.55) 1px 3px,rgba(0,0,0,0) 3px 6px),linear-gradient(90deg,#0b0e30,#1c2360)}
-.card.r1::after{background:linear-gradient(90deg,#0a3a52,#5fe8ff 40%,#e2fcff 52%,#2aa6c4)}
-.card.r2::after{background:repeating-linear-gradient(135deg,#ffc857 0 6px,#2a1d05 6px 12px)}
+.card.r1::after,.cx.r1::after{background:linear-gradient(90deg,#0a3a52,#5fe8ff 40%,#e2fcff 52%,#2aa6c4)}
+.card.r2::after,.cx.r2::after{background:repeating-linear-gradient(135deg,#ffc857 0 6px,#2a1d05 6px 12px)}
 div.card{cursor:default}
 /* an empty berth: the alcove of a module that is not there, and the words that say why */
 .berth{display:grid;grid-template-columns:var(--art) minmax(0,1fr);align-items:center;column-gap:14px;padding:4px 10px 4px 4px;font:var(--f-body);color:#cbd1fb;text-wrap:pretty}
@@ -296,9 +297,15 @@ div.card{cursor:default}
 .card.r1 .nm{color:#bdf6ff}.card.r2 .nm{color:#ffdb8e}
 .card .ds{margin-top:5px;font:var(--f-body);color:#cbd1fb}
 .card .lv{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin-top:9px;font:var(--f-label);letter-spacing:.14em;color:#dfe4ff}
-/* the alcove a picture sits in, lit from its top lip in the colour of what it holds */
+/* the alcove a picture sits in, lit from its top lip in the colour of what it holds; .stage is the wide one of a page about one thing */
 .art{display:block;flex:none;padding:10%;border-radius:3px;color:rgb(var(--rgb,226,231,255));box-shadow:var(--pit);
   background:linear-gradient(180deg,rgba(var(--rgb,226,231,255),.9) 0,rgba(var(--rgb,226,231,255),.9) 2px,rgba(var(--rgb,226,231,255),0) 2px),radial-gradient(95% 75% at 50% 0,rgba(var(--rgb,226,231,255),.32),rgba(var(--rgb,226,231,255),0) 70%),linear-gradient(180deg,#0c1034,#05071c)}
+.stage{--ph:clamp(136px,calc(var(--sh) * .23),220px);position:relative;display:grid;place-items:center;height:var(--ph);border-radius:3px;overflow:hidden;color:rgb(var(--rgb,226,231,255));box-shadow:var(--pit);
+  background:linear-gradient(180deg,rgba(var(--rgb,190,204,255),.95) 0,rgba(var(--rgb,190,204,255),.95) 2px,rgba(0,0,0,0) 2px),radial-gradient(38% 9% at 50% 91%,rgba(var(--rgb,120,170,255),.5),rgba(var(--rgb,120,170,255),0)),radial-gradient(52% 104% at 50% 0,rgba(var(--rgb,140,156,255),.42),rgba(var(--rgb,140,156,255),0) 82%),
+    linear-gradient(0deg,rgba(2,3,16,.85) 0,rgba(2,3,16,0) 24%),repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 1px,rgba(150,166,255,.09) 1px 2px,rgba(0,0,0,0) 2px 25%),linear-gradient(180deg,#1b2263,#0a0d2f 74%,#10143f 74.5%,#070922)}
+.stage canvas{display:block;width:var(--ph);height:var(--ph)}
+.stage>.upic{width:calc(var(--ph) * .62);height:calc(var(--ph) * .62)}
+.stage>.lamps{position:absolute;left:0;right:0;bottom:11px;justify-content:center}
 .card .art{grid-row:1/span 4;width:var(--art);height:var(--art)}
 /* An upgrade's picture (upPic): one 48 grid, a key colour (currentColor, set by what holds it) and at most one colour
    that means something: e an enemy or its shot, g scrap, r the repair cross. The classes are listed with PICS. */
@@ -377,7 +384,54 @@ div.card{cursor:default}
 .locked{margin:4px 2px 0}
 .scrap{color:var(--gold);white-space:nowrap}   /* a scrap figure inside other words */
 
+/* ---- zones: modules with the zone's number for a picture; the one last flown from is lit ---- */
+.zone{min-height:calc(var(--art-s) + 21px)}
+.zone .lamp{align-self:center;margin-right:3px}
+.zone.on{--edge:var(--edge-lit);--face:linear-gradient(180deg,#24508c 0,#1a3270 46%,#141f56 100%)}
+.zone.on .art{--rgb:150,240,255}
+.zone.hive .art{--rgb:203,170,255}
+.zone .upic text{fill:#fff;font:700 21px var(--display);text-anchor:middle}
+.facts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.facts span{padding:5px 8px;border-radius:2px;white-space:nowrap;font:var(--f-chip);color:#dfe4ff;background:rgba(3,5,26,.72);box-shadow:var(--pit)}
+.facts .gold{color:var(--gold)}
+#zoneHardRow{flex:0 0 100%;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:12px}
+#zoneHard{--lit:#ff9a3c}
+#zoneHard[data-on="1"]{--edge:linear-gradient(135deg,#ffd9b0 0,#d97a26 26%,#6b3a10 70%,#241204 100%);color:#ffd2a8}
+#scrZone .dockbar{flex-wrap:wrap}
+
+/* ---- the Console: what this save has met, and an empty place for the rest ---- */
+.tabs{display:flex;gap:4px;margin:5px -48px 0 0;padding:4px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit)}   /* the header leaves room for the feedback button; the tabs, below it, take it back */
+.tabs>.chip{flex:1 1 0;min-height:44px;font:var(--f-key);font-size:.92rem;letter-spacing:.1em;text-transform:uppercase}
+#cxBody,.cxd{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+#cxBody .grp{margin-bottom:-4px}
+#cxBody{--art-s:52px}
+.cx{align-items:center;column-gap:12px}
+.item.cx{padding:4px 12px 4px 4px;--cut:8px}
+.cx[class*=" r"]{padding-right:22px}
+.cx[class*=" r"]::after{width:8px;bottom:9.5px}
+.cx .art{grid-row:1}
+.cx .pic{padding:0;background:linear-gradient(180deg,rgba(226,231,255,.8) 0,rgba(226,231,255,0) 2px),radial-gradient(60% 60% at 50% 46%,rgba(112,126,226,.55),rgba(70,82,180,.12) 78%,rgba(70,82,180,0)),linear-gradient(180deg,#0c1034,#05071c)}   /* light behind the model, so its dark legs and rings show */
+.cx .pic canvas{display:block;width:100%;height:100%}
+.cx .tg{font:var(--f-label);letter-spacing:.09em;text-transform:uppercase;color:#a9b2ea;text-align:right}
+.cx.locked{display:grid;grid-template-columns:var(--art-s) 1fr;min-height:44px;padding-left:5px;border-radius:2px;background:rgba(24,31,88,.34);box-shadow:inset 0 2px 3px rgba(0,0,0,.7)}
+.cx.locked .nm{font:700 1.02rem/1 var(--display);letter-spacing:.3em;color:#7a84c4}
+.cx .dot{display:grid;place-items:center;justify-self:center;width:28px;height:28px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit);font:700 .95rem/1 var(--display);color:#7a84c4}
+/* a page about one thing */
+.cxd p,.cxd li{font:var(--f-body);text-wrap:pretty;color:#dde1fc}
+.cxd .lede{max-width:none;color:var(--ink)}
+.cxd .why{color:#b3bbec}
+.cxd .grp{margin:4px 0 -6px}
+.cxd ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.cxd li{position:relative;padding-left:16px}
+.cxd li::before{content:"";position:absolute;left:1px;top:.5em;width:6px;height:6px;background:var(--dim)}
+.lvls{display:flex;flex-direction:column;gap:9px}
+.lvls p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline}
+.lvls b{margin-right:8px;font:var(--f-label);letter-spacing:.1em;color:var(--arc)}
+
 /* ---- the screens' own ---- */
+#newBuilds span{display:block;white-space:nowrap}
+#scrPwa .inner{padding-top:52px}   /* one card over the docking bay: in the middle, clear of the feedback button */
+#scrPwa .pwacard{margin-block:auto}
 #scrPause .dockbar{flex-wrap:wrap;row-gap:6px}
 #scrPause .dockbar>.buildtag{flex:0 0 100%;height:auto;margin:0!important;text-align:center}   /* the stamp is the last line of the pause screen, centred under Resume */
 @media (max-height:600px){   /* a short phone: one-line titles, smaller pictures, tighter plates */
@@ -385,13 +439,14 @@ div.card{cursor:default}
   .shead{min-height:48px;gap:4px;padding-block:6px 7px}.shead .eyebrow{letter-spacing:.1em}
   .card{padding:8px 22px 9px 8px;column-gap:10px}.card .nm{margin-top:4px}.card .ds{margin-top:3px}.card .lv{margin-top:6px}
   .card::after{width:9px}
+  #cxBody{--art-s:44px}.cx.locked{min-height:38px}
   .item{padding:8px 9px 9px 8px;column-gap:9px}.item .nm{font-size:.95rem}.item .price{min-width:52px;padding-inline:6px;font-size:.88rem}
   #scrStation:not(.docked) .bank{top:4px;font-size:.84rem}
   .lamps.many i{width:6px}
   .btn{min-height:46px}.btn.set{min-height:44px}
   .dockbar{padding-block:8px 9px}.screen.scrolls .dockbar{padding-top:38px}.more{height:30px}
 }
-@media (prefers-reduced-motion:reduce){.rise,.lamps i.add,.more::after{animation:none}.btn,.card,.item{transition:none}.btn:active,.card:active,.item:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.rise,.lamps i.add,.more::after{animation:none}.btn,.card,.item,.chip{transition:none}.btn:active,.card:active,.item:active,.chip:active{transform:none}}
 /* The title is the inside of the docking station (the docking bay): the 3D room is drawn behind it, placed from the
    rects of #bayWin (the window band) and of the three stations, which are the screen's own buttons (bayLayout). */
 #scrTitle{padding-block:12px}
@@ -423,24 +478,25 @@ div.card{cursor:default}
 #scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(var(--sh) * .375 - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
 #scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
 #bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:var(--baygap) 0 4px;padding:3px 8px 4px;display:flex;flex-direction:column;
-  background:rgba(6,9,28,.86);box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);font-family:var(--body)}
+  background:linear-gradient(180deg,#1b2264 0,#121744 40px,#0b0e30 100%);box-shadow:inset 0 0 0 1.5px #56609f,inset 0 2.5px 0 rgba(186,198,255,.3);font-family:var(--body)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{margin:0;display:flex;flex-direction:column;gap:clamp(3px,calc(var(--sh) * .017 - 7.25px),12.75px)}   /* sits up at the top of the box */
-#bayStats .sr{display:flex;gap:6px}
-#bayStats .sr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
+#bayStats .in{flex:1;min-height:0;margin:0;display:flex;flex-direction:column;gap:clamp(3px,calc(var(--sh) * .017 - 7.25px),12.75px)}
+#bayStats .sr{flex:1 0 auto;max-height:66px;display:flex;gap:5px}   /* the rows share what height the panel has to spare */
+#bayStats .sr>div{flex:1 1 0;min-width:0;padding:0 2px 0 clamp(4px,calc(var(--colw) * .02),9px);display:flex;flex-direction:column;justify-content:center;gap:1px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit)}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
-#bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),calc(var(--sh) * .016)),.78rem);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),calc(var(--sh) * .016)),.78rem);font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#a4adea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bayStats b.gold{color:var(--gold)}
 #bayStats b{font:700 clamp(.9rem,min(calc(var(--colw) * .05),calc(var(--sh) * .026)),1.35rem)/1.1 var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bayStats b i{font-style:normal;font-size:.62em;font-weight:600;color:var(--dim);margin-left:4px}
-#bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.25;color:var(--dim);border-top:1px solid rgba(159,243,255,.14);padding-top:4px}
-#bayStats .kinds{display:flex;flex-wrap:wrap;column-gap:12px;margin:0}
+#bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.25;color:#bcc4f2;display:flex;flex-wrap:wrap;column-gap:12px;margin:0;padding:4px 2px 0}
 #bayStats .kinds span{white-space:nowrap}
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
 #bayStats .hd{margin:0;padding-top:clamp(1px,calc(var(--sh) * .0125 - 4px),5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
 #bayStats .hid{display:none}
-#bayStats .pw{display:flex;align-items:center;gap:12px;border-top:1px solid rgba(159,243,255,.14);padding-top:6px;font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.3;color:var(--dim)}
+#bayStats .hd.hid+.sr{margin-top:3px}
+#bayStats .hd.hid~.pw{padding-top:2px}
+#bayStats .pw{display:flex;align-items:center;gap:12px;padding:6px 2px 0;font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.3;color:var(--dim)}
 #bayStats .pw .phoneArt{flex:none;width:clamp(44px,13vw,60px);height:auto}
-#bayStats .pw .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
 #bayStats .pw strong{display:block;margin-bottom:2px;color:var(--ink);font-weight:700}
 #bayStats .pw ol{margin:0;padding-left:1.15em}
 #bayStats .pw b{font:inherit;font-weight:700;color:var(--ink);white-space:normal;overflow:visible}
@@ -450,24 +506,14 @@ div.card{cursor:default}
 /* "Play full screen": a small link at the right of Start over's row (it adds no height), on a phone's browser only. */
 #scrTitle .quietrow{position:relative}
 #btnPwa{position:absolute;right:0;top:0;height:44px;max-width:calc(50% - 74px);padding:0 2px;border:0;background:none;color:var(--arc);cursor:pointer;
-  font:600 .72rem/1.15 var(--body);text-align:right;text-decoration:underline;text-underline-offset:2px;text-shadow:0 1px 2px #04061a}
+  font:600 clamp(.72rem,calc(var(--colw) * .034),.85rem)/1.15 var(--body);text-align:right;text-decoration:underline;text-decoration-color:rgba(95,232,255,.5);text-underline-offset:3px;text-shadow:0 1px 2px #04061a}
 #btnReset.warn~#btnPwa{visibility:hidden}   /* "Erase all progress? Tap again" takes the whole row */
-#scrPwa .inner{gap:12px}
 .pwarow{display:flex;gap:14px;align-items:center}.pwarow>div{min-width:0}.pwarow .phoneArt{flex:none;width:clamp(64px,20vw,84px);height:auto}
-.pwarow .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
-#scrZone .inner,#scrPwa .inner,#scrConsole .inner{padding-top:16px}   /* screens with no .shead yet */
-#scrZone .inner{gap:12px}
-.zonelist{display:flex;flex-direction:column;gap:10px}
-.hardrow{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.hardrow .fine{margin:0}
-.hardbtn.on{--edge:var(--warn,#ff9a3c);color:#ffd2a8}
+.phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}   /* the game's own icon among the grey ones */
 #hardTag:empty{display:none}
 #hardTag{font:700 .62rem/1 var(--body);letter-spacing:.12em;color:#ffb070;margin-left:6px;vertical-align:middle}
-.zonebtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;height:auto;min-height:64px;text-align:left;padding:10px 14px}
-.zonebtn b{font:700 1.05rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
-.zonebtn span{font:500 .8rem/1.25 var(--body);letter-spacing:0;text-transform:none;opacity:.85}
-.pwacard{display:flex;flex-direction:column;gap:10px;padding:16px 16px 14px;background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset}
 .pwacard h3{margin:4px 0 0;font:700 .85rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
+.pwacard li{text-wrap:pretty}
 .pwacard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
 .pwacard ol b{color:var(--ink)}
 /* taller than the phone: the bar stays at the bottom with a strip for "More below"; only that strip is filled, and the stations stay see-through, so their alcoves show */
@@ -478,113 +524,87 @@ div.card{cursor:default}
 /* The three stations: see-through, with a thin frame, so the alcove drawn behind each shows. The label sits at the
    bottom and the state line under it comes from data-sub, so the button's own text stays its plain name. */
 .bayrow > .btn.bay{flex:1 1 0;min-width:0;height:auto;min-height:0;padding:0 2px 9px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;
-  background:linear-gradient(to top,rgba(6,9,28,.92),rgba(6,9,28,.7) 40px,rgba(6,9,28,0) 66px);clip-path:none;box-shadow:inset 0 0 0 1.5px rgba(159,243,255,.3);
-  font-size:clamp(.8rem,calc(var(--colw) * .041),1.2rem);line-height:1.05;letter-spacing:.02em;white-space:normal;
-  text-shadow:0 1px 2px #04061a,0 0 6px #04061a}
+  background:linear-gradient(180deg,rgba(186,198,255,.7) 0,rgba(186,198,255,0) 1.5px),linear-gradient(180deg,#262f80 0,#171d58 30%,#0d1138 100%);background-repeat:no-repeat;background-position:0 100%;background-size:100% var(--plate,58px);   /* the name plate, as tall as the longest name needs (bayLayout) */
+  clip-path:none;box-shadow:inset 0 0 0 1.5px #56609f,inset 0 0 0 2.5px rgba(2,3,16,.7);
+  font-size:clamp(.8rem,calc(var(--colw) * .041),1.2rem);line-height:1.05;letter-spacing:.02em;white-space:normal;text-shadow:0 1px 0 rgba(0,0,0,.7)}
 .btn.bay::after{content:attr(data-sub);font:600 clamp(.62rem,calc(var(--colw) * .033),.95rem)/1.1 var(--body);letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--dim)}
-.btn.bay.primary{color:var(--arc);box-shadow:inset 0 0 0 2px rgba(95,232,255,.75)}
-.btn.bay.primary::after{color:var(--ink)}
+.btn.bay.primary{color:#04141c;text-shadow:none;box-shadow:inset 0 0 0 2px var(--arc),inset 0 0 0 3px rgba(2,3,16,.6);background-image:linear-gradient(180deg,#fff 0,rgba(255,255,255,0) 1.5px),var(--face-lit)}
+.btn.bay.primary::after{color:#0a2f3c}
 #btnConsole{flex:90 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:94 1 0}
 #btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
-.btn.bay:active{background:linear-gradient(to top,rgba(6,9,28,.85),rgba(95,232,255,.14) 52%);box-shadow:inset 0 0 0 2px var(--arc);filter:brightness(1.25);transform:none}
+.btn.bay:active{box-shadow:inset 0 0 0 2.5px #dffaff;filter:brightness(1.22);transform:none}
 #bayFade{position:fixed;inset:0;height:var(--bgh,var(--sh));background:#05071a;opacity:0;pointer-events:none}
 #bayFade.go{animation:bayFade .4s ease-out both}
 @keyframes bayFade{from{opacity:1}to{opacity:0}}
 h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;text-wrap:balance}
 h1 b{color:var(--hot);font-weight:700}
-.dbgdisp{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
+.dbgdisp{margin:0;padding:9px 11px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
 /* The build stamp: small and dim, and taking no height, so it never pushes a screen's buttons down. */
 .buildtag{height:0;overflow:visible;margin-top:-14px!important;font:500 .68rem/1 var(--body);letter-spacing:.06em;color:var(--dim);opacity:.6;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* The start screen: one tap, before the title, so a phone lets sound (and the title theme) begin. */
-#gate{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:fixed;inset:0;height:var(--sh);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;border:0;
-  background:var(--void);color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+#gate{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:fixed;inset:0;height:var(--sh);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;border:0;
+  color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;   /* the bay's doors, shut: two leaves of plated steel under a lamp, meeting in the middle */
+  background:linear-gradient(90deg,rgba(0,0,0,0) calc(50% - 5px),rgba(0,0,0,.55) calc(50% - 5px),#01020a calc(50% - 1px),#01020a calc(50% + 1px),rgba(170,186,255,.28) calc(50% + 1px),rgba(170,186,255,0) calc(50% + 9px)),
+    radial-gradient(90% 46% at 50% 0,rgba(126,146,255,.36),rgba(126,146,255,0)),linear-gradient(180deg,rgba(2,3,16,0) 30%,rgba(2,3,16,.72) 100%),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.6) 0 2px,rgba(150,166,255,.17) 2px 3px,rgba(150,166,255,.05) 3px 26px,rgba(0,0,0,0) 26px 118px),linear-gradient(180deg,#1a2160,#0f1440)}
+/* the bar that locks them, which carries the sign */
+#gate::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:50%;height:172px;transform:translateY(-50%);box-shadow:0 0 0 2px #02030e,0 16px 30px rgba(1,2,12,.7),0 -8px 20px rgba(1,2,12,.5);
+  background:linear-gradient(180deg,rgba(190,202,255,.75),rgba(190,202,255,0)) 0 0/100% 2px no-repeat,repeating-linear-gradient(135deg,#7f8cdc 0 9px,#151b52 9px 18px) 0 2px/100% 8px no-repeat,repeating-linear-gradient(135deg,#7f8cdc 0 9px,#151b52 9px 18px) 0 100%/100% 8px no-repeat,linear-gradient(180deg,#0b0e30 0,#060824 100%)}
 #gate>b{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display)}
-#gate span{font:700 .9rem/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--arc);animation:introGo 1.2s ease-in-out infinite}
+#gate span{font:700 1rem/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--arc);animation:introGo 1.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){#gate span{animation:none}}
-#gate small{display:flex;align-items:center;justify-content:center;gap:16px;position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-bottom,0px));margin:0 auto;padding:0 20px;max-width:21em;box-sizing:content-box;text-align:left;font-weight:500;font-size:.8rem;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--dim)}
+#gate small{display:flex;align-items:center;justify-content:center;gap:16px;position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-bottom,0px));margin:0 auto;padding:12px 16px;max-width:min(21em,calc(100% - 64px));border-radius:3px;background:#070a27;box-shadow:var(--pit),0 0 0 2px #02030e;box-sizing:content-box;text-align:left;letter-spacing:0;text-transform:none;color:#c3c9f3}
 #gate small[hidden]{display:none}
 #gate .gadd{display:inline-flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;touch-action:manipulation}
 #gate small .gadd{animation:none;text-transform:none;letter-spacing:0;line-height:1.2;color:var(--ink);font-family:var(--display)}
 #gate svg.shr,#pwaSteps svg.shr{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
 #gate .phoneArt{flex:none;width:clamp(62px,19vw,80px);height:auto}
-#gate .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
-#gate .ghow{display:block;animation:none;text-transform:none;letter-spacing:0;font:500 .8rem/1.4 var(--display);color:var(--dim)}
-#gate .ghow strong{display:block;margin-bottom:4px;color:var(--ink);font-weight:700;font-size:.9rem}
+#gate .ghow{display:block;animation:none;text-transform:none;letter-spacing:0;font:var(--f-fine);color:#c3c9f3}
+#gate .ghow strong{display:block;margin-bottom:4px;font:700 1.02rem/1.2 var(--display);color:var(--ink)}
 #gate .ghow ol{margin:0;padding-left:1.2em}#gate .ghow li{margin:2px 0}
 #gate .phoneMe{animation:gateGlow 1.8s ease-in-out infinite}
-@keyframes gateGlow{50%{filter:drop-shadow(0 0 3px #5fe8ff)}}
+@keyframes gateGlow{50%{transform:scale(1.55)}}
 @media (prefers-reduced-motion:reduce){#gate .phoneMe{animation:none}}
 #pwaSteps .gadd{display:inline-flex;align-items:center;gap:8px;margin:2px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;cursor:pointer}
-#gate small b{color:var(--ink);font:inherit;font-weight:700}
+#gate small b{color:var(--ink);font:inherit;font-weight:600}
 
-/* test bench */
+/* test bench: plain, the system's parts and its chips */
+#scrDebug .deck{gap:10px}
+#scrDebug .quietrow{gap:6px}
+#scrDebug .btn.quiet{letter-spacing:.02em;text-transform:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{min-height:40px;padding:0 12px;border:0;background:var(--panel);color:var(--dim);font:500 .85rem/1.1 var(--display);letter-spacing:.04em;cursor:pointer}
-.chip.on{background:var(--panel-hi);color:var(--ink);box-shadow:0 0 0 1.5px var(--arc) inset}
+.chip,#scrDebug .btn.quiet{min-height:44px;padding:0 12px;border:0;border-radius:2px;background:linear-gradient(180deg,#1c2362,#12174a);box-shadow:inset 0 1px 0 rgba(170,186,255,.22),inset 0 -1px 0 rgba(0,0,0,.5);color:#b4bcee;font:500 .88rem/1.1 var(--display);letter-spacing:.03em;cursor:pointer;transition:transform .16s}
+.chip.on{color:#fff;background:linear-gradient(0deg,var(--arc) 0,var(--arc) 3px,rgba(95,232,255,.22) 3px,rgba(95,232,255,0) 60%),var(--face)}
+.chip:active,#scrDebug .btn.quiet:active{transform:translateY(2px) scale(.97);transition-duration:.03s}
 .chip b{color:var(--arc);margin-left:4px}
 .wavepick{flex-wrap:nowrap;align-items:center;gap:6px}
 .wavepick>.btn{flex:0 0 52px;min-width:0;padding:0;letter-spacing:0}
-.wavepick>output{flex:1;text-align:center;font:700 1.15rem/1.1 var(--display);letter-spacing:.06em}
+.wavepick>output{align-self:stretch;display:grid;place-items:center;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);flex:1;text-align:center;font:700 1.15rem/1.1 var(--display);letter-spacing:.06em}
 
-/* The Console: what this save has met, and question marks for the rest */
-.cx.locked{min-height:40px}
-.tabs{display:flex;gap:6px}
-.tabs>.chip{flex:1 1 0;min-height:44px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-#cxBody{display:flex;flex-direction:column;gap:6px;min-width:0}
-.cx{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;min-height:50px;padding:8px 14px;border:0;
-  background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.cx .dot{width:14px;height:14px;border-radius:50%;background:var(--c,var(--dim))}
-.cx .dot.sq{border-radius:0;transform:rotate(45deg) scale(.85)}
-.cx .nm{font:700 1rem/1.2 var(--display);letter-spacing:.04em;min-width:0}
-.cx .tg{font:500 .7rem/1.1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:right}
-.cx.locked{cursor:default;background:rgba(18,24,68,.45)}
-.cx.locked .nm{color:var(--dim);letter-spacing:.3em}
-.cx.locked .dot{display:grid;place-items:center;width:18px;height:18px;background:none;box-shadow:0 0 0 1.5px var(--line) inset;font:700 .7rem/1 var(--display);color:var(--dim)}
-/* The Enemies tab wears pictures of the models themselves (see cxPics) */
-.cxp .cx{grid-template-columns:var(--pic) minmax(0,1fr) auto;gap:0 10px;padding:3px 14px 3px 6px;min-height:58px}
-.cxp .cx.locked{min-height:44px}
-.cxp{--pic:52px}
-.cxp .cx .dot,.cxp .cx.locked .dot{justify-self:center}
-.cx .pic,.cx .pic canvas{display:block;width:var(--pic);height:var(--pic)}
-.cx .pic{background:radial-gradient(closest-side,rgba(104,116,214,.38),rgba(80,92,190,.2) 60%,rgba(60,70,160,0))}   /* a little light behind it, so its dark legs and rings show */
-.cx .pic .dot{margin:19px}
-/* An open enemy's model, on a soft light with no edge */
-#cxPic{align-self:center;flex:none;width:100%;max-width:340px;height:var(--ph);margin:-10px 0 -4px;--ph:clamp(150px,calc(var(--sh)*.25),216px);display:grid;place-items:center;pointer-events:none;
-  background:radial-gradient(closest-side,rgba(92,104,206,.72),rgba(70,80,180,.56) 38%,rgba(46,54,136,.3) 68%,rgba(32,38,104,.1) 86%,rgba(28,34,96,0))}
-#cxPic[hidden]{display:none}
-#cxPic canvas{display:block;width:var(--ph);height:var(--ph)}
-.cxd{display:flex;flex-direction:column;gap:10px;min-width:0}
-.cxd p{line-height:1.45}
-.cxd .lede{max-width:none}
-.cxd ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
-.cxd .why{color:var(--dim);font-size:.95rem}
-.cxd .lvls{display:flex;flex-direction:column;gap:4px;color:var(--ink);font-size:.95rem}
-.cxd .lvls b{color:var(--arc);font:700 .8rem/1 var(--display);letter-spacing:.08em;margin-right:6px}
 /* Feedback: a button in the top-right corner and the box it opens */
 #fb{position:absolute;top:calc(4px + var(--hudtop));right:var(--gut-r);left:var(--gut-l);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;
   max-height:calc(100% - 12px);pointer-events:none}
-#fbBtn{flex:none;width:40px;height:40px;padding:0;border:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;
-  background:var(--panel-hi);color:var(--ink);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+#fbBtn{flex:none;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;pointer-events:auto;--cut:8px;--face:var(--face-key)}
 #fbBtn svg{width:20px;height:20px;display:block}
-#fbBtn[aria-expanded="true"]{background:var(--arc);color:#04141c}
-#fbCard{width:min(340px,100%);min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;pointer-events:auto;
-  touch-action:pan-y;background:var(--panel);box-shadow:0 0 0 1.5px var(--line) inset}
-#fbCard h3{margin:0;font:700 1.05rem/1.2 var(--display);letter-spacing:.04em}
-#fbText{width:100%;height:120px;resize:none;padding:10px 12px;border:1.5px solid var(--line);border-radius:0;background:var(--void);color:var(--ink);
+#fbBtn[aria-expanded="true"]{--edge:var(--edge-lit);--face:var(--face-lit);color:#04141c}
+/* its card scrolls (a short phone with its keyboard up), so its plate is drawn as backgrounds, which stay put */
+#fbCard{width:min(350px,100%);min-height:0;overflow-y:auto;padding:16px 16px 18px;display:flex;flex-direction:column;gap:11px;pointer-events:auto;touch-action:pan-y;border:1.5px solid transparent;
+  background:linear-gradient(135deg,#aab4f5 9.6px,rgba(170,180,245,0) 10.1px) border-box,linear-gradient(315deg,#0b0e30 9.6px,rgba(11,14,48,0) 10.1px) border-box,linear-gradient(180deg,#222b78 0,#171d58 64px,#0f1340 100%) padding-box,var(--edge) border-box;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+#fbCard h3{margin:0;font:700 1.12rem/1.2 var(--display);letter-spacing:.02em}
+#fbText{width:100%;height:120px;resize:none;padding:11px 12px;border:1.5px solid transparent;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);color:var(--ink);
   font:400 16px/1.35 var(--body);outline:none;-webkit-user-select:text;user-select:text;touch-action:auto}
 #fbText:focus{border-color:var(--arc)}
 #fbText::placeholder{color:var(--dim);opacity:.8}
-#fbHow{color:var(--dim);font-size:.85rem;line-height:1.35}
-#fbShot{display:flex;align-items:center;gap:10px;font-size:.85rem;line-height:1.3;color:var(--dim)}
+#fbHow{color:#b9c1ef;font:var(--f-fine);text-wrap:pretty}
+#fbShot{display:flex;align-items:center;gap:12px;font:var(--f-fine);color:#b9c1ef}
 #fbShot canvas{width:auto;height:auto;max-width:96px;max-height:84px;flex:none;box-shadow:0 0 0 1px var(--line)}
 #fbShotSide{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
-#fbCopy{min-height:36px;padding:0 12px;border:0;background:var(--panel-hi);color:var(--ink);cursor:pointer;font:700 .8rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
-#fbCopy:disabled{opacity:.5;cursor:default}
 .fb-row{display:flex;gap:8px;justify-content:flex-end}
-.fb-row .btn{min-height:44px;padding:0 14px;font-size:.85rem;display:inline-grid;place-items:center;text-decoration:none}
+.fb-row .btn{min-height:46px;padding:0 14px;font-size:.88rem;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
-@media (prefers-reduced-motion:reduce){#introGo{animation:none}#simPlus.go{animation-duration:1.4s}#simGo.on,#simHelloGo.on{animation:none}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing{animation:none}#intro{transition:none}#toast.go{animation-name:toastFade}#scrap.pop{animation:none}}
+@media (prefers-reduced-motion:reduce){.go::before{animation:none}#simPlus.go{animation-duration:1.4s}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing::after{animation:none}#intro{transition:none}#toast.go{animation-name:toastFade}#scrap.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -595,12 +615,12 @@ h1 b{color:var(--hot);font-weight:700}
 <div id="ui">
   <div id="intro" hidden>
     <div id="introRing"></div>
-    <div id="introCard" role="dialog" aria-labelledby="introName">
+    <div id="introCard" class="panel" role="dialog" aria-labelledby="introName">
       <p class="eyebrow" id="introKind">New enemy</p>
       <h2 id="introName"></h2>
       <p id="introA"></p>
       <p id="introB"></p>
-      <p id="introGo">Tap to continue</p>
+      <p id="introGo" class="go">Tap to continue</p>
     </div>
   </div>
   <div id="simWipe" hidden></div>
@@ -608,16 +628,16 @@ h1 b{color:var(--hot);font-weight:700}
   <div id="simFx" hidden><i></i><i></i><i></i><i></i><p id="simTally"></p></div>
   <div id="proRewind" hidden><p id="proNum">71</p><p id="proCap"></p><p id="proSub"></p></div>
   <div id="simHello" hidden>
-    <div id="simHelloCard" role="dialog" aria-labelledby="simHelloName">
+    <div id="simHelloCard" class="panel" role="dialog" aria-labelledby="simHelloName">
       <p class="eyebrow">Catch your breath</p>
       <h2 id="simHelloName">Training simulation</h2>
       <p>Nothing here can hurt you.</p>
       <p id="simHelloB"></p>
-      <p id="simHelloGo">Tap to continue</p>
+      <p id="simHelloGo" class="go">Tap to continue</p>
     </div>
   </div>
   <div id="simEnd" hidden>
-    <div id="simCard" role="dialog" aria-labelledby="simKind">
+    <div id="simCard" class="panel" role="dialog" aria-labelledby="simKind">
       <p class="eyebrow" id="simKind">Training results</p>
       <p id="simCount"><span id="simHits">0</span><small> / <span id="simTotal">40</span></small></p>
       <p id="simWord">Holograms hit</p>
@@ -625,7 +645,7 @@ h1 b{color:var(--hot);font-weight:700}
       <p class="simrow" id="simPay"><span>Holograms hit</span><b id="simScrap">◆ +0</b></p>
       <p class="simrow" id="simPerf"><span>Perfect score</span><b id="simBonus">◆ +20</b></p>
       <p class="simrow" id="simMiss">Hit every one for ◆ 20 more</p>
-      <p id="simGo">Tap to continue</p>
+      <p id="simGo" class="go">Tap to continue</p>
     </div>
   </div>
   <div id="col">
@@ -762,12 +782,13 @@ h1 b{color:var(--hot);font-weight:700}
 
     <section id="scrConsole" class="screen" hidden>
       <div class="inner">
-        <div id="cxPic" aria-hidden="true" hidden><canvas></canvas></div>
-        <p class="eyebrow" id="cxEyebrow">Ship's console</p>
-        <h2 id="cxTitle">Console</h2>
-        <p class="fine" id="cxNote"></p>
-        <div class="tabs" id="cxTabs"><button id="cxTabE" class="chip on" type="button">Enemies</button><button id="cxTabU" class="chip" type="button">Upgrades</button></div>
-        <div id="cxBody"></div>
+        <header class="shead"><p class="eyebrow" id="cxEyebrow">Ship's console</p><h2 id="cxTitle">Console</h2>
+          <div class="tabs" id="cxTabs"><button id="cxTabE" class="chip on" type="button">Enemies</button><button id="cxTabU" class="chip" type="button">Upgrades</button></div></header>
+        <div class="deck">
+          <div id="cxPic" class="stage" aria-hidden="true" hidden><canvas></canvas></div>
+          <p class="fine" id="cxNote"></p>
+          <div id="cxBody"></div>
+        </div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="cxBack" class="btn primary">Back</button>
@@ -778,8 +799,8 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrNew" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow">Update</p><h2>New version ready</h2></header>
-        <p class="lede">A newer build is out. Refresh to play.</p>
-        <p class="fine" id="newBuilds"></p>
+        <div class="deck"><p class="lede">A newer build is out. Refresh to play.</p>
+        <p class="fine" id="newBuilds"></p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnNewGo" class="btn primary">Refresh now</button>
@@ -789,14 +810,11 @@ h1 b{color:var(--hot);font-weight:700}
 
     <section id="scrZone" class="screen" hidden>
       <div class="inner">
-        <div class="pwacard" role="dialog" aria-labelledby="zoneTitle">
-          <p class="eyebrow">Launch</p>
-          <h2 id="zoneTitle">Choose a zone</h2>
-          <div id="zoneList" class="zonelist"></div>
-          <div id="zoneHardRow" class="hardrow" hidden><button id="zoneHard" class="btn hardbtn" aria-pressed="false">Hard mode: Off</button><p class="fine">Enemies grow tougher every swarm.</p></div>
-        </div>
+        <header class="shead"><p class="eyebrow">Launch</p><h2 id="zoneTitle">Choose a zone</h2></header>
+        <div class="deck" id="zoneList"></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
+          <div id="zoneHardRow" hidden><button id="zoneHard" class="btn set" aria-pressed="false">Hard mode: Off</button><p class="fine">Enemies grow tougher every swarm.</p></div>
           <button id="zoneBack" class="btn">Back</button>
         </div>
       </div>
@@ -804,7 +822,7 @@ h1 b{color:var(--hot);font-weight:700}
 
     <section id="scrPwa" class="screen" hidden>
       <div class="inner">
-        <div class="pwacard" role="dialog" aria-labelledby="pwaTitle">
+        <div class="pwacard panel" role="dialog" aria-labelledby="pwaTitle">
           <p class="eyebrow">Play full screen</p>
           <h2 id="pwaTitle">Add it to your home screen</h2>
           <p class="fine">Opened from its own icon, Swarmfall fills the whole screen, with no browser bars in the way.</p>
@@ -819,11 +837,11 @@ h1 b{color:var(--hot);font-weight:700}
     </section>
 
     <div id="fb">
-      <button id="fbBtn" type="button" title="Send feedback" aria-label="Send feedback" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.2L8 21.5v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="fbBtn" class="btn" type="button" title="Send feedback" aria-label="Send feedback" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.2L8 21.5v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <div id="fbCard" role="dialog" aria-label="Send feedback" hidden>
         <h3>Found a bug or have an idea?</h3>
         <textarea id="fbText" maxlength="1500" placeholder="What happened, or what would you like to see?"></textarea>
-        <div id="fbShot" hidden><div id="fbShotSide"><button id="fbCopy" type="button">Copy screenshot</button><span id="fbShotText"></span></div></div>
+        <div id="fbShot" hidden><div id="fbShotSide"><button id="fbCopy" class="btn sm" type="button">Copy screenshot</button><span id="fbShotText"></span></div></div>
         <p id="fbHow"></p>
         <div class="fb-row"><button id="fbCancel" class="btn" type="button">Cancel</button><a id="fbSend" class="btn primary" target="_blank" rel="noopener">Open on GitHub</a></div>
       </div>
@@ -851,7 +869,7 @@ h1 b{color:var(--hot);font-weight:700}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.2deb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.897c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6462,6 +6480,7 @@ function bayLayout() {
   const ids = ['btnConsole', 'btnPlay', 'btnStation'], rs = ids.map(id => $(id).getBoundingClientRect());
   let floor = 1e9;
   ids.forEach(id => { const t = $(id).firstChild, q = document.createRange(); if (t) { q.selectNodeContents(t); const w = q.getBoundingClientRect(); if (w.height) floor = Math.min(floor, w.top - 4); } });
+  scr.style.setProperty('--plate', Math.round(rs[1].bottom - (floor < 1e9 ? floor : rs[1].bottom - 58)) + 'px');   // paint only: the plates behind the names, up to the stations' floor
   ids.forEach((id, i) => {
     const r = rs[i], s = BAYM.st[i], cx = sx(r.left + r.width / 2) * ks, fl = Math.min(Math.max(floor < 1e9 ? floor : r.bottom - r.height * 0.4, r.top + r.height * 0.3), r.bottom - 20);
     s.box.position.set(cx, sy(r.top + r.height / 2) * ks, 14); s.box.scale.set(r.width * u / 100 * ks, r.height * u / 100 * ks, 1);
@@ -6510,7 +6529,7 @@ function bayRefresh() {
 const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
 let pwaRow = () => '';   // the Launch screen's add-to-home-screen row; filled in at the end of the script, where PWA lives
 function bayStats() {
-  const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b>' + val + '</b></div>';
+  const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b' + (val[0] === '◆' ? ' class="gold"' : '') + '>' + val + '</b></div>';
   const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
   const kinds = STAT_KINDS.filter(([k]) => meta.seen[k] || t.kinds[k] > 0).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
   $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' +
@@ -7054,7 +7073,7 @@ function latestBuild() {
 const newerBuild = latest => !!latest && latest !== BUILD && latest.slice(0, 10) >= BUILD.slice(0, 10);
 function askRefresh(latest) {
   VER.latest = latest; VER.asks++;
-  $('newBuilds').textContent = 'This copy: build ' + BUILD + '. Latest: build ' + latest + '.';
+  $('newBuilds').innerHTML = '<span>This copy: build ' + BUILD + '.</span> <span>Latest: build ' + cxEsc(latest) + '.</span>';   // each stamp on a line of its own, never broken in the middle of its date
   show('scrNew', 'btnNewGo');
 }
 // A new run, from a screen (from: its id). The check's answer counts only if the player is still on that screen.
@@ -7093,13 +7112,30 @@ function zonePick(from) {
   if (proAllowed()) { startPrologue(); return; }
   if (meta.zone <= 1) { startRun(); return; }   // one zone: nothing to choose, straight to swarm 1
   ZP.from = from; $('zoneTitle').textContent = 'Choose a zone'; $('zoneHardRow').hidden = !meta.hard; drawHardBtn(); const z0 = clamp(meta.lastZone | 0, 1, meta.zone);
-  $('zoneList').innerHTML = ZONES.start.slice(0, meta.zone).map((w, i) => '<button class="btn zonebtn" id="zoneBtn' + (i + 1) + '" data-z="' + (i + 1) + '"><b>' + zoneLabel(i + 1) + '</b><span>From swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters start at level ' + ZONES.boost[i] : '') + zoneScrapNote(i) + '</span></button>').join('');
-  SFX.card(); show('scrZone', 'zoneBtn' + z0);
+  let h = '';   // a rack for the three zones, and one for each hive after them
+  for (let i = 0; i < Math.min(meta.zone, ZONES.start.length); i++) {
+    const z = i + 1, facts = [ZONES.picks[i] && !ZONES.every ? ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? 'boosters start at level ' + ZONES.boost[i] : ''], pay = zoneScrapNote(i).replace(' · ', '');
+    h += (i % 3 ? '' : (i ? '</div>' : '') + '<div class="rack">') + '<button class="item zone' + (z > 3 ? ' hive' : '') + (z === z0 ? ' on' : '') + '" id="zoneBtn' + z + '" data-z="' + z + '"' + (z === z0 ? ' aria-current="true"' : '') + '><span class="art">' + zonePic(z) + '</span><span class="nm">' + zoneLabel(z) + '</span><i class="lamp"></i><span class="ds">From swarm ' + ZONES.start[i] + '</span>' +
+      (facts[0] || pay ? '<span class="facts">' + (facts[0] ? '<span>' + facts[0] + '</span>' : '') + (pay ? '<span class="gold">' + pay + '</span>' : '') + '</span>' : '') + '</button>';
+  }
+  $('zoneList').innerHTML = h + '</div>';
+  SFX.card(); show('scrZone', 'zoneBtn' + z0); zoneSeek();
+}
+// The last zone launched from is lit (.on), and the list opens with it in view, between the header and the dock bar.
+function zoneSeek() {
+  const scr = $('scrZone'), b = scr.querySelector('.zone.on'); if (!b || !scr.classList.contains('scrolls')) return;
+  const r = b.getBoundingClientRect(), top = scr.querySelector('.shead').getBoundingClientRect().bottom, bot = scr.querySelector('.dockbar').getBoundingClientRect().top;
+  scr.scrollTop += (r.top + r.bottom - top - bot) / 2; moreHint();
+}
+// A zone's picture: its number in a ring of three, as many parts lit as zones deep; a hive's ring is a cell of honeycomb.
+function zonePic(z) {
+  const n = (z - 1) % 3 + 1, hive = z > 3, arc = hive ? ['M24 5l16.5 9.5v19', 'M40.5 33.5L24 43 7.5 33.5', 'M7.5 33.5v-19L24 5'] : ['M27.3 5.3A19 19 0 0 1 41.9 30.5', 'M38.6 36.2A19 19 0 0 1 9.4 36.2', 'M6.1 30.5A19 19 0 0 1 20.7 5.3'];
+  return '<svg class="upic" viewBox="0 0 48 48" aria-hidden="true">' + (hive ? '<path class="d" d="M24 9l13 7.5v15L24 39l-13-7.5v-15z"/>' : '') + arc.map((d, i) => '<path class="' + (i < n ? 'k' : 'kt') + '" d="' + d + '"/>').join('') + '<text x="24" y="31.5">' + n + '</text></svg>';
 }
 function zoneBack() { if ($('scrZone').hidden) return; SFX.pick(); const f = ZP.from || 'scrTitle'; if (f === 'scrTitle') showTitle(); else show(f, f === 'scrDead' ? 'btnAgain' : f === 'scrStation' ? 'btnStationLaunch' : null); }
 $('zoneList').onclick = e => { const b = e.target.closest('button'); if (!b || $('scrZone').hidden) return; const z = +b.dataset.z; meta.lastZone = z; save(); startRun(false, false, z); };
 $('zoneBack').onclick = zoneBack;
-function drawHardBtn() { const b = $('zoneHard'); b.textContent = 'Hard mode: ' + (meta.lastHard ? 'On' : 'Off'); b.classList.toggle('on', !!meta.lastHard); b.setAttribute('aria-pressed', meta.lastHard ? 'true' : 'false'); }
+function drawHardBtn() { const b = $('zoneHard'); b.textContent = 'Hard mode: ' + (meta.lastHard ? 'On' : 'Off'); b.dataset.on = meta.lastHard ? 1 : 0; b.setAttribute('aria-pressed', meta.lastHard ? 'true' : 'false'); }
 $('zoneHard').onclick = () => { if ($('scrZone').hidden || !meta.hard) return; meta.lastHard = !meta.lastHard; save(); SFX.pick(); drawHardBtn(); };
 $('buildTagPause').textContent = $('dbgBuild').textContent = 'build ' + (BUILD || 'unstamped');   // the pause screen and the test bench; not the title
 
@@ -7160,25 +7196,23 @@ $('shop').onclick = e => {
 // (CODEX) is drawn only when an entry is opened. Words come from the tables, INTRO_TEXT and CODEX.
 const CX = { tab: 'e', open: '', top: 0 };
 const cxEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const cxCol = c => 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
 const cxOrd = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
-const CX_RAR = ['var(--ink)', 'var(--arc)', 'var(--gold)'];   // a booster's rarity, coloured as its card is
-const CX_GOOD = { scrap: 'var(--gold)', heart: '#5be37a', missile: 'var(--hot)' };
 const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'beetle', 'latcher', 'triplet', 'lancer'];   // the order they are met
 const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // the save's own lists, never mlv() (a test run's bench levels)
-// The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, colour.
+// The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, and for an upgrade its picture (art) and a booster's rarity (r).
 function cxLists(tab) {
   if (tab === 'e') {
-    const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k), col: cxCol(k === 'elite' ? ENEMY_RED_RGB : ET[k].col), pic: true }));
-    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + bossAt(i + 1), col: cxCol(ET[b.type].col), pic: true }));
-    const odd = ['scrap', 'heart', 'missile'].map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: INTRO_KIND[k], col: CX_GOOD[k], pic: true }));
+    const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k)}));
+    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + bossAt(i + 1) }));
+    const odd = ['scrap', 'heart', 'missile'].map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: INTRO_KIND[k] }));
     return [['Enemies', foe], ['Bosses', boss], ['Pickups and hazards', odd]];
   }
-  const boost = [0, 1, 2].map(r => [RARITY[r] + ' boosters', UP.filter(u => u.r === r).map(u => ({ key: 'b:' + u.id, seen: !!meta.seenUp[u.id], name: u.n, tag: CATEGORY[u.c], col: CX_RAR[r], sq: true }))]);
-  const mods = START_MODS.concat(UNLOCK_ORDER).map((id, i) => ({ key: 'm:' + id, seen: cxModSeen(id), name: SHOPBY[id].n, tag: i < START_MODS.length ? 'New ship' : cxOrd(i - START_MODS.length + 1) + ' boss', col: 'var(--arc)', sq: true }));
+  const boost = [0, 1, 2].map(r => [RARITY[r] + ' boosters', UP.filter(u => u.r === r).map(u => ({ key: 'b:' + u.id, seen: !!meta.seenUp[u.id], name: u.n, tag: CATEGORY[u.c], r, art: u.id }))]);
+  const mods = START_MODS.concat(UNLOCK_ORDER).map((id, i) => ({ key: 'm:' + id, seen: cxModSeen(id), name: SHOPBY[id].n, tag: i < START_MODS.length ? 'New ship' : cxOrd(i - START_MODS.length + 1) + ' boss', art: 'm:' + id }));
   return boost.concat([['Station modules', mods]]);
 }
 const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + cxEsc(t) + '</span>').join('') + '</div>';
+const cxStage = (id, r, foot) => '<div class="stage up' + (r < 0 ? '' : ' r' + r) + '">' + upPic(id) + foot + '</div>';   // an upgrade's picture, large, in its rarity's light; a module's level under it
 const cxPart = (head, body) => '<h3 class="grp">' + head + '</h3>' + body;
 // The detail of one entry: only ever drawn for one this save has seen.
 function cxDetail(key) {
@@ -7198,12 +7232,12 @@ function cxDetail(key) {
     return { eyebrow: 'Enemy · from swarm ' + n, name: INTRO_NAME[id], html: short + cxChips(stats) + '<p class="why">' + cxEsc(C.where) + '</p>' + cxPart('Threat', '<p>' + cxEsc(C.threat) + '</p>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') };
   }
   if (kind === 'b') {
-    const u = UPBY[id], says = Array.isArray(u.d) ? '<div class="lvls">' + u.d.map((d, i) => '<p><b>LEVEL ' + (i + 1) + '</b>' + cxEsc(d) + '</p>').join('') + '</div>' : '<p>' + cxEsc(u.d) + '</p>';
-    return { eyebrow: RARITY[u.r] + ' booster', name: u.n, html: says + cxChips([CATEGORY[u.c], u.max >= 99 ? 'No limit' : 'Up to ' + u.max + (u.max === 1 ? ' level' : ' levels'), 'Lasts one run']) + cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up[id]) + '</p>') };
+    const u = UPBY[id], says = Array.isArray(u.d) ? '<div class="lvls">' + u.d.map((d, i) => '<p>' + lamps(i + 1, i + 1, u.max) + '<span><b>LEVEL ' + (i + 1) + '</b>' + cxEsc(d) + '</span></p>').join('') + '</div>' : '<p>' + cxEsc(u.d) + '</p>';
+    return { eyebrow: RARITY[u.r] + ' booster', name: u.n, html: cxStage(id, u.r, '') + says + cxChips([CATEGORY[u.c], u.max >= 99 ? 'No limit' : 'Up to ' + u.max + (u.max === 1 ? ' level' : ' levels'), 'Lasts one run']) + cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up[id]) + '</p>') };
   }
   const m = SHOPBY[id], at = START_MODS.indexOf(id) >= 0 ? 'Fitted on a new ship' : 'Fitted after your ' + cxOrd(UNLOCK_ORDER.indexOf(id) + 1) + ' boss';
   const g = GROUPS.find(x => x[0] === m.g), total = m.cost.reduce((a, b) => a + b, 0);
-  return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
+  return { eyebrow: 'Station module', name: m.n, html: cxStage('m:' + id, -1, lamps(meta.up[id] | 0, meta.up[id] | 0, m.cost.length, 'Level ' + (meta.up[id] | 0) + ' of ' + m.cost.length)) + '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
     cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
 }
 // The pictures. The owner: "show the enemies instead of just a dot. And the detail page for them." The pictures are the game's own
@@ -7353,11 +7387,11 @@ function drawConsole() {
     let seen = 0, all = 0;
     $('cxBody').innerHTML = lists.map(([head, list]) => {
       const got = list.filter(x => x.seen).length; seen += got; all += list.length;
-      return '<h3 class="grp">' + head + ' <span>' + got + ' of ' + list.length + '</span></h3>' + list.map(x => x.seen
-        ? '<button class="cx" type="button" data-id="' + x.key + '">' + (x.pic ? '<span class="pic" aria-hidden="true"></span>' : '<i class="dot' + (x.sq ? ' sq' : '') + '" style="--c:' + x.col + '"></i>') + '<span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
-        : '<div class="cx locked"><i class="dot">?</i><span class="nm">???</span><span class="tg"></span></div>').join('');
+      return '<h3 class="grp">' + head + ' <span>' + got + ' of ' + list.length + '</span></h3>' + '<div class="rack">' + list.map(x => x.seen
+        ? '<button class="item cx' + (x.r >= 0 ? ' r' + x.r : '') + '" type="button" data-id="' + x.key + '"><span class="art' + (x.art ? '' : ' pic') + '" aria-hidden="true">' + (x.art ? upPic(x.art) : '') + '</span><span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
+        : '<div class="cx locked"><i class="dot">?</i><span class="nm">???</span></div>').join('') + '</div>';
     }).join('');
-    cxPicOpen(''); $('cxBody').classList.toggle('cxp', CX.tab === 'e'); cxPicList();
+    cxPicOpen(''); cxPicList();
     $('cxEyebrow').textContent = "Ship's console"; $('cxTitle').textContent = 'Console';
     $('cxNote').textContent = (CX.tab === 'e' ? 'Logged ' + seen + ' of ' + all + '. Each one is logged the first time you meet it.' : 'Logged ' + seen + ' of ' + all + '. A booster is logged once a shuttle offers it, a module once the station fits it.') + ' Tap one to read it.';
   }

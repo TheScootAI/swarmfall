@@ -93,6 +93,7 @@ const VIEWS = [
   { q: 'pwa=show', pics: [['title-pwa', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPwa')],
     ['pwa-card', () => { __m.click('btnPwa'); __m.step(10); }, () => __m.vis('scrPwa')],
     ['title-reset', () => { __m.click('btnPwaOk'); __m.click('btnReset'); }, () => __m.has('btnReset', 'tap again')]] },
+  { q: 'pwa=show', phone: 1, pics: [['title-new', () => { __m.title(); }, () => __m.vis('#bayStats .pw')]] },   // a phone's browser and a new save: the steps for the home screen in the stats panel
   { on: 'menu', pics: [['version-card', () => { __m.step(30); __swarmfall.askRefresh('2099-01-01.beef'); __m.step(10); }, () => __m.has('scrNew', '2099-01-01.beef')]] },
   { on: 'offer', pics: [['draft-first', () => { __m.cards('slow', 'velocity', 'thrust'); __m.draft(1); }, () => __m.has('scrDraft', 'Time Dilation', 'Rail Coils', 'Side Thrusters', 'No boosters yet') && __m.vis('btnSkip') && !__m.vis('btnReroll')]] },
   { on: 'offer', pics: [['draft-mid', () => { __m.rich(); __m.cards('rapid', 'toot', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Level 1 → 2', 'Common', 'Rare', 'Prototype') && __m.has('btnReroll', '2 left')],
@@ -105,13 +106,14 @@ const VIEWS = [
   { on: 'early', pics: [['pause-early', () => { __m.play(3, null, 5); __swarmfall.togglePause(); __m.step(2); }, () => __m.has('scrPause', 'Swarm 3', 'No boosters yet')]] },
   { on: 'late', pics: [['pause-long', () => { __m.rich(); __m.play(34, LONGUP, 5); __swarmfall.togglePause(); __m.step(2); }, () => __m.has('scrPause', 'Swarm 34', 'Ball Lightning')],
     ['pause-long-end', () => { __m.scroll('scrPause', 1); }, () => __m.vis('btnResume')]] },
+  { on: 'late', pics: [['pause-boss', () => { __m.rich({ hard: true, lastHard: true }); __m.boss(2, { plate: 1, rapid: 2 }, 5); __swarmfall.togglePause(); __m.step(2); }, () => __m.has('scrPause', 'Swarm 13') && !__m.vis('bossbar')]] },   // nothing of the HUD shows round the menu
   { on: 'early', pics: [['dead-first', () => { __m.play(2, null, 4); __m.lose({ scrap: 9, got: 9, kills: 14, kinds: { mite: 12, wasp: 2 }, shots: 700, hits: 301 }); __m.step(30); }, () => __m.has('scrDead', 'Ship lost', 'swarm 2') && __m.vis('btnDeadStation')]] },
   { on: 'late', pics: [['dead-late', () => { __m.rich({ hard: true, lastHard: true }); __m.play(39, LONGUP, 4); __m.lose({ scrap: 512, got: 470, kills: 733, bosses: 6, banked: 300, kinds: { mite: 331, wasp: 120, weaver: 77, splitter: 64, triplet: 51, beetle: 43, lancer: 22, latcher: 19 }, shots: 9120, hits: 6011 }); __m.step(30); }, () => __m.has('scrDead', 'new record', 'hard mode', 'swarm 39', 'Bosses')],
     ['dead-late-end', () => { __m.scroll('scrDead', 1); __m.step(4); }, () => __m.has('deadMods', 'Tuned Cannons')]] },
   { on: 'menu', pics: [['zone-few', () => { __m.rich(); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Zone 3') && !__m.vis('zoneHard')]] },
   { on: 'menu', pics: [['zone-hard-off', () => { __m.rich({ zone: 5, hard: true }); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneHard', 'Off')],
     ['zone-hard-on', () => { __m.click('zoneHard'); }, () => __m.has('zoneHard', 'On')]] },
-  { on: 'menu', pics: [['zone-all', () => { __m.rich({ zone: 12, lastZone: 12, hard: true, best: 140 }); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Hive 4 · Zone 3')],
+  { on: 'menu', pics: [['zone-all', () => { __m.rich({ zone: 12, lastZone: 6, hard: true, best: 140 }); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Hive 4 · Zone 3')],
     ['zone-all-end', () => { __m.scroll('scrZone', 1); __m.step(4); }, () => __m.vis('zoneHard')]] },
   { on: 'menu', pics: [['station-fresh', () => { __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 0 scrap', 'Tuned Cannons') && __m.vis('btnStationBack')]] },
   { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 1234', 'Reroll Chips')],
