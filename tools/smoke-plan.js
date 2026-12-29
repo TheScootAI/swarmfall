@@ -36,6 +36,7 @@ const RULES = [
   [/\bET\b|\bSCRAP_FADE\b|scrapFade|\bBOSSES\b|const (CUBE|WARDEN|SIEGE|TRIAD|FINAL) /, ['console']],   // the bosses' written hits and scrap are checked there against these tables
   [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
+  [/\bCHASES?\b|chase[A-Z]|\bray[A-Z]|\bRAY\b|\bRAY_SIZE\b|homeX|arcAt|[cC]ruise|bodyD2|sweptD2|bodyHitsShip|\breinforce\b|\bET\b/, ['chase']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],
   [/\bCLOUD\b|[cC]loud|confuse|updateRam|afflicted|\bDART\b/, ['clouds']],

@@ -125,6 +125,10 @@ const VIEWS = {
     ['x', 0, () => { const s = window.__swarmfall; __kill(s.G.enemies.filter(e => !e.dead)); __step(2000, s => s.G.enemies.some(e => e.type === 'ray' && e.cr.mode === 'turn' && e.cr.t > 0.3)); }], ['chase-turn', 0], ['chase-turn2', 40], ['chase-down', 45], ['chase-down2', 45],
     ['x', 0, () => { const s = window.__swarmfall; __kill(s.G.enemies.filter(e => !e.dead)); __step(2000, s => s.G.enemies.filter(e => e.type === 'ray' && e.cr.mode === 'hold').length > 1); }], ['chase-two', 60],
     ['x', 0, () => { __kill([window.__swarmfall.G.enemies.find(e => e.type === 'ray')]); }], ['chase-die', 4], ['chase-die2', 10], ['chase-die3', 16]] },
+  // the Void Ray everywhere else it is drawn: past the title's windows, its picture and its page in the Console, the bench's chips
+  raybay: { f: () => { const s = window.__swarmfall; for (const k in s.INTRO_TEXT) s.meta.seen[k] = true; s.bayRefresh(); __step(10); s.bayClear(); s.BAYS.next = 99; s.bayFlight('pass', 'ray'); s.bayFlight('group', 'weaver'); __step(130); },
+    more: [['raybay2', 70], ['x', 0, () => { window.__swarmfall.openConsole(); __step(60); }], ['raycon', 0], ['x', 0, () => { document.querySelector('[data-id="e:ray"]').click(); __step(30); }], ['raycon2', 0]] },
+  raybench: { f: () => { const s = window.__swarmfall; s.DBG.wave = 9; s.openDebug ? s.openDebug() : dispatchEvent(new KeyboardEvent('keydown', { key: '`' })); __step(10); } },
   icube: { f: () => { const s = window.__swarmfall; __go(s.bossAt(2), {}, 9); window.__x = 40; window.__b = () => s.G.enemies.filter(e => !e.dead && e.def.boss); window.__eb = () => { }; },
     more: [['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) s.damageEnemy(e, 1e9); }], ['icube2', 150], ['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) { e.born = 0; s.damageEnemy(e, 1e9); } }], ['icube3', 150],
       ['x', 0, () => { const s = window.__swarmfall, B = __b(); B.slice(1).forEach(e => { e.born = 0; s.damageEnemy(e, 1e9); }); }], ['icube4', 50], ['icube5', 190]] },

@@ -271,7 +271,7 @@ const GROUPS = {
         for (const b of G.eb) if (!b.seen) { b.seen = true; if (step === 1) { if (b.kind === 1) out.early.darts++; else out.early.other++; } else if (step === 2) out.early.quiet++; else if (step === 4) { if (b.kind === 1) out.late.darts++; else out.late.other++; } }
         if (step === 0 || step === 3) { G.shootT = 99; if (G.waveT > 2.6 && formed.length >= G.form.size) step++; }
         else if (step === 1) { G.shootT = 0; if (++tries >= 50) { for (const e of G.enemies) if (e.type === 'wasp') { e.dead = true; s.scene.remove(e.g); } tries = 0; step = 2; } }
-        else if (step === 2) { G.shootT = 0; if (++tries >= 40) { tries = 0; build(9); step = 3; } }
+        else if (step === 2) { G.shootT = 0; if (++tries >= 40) { tries = 0; build(8); step = 3; } }
         else if (step === 4) { G.shootT = 0; if (++tries >= 80) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; return done(out); } }
         requestAnimationFrame(f); })(); }));
     check(ff.from === 7 && ff.early.darts >= 30 && ff.early.other === 0 && ff.early.quiet === 0, 'before wave 7 only wasps fire from the formation, and only darts; with no wasp sitting, nothing fires', JSON.stringify(ff.early));
@@ -335,7 +335,7 @@ const GROUPS = {
       const gone = e => { e.dead = true; s.scene.remove(e.g); }, wipe = () => { for (const e of G.enemies) gone(e); G.queue.length = 0; G.eb.length = 0; G.em.length = 0; };
       const build = w => { wipe(); G.enemies.length = 0; G.wave = w - 1; s.nextWave(); }, fire = () => { for (const q of G.queue) q.fn(); G.queue.length = 0; };
       const holders = () => G.enemies.filter(e => e.c != null && !e.dead);
-      for (const w of [1, 2, 7, 9, 10, 20]) { build(w); out.flights[w] = G.flights; out.expect[w] = s.isBossWave(w) ? 0 : SWARM.flights.filter(x => w >= x).length; }
+      for (const w of [1, 2, 7, 8, 10, 20]) { build(w); out.flights[w] = G.flights; out.expect[w] = s.isBossWave(w) ? 0 : SWARM.flights.filter(x => w >= x).length; }
       out.sizes = {}; for (const w of [1, 2, 3, 4]) { build(w); fire(); const h = holders(); out.sizes[w] = [G.form.cols, G.form.rows, G.form.size, h.length, h.filter(e => e.type === 'wasp').length, h.filter(e => e.type === 'mite').length, h.filter(e => e.r >= G.form.rows - 2).every(e => e.type === 'mite')].join(' '); }
       // wave 8: thin the formation to the trigger, and see one flight fill half of it
       build(8); fire(); const size = G.form.size, rows = G.form.rows, keep = Math.floor(size * SWARM.thin); out.size = size; out.built = holders().length;
@@ -375,7 +375,7 @@ const GROUPS = {
     const U = await page.evaluate(() => window.__swarmfall.UNLOCK);
     const bossWaves = await page.evaluate(() => { const s = window.__swarmfall, o = []; for (let w = 1; w <= 80; w++) if (s.isBossWave(w)) o.push(w); return o; });
     const nb = w => bossWaves.includes(w) ? w + 1 : w;   // a boss swarm has no ordinary enemies: an unlock that falls on one shows on the swarm after it
-    const expected = { mite: 1, wasp: U.wasp, weaver: U.weaver, splitter: U.splitter, elite: U.elite, beetle: U.beetle, latcher: U.latcher, triplet: U.triplet, lancer: U.lancer[0] };
+    const expected = { mite: 1, ray: await page.evaluate(() => window.__swarmfall.CHASE.on[0]), wasp: U.wasp, weaver: U.weaver, splitter: U.splitter, elite: U.elite, beetle: U.beetle, latcher: U.latcher, triplet: U.triplet, lancer: U.lancer[0] };
     for (const [t, w] of Object.entries(expected)) check(first[t] === nb(w), t + ' first appears on wave ' + nb(w) + ' (UNLOCK ' + w + (nb(w) !== w ? ', a boss swarm' : '') + ')', 'seen first on ' + first[t]);
     const lancersAt = await page.evaluate(L => L.map(w => { const s = window.__swarmfall; for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0; return s.G.enemies.filter(e => e.type === 'lancer').length; }), U.lancer.map(nb));
     check(lancersAt.join() === '1,2,3', 'lancers: 1, 2 and 3 from waves ' + U.lancer.map(nb).join(', ') + ' (UNLOCK ' + U.lancer.join(', ') + '; a boss swarm moves it one on)', 'got ' + lancersAt.join(','));
@@ -1736,6 +1736,75 @@ const GROUPS = {
       s.togglePause(); document.getElementById('btnRestart').click(); o.fresh = [P.sideCd, P.vertCd]; __step(2000, () => s.G.state === 'play'); o.warps = s.sideWarp(1) > 0; o.bursts = s.burstGo(-1); return o; });
     check(cd.used.every(Boolean) && cd.fresh.every(v => v === 0) && cd.warps && cd.bursts, 'a new run starts with both warps recharged', JSON.stringify(cd));
     await q.context().close();
+  },
+  // The chase (CHASE): a swarm of Void Rays flying ahead of the ship, in place of a formation. On the hand clock.
+  chase: async () => {
+    const { page } = await open(STEPQ, PHONE, STEP);
+    const plan = await page.evaluate(() => { const s = window.__swarmfall, { G } = s, out = { on: [], boss: 0, other: {} };
+      for (let w = 1; w <= 80; w++) if (s.chaseWave(w)) { out.on.push(w); if (s.isBossWave(w)) out.boss++; }
+      for (const w of [8, 9, 10]) { __go(w); out.other[w] = [G.form.size > 0, G.queue.length > 5, document.getElementById('toast').textContent.includes(s.CHASE.says)].join(); }
+      return Object.assign(out, { table: s.CHASE.on.join() }); });
+    check(plan.on.join() === '9' && plan.table === '9' && !plan.boss, 'the chase comes on swarm 9 and on no other', JSON.stringify(plan));
+    check(plan.other[8] === 'true,true,false' && plan.other[10] === 'true,true,false' && plan.other[9] === 'false,false,true', 'swarms 8 and 10 have their formations; swarm 9 has none, and says what is ahead', JSON.stringify(plan.other));
+    // The whole swarm, each ray destroyed after a while (its mites left alone the first time, so a flight's leftovers cannot hold up the next).
+    const run = await page.evaluate(() => { const s = window.__swarmfall, { G, P, CHASE, CHASES } = s, out = { types: {}, held: 0, heads: 0, turning: 0, most: [], drift: 0, badFire: 0, slant: 0, gaps: [], elite: 0, went: [], sky: 0 };
+      __go(9); const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), life = new Map(), balls = new Set(); let last = null, f = 0, was = 0;
+      while (G.state === 'play' && f++ < 200 * 60) { P.inv = 9; P.fireT = 9; P.x = P.target = 180; __step(1);
+        const rays = G.enemies.filter(e => !e.dead && e.type === 'ray'); let turns = 0; out.most[CHASES.n - 1] = Math.max(out.most[CHASES.n - 1] || 0, rays.length); out.sky = Math.max(out.sky, s.backdrop.userData.SKY.sp);
+        for (const e of G.enemies) { if (e.z < -60 && !e.dead) { out.types[e.type] = true; continue; } out.types[e.type] = true; if (e.c != null || e.state === 'form' || e.state === 'enter') out.held++; if (e.type === 'ray' && (e.elite || e.halo)) out.elite++; if (e.state === 'cruise' && e.type === 'mite' && Math.abs(wrap(e.g.rotation.z - Math.PI)) > 0.7) out.heads++; }
+        for (const e of rays) { const m = e.cr.mode; life.set(e, (life.get(e) || 0) + 1); if (m === 'turn' || m === 'down') turns++; else if (e.z > -60 && Math.abs(wrap(e.g.rotation.z - Math.PI)) > 0.01) out.heads++;
+          if (e.z > -60 && Math.abs(wrap(e.g.rotation.z - e.head)) > 0.01) out.drift++; if (life.get(e) > 15 * 60 && m === 'hold') s.damageEnemy(e, 1e9); }
+        if (turns > 1) out.turning++; if (turns) out.sawTurn = true;
+        for (const b of G.eb) if (!balls.has(b)) { balls.add(b); if (b.vx > 0.01 || b.vx < -0.01 || b.kind !== 0) out.badFire++; if (turns && was) out.whileTurning = (out.whileTurning || 0) + 1; if (last && !last.dead && CHASES.n < 3 && last.y - b.y < 150) { out.gaps.push(Math.round(b.y - last.y)); out.slant = Math.max(out.slant, Math.abs(b.x - last.x)); } last = b; }
+        was = turns;   // (a line's last shot may fall in the very frame the turn begins)
+        if (CHASES.n === CHASE.flights.length && !rays.length) for (const e of G.enemies) if (!e.dead) s.damageEnemy(e, 1e9); }
+      out.state = G.state; out.at = CHASES.at.map(t => +t.toFixed(1)); out.n = CHASES.n; out.kinds = G.run.kinds.ray; out.secs = Math.round(f / 60); return out; });
+    check(run.state === 'clear' && run.n === 3 && run.most.join() === '1,1,2' && run.at[1] > run.at[0] + 10 && run.at[2] > run.at[1] + 10, 'three flights, of one, one and two rays, each after the last is gone (its mites do not hold it up), and then the swarm is cleared', JSON.stringify({ at: run.at, most: run.most, state: run.state, secs: run.secs }));
+    check(Object.keys(run.types).sort().join() === 'mite,ray' && run.held === 0 && run.kinds === 4, 'only rays and mites come, none takes a place in a formation, and the rays are counted among the kills', JSON.stringify({ types: run.types, held: run.held, kinds: run.kinds }));
+    check(run.heads === 0 && run.drift === 0 && run.sky > 2, 'rays and their mites fly heads up the screen, a ray is drawn the way its body for hits is turned, and the sky runs fast', JSON.stringify({ wrong: run.heads, apart: run.drift, sky: +run.sky.toFixed(1) }));
+    check(run.sawTurn === true && run.turning === 0 && !run.whileTurning && run.elite === 0, 'one ray at a time turns on the ship, nothing starts to fire meanwhile, and no ray is an elite', JSON.stringify({ turned: run.sawTurn, two: run.turning, fired: run.whileTurning || 0, elite: run.elite }));
+    const near = run.gaps.filter(g => g < 0 && g > -150).map(g => -g);
+    check(run.badFire === 0 && run.slant < 30 && near.filter(g => g > 80).length >= 4, 'its shots fall straight down behind it, with a gap the ship can slip through after each pair', JSON.stringify({ spacing: [...new Set(near)].sort((a, b) => a - b), slant: Math.round(run.slant) }));
+    // Its body for hits against what is drawn: the triangles of its body and wings (not its tail), looked at from above, at four headings.
+    const fit = await page.evaluate(() => { const s = window.__swarmfall, { G } = s, W = 360, H = s.shipY() + 70, out = []; __go(9); __empty(); const e = s.spawnEnemy('ray', null, null, { x: 180, y: 300 }), u = e.g.userData;
+      for (const head of [Math.PI, 0, 1.2, -2.1]) { e.head = head; e.g.position.set(180 - W / 2, H / 2 - 300, 0); s.rayPose(e.g, 0, 0, 0, 0, head); e.g.updateMatrixWorld(true);
+        const tail = new Set([u.tail1, u.tail2]), T = [], tails = []; e.g.traverse(m => { if (!m.isMesh || m === e.halo) return; const a = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : a.count, V = i => { const v = e.g.position.clone().fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld); return [v.x + W / 2, H / 2 - v.y]; };
+          for (let i = 0; i < n; i += 3) (tail.has(m) ? tails : T).push([V(i), V(i + 1), V(i + 2)]); });
+        const inside = (L, x, y) => L.some(([a, b, c]) => { const d = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), p = d(a, b), q = d(b, c), r = d(c, a); return (p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0); });
+        let drawn = 0, both = 0, hull = 0, far = 0, tl = 0, tlHit = 0; for (let x = 100; x <= 260; x += 4) for (let y = 220; y <= 380; y += 4) { const d = inside(T, x, y), h = s.bodyD2(e, x, y) < e.rad * e.rad; if (d) { drawn++; if (h) both++; } else if (inside(tails, x, y)) { tl++; if (h) tlHit++; } if (h) { hull++; if (!d && ![[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([p, q]) => inside(T, x + p, y + q))) far++; } }
+        out.push({ covered: +(both / drawn).toFixed(2), beyond: +(far / hull).toFixed(2), tail: tl ? +(tlHit / tl).toFixed(2) : null }); }
+      // and real shots: one through the tail, one into each wing's outer half, one just past a tip
+      e.head = Math.PI; e.state = 'sim-hold'; const hit = (x, y) => { const h = e.hp; e.dead = false; G.pb.length = 0; e.state = 'cruise'; e.cr = { mode: 'hold', t: 0, k: 0, y1: 300, calm: 1, fireT: 99, left: 0, bank: 0, vx: 0 }; e.x = 180; e.y = 300; G.pb.push({ x: 180 + x, y: 300 + y, vx: 0, vy: 0, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); __step(1); return h - e.hp; };
+      return { out, shots: [hit(0, 38), hit(42, 0), hit(-42, 0), hit(66, 0)].join() }; });
+    check(fit.out.every(o => o.covered >= 0.9 && o.beyond <= 0.06 && (o.tail === null || o.tail < 0.3)), 'a ray is hit where it is drawn, whichever way it is turned: its body for hits covers its body and wings, stops at their edges and leaves out its tail', JSON.stringify(fit.out));
+    check(fit.shots === '0,1,1,0', 'a shot passes through its tail, hits either wing, and misses past a tip', fit.shots);
+    // The turn: a player who waits until it has come out of its arc, takes a quarter of a second, and steers at the base speed gets clear from anywhere, in either lane.
+    const turn = await page.evaluate(() => { const s = window.__swarmfall, { G, P, S, CHASE } = s, out = { runs: 0, hit: [], still: 0, warn: 9 };
+      for (const up of [0, 1]) for (const from of [70, 180, 290]) for (const x0 of [14, 60, 120, 180, 240, 300, 346]) for (const move of [true, false]) {
+        __go(9); __step(400, () => G.enemies.some(e => e.type === 'ray')); const e = G.enemies.find(e => e.type === 'ray'); for (const m of G.enemies) if (m !== e) s.despawn(m); G.flights = 0; e.hp = e.maxHp = 1e9; __step(400, () => e.cr.mode === 'hold');
+        e.cr.k = Math.asin((from - 180) / CHASE.glide.reach); e.cr.fireT = 99; s.S.maxHp = 9; P.hp = 9; P.inv = 0; P.fireT = 9; P.x = P.target = x0; P.shieldUp = false; const low = s.shipY(); __step(1); s.rayTurn(e); let t = 0, at = null, go = null;
+        while (e.cr.mode !== 'in' && t++ < 900) { P.fireT = 9; P.inv = 0; if (up) { P.lane = 1; P.ly = s.LANE.up; P.y = low - s.LANE.up; } if (e.cr.mode === 'down' && at === null) at = t;
+          if (move && at !== null && t - at > 15) { if (go === null) { const need = e.def.span + 26, L = e.cr.lane - need, R = e.cr.lane + need; go = Math.abs(P.x - e.cr.lane) >= need ? P.x : L < 14 ? R : R > 346 ? L : P.x < e.cr.lane ? L : R; } P.target = P.x + Math.max(-4, Math.min(4, go - P.x)); } else P.target = P.x;
+          __step(1); if (P.hp < 9) break; if (at !== null && e.y + 60 > P.y && out.arr !== false) { out.warn = Math.min(out.warn, (t - at) / 60); } }
+        if (move) { out.runs++; if (P.hp < 9) out.hit.push([up, from, x0].join('/')); } else if (P.hp < 9) out.still++; }
+      out.warn = +out.warn.toFixed(2); return out; });
+    check(turn.runs === 42 && turn.hit.length === 0, 'the turn leaves a safe place: waiting for the end of the arc and a quarter of a second more, then steering at 240 a second, the ship gets clear from every start, in both lanes', JSON.stringify(turn));
+    check(turn.still >= 21 && turn.warn > 1.2, 'and it is a threat: a ship that stays put is mostly hit, more than a second after the ray has picked its line', JSON.stringify({ hit: turn.still, of: 42, secs: turn.warn }));
+    // What it pays, and the boosters that treat it in a way of their own.
+    const odd = await page.evaluate(() => { const s = window.__swarmfall, { G, P, S, CHASE } = s, out = {}, ray = (up = {}) => { __go(9, up); __step(900, () => G.enemies.some(e => e.type === 'ray' && e.cr.mode === 'hold')); return G.enemies.find(e => e.type === 'ray'); };
+      out.pay = []; for (let i = 0; i < 6; i++) { const e = ray(), n = G.picks.length; for (const m of G.enemies) if (m !== e) s.despawn(m); G.picks.length = 0; s.damageEnemy(e, 1e9); out.pay.push(G.picks.filter(p => p.kind === 'scrap').map(p => p.worth).join('+')); }
+      { const e = ray(); s.confuse(e); out.conf = e.state; const m = G.enemies.find(m => m.type === 'mite'); s.confuse(m); out.miteConf = m.state; }
+      { const e = ray({ emp: 1 }); G.eb.length = 0; e.cr.fireT = 0; s.empHit(e, 3); const y = e.y; let off = 0; for (let i = 0; i < 120; i++) { P.fireT = 9; e.hp = e.maxHp; __step(1); if (Math.abs(Math.sin(e.g.rotation.z - e.head)) > 0.01) off++; } out.emp = [G.eb.length, off, Math.round(e.y - y)].join(); __step(120); out.after = e.emp <= 0 && e.cr.mode === 'hold'; }
+      { const e = ray(); e.cr.mode = 'down'; e.cr.lane = e.cr.x0 = P.x; e.cr.y0 = 200; e.vy = 200; e.y = P.y - 330; e.x = P.x; e.z = 0; P.fireT = 9; s.nova(45, 1); __step(150); out.nova = e.dead; }
+      { const e = ray(); e.hp = e.maxHp; e.cr.mode = 'down'; e.cr.lane = e.cr.x0 = P.x; e.cr.y0 = 200; e.vy = 200; e.y = P.y - 20; e.x = P.x; e.cr.met = false; P.inv = 0; S.maxHp = 9; P.hp = 9; for (let i = 0; i < 20; i++) { P.fireT = 9; G.pb.length = 0; __step(1); } out.knock = [9 - P.hp, e.maxHp - e.hp].join(); }
+      { const e = ray(); e.cr.fireT = 0; __step(2); P.inv = 0; P.hp = 1; S.maxHp = 1; G.revive = 0; s.hitPlayer(); __step(600, () => G.state === 'dead'); out.lost = G.state; const n = G.eb.length; __step(400); out.lostShots = G.eb.length <= n; __go(9); __step(200); out.again = [s.CHASES.n, G.enemies.filter(e => e.type === 'ray').length, G.flights].join(); }
+      return out; });
+    check(odd.pay.every(p => p === '2'), 'a ray pays one richer scrap ring, every time', JSON.stringify(odd.pay));
+    check(odd.conf === 'cruise' && odd.miteConf === 'ram', 'Confusion Gas turns its mites and not the ray', JSON.stringify([odd.conf, odd.miteConf]));
+    check(odd.emp === '0,0,0' && odd.after, 'an EMP stops its fire and holds it where it is, without spinning it, and it carries on after', JSON.stringify([odd.emp, odd.after]));
+    check(odd.nova === true && odd.knock === '1,40', 'Reactive Nova wipes out a ray it reaches; one that glides over the ship hits once and takes one knock', JSON.stringify([odd.nova, odd.knock]));
+    check(odd.lost === 'dead' && odd.lostShots && odd.again === '1,1,2', 'the ship lost during a chase: the run ends, nothing more is fired, and the next try starts the chase afresh', JSON.stringify([odd.lost, odd.lostShots, odd.again]));
+    await page.context().close();
   },
   // Attack groups (ATTACK): the wedge (a V of mites in front of a wasp, weaver or splitter) and the pincer (two files
   // from the two halves, mites at the head, on fixed lines out and down the edges, then cutting in across the field).
@@ -3939,6 +4008,7 @@ const GROUPS = {
   },
 };
 const ABOUT = {
+  chase: 'The chase (swarm 9 and no other): no formation, reinforcements or lancers; three flights of Void Rays and mites, each after the last, and the swarm clears; heads up the screen, the sky fast; shots straight down behind with gaps; its body for hits against the triangles drawn, tail left out; one ray turns at a time and the turn can always be dodged at the base speed, in both lanes; never an elite; what it pays; Confusion, EMP, Nova; the ship lost and the run started again',
   prologue: 'the opening tease on a new save: played once, marked seen as it starts, the ship lost, the rewind, a real swarm 1, not again until Start over; its music fetched only for it; keys on the start screen',
   core: 'A whole run: launch, the 3-second wait between waves, the booster shuttle after waves 1 and 4 and its hold, a booster and the hand-over, the Hive Core and its death scene, the scrap shower, docking, the station, death, reload, and the run\'s lifetime stats saved (one boss beaten). Only the second tap of a double tap refuses the phone\'s gesture.',
   waves: 'Each enemy first appears on the wave `UNLOCK` says; how fast they fly in; the order of the bosses; the beetle\'s health, its one missile, its slide aside and diagonal dive, its 99 missiles a run; a beetle\'s escort of mites; reinforcement flights; a boss\'s sweep (from the middle, both sides, never fast, different every time); the taper of scrap; who fires from the formation and in flight, before and after wave 7; quiet waves; how many enemies are elites; what enemies drop; the shuttle\'s schedule.',
@@ -3985,6 +4055,7 @@ for (const [t, name] of [['cube', 'the Fracture Cube'], ['warden', 'the Beam War
 // longest start first and each gets a time limit (3 times this, at least 5 minutes). `slow`: it has checks that only
 // --slow or --full run. A group missing here is taken as 60 s.
 const EST = {
+  chase: { s: 60 },
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 }, final: { s: 200 },
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },

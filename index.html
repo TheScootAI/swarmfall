@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.3160';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.636a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2350,7 +2350,7 @@ const ET = {
   // The Void Ray, met only on a chase swarm (CHASE): about a third of the field across. hull: its body for every hit, fitted to the drawn wings
   // and turning with it (bodyD2); its tail is no part of it, so a shot passes through. r: half the thickness a blast or a ring is measured from.
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
-  ray: { hp: 200, r: 14, scrap: 2, col: [0.2, 0.86, 0.8], span: 53, hull: [[0, -42, 9, 0, 4, 10], [10, -14, 20, 28, -10, 15], [28, -10, 15, 50, 1, 5]] },
+  ray: { hp: 200, r: 14, scrap: 2, col: [0.2, 0.86, 0.8], span: 53, hull: [[0, -42, 10, 0, 4, 10], [10, -14, 21, 28, -10, 16], [28, -10, 16, 49, 0, 6]] },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -2839,8 +2839,8 @@ const HOLO_RGB = [0.44, 0.78, 1];
 // outside ring's turn (radians a second), its depth and size.
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
   arc: 0.3, file: 0.2, wedge: 0.6, slow: 0.5, streak: 2.6, elite: 0.15, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
-  types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
-  size: { beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
+  types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, ray: 0.6, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
+  size: { ray: 2.1, beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
 // A trial (the owner: "not allow a ship upgrade at the docking station mid run ... you can only spend your scrap in between runs"): false hides the shop while docked after a boss, so the dock is only the training stage and Undock; true brings the old mid-run shop back.
 const MIDRUN_SHOP = false;
 // A diver steers at the ship until it is 58% of the way down, then at DIVE.low of that strength to the bottom (the owner: wasps and mites "give up and just start traveling straight down. They should always be heading toward the ship").
@@ -4894,7 +4894,7 @@ function chaseStep(dt) {
   if (!turning && !firing && calmNow() && (CHASES.turnT -= dt) <= 0 && next) { rayTurn(next); CHASES.turnT = rand(...CHASE.turn.every); }
 }
 function rayTurn(e) {
-  const c = e.cr, Q = CHASE.turn; c.mode = 'turn'; c.t = 0; c.dir = e.x < W / 2 ? 1 : -1; c.x0 = e.x; c.y0 = e.y; c.met = false; CHASES.turns++; SFX.split();
+  const c = e.cr, Q = CHASE.turn; c.mode = 'turn'; CHASES.busy = true; c.t = 0; c.dir = e.x < W / 2 ? 1 : -1; c.x0 = e.x; c.y0 = e.y; c.met = false; CHASES.turns++; SFX.split();
   c.wide = Math.min(Q.wide, c.dir > 0 ? W - Q.edge - e.x : e.x - Q.edge); c.tall = Math.min(Q.tall, e.y - 55);
   let k = 0; for (const m of G.enemies) if (!m.dead && m.state === 'cruise' && m.cr.ray === e && !m.cr.go && k < CHASE.mite.follow) m.cr.go = 0.3 + CHASE.mite.go * k++;
 }
@@ -6566,13 +6566,13 @@ function bayFlight(kind, type) {
   type = type || (kind === 'group' ? pick(['wasp', 'weaver', 'splitter']) : kind === 'wall' ? 'beetle' : kind === 'streak' ? 'latcher' : kind ? 'mite' : bayPick());
   if (!kind) kind = type === 'mite' ? (Math.random() < BAY.arc ? 'arc' : Math.random() < BAY.file ? 'file' : 'pass')
     : type === 'beetle' ? 'wall' : type === 'latcher' ? 'streak' : type === 'triplet' ? 'file'
-    : type === 'lancer' ? 'pass' : Math.random() < BAY.wedge ? 'group' : Math.random() < BAY.arc ? 'arc' : 'pass';
+    : type === 'lancer' || type === 'ray' ? 'pass' : Math.random() < BAY.wedge ? 'group' : Math.random() < BAY.arc ? 'arc' : 'pass';
   if (reduceMotion) kind = 'pass';   // passes only, one at a time
   const form = kind === 'group' ? BAY_FORM.wedge : kind === 'wall' ? BAY_FORM.wall : kind === 'file' ? BAY_FORM.file : null;
   const solo = !form || free < form.length + 1;   // no room for the followers: it flies alone
   const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
-  const pace = kind === 'streak' && !reduceMotion ? BAY.streak : type === 'beetle' || type === 'lancer' ? BAY.slow : 1, sp = rand(BAY.speed[0], BAY.speed[1]) * pace / k;
-  const elite = solo && type !== 'mite' && Math.random() < BAY.elite;
+  const pace = kind === 'streak' && !reduceMotion ? BAY.streak : type === 'beetle' || type === 'lancer' || type === 'ray' ? BAY.slow : 1, sp = rand(BAY.speed[0], BAY.speed[1]) * pace / k;
+  const elite = solo && type !== 'mite' && type !== 'ray' && Math.random() < BAY.elite;
   const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z, elite), m = 30, ext = solo ? 0 : form === BAY_FORM.wall ? 22 : form === BAY_FORM.wedge ? 17 : 0, ahead = solo ? 0 : form === BAY_FORM.file ? 68 : 42;
   if (kind === 'arc') {   // in over the top, curving out a side
     f.x0 = rand(-0.3, 0.3) * BAYS.visW; f.y0 = BAYS.top + 60; f.x1 = d * edge; f.y1 = rand(BAYS.bot + m, (BAYS.top + BAYS.bot) / 2); f.cx = f.x0 + d * 30; f.cy = f.y1;
@@ -6609,6 +6609,7 @@ function bayStep(dt) {
     g.position.set(f.x * k, f.y * k, f.z);
     if (f.type === 'weaver') wyrmLook(g, f.x, -f.y, t, dt, true);
     else if (f.type === 'splitter') coonLook(g, t, 0, 0);
+    else if (f.type === 'ray') rayPose(g, t, 1, Math.sin(t * 0.8) * 0.15, 0, Math.atan2(f.vy, f.vx) + Math.PI / 2);
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
     if (f.type === 'beetle') beetlePose(g, 1, t);
     const h = g.userData.halo; if (h) ringFace(h, g, t);   // an elite's ring wobbles as in play
@@ -8117,7 +8118,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { CHASE, CHASES, chaseWave, chaseFlight, rayTurn, rayPose, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, rayPose, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
