@@ -1802,15 +1802,16 @@ const GROUPS = {
     check(gaps.every(g => g.ok === true && g.hits === 0 && !g.timeout), 'a shielded ship that stays where it was when a pincer left is never touched, in the middle or at either edge', JSON.stringify(gaps.map(g => ({ X: g.X, hits: g.hits, cross: g.cross }))));
     await shot('25-pincer');
     // ---- an EMP knocks a member out of its group ----
-    await build(8);
-    const em = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = {}, t0 = performance.now();
+    // The formation is partly chance, so now and then a wasp finds no mites to lead: then build another and try again (without this the check waited for ever).
+    let em; for (let go = 0; go < 6; go++) { await build(8);
+    em = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = {}, t0 = performance.now();
       const ws = G.enemies.filter(e => e.type === 'wasp' && e.state === 'form'), a = ws[0], b = ws[ws.length - 1];
       s.launchDive(a); s.sendWedge(a); s.launchDive(b); s.sendPincer(b);
-      const wm = G.enemies.find(e => e.lead === a), pm = G.enemies.find(e => e.pin && e.pinI === 0); let n = 0;
+      const wm = G.enemies.find(e => e.lead === a), pm = G.enemies.find(e => e.pin && e.pinI === 0); let n = 0; if (!wm || !pm || a === b) return done({ none: true });
       (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 99;
         if (++n === 30) { wm.emp = 2; pm.emp = 2; }
         if (n === 33) { out.wedge = wm.lead === null && wm.ahead === null; out.pincer = pm.pin === null; return done(out); }
-        requestAnimationFrame(f); })(); }));
+        requestAnimationFrame(f); })(); })); if (!em.none) break; }
     check(em.wedge === true && em.pincer === true, 'a member knocked out by an EMP drops out of its wedge or its pincer', JSON.stringify(em));
     await page.context().close();
     // ---- the test bench's switch: a test run always sends the group chosen ----
