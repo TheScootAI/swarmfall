@@ -13,7 +13,7 @@ const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n)
 const GAME = path.resolve(opt('game', path.join(__dirname, '..', 'index.html'))), Q = opt('q', 'gfx=high'), VS = opt('vs', null), JOBS = +opt('jobs', 3), INFO = flag('info');
 const OUT = path.resolve(A[0] || path.join(__dirname, 'out', 'look')), ONLY = A[1] ? A[1].split(',') : null;
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
-const INIT = `(() => { let a = 0x51f15e; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let cb = null, t = 1000, skip = false; window.requestAnimationFrame = f => { cb = f; return 1; };
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...x) { if (skip) return; const I = window.__info; I.calls++; I.tris += (k[4] === 'E' ? x[1] : x[2]) / 3 * (/Inst/.test(k) ? x[x.length - 1] : 1); return o.apply(this, x); }; }
   const one = () => { t += 1000 / 60; const f = cb; cb = null; if (f) f(t); };
