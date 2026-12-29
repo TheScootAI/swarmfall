@@ -1,5 +1,5 @@
-// Sheets for judging the upgrade pictures (tools/pics.js) by eye. The page it renders loads pics.js as a classic inline
-// script and takes its CSS from the PICS-CSS block in that file's head, so the sheet tests exactly what is pasted.
+// Sheets for judging the upgrade pictures by eye. The pictures are the game's own: it reads the "upgrade pictures"
+// section of index.html (the helpers and PICS, up to upPic) and the page's .upic rules, so the sheet shows what ships.
 //   node pics-sheet.js <outdir> [mode] [arg]
 // modes: sheet (default): <outdir>/pics-sheet.png, every picture named, at 100, 56 and 20 px in the three rarity colours,
 //                         and tile-N.png, the same sheet cut into pieces large enough to judge;
@@ -13,9 +13,9 @@ const fs = require('fs'), path = require('path');
 const out = process.argv[2], mode = process.argv[3] || 'sheet', arg = process.argv[4];
 if (!out) { console.error('usage: node pics-sheet.js <outdir> [sheet|groups|blind|b|only] [arg]'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
-const src = fs.readFileSync(path.join(__dirname, 'pics.js'), 'utf8');
-const css = src.split('PICS-CSS\n')[1].split('PICS-CSS-END')[0];
 const page0 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const src = page0.split('// ---------- upgrade pictures ----------')[1].split('const PIC_GROUP')[0] + "const picSvg = id => '<svg class=\"upic\" viewBox=\"0 0 48 48\" aria-hidden=\"true\">' + PICS[id] + '</svg>';";
+const css = page0.match(/^\.upic.*$/gm).join('\n');
 const table = (name, end) => { const a = page0.indexOf('const ' + name + ' = ['); return page0.slice(a, page0.indexOf(end, a)); };
 const rows = (t, pre) => [...t.matchAll(/id: '(\w+)',(?: c: '\w',)? n: '([^']+)'(?:, r: (\d))?/g)].map(m => ({ id: pre + m[1], n: m[2], r: +(m[3] || 0), mod: !!pre }));
 const ALL = [...rows(table('UP', '\n];'), ''), ...rows(table('SHOP', '\n];'), 'm:')];
@@ -23,7 +23,7 @@ const GROUPS = [['rapid', 'm:rate', 'velocity', 'm:speed', 'm:simrate'], ['heavy
   ['arc', 'chain', 'orb', 'rico', 'missile', 'm:missile'], ['gas', 'flame', 'toot'], ['drone', 'sentry', 'beam', 'm:drone'], ['shield', 'm:shield', 'm:charge', 'plate', 'm:hull', 'patch'],
   ['magnet', 'm:magnet', 'scav', 'm:scrap'], ['thrust', 'dash', 'm:lanes'], ['m:reroll', 'm:head', 'm:amp', 'over', 'slow']];
 const body = `<!doctype html><meta charset="utf-8"><style>
-:root{--enemy:#ff3b4e;--gold:#ffc857}
+:root{--enemy:#ff2f45;--gold:#ffc857}
 body{margin:0;padding:16px;background:#080b1f;color:#eef0ff;font:500 12px/1.2 system-ui,sans-serif;width:max-content}
 ${css}
 .r0{color:#dfe4ff;--rgb:226,231,255}.r1{color:#5fe8ff;--rgb:95,232,255}.r2{color:#ffc857;--rgb:255,200,87}
@@ -34,7 +34,7 @@ ${css}
 .cell h3{grid-column:1/3;margin:0 0 2px;font:600 13px/1.1 system-ui}.cell h3 i{font:400 11px system-ui;opacity:.55;margin-left:6px}
 .col{display:grid;gap:4px}.row{display:flex;gap:6px;align-items:center}
 .grp{display:flex;gap:14px;margin:0 0 16px;align-items:flex-end}.grp>div{display:grid;gap:5px;justify-items:center;font-size:10px}
-.tb{color:#fff}.tb .pic .kf,.tb .pic .d{fill:var(--rc)}.tb .pic .k,.tb .pic .kh{stroke-width:2.1}.tb .pic .kh{stroke-width:3.6}.tb .pic .kt{stroke-width:1.4}
+.tb{color:#fff}.tb .upic .kf,.tb .upic .d{fill:var(--rc)}.tb .upic .k,.tb .upic .kh{stroke-width:2.1}.tb .upic .kh{stroke-width:3.6}.tb .upic .kt{stroke-width:1.4}
 .slab{display:inline-block;width:108px;height:108px;background:linear-gradient(180deg,rgba(var(--rgb),.22),rgba(var(--rgb),.06));padding:6px;box-sizing:border-box}
 </style><div id="root"></div><script>
 ${src}
