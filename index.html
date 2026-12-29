@@ -673,7 +673,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.857b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.f170';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2218,6 +2218,11 @@ const LASER = { dps: [0.9, 1.3, 1.7], burn: 2, relock: 2, missile: [0.45, 0.35, 
 // units), never leaning past max, keeping its speed (the earlier "slightly homing shots", kept). A seeker pod's rocket,
 // by contrast, turns at 7 radians a second toward anything within 900. Fast shots are hit-tested along the whole step.
 const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 1.5, gap: 1.4, aim: true, owed: 0.5 };
+// The Seeker Pod (booster and station rack together, three levels at the most): one missile in the air at a time. The wait for
+// the next, by level, starts only when the last has gone off or flown away. The owner: "Seeker pod at level 2 is OP! There
+// are two flying around taking things out. The timer for the next firing should not start until the first pod explodes. Make it
+// 1.5 sec, 1 sec, .5 sec". fuse: one still circling after this many seconds goes off where it is, so it cannot hold up the next.
+const SEEKER = { wait: [1.5, 1, 0.5], fuse: 4 };
 const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
 // A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
@@ -2255,7 +2260,7 @@ const UP = [
   { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.' },
   { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.' },
   { id: 'beam', c: 's', n: 'Laser Drone', r: 2, max: 3, d: 'A drone at your wing locks a thin laser onto an enemy or a missile in flight and burns it up.' },
-  { id: 'missile', c: 's', n: 'Seeker Pod', r: 2, max: 3, d: 'Launch homing missiles that deal 2.5× damage in a small blast.' },
+  { id: 'missile', c: 's', n: 'Seeker Pod', r: 2, max: 3, ok: () => mlv('missile') + ulv('missile') < 3, d: 'Launch homing missiles, one at a time, that deal 2.5× damage in a small blast.' },
   { id: 'arc', c: 'w', n: 'Arc Caster', r: 2, max: 3, d: 'Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.' },
   { id: 'orb', c: 'w', n: 'Ball Lightning', r: 2, max: 3, d: 'Send a ball of lightning slowly up the field. It arcs to whatever it passes: enemies, missiles and bosses. More levels: further and harder, then two arcs at a time.' },
   { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.' },
@@ -2410,7 +2415,7 @@ const CODEX = {
     sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
     scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
-    missile: 'One missile every 1.7 seconds, then every 0.85, then every 0.57. Each does 2.5× your shot damage to its target and half of that to enemies close by.',
+    missile: 'One missile in the air at a time. Once it has gone off, the next follows 1.5 seconds later, then 1, then half a second. Each does 2.5× your shot damage to its target and half of that to enemies close by.',
     arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
     cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
@@ -2429,7 +2434,7 @@ const CODEX = {
     'm:shield': 'The same shield as the Aegis Shell booster. With both, the recharge is 3.5 seconds shorter.',
     'm:charge': 'Recharge speed goes up 15%, 30% and 45% over the base at levels 1, 2 and 3: the 15-second recharge becomes about 13, 11.5 and 10.3 seconds.',
     'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
-    'm:missile': 'One homing missile every 1.7 seconds from the first swarm. Seeker Pod boosters make them come faster.',
+    'm:missile': 'A homing missile from the first swarm, one at a time: the next follows 1.5 seconds after the last has gone off. It counts as the first of Seeker Pod\'s three levels, so boosters shorten the wait to 1 second, then half a second.',
     'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to 75%, then 90% on a second reroll of the same offer.',
@@ -2463,7 +2468,7 @@ function recalc() {
   S.maxHp = Math.max(1, 1 + Math.min(HULL_UPGRADES, mlv('hull') + ulv('plate')) - od);   // a new ship has 1 hull: one hit ends the run until hull is added
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
   S.crit = 0.15 * ulv('crit'); S.shield = mlv('shield') + ulv('shield'); S.shieldCD = Math.max(4, (15 - 3.5 * (S.shield - 1)) / (1 + [0, 0.15, 0.3, 0.45][mlv('charge')]));
-  S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = mlv('missile') + ulv('missile'); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
+  S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = Math.min(SEEKER.wait.length, mlv('missile') + ulv('missile')); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
   S.ebMul = 1 - 0.2 * ulv('slow');
   S.scrapMul = (1 + [0, 0.2, 0.3, 0.4][mlv('scrap')]) * (1 + 0.5 * ulv('scav'));
   S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
@@ -4114,6 +4119,7 @@ function hitPlayer() {
   }
   drawHud();
 }
+function podOut() { for (const b of G.pb) if (b.kind === 1 && !b.dead) return true; return false; }   // a Seeker Pod missile is still in the air
 function shot(x, y, ang, kind, dmgMul) {
   if (G.pb.length >= PB_MAX) return null;
   if (!G.sim) G.run.shots++;   // the stats panel's shots fired (the bare ship in the simulation does not count)
@@ -4189,7 +4195,7 @@ function updatePlayer(dt) {
     P.droneT -= dt;
     if (P.droneT <= 0) { P.droneT = DRONE.gap; for (let i = 0; i < S.drones; i++) { const x = P.x + Math.cos(G.time * 2.4 + i * TAU / S.drones) * 30, y = P.y - 8; shot(x, y, droneAim(x, y), 2, 0.5); DRONES.shots++; } }
   }
-  if (S.missile > 0) { P.missT -= dt; if (P.missT <= 0 && nearest(P.x, P.y, null, 900)) { P.missT = 1.7 / S.missile; shot(P.x, P.y - 10, rand(-0.6, 0.6), 1, 2.5); } }
+  if (S.missile > 0) { if (podOut()) P.missT = SEEKER.wait[S.missile - 1]; else if ((P.missT -= dt) <= 0 && nearest(P.x, P.y, null, 900)) shot(P.x, P.y - 10, rand(-0.6, 0.6), 1, 2.5); }
   P.gasT = cloudTimer(0, S.gas, P.gasT, dt); P.flameT = cloudTimer(1, S.flame, P.flameT, dt);
   if (S.emp > 0 && (P.empT -= dt) <= 0) P.empT = empAim(S.emp) && launchEmp(BOMB_AT.x, BOMB_AT.y, S.emp) ? EMP.every[Math.min(3, S.emp) - 1] : 0.3;   // nothing to use it on, or both bombs out: try again shortly
   if (S.cluster > 0 && (P.clusterT -= dt) <= 0) P.clusterT = G.state === 'play' && thickest(CLUSTER.r + CLUSTER.throw * 0.5, clusterOk, CLUSTER.clear) && launchCluster(BOMB_AT.x, BOMB_AT.y, S.cluster) ? CLUSTER.every[Math.min(3, S.cluster) - 1] : 0.3;
@@ -4720,6 +4726,7 @@ function updateShots(dt) {
       const t = nearest(b.x, b.y, null, 900);
       if (t) { const a = turnToward(Math.atan2(b.vy, b.vx), Math.atan2(t.y - b.y, t.x - b.x), 7 * dt), sp = Math.min(520, Math.hypot(b.vx, b.vy) + 500 * dt); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }
       if (Math.random() < 0.5) burst(b.x, b.y, SEEKER_RGB, 1, 20, 0.25);
+      if ((b.fly = (b.fly || 0) + dt) > SEEKER.fuse) { b.dead = true; areaDamage(b.x, b.y, 38, b.dmg * 0.5); ringFx(b.x, b.y, 6, 40, 0xff9a4d, 0.25); continue; }
     }
     const x0 = b.x, y0 = b.y, sw = b.kind === 2;   // a Wing Drone shot is fast: it is tested along the whole step, so it cannot pass through a small enemy
     b.x += b.vx * dt; b.y += b.vy * dt;
@@ -5707,7 +5714,7 @@ function rollCards(kind) {
 function drawDraft() {
   if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
-    const off = u.id === 'twin' ? mlv('twin') : 0, lv = ulv(u.id) + (ulv(u.id) ? off : 0), to = upNext(u) + off;   // Split Barrel: the card says the level the ship will really have
+    const off = u.id === 'twin' || u.id === 'missile' ? mlv(u.id) : 0, lv = ulv(u.id) + (ulv(u.id) ? off : 0), to = upNext(u) + off;   // Split Barrel: the card says the level the ship will really have
     return '<button class="card r' + u.r + '" data-i="' + i + '"><span class="nm">' + u.n + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
       (u.id === 'patch' ? '' : '<span class="lv">' + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
@@ -5744,7 +5751,7 @@ const boostBase = () => ZONES.every ? ZONES.boost[(ZONES.onlyStarted ? G.zone ||
 function upNext(u) {
   const lv = ulv(u.id), base = boostBase(); let to = Math.max(lv + 1, ZONES.every && lv ? 1 : base, lv ? 1 : 1 + mlv('amp'));   // Booster Amp: a first pick starts 1 or 2 levels up (the higher of it and the zone's)
   to = Math.min(u.max, to); if (u.id === 'plate') to = Math.max(lv + 1, Math.min(to, HULL_UPGRADES - mlv('hull')));
-  if (u.id === 'twin') to = Math.max(lv + 1, Math.min(to, 3 - mlv('twin')));   // the station's Split Barrel levels count toward the 3
+  if (u.id === 'twin' || u.id === 'missile') to = Math.max(lv + 1, Math.min(to, 3 - mlv(u.id)));   // the station's Split Barrel levels count toward the 3
   return to;
 }
 function applyUpgrade(u) {
@@ -6867,7 +6874,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

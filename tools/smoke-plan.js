@@ -40,7 +40,7 @@ const RULES = [
   [/\bESCORT\b|sendEscort|launchFromFormation|\bUNLOCK\b|\bSWARM\b|queueFlight|reinforce|\bELITE\b|eliteShare|QUIET|quietWave|\bSHUTTLE\b|shuttleAfter|buildWave|\bENTER\b|formationFire|\bET\b|slotType/, ['waves']],
   [/\bCLOUD\b|[cC]loud|confuse|updateRam|afflicted|\bDART\b/, ['clouds']],
   [/looseFlight|\.loose\b/, ['released']],
-  [/\bSENTRY\b|\bsats\b|updateSats|PLATFORM_PAID|\bLASER\b|updateLaser|\bDRONES?\b|[dD]rone/, ['sentry']],
+  [/\bSENTRY\b|\bsats\b|updateSats|PLATFORM_PAID|\bLASER\b|updateLaser|\bDRONES?\b|[dD]rone|\bSEEKER\b|podOut/, ['sentry']],
   [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|UPAGAIN|drawDraft/, ['stress']],
   [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['boss-triad']],
   [/\bGFX\b|gfxWatch|MIX_SHADER|glowMat|glowing|bloom|\bdraw\(\)/, ['gfx']],
