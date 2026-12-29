@@ -7063,7 +7063,7 @@ $('btnReset').onclick = () => {
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.rolls++; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
-$('btnSkip').textContent = 'Skip for ◆ ' + SKIP_SCRAP;
+$('btnSkip').innerHTML = 'Skip for <span class="scrap">◆ ' + SKIP_SCRAP + '</span>';
 $('btnSkip').onclick = () => { if (G.state === 'draft') { G.run.scrap += SKIP_SCRAP; afterDraft(false); } };
 $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+b.dataset.i); };
 $('shop').onclick = e => {
