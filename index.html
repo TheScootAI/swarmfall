@@ -1021,13 +1021,13 @@ for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(GLOW); 
 // Reflections: a studio built for this game, mirrored by every glossy surface. A dark indigo room with one large warm
 // panel up on the left (the star), a cool strip down the right, a thin bright line overhead and a violet glow from below.
 // What faces the eye mirrors the dark behind the camera, so colours stay deep and only edges and curves catch light.
-try {
+function studio() {
   const env = new THREE.Scene(), panel = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide, toneMapped: false })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
   env.background = new THREE.Color(0x0b1030);
   panel(0xffe2c0, 16, 5, 5, -7, 7, 5); panel(0x8fc8ff, 9, 1.6, 12, 9, 0, 2.5); panel(0xffffff, 14, 9, 0.7, 1, 9, 1); panel(0x5a3cff, 2.2, 14, 6, 0, -9, 2); panel(0x2b3f9a, 1.6, 9, 9, 0, 1, 10); panel(0x2fd0ff, 5, 0.8, 9, -10, -2, -2);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 0.85; pm.dispose();
 }
-catch (e) { ambient.intensity = 2.2; }
+try { studio(); } catch (e) { ambient.intensity = 2.2; }
 
 // FIELD: where the playfield is on screen, in px (resize); bars: a window (below its safe top) taller than 402:812 has a bar above and below it,
 // covered by #maskT and #maskB so nothing is seen flying outside the field; shown: whether they are up (syncScene).
@@ -1416,7 +1416,7 @@ function skyBake(asp, px) {
   skyMat.uniforms.plain.value = plain ? 1 : 0; nebula.tex.colorSpace = plain ? '' : THREE.SRGBColorSpace; nebula.rt.dispose();   // level 0: the tile holds the screen's own colours, so the sheet is one plain read a pixel there
   planet.stale = true; try { bake(grainRT, grainMat); bake(nebula.rt, skyMat); } catch (e) { console.warn('sky', e); }
 }
-canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(resize); });
+canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(() => { try { studio(); } catch (e) {} resize(); }); });   // the reflections are painted on the chip too
 // The simulation's backdrop: a hall made of light, drawn on the nebula's own sheet (so it fills the view at any shape of
 // screen). A grid of thin violet lines with a bluer one every fourth and a small cross where those meet, over a second,
 // deeper grid that slides more slowly; sparks of data run down some lines, a few squares breathe, and a band of light
