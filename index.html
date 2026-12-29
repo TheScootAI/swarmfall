@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.0c54';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.84bb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5120,6 +5120,7 @@ function bodyHitsShip(e, slack) {
   const q = (r + 4) ** 2; return bodyD2(e, P.x, P.y - 13) < q || bodyD2(e, P.x, P.y) < q || bodyD2(e, P.x, P.y + 11) < q || bodyD2(e, P.x - 12, P.y + 5) < q || bodyD2(e, P.x + 12, P.y + 5) < q;
 }
 
+function rayWorn(e) { const k = 1 - e.hp / e.maxHp; if (e.hp > 0 && k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } }   // a Void Ray's shoulder plates come away as it is hurt
 function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
@@ -5134,7 +5135,7 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
   if (e.type === 'triad' && !quiet) TRIADS.coreHits++;
   if (e.type === 'siege') { if (e.open < 0.5) d *= SIEGE.armour; else weak = !quiet; }   // the Siege Beetle's shell is shut, or its core is open to the hit
   e.hp -= d;
-  if (e.type === 'ray' && e.hp > 0) { const k = 1 - e.hp / e.maxHp; if (k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } }   // its shoulder plates come away as it is hurt
+  if (e.type === 'ray') rayWorn(e);
   if (e.type === 'final') finalCut(e);   // its health stops at the next phase's line, however big the hit
   // a boss (and a Void Ray, as big) is under constant fire, so it only blinks now and then instead of staying white
   if (!quiet) {
@@ -5780,7 +5781,7 @@ function afflicted(e, dt) {
     if (e.burnT <= 0) {
       e.burnT = 0.25;
       const C = CLOUD, floor = e.maxHp * C.burnFloor, d = e.maxHp * (C.burnShare + C.burnMore * (e.burnLv - 1)) * (e.def.boss ? C.burnBoss : 1) * 0.25;
-      if (e.hp > floor && !cubeGuard(e)) { e.hp = Math.max(floor, e.hp - d); if (e.type === 'final') finalCut(e); }   // straight off its health: no blink, no sound, and never the last of it (nor past the Swarm Queen's next phase)
+      if (e.hp > floor && !cubeGuard(e)) { e.hp = Math.max(floor, e.hp - d); if (e.type === 'final') finalCut(e); else if (e.type === 'ray') rayWorn(e); }   // straight off its health: no blink, no sound, and never the last of it (nor past the Swarm Queen's next phase)
     }
   }
   if (e.confRest > 0) e.confRest -= dt;
