@@ -46,6 +46,7 @@ const VIEWS = {
   dock: { f: () => { const s = window.__swarmfall, G = s.G; __go(s.bossAt(1), {}, 6); __kill(G.enemies.filter(e => !e.dead && e.def.boss)); __step(3000, s => { if (s.G.boss == null) for (const e of s.G.enemies) if (!e.dead) s.despawn(e); return s.G.state === 'cut' && s.G.cut.kind === 'dock' && s.G.cut.t > s.G.cut.dur * 0.5; }); } },
   // the sky alone: nothing in play, no words. sky: where it starts; sky2..: further on; moods, a planet of each kind; then a wide window
   sky: { f: () => { __sky(3); }, more: [['sky2', 0, () => __skyGo(26)], ['sky2', 0], ['sky3', 0, () => __skyGo(27)], ['sky3', 0], ['sky4', 0, () => __skyGo(27)], ['sky4', 0]] },
+  sky812: { dev: { viewport: { width: 402, height: 812 }, deviceScaleFactor: 2 }, f: () => { __sky(3); }, more: [['sky812b', 0, () => __skyGo(40)], ['sky812b', 0], ['sky812c', 0, () => __skyGo(40)], ['sky812c', 0]] },   // the owner's window: no bars above and below the field, for the page's edge colours (EDGE)
   skymoon: { f: () => { __sky(9, 1, 240, 60, 300); } },
   skygiant: { f: () => { __sky(15, 2, 560, 330, 250); } },
   skysea: { f: () => { __sky(21, 0, 500, 300, 100); } },
