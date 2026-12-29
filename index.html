@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.22e3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.5d1f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1208,7 +1208,7 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.15, whale2: 0.18, whalesad: 0.2 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.11, whale2: 0.13, whalesad: 0.15 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
 const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {}, pro: false };   // pro: the prologue's files are wanted
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
@@ -2951,7 +2951,7 @@ const CHASE = {
   // secs: how long more rays keep coming. every: seconds between two. lead: how far up the first ones are when the swarm starts. speed: units a second up the field, below: how much
   // quicker they are while still under the ship. most: rays in the plane of play at once (one that is due waits under the ship). room: how far apart (across, along) two of them keep.
   // size: against the model, its body for hits and its health with it (as the square). sway: from side to side, how far and how fast. veer: how fast one slides across as it goes.
-  secs: 25, every: [2.7, 3.4], lead: [0, 100, 210], speed: [43, 53], below: 0.7, most: 6, room: [112, 78], size: [0.75, 1.1], sway: [[8, 30], [0.24, 0.55]], veer: 6, edge: 56, start: 78, gone: -78,
+  secs: 37, every: [2.7, 3.4], lead: [0, 100, 210], speed: [43, 53], below: 0.7, most: 6, room: [112, 78], size: [0.75, 1.1], sway: [[8, 30], [0.24, 0.55]], veer: 6, edge: 56, start: 78, gone: -78,
   young: { with: [1, 6], mum: [1.05, 1.15], size: [0.5, 0.56], x: 66, y: 26 },   // the rays (first is 0) that have a young one close beside them, and where it swims
   // While it is under the ship a ray is `z` behind the plane of play, dim and out of reach of everything. It rises over this stretch of the field (shares of its height), which ends above both lanes.
   rise: { from: 0.86, to: 0.66, z: 520 },
