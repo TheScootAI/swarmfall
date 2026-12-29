@@ -1501,9 +1501,9 @@ const GROUPS = {
       const hold = (type, x, y, hp = 1e6) => { const e = s.spawnEnemy(type, null, null, { x, y }); e.hp = e.maxHp = hp; s.launchDive(e); return e; }, run = (n, e, x, y, u) => __step(n, () => { P.fireT = 9; P.inv = 9; P.target = 180; if (e && !e.dead) { e.x = x; e.y = y; } return u && u(); });
       start(1); run(200); out.idle = D.breaths; let e = hold('wasp', 140, P.y - 170); run(200, e, 140, P.y - 170); out.far = D.breaths; s.despawn(e); e = s.spawnEnemy('wasp', 0, 0); e.state = 'enter'; e.u = 0; e.dur = 1e9; e.z0 = 0; e.p0 = e.p1 = e.p2 = { x: 150, y: P.y - 60 }; run(120, e, 150, P.y - 60); out.enter = D.breaths; s.despawn(e);
       e = hold('wasp', 140, P.y - 70); let on = 0, longest = 0, cur = 0; run(60 * 16, e, 140, P.y - 70, () => { if (HD.on) { on++; cur++; longest = Math.max(longest, cur); } else cur = 0; }); out.near = D.breaths; out.share = on / 960; out.longest = longest / 60; out.fires = [e.sear > 0, e.burn > 0, e.lit > 0]; out.aim = Math.abs(Math.atan2(e.y - HD.y, e.x - HD.x) - HD.a);
-      run(60 * 5, e, 140, 200); out.gone = e.sear > 0; e.sear = C.last; e.searLv = 1; const h0 = e.hp; run(60 * 4, e, 140, 200); out.burnt = (h0 - e.hp) / S.dmg; s.despawn(e);
+      run(60 * 5, e, 140, 200); out.gone = e.sear > 0; e.sear = C.last[0]; e.searLv = 1; const h0 = e.hp; run(60 * 4, e, 140, 200); out.burnt = (h0 - e.hp) / S.dmg; s.despawn(e);
       out.die = [1, 3].map(lv => { start(lv); const m = hold('mite', 140, P.y - 70, s.ET.mite.hp); let lit = 0, n = 0; run(400, m, 140, P.y - 70, () => { n++; if (!lit && m.sear > 0) lit = n; return m.dead; }); return m.dead ? (n - lit) / 60 : -1; });
-      start(3); const b = hold('beetle', 140, 250, s.ET.beetle.hp); b.sear = C.last; b.searLv = 3; run(300, b, 140, 250); out.beetle = b.dead ? 0 : b.hp / b.maxHp;
+      start(3); const b = hold('beetle', 140, 250, s.ET.beetle.hp); b.sear = C.last[2]; b.searLv = 3; run(300, b, 140, 250); out.beetle = b.dead ? 0 : b.hp / b.maxHp;
       const l = hold('latcher', P.x + 15, P.y - 6, 1e6); l.sear = 3; l.searLv = 1; l.sx = l.x; l.sy = l.y; P.inv = 0; __step(200, () => { P.fireT = 9; P.inv = 0; P.target = 180; if (l.state !== 'latch') { l.x = P.x + 12; l.y = P.y - 4; } return l.state === 'latch'; }); out.latched = l.state; const lh = l.hp; __step(20, () => { P.fireT = 9; }); out.latchFire = l.sear > 0; out.latchLost = lh - l.hp;
       start(3); out.berth = [0, 180, 360].map(x => { __step(90, () => { P.fireT = 9; P.inv = 9; P.target = x; }); return { x: Math.round(HD.x), off: Math.round(Math.abs(HD.x - P.x)) }; });
       // a boss standing in it takes its share; the Laser Drone's worth at the most
@@ -1513,7 +1513,7 @@ const GROUPS = {
     const H = await page.evaluate(() => { const s = window.__swarmfall; return { ...s.HOUND, laser: s.LASER.dps }; });
     check(hd.idle === 0 && hd.far === 0 && hd.enter === 0 && hd.near >= 3 && hd.aim < 0.2, 'the Fire Hound faces and breathes on what comes close in flight, and on nothing far off or still flying in', JSON.stringify(hd));
     check(hd.share > 0.3 && hd.share < 0.62 && hd.longest <= H.breath + 0.1, 'it breathes in bursts and rests between them', JSON.stringify({ share: hd.share, longest: hd.longest }));
-    check(hd.fires.join() === 'true,false,false' && !hd.gone && Math.abs(hd.burnt - H.burn[0] * H.last) < 0.15, 'what it lights burns on by itself for ' + H.last + ' seconds, with its own fire and nobody else\'s', JSON.stringify({ fires: hd.fires, burnt: hd.burnt }));
+    check(hd.fires.join() === 'true,false,false' && !hd.gone && Math.abs(hd.burnt - H.burn[0] * H.last[0]) < 0.15, 'what it lights burns on by itself for ' + H.last[0] + ' seconds, with its own fire and nobody else\'s', JSON.stringify({ fires: hd.fires, burnt: hd.burnt }));
     check(hd.die.every(t => t > 0.35 && t < 2.5) && hd.beetle > 0.1, 'the fire kills, but not at once, and a beetle comes through a burn', JSON.stringify({ mite: hd.die, beetle: hd.beetle }));
     check(hd.latched === 'latch' && !hd.latchFire && hd.latchLost === 0, 'a latcher that clamps on is put out and takes no more from it', JSON.stringify({ s: hd.latched, fire: hd.latchFire, lost: hd.latchLost }));
     check(hd.berth.every(b => b.x > 8 && b.x < 352 && b.off >= 24), 'it keeps its place beside the ship, on the screen, at both walls', JSON.stringify(hd.berth));
@@ -3383,7 +3383,7 @@ const GROUPS = {
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    check(c.tab === 'u' && c.locked === 39 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && /Logged 8 of 47/.test(c.note), 'fresh save: every booster is "???"; of the modules only the eight a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    check(c.tab === 'u' && c.locked === 41 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && /Logged 8 of 49/.test(c.note), 'fresh save: every booster is "???"; of the modules only the eight a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
@@ -3428,7 +3428,7 @@ const GROUPS = {
       check(w.shut.join() === 'false,true' && w.open.join() === 'true,false' && w.again.join() === 'false,true', 'the large beetle opens its wings now and then, and is closed in between', JSON.stringify(w)); }
     await page.evaluate(() => { const s = window.__swarmfall; s.CX.tab = 'e'; s.drawConsole(); }); await drawn(page); await page.waitForTimeout(200); const pa = await inked(page);
     check(pa.rows.length === 18 && pa.rows.every(r => r.ink > 0.08 && !r.dot), 'with everything met, all nine enemies, six bosses, the two pickups and the missile have a picture, and no dot is left', JSON.stringify(pa.rows.map(r => r.id + ' ' + r.ink)));
-    check(all.shown.join() === '18,47' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 47 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '18,49' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 49 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });

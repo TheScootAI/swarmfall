@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.840d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.e4f7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2881,11 +2881,11 @@ const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg
 // never more than `fields` fields out (a field is a pod and what is left of its mines). n: mines in a field. dmg: a mine's blast, × a shot's damage, to
 // everything within r of it (measured to a body's edge). near: how close to a mine's middle an enemy's edge must come to set it off.
 // The pod: it climbs straight up from the ship in `climb` seconds, stops `below` units under the formation's lowest row (never
-// higher than y[0] nor lower than y[1]), spins up for `spin` seconds, then lets a mine go every `gap` seconds as it turns. rx, ry: how far
+// higher than y[0] nor lower than y[1]), spins up for `spin` seconds (to `turn` radians a second), then lets a mine go every `gap` seconds as it turns. rx, ry: how far
 // out the mines settle, sideways and up and down, so a field is wider than it is tall and always leaves the ship room beside it.
 // glide: seconds a mine takes to its place; arm: seconds more until it is live. drift: how fast they all sink. size: a mine's own radius.
 // warn: a mine turns red, and only then can hurt, this far above the highest place the ship can touch one (mineLine).
-const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, below: 105, y: [290, 340], spin: 0.55, gap: 0.13,
+const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, below: 105, y: [290, 340], spin: 0.55, turn: 13, gap: 0.13,
   rx: 78, ry: 50, glide: 0.55, arm: 0.2, drift: 19, size: 8, warn: 34, fizz: 0.4 };
 // The Fire Hound. The owner: "a drone that breaths fire on ships that get close. Does ok damage with direct flame but then they are
 // on fire. Need to balance that so it is not just killing everything that gets close instantly". reach: how far its flame goes, from its
@@ -2894,7 +2894,7 @@ const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], d
 // seconds it can breathe before it must rest, and for how long, by level (a shorter breath, a shorter rest). turn: how fast it turns its
 // head, radians a second. side, back: its berth, out from the ship and behind it; it trots round to the other side near a wall.
 // wide: the flame's half width at three places along it (at), as shares of the reach.
-const HOUND = { reach: [100, 108, 116], dps: 0.6, burn: [0.9, 1.15, 1.4], last: 3, boss: 0.5, breath: 2, rest: [2, 1.6, 1.2], turn: 9, side: 27, back: 13, at: [0.25, 0.6, 0.9], wide: [6, 13, 19] };
+const HOUND = { reach: [100, 108, 116], dps: 0.6, burn: [0.9, 1.25, 1.6], last: [3, 3.25, 3.5], boss: 0.5, breath: 2, rest: [2, 1.6, 1.2], turn: 9, side: 27, back: 13, at: [0.25, 0.6, 0.9], wide: [6, 13, 19] };
 // The Toxic Toot, by level. The owner: "It is a gas cloud that comes out the back of your ship and then drifts down
 // causing toxic damage. Like something your Uncle Bob would do." It floats down off the bottom of the screen, comes
 // back in at the top and floats down the whole field: the first version only hung behind the ship, and the owner said
@@ -3148,7 +3148,7 @@ const CODEX = {
     missile: 'One missile in the air at a time. Once it has gone off, the next follows 1.5 seconds later, then 1, then half a second. Each does 2× your shot damage to its target and half of that to enemies close by.',
     arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
     mine: 'The ship sends up a pod every 14 seconds, straight up from where you are. It stops in the open space under the formation, spins up and flings out 5 mines in a ring. An enemy in flight that comes close to a live mine sets it off, and so does a boss: the blast reaches 46 units and does 4 shots of damage. Your own shots pass through them, and one mine never sets off another. They sink very slowly down the screen, and turn red where they can reach you: touching a red one costs you a hit, or your shield. A warp takes you through. They fizzle out when the swarm is cleared. Two fields at the most. Level 2: every 12 seconds, 6 mines, 51 units, 4.5 shots. Level 3: every 10 seconds, 7 mines, 56 units, 5 shots.',
-    hound: 'A small drone that keeps to your side. When an enemy in flight comes within about 100 units of it, it turns and breathes fire: up to 2 seconds at a time, then up to 2 seconds of rest. The flame does 0.6 shots of damage a second. What it touches is on fire, and loses 0.9 shots a second for 3 seconds more, wherever it goes. That can finish it off, but not at once: a mite may still ram you. It does not add up, but it burns alongside a Flame Cloud or a Laser Drone. A boss takes half. It leaves missiles alone, and a latcher that has clamped on has to be shaken off. Level 2: 108 units, 1.15 shots a second, a shorter rest. Level 3: 116 units, 1.4 shots a second, a shorter rest still.',
+    hound: 'A small drone that keeps to your side. When an enemy in flight comes within about 100 units of it, it turns and breathes fire: up to 2 seconds at a time, then up to 2 seconds of rest. The flame does 0.6 shots of damage a second. What it touches is on fire, and loses 0.9 shots a second for 3 seconds more, wherever it goes. That can finish it off, but not at once: a mite may still ram you. It does not add up, but it burns alongside a Flame Cloud or a Laser Drone. A boss takes half. It leaves missiles alone, and a latcher that has clamped on has to be shaken off. Level 2: 108 units, 1.25 shots a second for 3.25 seconds, a shorter rest. Level 3: 116 units, 1.6 shots a second for 3.5 seconds, a shorter rest still.',
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
     cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
     orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
@@ -5501,9 +5501,9 @@ function updateMines(dt) {
     if (f.on) {
       f.t += dt; const up = Math.min(1, f.t / C.climb), e = 1 - (1 - up) * (1 - up) * (1 - up), t = f.t - C.climb, n = C.n[f.lv - 1];
       f.y = lerp(f.y0, f.ty, e) + C.drift * Math.max(0, t); const x = lerp(f.sx, f.x, e);
-      const k = clamp(t / C.spin, 0, 1), full = TAU / (n * C.gap);   // at full speed it turns once while it lets go of all of them
+      const k = clamp(t / C.spin, 0, 1);
       if (t > 0 && !(t - dt > 0)) SFX.podSpin();
-      f.spin = t < 0 ? 0 : full * k * k; f.a += f.spin * dt;
+      f.spin = C.turn * k * k; f.a += f.spin * dt;
       if (up < 1 && Math.random() < 0.8) burst(x, f.y + 14, SEEKER_RGB, 1, 40, 0.3);
       if (k > 0.2 && Math.random() < 0.35 + 0.5 * k) { const a = f.a + ((Math.random() * 3) | 0) * TAU / 3; burst(x + Math.cos(a) * 17, f.y + Math.sin(a) * 17, MINE_RGB, 1, 60, 0.26); }   // its tips throw sparks as it winds up
       while (t >= C.spin + f.let * C.gap && f.let < n && live) {
@@ -5573,7 +5573,7 @@ function updateHound(dt) {
   if (!HD.on) return;
   for (const e of G.enemies) if (preyOk(e) && inFlame(e)) {
     if (!(e.sear > 0)) { HOUNDS.lit++; e.sx = e.x; e.sy = e.y; e.svx = 0; e.svy = 60; }
-    e.sear = C.last; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
+    e.sear = C.last[lv - 1]; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
   }
   const q = houndMouth(); HD.em += 80 * dt;
   while (HD.em >= 1) { HD.em -= 1; const f = tongues[flN = (flN + 1) % FL_MAX], a = HD.a + rand(-0.13, 0.13), v = reach * rand(2.1, 2.6); f.t = f.max = rand(0.38, 0.46); f.x = q.x; f.y = q.y; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; f.sd = fxr(); }
@@ -6446,7 +6446,7 @@ function syncScene(dt) {
   }
   for (const e of G.enemies) if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
     const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
-    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.15 + 1.5 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
+    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
   }
   for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
   for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
