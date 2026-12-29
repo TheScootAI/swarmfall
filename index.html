@@ -673,7 +673,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.3442';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.dd7b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1254,6 +1254,7 @@ const geo = {
 const M = {
   hull: pbr(0xe9ecff, 0x1a1f44, 0.6, 0.3), wing: pbr(0x5fe8ff, 0x0b3d4a, 0.5, 0.35), canopy: glowing(basic(0x9ff3ff)), flame: flameMat(),
   foe: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
+  film: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false }),   // a flying beetle's hind wings: no light and no halo, and how see-through is on the corners (geo.hindWings)
   holo: holoMat(0x8fdcff), holoShip: holoMat(0x8ff0ff, 1.7),   // the simulation: targets and the ship's projection, made of light. They glow: no more than sixteen targets are out at once, and each is small
   fuse: glowing(basic(ENEMY_RED)), 
   
@@ -1830,7 +1831,8 @@ shape('hex', [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i * TAU / 6), Math.sin(i * TA
 shape('tri', [0, 1, 2].map(i => [Math.cos(Math.PI / 2 + i * TAU / 3), Math.sin(Math.PI / 2 + i * TAU / 3)]), 0.3, 0.15);
 const kits = {}, kitAt = new THREE.Mesh(geo.box), kitCol = new THREE.Color();
 // `ao`: how the model is darkened where light would not reach. 1 (most models): what lies deep, away from the eye. 2: what lies near its middle,
-// for a model that tumbles and so has no back. 0: not at all.
+// for a model that tumbles and so has no back. 0: not at all. [lo, hi]: as 1, between these two depths, for a part that must be shaded as it was when
+// it belonged to a larger kit (the beetle's wing cases).
 function kit(key, parts, ao = 1) {
   if (kits[key]) return kits[key];
   let n = 0;
@@ -1839,6 +1841,7 @@ function kit(key, parts, ao = 1) {
     g.applyMatrix4(kitAt.matrix); n += g.attributes.position.count; return g; });
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4); let o = 0, lo = 1e9, hi = -1e9;
   let far = 1e-6; for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; far = Math.max(far, Math.hypot(a[k - 2], a[k - 1], a[k])); } }
+  if (ao.length) { lo = ao[0]; hi = ao[1]; }
   gs.forEach((g, i) => { const a = g.attributes.position.array, q = SURF[parts[i][11] || 'std']; pos.set(a, o); nor.set(g.attributes.normal.array, o); kitCol.set(parts[i][1]);
     for (let k = 0; k < a.length; k += 3) { const v = ao === 2 ? lerp(0.5, 1, smooth(clamp(Math.hypot(a[k], a[k + 1], a[k + 2]) / far * 1.3, 0, 1))) : ao ? lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1))) : 1;   // what lies deep in the model is darker: light does not reach it
       col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); }
@@ -2216,7 +2219,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash]) g.add(new THREE.Mesh(geo.plane, m)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash]) g.add(new THREE.Mesh(geo.plane, m)); g.add(new THREE.Mesh(geo.hindWings, M.film)); scene.add(g);
   try { renderer.setRenderTarget(q ? composer.renderTarget1 : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
 let composer = null, bloom = null, mixPass = null, glowRT = null;
@@ -3015,7 +3018,7 @@ const CODEX = {
     splitter: { where: 'Mixed into any row from swarm 8 on.',
       threat: 'Fast diver. When destroyed it breaks into two mites that dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
-    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a spinning red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
+    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
@@ -3175,7 +3178,7 @@ const FOE = (() => {
     // The pawn: a moth of a bug, an arrowhead flying point first. A dark wedge of a head with one pale eye and two fangs, a lacquered teardrop of a body, and one pair of pale wings swept back from dark shoulders
     mite: { body: [['drop', 0xff62a0, 3.7, 7.4, 3.6, 0, 3.4, 0, 0, 0, 0, 'paint'], ['miteHead', 0x6a1638, 1, 1, 5.6, 0, 0, 0.4, 0, 0, 0, 'std'],
         ...both(['miteWing', 0xffb4cd, 1, 1, 2, 0, 0, 0.4, 0, 0, -0.14, 'shell'], ['box', 0x6a1638, 3, 5, 2.8, 3, 1, 1.3, -0.12, 0, 0, 'dark'], ['fang', 0x6a1638, 1.4, 2.2, 1.5, 2.1, -11.4, 0.2, -0.3, 0, 0, 'dark'])],
-      glow: [['oct', 0xffe6ee, 2.2, 2.2, 1.5, 0, -7.4, 3.4]] },
+      glow: both(['oct', 0xffa9c6, 0.85, 1.15, 0.8, 1.35, -7.6, 3.6]) },
     // A dart with a sting: a long banded body that comes to a point, a thorax and a dark head at the back, two pairs of narrow glass wings, two small eyes
     wasp: { body: [['sting', 0xffb02e, 3.6, 9.5, 3.4, 0, -2.6, 0, 0, 0, 0, 'paint'], ['collar', 0x5a2c00, 3.7, 1.5, 3.5, 0, 1.2, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 2.75, 1.4, 2.6, 0, -2.6, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 1.65, 1.3, 1.6, 0, -6, 0, 0, 0, 0, 'dark'],
         ['pod', 0xd98a12, 3.5, 3.1, 3.7, 0, 7, 0.6, 0, 0, 0, 'shell'], ['oct', 0x5a2c00, 2.8, 2, 2.6, 0, 10.4, 1, 0, 0, 0, 'dark'],
@@ -3202,7 +3205,7 @@ const FOE = (() => {
           ['slab', 0x0a3f38, 5.4, 1.5, 1.5, 11.4, -4, 0, -0.5, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4.2, 1.4, 14, -7.2, 0, 0.15, 0, 0, 'dark'],
           ['slab', 0x0a3f38, 5.6, 1.5, 1.5, 11.8, 2.2, 0, 0, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4, 1.4, 14.6, 0.6, 0, 0.1, 0, 0, 'dark'],
           ['slab', 0x0a3f38, 5.4, 1.5, 1.5, 11.2, 8, 0, 0.5, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4.2, 1.4, 13.8, 10.6, 0, -0.35, 0, 0, 'dark'])],
-      glow: both(['oct', 0xd9fff6, 1.2, 1.2, 1.2, 2.3, -12.4, 5.6]) },
+      glow: both(['oct', 0xd9fff6, 1.2, 1.2, 1.2, 2.3, -12.4, 5.6]) },   // (in flight its body is another kit, and its wing cases are apart: BEETLE)
     // A cannon like a tuning fork: a long cut crystal held between two dark tines that reach past it, yoked at the back, finned at the sides. Its eye, at the crystal's point, is a part of its own (it swells as the beam charges)
     lancer: { body: [['crystal', 0xff3355, 1, 1, 7.4, 0, 0, 0, 0, 0, 0, 'glass'], ...both(['tine', 0x9274b8, 1, 1, 4.6, 0, 0, 0, 0, 0, 0, 'std'], ['slab', 0xd8b8ff, 0.7, 6, 0.8, 7.4, -9.4, 2.2, -0.42, 0, 0, 'lit'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, 4, 0.4, 0, 0, 0, 'dark'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, -3.2, 0.4, 0, 0, 0, 'dark'],
           ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 3.6, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 1.2, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 10.8, -1.2, 0, 0, 0, 0, 'dark']),
@@ -3420,11 +3423,55 @@ function coonLook(g, t, tilt, hurt) {
   u.halfL.position.x = -gap; u.halfR.position.x = gap; u.halfL.rotation.z = hurt * 0.07; u.halfR.rotation.z = -hurt * 0.07;
   u.miteL.rotation.z = kick * 0.7; u.miteR.rotation.z = -kick2 * 0.7; u.miteL.position.y = kick * 0.5; u.miteR.position.y = kick2 * 0.5;
 }
+// The beetle in flight (the owner: "Should the beetles have wings while flying? They look a bit strange flying now that they look more real"). Sitting, it is
+// the one closed model in FOE. Flying, that is hidden and four parts stand in for it: the body without its cases (the ridged back they covered), the two
+// cases, each turning on a hinge at its shoulder, and one sheet with both hind wings, which shivers. The cases are the closed model's own parts,
+// moved to the hinge, so the change from one to the other cannot be seen. For looks only: nothing here touches how it moves or what hits it.
+// hinge: where the right case turns. slide: how far the hinge draws out and back as it opens, clear of the collar plate. swing, lift: how far it opens, and how far its tip tilts up to the eye. secs: how long opening takes.
+// beat: how fast the wings beat (radians a second: some 9 beats, so even 30 frames a second show three steps of each) and how much they narrow with it.
+const BEETLE = { hinge: [2, -5], slide: [1.6, 2.4], swing: 1.24, lift: 0.4, secs: 0.25, beat: [57, 0.09], depth: [-0.75, 10.34] };
+{ const D = 0x0a3f38, R = 0x1a8a78, all = FOE.beetle.body, own = p => p[0].startsWith('elytron') || p[0].startsWith('leaf'), [hx, hy] = BEETLE.hinge;
+  BEETLE.shell = all.filter(p => own(p) && (p[5] > 0 || p[0] === 'elytron')).map(p => { const q = p.slice(); q[5] -= hx; q[6] -= hy; return q; });
+  BEETLE.body = [['pod', D, 6.3, 9, 5.2, 0, 3.4, 1, 0, 0, 0, 'dark'], ...[[-0.4, 6.3], [2.7, 6.7], [5.8, 6.4], [8.7, 5.3]].map(([y, r]) => ['collar', R, r, 1.5, r * 0.84, 0, y, 1, 0, 0, 0, 'metal']),
+    ...all.filter(p => !own(p) && p[0] !== 'dome')]; }
+// A pair of hind wings as one flat sheet in the model's own units, its origin between the shoulders: smoky glass, pale teal, with a few veins and a stiff
+// front edge. Every edge fades to nothing (the see-through part is in the corners' colours), and a fainter, wider ghost lies behind each wing, so
+// that it looks blurred by its own beat even in a frame that stands still.
+geo.hindWings = (() => {
+  const pos = [], col = [], c = new THREE.Color(0x93ded3), v = new THREE.Color(0xdcfff9);
+  // (each point is turned a little outward from the outline below)
+  const tri = (P, k) => { for (const m of [1, -1]) for (const i of m > 0 ? [0, 1, 2] : [0, 2, 1]) { const q = P[i]; pos.push((q[0] * 0.99 + q[1] * 0.19) * m, q[1] * 0.99 - q[0] * 0.19, q[2] || 0); col.push(k.r, k.g, k.b, q[3]); } };
+  const ccw = (a, b, d, k) => tri((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0 ? [a, b, d] : [a, d, b], k);
+  const pts = [[1.6, -0.2], [5.2, 1.4], [9.4, 3.6], [12.8, 6.6], [14.4, 10], [13.8, 13.2], [11, 14.8], [7.8, 13.6], [5, 10.4], [2.8, 6.4], [1.6, 2.6]], root = [1.8, 0.6], edge = [];
+  pts.forEach((b, i) => { const n = pts.length, a = pts[(i + n - 1) % n], d = pts[(i + 1) % n], e = pts[(i + 2) % n]; for (const t of [0, 0.5]) edge.push([0, 1].map(k => 0.5 * (2 * b[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t * t + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t * t * t))); });   // a smooth line through them
+  const wing = (turn, size, z, a) => {
+    const cs = Math.cos(turn), sn = Math.sin(turn), at = (p, k, al) => { const x = (lerp(8.2, p[0], k) - root[0]) * size, y = (lerp(7.6, p[1], k) - root[1]) * size; return [root[0] + x * cs - y * sn, root[1] + x * sn + y * cs, z, al * a]; };
+    for (let i = 0; i < edge.length; i++) { const p = edge[i], q = edge[(i + 1) % edge.length], A = at(p, 0.88, 0.56), B = at(q, 0.88, 0.56), M = at(p, 0, 0.26);
+      ccw(M, A, B, c); ccw(A, B, at(p, 1.04, 0), c); ccw(B, at(p, 1.04, 0), at(q, 1.04, 0), c); }
+  };
+  wing(0.17, 1, -0.3, 0.3); wing(-0.15, 0.97, -0.2, 0.3); wing(0, 1, 0, 1);
+  const vein = (x0, y0, x1, y1, w, a) => { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l * w, ny = (x1 - x0) / l * w;
+    for (const s of [1, -1]) { ccw([x0, y0, 0.1, a], [x1, y1, 0.1, a * 0.5], [x0 + nx * s, y0 + ny * s, 0.1, 0], v); ccw([x1, y1, 0.1, a * 0.5], [x0 + nx * s, y0 + ny * s, 0.1, 0], [x1 + nx * s * 0.5, y1 + ny * s * 0.5, 0.1, 0], v); } };
+  vein(1.6, 0.2, 9.2, 4, 0.9, 0.9); vein(9.2, 4, 13.6, 9.4, 0.7, 0.45); vein(1.8, 0.6, 12.2, 11.8, 0.5, 0.55); vein(1.8, 0.8, 8, 12.4, 0.45, 0.45);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 4)); g.computeBoundingSphere(); return g; })();
+// How the beetle stands: open from 0 (shut) to 1 (flying), and the time its wings beat by (0: they are held still).
+function beetlePose(g, open, t) {
+  const u = g.userData, B = BEETLE, on = open > 0; u.shut.visible = !on; u.open.visible = u.caseR.visible = u.caseL.visible = on; u.wings.visible = open > 0.12; if (!on) return;
+  const k = smooth(open), w = smooth(clamp((open - 0.12) / 0.88, 0, 1)), b = t && !reduceMotion ? Math.sin(t * B.beat[0]) * B.beat[1] * w : 0;
+  u.caseR.position.set(B.hinge[0] + B.slide[0] * k, B.hinge[1] + B.slide[1] * k, 0); u.caseL.position.set(-B.hinge[0] - B.slide[0] * k, B.hinge[1] + B.slide[1] * k, 0);
+  u.caseR.rotation.z = -B.swing * k; u.caseL.rotation.z = B.swing * k; u.caseR.rotation.y = -B.lift * k; u.caseL.rotation.y = B.lift * k;
+  u.wings.scale.set((0.3 + 0.7 * w) * (1 - B.beat[1] + b), 0.45 + 0.55 * w + b * 0.4, 1);   // they unfold from under the cases, then narrow and widen a little with each beat
+}
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
-  if (FOE[type]) { const key = LOOK[type] ? type + ':' + LOOK[type] : type, f = FOE[key]; g.add(kitMesh(key, f.body, M.foe, f.ao)); if (f.glow) g.add(kitMesh(key + '-glow', f.glow, M.foeGlow));
+  if (FOE[type]) { const key = LOOK[type] ? type + ':' + LOOK[type] : type, f = FOE[key], body = kitMesh(key, f.body, M.foe, f.ao); g.add(body); if (f.glow) g.add(kitMesh(key + '-glow', f.glow, M.foeGlow));
     if (f.parts) lookBuild(g, key, f.parts);
     if (type === 'lancer') g.userData.eye = eyeParts(add(geo.sph, EYE_M.red, 3, 3, 3, 0, -13, 4)); else if (type === 'latcher') g.userData.fuse = add(geo.sph, M.fuse, 2.6, 2.6, 2.6, 0, 1, 7);
+    else if (type === 'beetle') {   // its parts for flight, out of sight until beetlePose() shows them
+      const B = BEETLE, open = kitMesh('beetle-open', B.body, M.foe, B.depth), caseR = kitMesh('beetle-case', B.shell, M.foe, B.depth), caseL = kitMesh('beetle-case~', B.shell.map(mir), M.foe, B.depth), wings = new THREE.Mesh(geo.hindWings, M.film);
+      wings.position.set(0, -2.6, 6.6); wings.userData.sheer = true;
+      g.add(open, caseR, caseL, wings); Object.assign(g.userData, { shut: body, open, caseR, caseL, wings }); beetlePose(g, 0, 0);
+    }
   }
   else if (type === 'siege') {   // the Siege Beetle: a great beetle. Its two wing cases slide apart to show the bright core it hides
     const body = new THREE.Group(), B = BOSSKIT.siege; body.add(kitMesh('siege', B.body, M.foe), kitMesh('siege-glow', B.glow, M.foeGlow));
@@ -3462,7 +3509,7 @@ function buildEnemy(type, tint) {
 function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
-  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null };
+  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null, wing: -1 };   // wing: how far a beetle has opened its wings, for looks only (-1: not drawn yet)
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 3 ? ELITE.t3.hp : e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
@@ -4807,7 +4854,7 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
     else {
       if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
-      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
+      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) if (!m.userData.sheer) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
       SFX.hit(e.holo ? undefined : e.type);
     }
   }
@@ -5677,6 +5724,9 @@ function updateEnemies(dt) {
     // model
     const g = e.g; g.position.set(TX(e.x), TY(e.y), e.z);
     const tilt = clamp(-e.vx / 320, -0.6, 0.6), t = G.time + e.ph;
+    if (e.type === 'beetle') {   // in its place it is shut; flying anywhere its cases are open and its wings beat (held still while an EMP has it)
+      const fly = e.state !== 'form'; e.wing = e.wing < 0 ? (fly && !e.pack ? 1 : 0) : clamp(e.wing + (fly ? dt : -dt) / BEETLE.secs, 0, 1); beetlePose(g, e.wing, e.emp > 0 ? 0 : t);   // (one the Siege Beetle lets loose opens as it pops out)
+    }
     if (e.emp > 0 && !e.laser) g.rotation.z += (e.ph > Math.PI ? 0.9 : -0.9) * dt;   // knocked out: it stops what it was doing and turns slowly, adrift
     else if (e.laser) {
       const L = e.laser, len = (H + 60 - e.y) / g.scale.y, eye = g.userData.eye, on = e.state === 'form' && L.phase !== 'idle';
@@ -5937,7 +5987,7 @@ function simLine(x, y) {
 function spawnHolo(kind, path, line, px) {   // px: how far to the side of its path it flies (a pair)
   const e = spawnEnemy(kind, null, null, { x: path[0] * W + px, y: simYAt(path[1]) }); e.px = px;
   e.holo = true; e.path = path; e.state = 'sim'; e.u = 0; e.hp = e.maxHp = 1; e.z = 0; e.line = line; e.rushIn = path[1] < SIM.split;   // one that comes in over the top edge comes in fast
-  for (const m of e.meshes) { m.material = m.userData.base = M.holo; m.layers.enable(GLOW); }   // its model was built for it alone, so the layer goes no further
+  for (const m of e.meshes) if (!m.userData.sheer) { m.material = m.userData.base = M.holo; m.layers.enable(GLOW); }   // its model was built for it alone, so the layer goes no further. A beetle's sheer wings stay as they are: laid over each other in light they were a white blot
 }
 const holoH = (p, u) => { const f = u * SIM_STEPS, i = Math.min(SIM_STEPS - 1, Math.floor(f)); return lerp(p[i * 2 + 1], p[i * 2 + 3], f - i); };   // a path's height at u
 function updateHolo(e, dt) {
@@ -6403,6 +6453,7 @@ function bayStep(dt) {
     else if (f.type === 'splitter' && LOOK.splitter) coonLook(g, t, 0, 0);
     else if (f.type === 'weaver') { g.rotation.x = t * 1.7; g.rotation.y = t * 2.3; }
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
+    if (f.type === 'beetle') beetlePose(g, 1, t);
     const h = g.userData.halo; if (h) ringFace(h, g, t);   // an elite's ring wobbles as in play
   }
   if ((BAYS.next -= dt) <= 0) { BAYS.next = rand(BAY.every[0], BAY.every[1]); bayFlight(); }
@@ -6956,7 +7007,7 @@ const INTRO_TEXT = {
   splitter: ['Breaks into two mites when it is destroyed.', 'Be ready for the pair that comes out.'],
   elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its scrap ring is worth 3.'],
   elite3: ['A magenta ring marks the toughest elite, with twice a violet one\'s health.', 'Save your best shots for it. Its scrap ring is worth 3.'],
-  beetle: ['Armoured. It stops partway down and launches homing missiles.', 'Shoot the missiles down, or slip past them.'],
+  beetle: ['Armoured. It stops partway down and launches a homing missile.', 'Shoot the missile down, or slip past it.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
@@ -7769,7 +7820,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { LOOK, weaverLook, coonLook, slotPos, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { BEETLE, beetlePose, LOOK, weaverLook, coonLook, slotPos, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

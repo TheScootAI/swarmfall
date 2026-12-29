@@ -72,6 +72,17 @@ const VIEWS = {
   // every ordinary kind in four poses (straight on, its rock to one side, turned a quarter, from behind and above): a model must hold up at each
   poses: { f: () => { const T = ['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], R = [[0, 0, 0], [0.18, 0.55, 0], [0.9, 1.3, 0.8], [0, 0, 1.57]]; __zoo(T.flatMap(t => [t, t, t, t]), 4, 2.1);
     const s = window.__swarmfall; s.G.enemies.filter(e => !e.dead).forEach((e, i) => { e.g.position.set((i % 4 + 0.5) * 100 - 200, 340 - Math.floor(i / 4) * 96, 0); e.g.rotation.set(...R[i % 4]); }); } },
+  // the beetle, at the size of play: a formation flying in, sitting, just as its beetles leave (opening), and diving; then large, from shut to open
+  // (and an elite); and six frames a 60th of a second apart, for its wings: they must shiver, not strobe
+  beetles: { f: () => { __go(17, { shield: 1 }, 3.6); }, more: [['beetles2', 260], ['beetles3', 0, () => { const s = window.__swarmfall; s.G.diveT = 99; for (const e of s.G.enemies) if (e.type === 'beetle' && !e.dead) s.launchDive(e); }], ['beetles3', 7], ['beetles4', 50], ['beetles5', 60]] },
+  beetlezoo: { f: () => { __zoo(['beetle', 'beetle', 'beetle', 'beetle', 'beetle', 'beetle'], 2, 4.8); const s = window.__swarmfall; s.G.enemies.filter(e => !e.dead).forEach((e, i) => { s.beetlePose(e.g, [0, 0.001, 0.35, 0.65, 1, 1][i], 0); e.g.position.y -= 25; if (i !== 5) e.g.rotation.set(0, 0, 0); }); } },
+  beetlebeat: { strip: 6, skip: 0, f: () => { __go(17, { shield: 1 }, 7.2); const s = window.__swarmfall; s.G.diveT = 99; for (const e of s.G.enemies) if (e.type === 'beetle' && !e.dead) s.launchDive(e); __step(34); } },
+  // the beetle everywhere else it flies: past the title's windows; as a hologram; an elite in its ring, one an EMP has knocked out, one being hit; the Siege Beetle's
+  beetlebay: { f: () => { const s = window.__swarmfall; __step(10); s.bayClear(); s.BAYS.next = 99; s.bayFlight('wall'); __step(330); }, more: [['beetlebay2', 60]] },
+  beetleholo: { f: () => { const s = window.__swarmfall, G = s.G; __go(3, {}, 1); __clear(); G.wave = s.bossAt(1); s.startSim(); s.SIMS.waitT = 9; s.simBegin(); G.queue.length = 0; for (let i = 0; i < 4; i++) s.spawnHolo('beetle', Array.from({ length: 400 }, (_, k) => k % 2 ? 0.45 : 0.2 + i * 0.2), 0, 0); __step(100); } },
+  beetlefx: { f: () => { __go(17, {}, 7.2); __clear(); const s = window.__swarmfall; s.G.diveT = 99; s.G.queue.length = 0; const at = (x, y, o) => { const e = s.spawnEnemy('beetle', null, null, { x, y, ...o }); s.launchDive(e); return e; };
+    at(60, 200, { elite: 1 }); at(140, 200, { elite: 2 }); const k = at(220, 200), h = at(300, 200); at(100, 300, { elite: 3 }); __step(24); s.empHit(k, 3); __step(8); s.damageEnemy(h, 1); } },
+  beetlekids: { f: () => { const s = window.__swarmfall; __go(s.bossAt(4), {}, 6); s.G.god = true; __step(1500, s => s.G.enemies.some(e => e.pack && e.popT > 0)); __step(14); }, more: [['beetlekids2', 34], ['beetlekids3', 60]] },
   // the bosses straight on, as they are mostly seen
   bossfront: { f: () => { __zoo(['boss', 'cube', 'warden', 'siege', 'siege', 'triad', 'triadGuard', 'final'], 2, 1.5); const s = window.__swarmfall; let n = 0; s.G.enemies.forEach(e => { e.g.rotation.set(0, 0, 0); const u = e.g.userData; if (e.type === 'siege') { const o = n++; u.core.visible = !!o; u.shL.position.x = -13.5 - o * 17; u.shR.position.x = 13.5 + o * 17; u.shL.rotation.z = o * 0.5; u.shR.rotation.z = -o * 0.5; } if (e.type === 'final') { u.core.visible = true; u.eye.visible = true; } }); } },
   // what is on your side, large: the station, the shuttle, the drones, the satellite, the pickups and the crate (copies of the game's own models, found by name)
@@ -123,7 +134,7 @@ window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 
       await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
       await page.evaluate(v.f);
       const keep = async (name, clip) => { await page.evaluate(() => __shoot()); await page.waitForTimeout(120); await page.screenshot({ path: path.join(OUT, name + '.png'), ...(clip ? { clip } : {}) }); if (!clip) made.push(name); };
-      if (v.strip) { const fs1 = []; for (let i = 0; i < v.strip; i++) { await keep(n + '-' + i, { x: 0, y: v.top || 70, width: 402, height: 420 }); fs1.push(path.join(OUT, n + '-' + i + '.png')); await page.evaluate(k => __step(k), v.gap || 1); }
+      if (v.strip) { const fs1 = []; for (let i = 0; i < v.strip; i++) { await keep(n + '-' + i, { x: 0, y: v.top || 70, width: 402, height: 420 }); fs1.push(path.join(OUT, n + '-' + i + '.png')); await page.evaluate(k => __step(k), v.skip ?? v.gap ?? 1); }
         execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...fs1.flatMap(f => ['-i', f]), '-filter_complex', fs1.map((_, i) => `[${i}]scale=670:-1[a${i}]`).join(';') + ';' + '[a0][a1][a2]hstack=3[t];[a3][a4][a5]hstack=3[b];[t][b]vstack', path.join(OUT, n + '.png')]); }
       else await keep(n);
       if (TALLY && /zoo|bossfront/.test(n)) console.log(await page.evaluate(() => { const s = window.__swarmfall, out = []; const one = (name, g) => { let tris = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], meshes = 0; const k = g.scale.x; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();

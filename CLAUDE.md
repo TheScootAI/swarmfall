@@ -9,7 +9,7 @@ A roguelite swarm shooter played mostly on phones. The whole game is `index.html
 - **Repo:** `TheScootAI/swarmfall`. `main` is the live game, and ordinary changes go straight onto it.
 - **Staging artifact:** https://claude.ai/artifact/BwZkY8Trx8TtgSZc2LDNt8. For a big change the owner should try before it goes live (the graphics upgrade was one), work on a branch, build with `node tools/artifact.js <out.html> "Swarmfall Staging"` and publish there. Merge into `main` only when the owner says so.
 
-The `swarmfall-dev` skill (`.claude/skills/swarmfall-dev/`) has the step-by-step workflow for a change. Use it. For a promo or trailer video, use the `swarmfall-promo` skill (`.claude/skills/swarmfall-promo/`).
+The `swarmfall-dev` skill (`.claude/skills/swarmfall-dev/`) has the step-by-step workflow for a change. Use it. For anything about the look (models, materials, light, effects, sky, docking bay) also use `swarmfall-graphics` (`.claude/skills/swarmfall-graphics/`). For a promo or trailer video, use the `swarmfall-promo` skill (`.claude/skills/swarmfall-promo/`).
 
 ## Working with subagents
 
@@ -124,10 +124,10 @@ The script is split into sections, each marked with a `// ---------- name ------
 | helpers | `W`, `H` (the playfield), `rand`, `clamp`, `lerp` |
 | save | `meta`, everything kept in localStorage: scrap, records, `meta.stats` (`STAT_KEYS`), settings, `meta.up` and `meta.mods` (modules), `meta.seen`, `meta.seenUp` |
 | audio | `tone()`, `noise()`, `SFX`; music: `MUSIC`, `THEME`, `sting`; phone unlock in `audioInit()` |
-| three.js stage | renderer, lights, `geo`, `M`, backdrop, particles (`burst`, `smoke`, `ringFx`, `zapFx`), instanced shots, ship, station, shuttle and docking-bay (`BAY_KIT`, `BAYM`) models, `draw()`, `GFX`, `resize()` |
+| three.js stage | renderer, lights and materials, effect shaders, `geo` and `kit()`, the painted sky (`skyBake`), effects (`burst`, `smoke`, `ringFx`, `zapFx`, `boomFx`, `killFx`), instanced shots, ship, station, shuttle and docking-bay (`BAY_KIT`, `BAYM`) models, `draw()`, `GFX`, `resize()` |
 | game data | every tuning table: `ET`, `UNLOCK`, `UP`, `SHOP`, `GROUPS`, `START_MODS`, `UNLOCK_ORDER`, `BOSSES`, `CODEX`, and one per system, named after it (`SWARM`, `ELITE`, `SHUTTLE`, `LATCH`, `FINAL`, `SIM`, `PAD`, `BAY`, …) |
 | game state | `G` (the run), `P` (the ship), `S` (stats, from `recalc()`) |
-| enemies | spawning, slots, entry paths; `queueFlight`, `reinforce`, `sendEscort`, `sendWedge`, `sendPincer`, `updateLatch`; `spawnBoss`, `updateBoss` and one per boss (`updateCore`, `updateCube`, `updateWarden`, `updateSiege`, `updateTriad`, `updateFinal`, their helpers named `cube…`, `siege…`, `triad…`, `final…`); `addBeams`; `buildWave()` |
+| enemies | their models (`FOE`, `BOSSKIT`, `hiveKit()`, `buildEnemy()`, `ringFace()`); spawning, slots, entry paths; `queueFlight`, `reinforce`, `sendEscort`, `sendWedge`, `sendPincer`, `updateLatch`; `spawnBoss`, `updateBoss` and one per boss (`updateCore`, `updateCube`, `updateWarden`, `updateSiege`, `updateTriad`, `updateFinal`, their helpers named `cube…`, `siege…`, `triad…`, `final…`); `addBeams`; `buildWave()` |
 | player | `shipHit`, shields, shots, the helper weapons (`updateSats`, `updateLaser`, `updateArc`, `updateEmps`, `updateClusters`, `updateToots`, `updateOrbs`, `updateClouds`), lanes and the warp (`laneGo`, `sideWarp`, `burstGo`), `nova`, a boss's death scene (`finaleStart`, `finaleStep`), picking up scrap |
 | cutscenes | `CUTS`, `startCut`, `updateCut`, docking; the simulation (`startSim`, `simStep`, `simOver`) |
 | drawing | `syncScene()`: game state into the three.js scene, once a frame |
@@ -162,7 +162,7 @@ A hidden screen the owner uses to try things on their phone. Open it from the ti
 ## Conventions
 
 - **Never remove from a live array mid-frame.** Set `dead = true` on enemies, shots and missiles. `sweepDead()` removes them once per frame. Code that runs inside a loop, such as a hit clearing nearby shots or a boss taking its swarm with it, must only set the flag.
-- **No allocation in per-frame code.** Use the `parts`/`spareParts` particle pool, the ring and lightning pools, the shared `SLOT` from `slotPos()`, and colour constants such as `ENEMY_RED_RGB` and `HIT_RGB`. Never write colour arrays inline in a hot path. Share materials through `M` or a small cache; do not call `pbr()` per spawn.
+- **No allocation in per-frame code.** Use the `parts`/`spareParts` particle pool, the ring, lightning and blast pools (`rings`, `zaps`, `booms`), the shared `SLOT` from `slotPos()`, and colour constants such as `ENEMY_RED_RGB` and `HIT_RGB`. Never write colour arrays inline in a hot path. Share materials through `M` or a small cache; do not call `pbr()` per spawn.
 - **Use the existing helpers.**
   - `despawn(e)` removes an enemy without a kill; `killEnemy(e)` is a kill.
   - `diveToLane()` sends several divers out spread across the screen.
@@ -186,33 +186,37 @@ A hidden screen the owner uses to try things on their phone. Open it from the ti
 
 ## Graphics
 
-How a frame is drawn (`draw()`, the only place that renders; the loop, the paused frame and the feedback screenshot all call it):
+The look is lacquered war machines lit by a near star, over a painted deep-space sky. How it is done, the camera for looking at a change (`tools/look.js`) and the traps are in the `swarmfall-graphics` skill. Read it before changing anything that is drawn.
+
+How a frame is drawn (`draw()`, the only place that draws one; the loop, the paused frame and the feedback screenshot all call it):
 
 1. Everything on the `GLOW` layer is drawn alone into a half-size buffer and blurred by the bloom pass.
 2. The whole scene is drawn into a high-range buffer.
-3. One last pass (`MIX_SHADER`) adds the blurred halos, a slight colour fringe that pulses with screen shake and darkened corners, then tone-maps to the screen.
+3. One last pass (`MIX_SHADER`) adds the blurred halos, bends the picture where shockwaves pass (`rippleAt`) and in the simulation's wave, adds a slight colour fringe that pulses with screen shake and darkened corners, then tone-maps to the screen.
 
 Rules that follow from it:
 
-- **Glow is chosen, not automatic.** A mesh glows if its material was made with `glowMat()` or wrapped in `glowing()` and the mesh was built with `part()`. Shots, sparks and lightning are put on the layer where they are created. Big bright shapes must not glow: blurred, they flood the screen and wash out the colours that carry meaning. That is why the laser's white core (`addMat`) has no halo and shockwave rings are a thin shader band.
+- **Glow is chosen, not automatic.** A mesh glows if its material was made with `glowMat()` or wrapped in `glowing()` and the mesh was built with `part()` or `kitMesh()`. The effect shaders, sparks and lightning are on the layer already, and each says how strong its halo is. Big bright shapes must not glow: blurred, they flood the screen and wash out the colours that carry meaning. So a beam's halo comes from its thin core alone, and clouds have none.
 - **Colour rules still decide everything.** After any change here, run `node tools/shots.js <dir> "gfx=high"` and look: enemy fire red, halos blue, scrap gold, nothing good red. The backdrop stays in blues, violets and teals.
 - **Quality levels (`GFX.q`).** 2 is every effect, 1 is the same at a lower resolution, 0 is plain drawing with no post-processing. The player's setting is `meta.gfx` (`auto`, `high` or `low`, on the pause screen). On `auto`, `gfxWatch()` steps down when frames stay slower than about 26 a second and remembers it in `meta.autoQ`. It never steps up by itself. A phone in low-power mode runs at a steady 30, which must not count as slow. `?gfx=high` or `?gfx=low` in the address pins the level.
 - **Level 0 must always work.** If the device cannot draw into high-range buffers, or setting up the effects throws, the game falls back to it.
 - **Lights are fixed.** `ambient`, `sun`, `shipLight` and `flashLight` are always in the scene, on both layers. Adding or removing a light recompiles every material and stalls a frame. For an explosion call `flash(x, y, power)`.
-- **Materials.** `pbr(colour, glowColour, metalness, roughness)` for solid faceted surfaces; they mirror `scene.environment`. `basic()` for flat colour, `addMat()` for light added to what is behind it, `glowMat()` for the same with a halo.
-- **Your own shaders** must end with `#include <tonemapping_fragment>` and `#include <colorspace_fragment>`, or they come out wrong at level 0.
+- **Materials.** Kits use `foeMat()`, which takes each part's surface from `SURF`; `pbr()` is for other solid surfaces; both mirror the room `studio()` bakes. `basic()` is flat colour, `addMat()` light added to what is behind, `glowMat()` the same with a halo.
+- **Effects and the sky** are small shaders (the skill, sections 4 and 5): shots, sparks, blasts and lightning are instanced quads (`quads()`, `setQuad()`, the kinds in `FXK`), clouds, beams and halos are sheets (`sheetMat()`), all made with `fxMat()` and drawn in `FX_ORDER` (enemy fire over everything); missiles and shards are instanced kits (`lit()`). A new material joins the list in `warm()`. The sky is painted once (`skyBake`) and scrolled, and repainted after `webglcontextrestored`.
+- **Your own shaders** must end with `#include <tonemapping_fragment>` and `#include <colorspace_fragment>` (`fxMat()` adds them), or they come out wrong at level 0.
 - **Colours.** three.js converts colours given as numbers or `Color` objects from screen colour to its working colour. Numbers written straight into a buffer (particles, stars) are not converted: pass them through `lin()` first.
 - **A three.js name that is not in the bundle** (`THREE.Something is not a constructor`): add it to `tools/three-entry.js`, then `cd tools && node build-three.js`, and commit the new `vendor/three.min.js`.
-- **Instanced shots:** set `im.count` and upload with `commitInst()`; other buffers with `uploadFirst()`.
-- **Models are kits.** Each enemy, boss, the ship, the station and the shuttle is a list of plain shapes (`FOE`, `BOSSKIT`, `hiveKit()`, `SHIP_KIT`, `ST_KIT`, `SH_KIT`): `[shape in geo, colour, width, height, depth, x, y, z, turn about z, about x, about y]`. `kit()` merges a list once into a single mesh with each part's colour on its corners, and `kitMesh()` gives it a material: `M.foe` for enemies, `M.craft` (shinier) for the ship and station, `M.foeGlow` for a second small mesh of lights. So a model of twenty parts costs no more to draw than one of two. Log: **Models are kits: how it came about** Rules that come with it:
-  - No negative sizes in a kit: a mirrored part is written out, or its faces turn inside out.
+- **Instanced meshes:** set `im.count` and upload with `commitInst()`; other buffers with `uploadFirst()`.
+- **Models are kits.** Each enemy, boss, craft, pickup and drone is a list of parts (`FOE`, `BOSSKIT`, `SHIP_KIT`, `PICK_KIT` and others): `[shape in geo, colour, width, height, depth, x, y, z, turn about z, about x, about y, material]`, the material a name in `SURF`. `kit()` merges a list into one mesh, so twenty parts cost no more to draw than two, and `kitMesh()` gives it a material (`M.foe` for enemies, `M.foeGlow` for a second small mesh of lights). `shape()` and `lathe()` make new shapes; `mir()`, `both()` and `round()` copy parts. Log: **Models are kits: how it came about** Rules that come with it:
+  - No negative sizes in a kit: mirror with `mir()`, or its faces turn inside out.
+  - Names in `geo` are shared by every model: search before naming a new shape.
   - A light shows through whatever covers it, so a model with a light on its face must not turn its back. The mite rocks from side to side for that reason; it used to spin.
-  - A part that moves by itself stays a mesh of its own: the lancer's eye (`userData.eye`, at `y = -13`, where its beam starts), the latcher's fuse (`userData.fuse`), the ship's flame and shield, the station's ring and its four blinking lights.
-  - A model stays inside its hit radius (`def.r`), wings and legs included; an elite is the same model scaled up inside its ring. The ship keeps the outline `shipHit()` was drawn for, and the station's ports stay 55 above and below its middle, where the docking scenes put the ship.
+  - A part that moves by itself stays a mesh of its own: the lancer's eye (`userData.eye`, at `y = -13`, where its beam starts), the latcher's fuse (`userData.fuse`), a flying beetle's open body, two wing cases and hind wings (`BEETLE`, `beetlePose`: shown only in flight, when the closed body is hidden), the ship's flame and shield, the station's ring and its four blinking lights.
+  - A model stays inside its hit radius (`def.r`), wings and legs included; an elite is the same model scaled up inside its ring, which `ringFace()` keeps turned to the player. The ship keeps the outline `shipHit()` was drawn for, and the station's ports stay 55 above and below its middle, where the docking scenes put the ship.
   - Each enemy keeps its own colour (`def.col` is the colour it bursts into). No new part in enemy-fire red, and nothing ringed in blue, gold or green.
-  - The hit-flash and the training simulation's hologram swap the material of every mesh in `e.meshes`, lights included.
-  - A boss is the kit of the enemy it is built on, writ large and with more to it, so it still reads as that enemy grown up (the Fracture Cube the splitter's crystals, the Beam Warden the lancer in a ring, the Siege Beetle the beetle, the Triad's guards triplets). Its moving parts are kits of their own, hung on the `userData` names the motion code reads (`core`, `ring`, `body`, `spin`, `shL`, `shR`, `eye`). The Hive Core's colour changes each time round, so its kit is made per colour (`hiveKit(tint)`, `shade()`).
-  - `part()` and the single-colour `M` materials remain for what is not a kit: pickups, the booster crate, drones, satellites, missiles, and the lights and flames that blink or stretch.
+  - The hit-flash (`M.flashKit` on a kit, which keeps some of its colour, `M.flash` otherwise) and the training simulation's hologram (`M.holo`) swap the material of every mesh in `e.meshes`, lights included, but not one marked `userData.sheer` (a beetle's see-through wings); `restoreMats()` puts them back.
+  - A boss is the kit of the enemy it is built on, writ large and with more to it, so it still reads as that enemy grown up (the Fracture Cube the splitter's blocks, the Beam Warden the lancer in a ring, the Siege Beetle the beetle, the Triad's guards triplets). Its moving parts are kits of their own, hung on the `userData` names the motion code reads (`core`, `ring`, `body`, `spin`, `shL`, `shR`, `eye`). The Hive Core's colour changes each time round, so its kit is made per colour (`hiveKit(tint)`, `shade()`).
+  - `part()` and the single-colour materials remain for what is not a kit: halos, eyes and cores, elite rings, and the lights and flames that blink or stretch.
 
 Not done, on purpose: the WebGPU renderer and node materials. They cannot be run in the test sandbox, and phone support is still uneven.
 
@@ -229,6 +233,8 @@ node smoke.js --all                  # every group, fast checks only (about 18 m
 node smoke.js --full                 # the full regression, with every slow bot and fairness check: only when the owner asks
 node smoke.js --list                 # every group: its tier, how long it takes and what it covers
 node shots.js <dir> "gfx=high"       # fixed pictures for judging the look by eye; a last word picks one set: bosses, pad, console, version, bay, pwa, field, safe (the script's head says what each takes)
+node look.js <out> [views]            # the quick camera for graphics work: the same moment every run, before and after (swarmfall-graphics)
+tools/icon.sh                        # takes the home-screen icon from the game's own models and writes icons/
 node stamp.js [--check]              # the build stamp in index.html: write it, or fail if it is stale
 node sim-bot.js                      # the training simulation: an aiming bot on every stage, three times each; `draw <out.png>` draws the stages' lines
 tools/setup-worktree.sh <dir> <branch>   # a worktree for a branch, with tools/node_modules linked (never commit the link)

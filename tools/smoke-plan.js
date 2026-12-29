@@ -56,8 +56,13 @@ const RULES = [
   [/safe-|--safe|safeTop|safeBottom|\?safe|innerHeight|--hudtop|winh/, ['safe', 'safe2']],
   [/dockbar|\.more\b|moreHint|fitScreens/, ['small']],
 ];
-// Whole sections that bring in groups whatever the line says.
+// The groups that draw with the effects' shaders: the looks of the boosters' clouds, blasts, bolts and drones, and the
+// screens' bottom bars (small), which the fast tier has anyway.
+const FX_GROUPS = ['gfx', 'clouds', 'toot', 'emp', 'arc', 'orb', 'cluster', 'sentry', 'small'];
+// Whole sections that bring in groups whatever the line says. The stage's own sub-sections are named too: a line belongs
+// to the nearest marker above it.
 const SECTIONS = {
+  'the effects\' shaders: what they share': FX_GROUPS, 'the effects\' batch': ['gfx'], 'the sky': ['gfx'], 'post-processing': ['gfx'],
   'three.js stage': ['gfx'], drawing: ['gfx'], 'docking bay': ['bay'], 'version check': ['version'], zones: ['bench'],
   'the Console': ['console'], 'enemy introductions': ['intro'], 'test bench': ['bench'], controller: ['pad', 'rumble'],
   'play full screen': ['bay'], save: ['stats', 'console'], cutscenes: ['sim'], input: ['burst', 'field'], UI: ['small'],
