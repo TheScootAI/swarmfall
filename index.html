@@ -924,7 +924,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.b733';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.5306';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3202,7 +3202,7 @@ const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg
 // out the mines settle, sideways and up and down, so a field is wider than it is tall and always leaves the ship room beside it.
 // glide: seconds a mine takes to its place; arm: seconds more until it is live. drift: how fast they all sink. size: a mine's own radius.
 // warn: a mine turns red, and only then can hurt, this far above the highest place the ship can touch one (mineLine).
-const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, under: 34, open: 290, spin: 0.55, turn: 13, gap: 0.13,
+const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, under: 26, open: 290, spin: 0.55, turn: 13, gap: 0.13,
   rx: 78, ry: 50, glide: 0.55, arm: 0.2, drift: 19, size: 8, warn: 34, fizz: 0.4 };
 // The Fire Hound. The owner: "a drone that breaths fire on ships that get close. Does ok damage with direct flame but then they are
 // on fire. Need to balance that so it is not just killing everything that gets close instantly". reach: how far its flame goes, from its
