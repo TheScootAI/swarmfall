@@ -159,7 +159,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     // everything met: the list with every enemy's picture, and the entry of a few, large
     await page.evaluate(() => { const s = window.__swarmfall; for (const k in s.INTRO_TEXT) s.meta.seen[k] = true; s.openConsole(); }); await page.waitForFunction(() => !window.__swarmfall.CXP.want.length, null, { timeout: 120000 }); await page.waitForTimeout(300); await snap(page, tag + '9-all');
     await page.evaluate(() => { const el = document.getElementById('scrConsole'); el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(300); await snap(page, tag + '9-all-end');
-    for (const k of ['mite', 'elite', 'beetle', 'warden', 'triad', 'final']) { await page.evaluate(k => { window.__swarmfall.CXP.shots = 0; document.querySelector('#cxBody [data-id="e:' + k + '"]').click(); }, k); await page.waitForFunction(() => window.__swarmfall.CXP.shots > 1, null, { timeout: 60000 }); await snap(page, tag + '9-' + k); await page.evaluate(() => document.getElementById('cxBack').click()); }
+    for (const k of ['mite', 'elite', 'beetle', 'warden', 'triad', 'final', 'scrap', 'heart', 'missile']) { await page.evaluate(k => { window.__swarmfall.CXP.shots = 0; document.querySelector('#cxBody [data-id="e:' + k + '"]').click(); }, k); await page.waitForFunction(() => window.__swarmfall.CXP.shots > 1, null, { timeout: 60000 }); await snap(page, tag + '9-' + k); await page.evaluate(() => document.getElementById('cxBack').click()); }
   }
   if (!BOSSES_ONLY && !PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !FIELD_ONLY && !SAFE_ONLY) {
   page = await open();
