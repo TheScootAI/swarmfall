@@ -3878,7 +3878,7 @@ function siegeMad(e, sec) { e.mode = 'aim'; e.pt = e.aimT = sec; e.mad = 0; e.pu
 // it hits the bottom: a deep slam, a big slow shake, a flash and a white ring, and dust thrown out low and wide
 function siegeSlam(e) {
   const Q = SIEGE.slam; e.y = H - 44; e.mode = 'back'; e.quake = Q.quake; SIEGES.slams++;
-  shake(Q.shake); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, 0xb8ffea, 0.5);
+  shake(Q.shake); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, 0xcfe0ff, 0.5);
   burst(e.x, e.y + 24, FLASH_RGB, 16, 180, 0.4); burst(e.x, e.y + 24, DUST_RGB, 18, 240, 0.6);
   for (let i = 0; i < Q.dust; i++) { const s = i % 2 ? 1 : -1; smoke(e.x + s * rand(4, 30), e.y + rand(14, 30), DUST_RGB, s * rand(70, 300), rand(-50, 8), rand(0.8, 1.4), rand(14, 24), 0.6); }
   SFX.slam(); rumble('slam');
