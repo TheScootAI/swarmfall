@@ -843,7 +843,7 @@ h1 b{color:var(--hot);font-weight:700}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.8e62';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.232f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -7944,9 +7944,9 @@ function padEnsure(scr) {
   if (f && f.isConnected && !f.disabled && !f.hidden && scr.contains(f)) return f;
   let pick = null;
   if (PADS.had && PADS.key) { pick = scr.querySelector(PADS.key); if (!padOk(pick)) pick = null; }
-  if (!pick && PADS.had) {   // the nearest to where it was, keeping out of the bottom bar if it was not there (a bought-out module must not leave the ring on Launch)
+  if (!pick && PADS.had) {   // the nearest to where it was, keeping to the bottom bar if it was there and out of it if it was not (a bought-out module must not leave the ring on Launch, nor Fly again leave it on End this run)
     let best = 1e9;
-    for (let pass = 0; pass < 2 && !pick; pass++) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b) && (pass || PADS.bar || !b.closest('.dockbar'))) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } }
+    for (let pass = 0; pass < 2 && !pick; pass++) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b) && (pass || PADS.bar === !!b.closest('.dockbar'))) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } }
   }
   if (!pick) { const a = document.activeElement; if (a && a !== document.body && scr.contains(a) && padOk(a) && a.matches(PAD_CAND)) pick = a; }
   if (!pick && PAD_FIRST[scr.id]) { const b = scr.querySelector(PAD_FIRST[scr.id]); if (padOk(b)) pick = b; }
@@ -7972,7 +7972,8 @@ function padMove(scr, dir) {   // 1 up, 2 down, 3 left, 4 right
     const q = b.getBoundingClientRect(), bx = q.left + q.width / 2, by = q.top + q.height / 2;
     let along, across;
     if (dir <= 2) { along = dir === 1 ? cy - by : by - cy; across = Math.max(0, q.left - r.right, r.left - q.right) * 2 + Math.abs(bx - cx) * 0.1; }
-    else { along = dir === 3 ? cx - bx : bx - cx; across = Math.max(0, q.top - r.bottom, r.top - q.bottom) * 4 + Math.abs(by - cy) * 0.1; }
+    else { if (q.left <= cx && q.right >= cx) continue;   // a control that spans this one's middle is above or below it, never beside it (a full-width setting over a pair of keys)
+      along = dir === 3 ? cx - bx : bx - cx; across = Math.max(0, q.top - r.bottom, r.top - q.bottom) * 4 + Math.abs(by - cy) * 0.1; }
     if (along < 4) continue;
     const s = along + across;
     if (s < bestS) { bestS = s; best = b; }
