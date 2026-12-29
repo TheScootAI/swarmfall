@@ -57,6 +57,8 @@ const VIEWS = {
   titlewide: { dev: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, f: () => { __step(420); } },
   titlesmall: { dev: { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2 }, f: () => { __step(420); } },
   // every ordinary kind, large, on the plain backdrop: for judging the models. Then the bosses.
+  // the home-screen icon, from the game's own models: the ship, its shots, a wasp and two mites over the blue world. Cut to size by tools/icon.sh
+  icon: { dev: { viewport: { width: 512, height: 512 }, deviceScaleFactor: 2 }, f: () => { __icon(); } },
   zoo: { f: () => { __zoo(['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], 2, 3.1); } },
   bosszoo: { f: () => { __zoo(['boss', 'cube', 'warden', 'siege', 'triad', 'final'], 2, 1.5); } },
   shipzoo: { f: () => { __zoo([], 2, 1); const s = window.__swarmfall; s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; } },
@@ -84,6 +86,14 @@ const VIEWS = {
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
   k.planet.m.position.y = -9000; k.SKY.next = 1e9; k.SKY.sp = 1; __skyGo(20); if (kind != null) k.planetSet(kind, r, x, y); };
 window.__skyGo = sec => { const k = window.__swarmfall.backdrop.userData; for (let i = 0; i < sec * 10; i++) k.skyStep(0.1, 1, false); dispatchEvent(new Event('resize')); };
+window.__icon = () => { const s = window.__swarmfall, k = s.backdrop.userData, fix = (o, key, v) => Object.defineProperty(o, key, { get: () => v, set() {} });   // fix: held at this value whatever each frame sets
+  __sky(3, 0, 700, 60, 175); fix(k.planet.u.power, 'value', 1.5); fix(k.SKY.u.hush, 'value', 0); for (const c of 'rgb') fix(s.backdrop.material.color || {}, c, { r: 2.6, g: 1.9, b: 2.5 }[c]);
+  s.scene.traverse(o => { if (o.name === 'rock') o.position.y = -9000; if (o.name === 'wall') fix(o, 'visible', false); if (o.isPointLight) fix(o, 'intensity', 0); }); const st = document.createElement('style'); st.textContent = '#stage ~ *, .fmask { visibility: hidden !important; } #stage { visibility: visible !important; }'; document.head.appendChild(st);
+  const put = (t, x, y, sc, z, ry) => { const e = s.spawnEnemy(t, 0, 0, {}); e.state = 'form'; e.g.visible = true; e.g.position.set(x, y, 0); e.g.scale.setScalar(sc); e.g.rotation.set(0.12, ry, z); };
+  put('wasp', 0, 226, 8.4, 0, 0.1); put('mite', -205, 84, 7.8, 0.42, 0.3); put('mite', 205, 84, 7.8, -0.42, -0.3);
+  s.P.alive = true; s.P.inv = 0; s.P.vx = 0; s.P.shieldUp = false; s.ship.visible = true; s.ship.scale.setScalar(11); s.P.x = 180; s.P.y = 528; window.__x = 180; s.ship.rotation.set(0, 0, 0); fix(s.ship.rotation, 'y', 0);
+  let pb; s.scene.traverse(o => { if (o.isInstancedMesh && o.renderOrder === 4 && !pb) pb = o; }); const im = new THREE.InstancedMesh(pb.geometry, pb.material, 2); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.frustumCulled = false; im.renderOrder = 4; im.layers.enable(1); const c = new THREE.Color(0x5fe4ff);
+  [-1, 1].forEach((q, n) => { im.instanceMatrix.array.set([q * 88, 22, 20, 0, 0, 1, 58, 24, 0.5, 0, 0, 0.6, 5.5, 0, 0, 0], n * 16); im.instanceColor.array.set([c.r, c.g, c.b], n * 3); }); s.scene.add(im); };
 window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201;
   const es = types.map(t => { const e = s.spawnEnemy(t, 0, 0, t === 'boss' ? { tint: 0xff4f8b } : {}); e.state = 'form'; return e; }); s.G.state = 'pause'; s.G.eb.length = s.G.pb.length = 0;
   es.forEach((e, i) => { const x = (i % cols + 0.5) * 402 / cols - 201, y = 300 - Math.floor(i / cols) * (types.length > 6 ? 165 : 215); e.g.visible = true; e.g.position.set(x, y, 0); e.g.scale.setScalar(k * (e.elite ? 0.8 : 1)); e.g.rotation.set(0.2, 0.3, 0); }); }`;

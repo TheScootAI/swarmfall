@@ -1601,6 +1601,7 @@ const stars = (() => {
   const p = new THREE.Mesh(g, m); p.name = 'stars'; p.frustumCulled = false; scene.add(p); return { g, p };
 })();
 const wallL = part(geo.plane, M.wall, 1.5, 1, 1), wallR = wallL.clone(); scene.add(wallL, wallR);
+wallL.name = wallR.name = 'wall';
 
 // ---- the effects' batch ----
 // Sparks, gas, smoke, shockwaves, lightning, fireballs, flashes and soft lights are all quads of ONE instanced mesh, so
