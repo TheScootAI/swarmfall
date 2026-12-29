@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.743c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.06f3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5528,9 +5528,9 @@ const WAKE_RGB = [0.35, 0.85, 0.8];
 function updateCruise(e, dt) { if (e.type === 'ray') cruiseRay(e, dt); else cruiseMite(e, dt); if (e.state === 'cruise') { const c = e.cr, was = c.deep; c.deep = c.mode === 'turn' || c.mode === 'down' ? 0 : Math.max(deepAt(e.y), smooth(c.low)); if (e.type === 'ray' && was >= 0.5 && c.deep < 0.5) CHASES.up += 1 + c.kid; e.z = e.y < -20 || c.deep > 0.02 ? -100 : 0; } }   // above the top edge, or still under the ship, it is out of everything's reach
 // A ray is destroyed. Not a fireball: a soft burst, its lights go out one side after the other, and it folds its wings, dims and sinks, then comes apart
 // (rayFallStep). It counts as gone at once; only its model stays for a moment (RAYFALL), taken off the field for good at the end, never put back.
-const RAYFALL = [], PEARL_RGB = [0.92, 0.80, 0.95];
+const RAYFALL = [], GLIM_RGB = [0.92, 0.80, 0.95];
 function rayFx(e) {
-  const c = pale(e.def.col); flash(e.x, e.y, 120000); boomFx(e.x, e.y, 30, c, 0.5, 0.7); ringFx(e.x, e.y, 8, 92, PEARL_RGB, 0.6); shards(e.x, e.y, c, 7, 130, 4, 0.8); burst(e.x, e.y, PEARL_RGB, 16, 90, 0.9);
+  const c = pale(e.def.col); flash(e.x, e.y, 120000); boomFx(e.x, e.y, 30, c, 0.5, 0.7); ringFx(e.x, e.y, 8, 92, GLIM_RGB, 0.6); shards(e.x, e.y, c, 7, 130, 4, 0.8); burst(e.x, e.y, GLIM_RGB, 16, 90, 0.9);
   SFX.boom(); SFX.lament(); shake(4);
 }
 function rayFallStep(dt) {
