@@ -287,6 +287,16 @@ const GROUPS = {
         if (out.ball !== undefined || w.dead || performance.now() - t0 > 15000) { for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; return done(out); }
         requestAnimationFrame(f); })(); }));
     check(df.early === '0,0,2' && df.late === '1,1,0,3' && df.quiet === '0,0' && df.ball === true, 'in flight: before wave 7 only a wasp fires; from wave 7 a diving weaver and splitter each fire one slow ball; a mite never does; nobody on a quiet wave', JSON.stringify(df));
+    // The wyrm's head leads (the owner: "Can their heads lead the way?"): over real weaving dives it points the way it flies, up the screen too, and no part leaves its hit circle.
+    const wy = await page.evaluate(() => { const s = window.__swarmfall, wr = a => Math.atan2(Math.sin(a), Math.cos(a)), err = []; let reach = 0;
+      const run = path => { const e = s.spawnEnemy('weaver', null, null, { x: 200, y: 60 }), g = e.g, u = g.userData, V = g.position.constructor, v = new V(); let ox = null, oy = null;
+        for (let i = 0; i < 120; i++) { const [x, y] = path(i / 60); s.wyrmLook(g, x, y, i / 60, 1 / 60);
+          if (i > 25 && Math.hypot(x - ox, y - oy) * 60 > 130) err.push(Math.abs(wr(u.head.rotation.z - Math.atan2(x - ox, y - oy)))); ox = x; oy = y;
+          if (i % 8 === 0) { g.position.set(0, 0, 0); g.updateMatrixWorld(true); for (const m of [u.head, ...u.segs]) { const A = m.geometry.attributes.position; for (let k = 0; k < A.count; k++) { v.fromBufferAttribute(A, k).applyMatrix4(m.matrixWorld); reach = Math.max(reach, Math.hypot(v.x, v.y)); } } } }
+        e.dead = true; s.scene.remove(g); };
+      for (const ph of [0, 1.6, 3.2, 4.7]) run(t => { const a = s.WEAVE.rate * t + ph; return [200 + s.WEAVE.across / s.WEAVE.rate * Math.sin(a), 60 + 200 * (t - s.WEAVE.pulse * Math.sin(2 * a) / (2 * s.WEAVE.rate))]; }); run(t => [200, 700 - 240 * t]);
+      err.sort((a, b) => a - b); return { mid: Math.round(err[err.length >> 1] * 57.3), most: Math.round(err[Math.floor(err.length * 0.95)] * 57.3), reach: +reach.toFixed(2), r: s.ET.weaver.r }; });
+    check(wy.mid < 20 && wy.most < 50 && wy.reach <= wy.r, 'the wyrm: its head points the way it flies, whichever way that is, and all of it stays inside its hit circle', JSON.stringify(wy));
     // (The diving wasp and beetle are the check's own: the formation's roll does not always hold a beetle.)
     // Quiet waves: on every 14th wave (never a boss wave) nothing fires. No darts from the formation or from a diving wasp, no missiles from a beetle, no laser.
     const qw = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = { which: [14, 28, 42, 13, 56].map(w => s.quietWave(w)).join(), noBoss: [7, 13, 19, 25, 31, 37, 43, 49, 55].every(w => s.isBossWave(w) && !s.quietWave(w)), shots: 0, missiles: 0, laser: false }, t0 = performance.now();
