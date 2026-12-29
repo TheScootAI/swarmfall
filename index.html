@@ -921,7 +921,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.23ee';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.cbfd';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5801,7 +5801,7 @@ const eagBombs = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, x0: 0
 // (a beetle or Queen that is about to charge or charging is let be; one climbing back is aimed at where it will be when the bombs fall)
 const eagOk = e => stratOk(e) && !(e.def.boss && (e.mode === 'aim' || e.mode === 'charge' || e.fm === 'aim' || e.fm === 'charge')), eagY = e => e.def.boss && (e.mode === 'back' || e.fm === 'back') ? Math.max(140, e.y - SIEGE.back * EAGLE.climb) : e.y;
 function eagleAim(n) {
-  const Q = EAGLE, low = P.y - Q.clear, len = (n - 1) * Q.gap, reach = Q.r * 0.8, L = EAG_LINE; L.w = 0;
+  const Q = EAGLE, low = P.y - Q.clear, len = (n - 1) * Q.gap, reach = Q.r * S.blastK * 0.8, L = EAG_LINE; L.w = 0;
   for (const a of G.enemies) {
     const ay = eagY(a); if (!eagOk(a) || ay > low || ay < 8) continue;
     for (let s = -1; s < 2; s += 2) {
@@ -9186,6 +9186,7 @@ $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, bu
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
 window.__swarmfall = { nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 requestAnimationFrame(frame);
 })();
