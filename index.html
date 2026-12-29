@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.409d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.fb70';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1288,7 +1288,7 @@ const M = {
   shield: shieldMat(),
   wall: new THREE.MeshBasicMaterial({ color: 0x3a4391, transparent: true, opacity: 0.6, fog: false }),
 };
-M.beamCore.visible = false; M.flashKit.emissive.setRGB(0.40, 0.44, 0.52);
+M.beamCore.visible = false; M.flashKit.emissive.setRGB(0.40, 0.44, 0.52); M.flashSoft = foeMat(1.25); M.flashSoft.emissive.setRGB(0.1, 0.17, 0.18);   // flashSoft: the blink of something very large (the void ray): it lifts, in its own colours, and does not go white
 function part(g, m, sx, sy, sz, x = 0, y = 0, z = 0, rz = 0) {
   const mesh = new THREE.Mesh(g, m); mesh.scale.set(sx, sy, sz); mesh.position.set(x, y, z); mesh.rotation.z = rz;
   if (m.userData.glow) mesh.layers.enable(GLOW);
@@ -2244,7 +2244,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash]) g.add(new THREE.Mesh(geo.plane, m)); g.add(new THREE.Mesh(geo.hindWings, M.film)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft]) g.add(new THREE.Mesh(geo.plane, m)); g.add(new THREE.Mesh(geo.hindWings, M.film)); scene.add(g);
   try { renderer.setRenderTarget(q ? composer.renderTarget1 : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
 let composer = null, bloom = null, mixPass = null, glowRT = null;
@@ -2344,7 +2344,7 @@ const ET = {
   // The beetle stops partway down and launches its missiles, missileGap seconds apart. Then it must not fly over them
   // (the owner: "when the beetle moves it should go left or right and then diagonally"): it slides `aside` units to
   // one side at asideSpeed, then dives on a diagonal, moving `slope` sideways for every unit down.
-  ray: { hp: 400, r: 20, speed: 60, scrap: 2, col: [0.16, 0.78, 0.74] },   // the void ray. A stand-in, only so that its model can be built and looked at: its real numbers are the stage's
+  ray: { hp: 400, r: 20, speed: 60, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18 },   // the void ray. A stand-in, only so that its model can be built and looked at: its real numbers are the stage's
   beetle: { hp: 85, r: 15, speed: 75, scrap: 1, col: [0.18, 0.84, 0.71], missiles: 1, missileGap: 0.8, budget: 99, aside: 70, asideSpeed: 160, slope: 0.8 },
   lancer: { hp: 34, r: 12, scrap: 0.7, col: [1, 0.25, 0.35] },
   latcher: { hp: 16, r: 10, speed: 420, scrap: 0.5, col: [0.86, 0.9, 1], latch: true },   // very fast: leaps at the ship, clamps on and blows up (LATCH)
@@ -3471,8 +3471,8 @@ function beetlePose(g, open, t) {
 // upstroke; twist: how far each length's front edge dips as it comes down; heave, nod: how the body rides the beat; bankMax: the most it rolls (its back
 // always faces the eye: its lights are there); lean: how much the outside wing lifts in a roll; tail: each length's share of the curl, its own slow
 // wave and how far that swings; limp: how a hurt ray's left tip hangs (rayHurt).
-const RAY = { hinge: [13, 27, 41], slope: [[13, 0], [27, -0.12], [41, -0.36], [51, -0.16], [53, 0]], az: -0.3, depth: [-3, 7], rate: 2.3, lag: 0.8, rest: [0.02, 0.05, 0.08], amp: [0.3, 0.32, 0.4], glide: [0.1, 0.07, 0.1], flick: 0.22, twist: [0.03, 0.06, 0.1],
-  heave: 1.4, nod: 0.045, bankMax: 0.7, lean: 0.25, tail: { share: [0.5, 0.8, 1], rate: 1.7, swing: [0.05, 0.09, 0.14], lag: 1.1 }, limp: 0.55,
+const RAY = { hinge: [13, 27, 41], slope: [[13, 0], [27, -0.12], [41, -0.36], [51, -0.16], [53, 0]], az: -0.3, depth: [-3, 7], rate: 2.3, lag: 0.8, rest: [0.1, 0.12, 0.1], amp: [0.2, 0.23, 0.22], glide: [0.1, 0.07, 0.1], flick: 0.1, twist: [0.03, 0.06, 0.1],
+  plate: [8, -10, 0], heave: 1.4, nod: 0.045, bankMax: 0.7, lean: 0.25, tail: { share: [0.5, 0.8, 1], rate: 1.7, swing: [0.05, 0.09, 0.14], lag: 1.1 }, limp: 0.55,
   cs: [0, 0.04, 0.12, 0.25, 0.42, 0.6, 0.78, 0.92, 1], xs: [[0, 2, 4.5, 7, 10, 13], [13, 16.5, 20, 23.5, 27], [27, 30.5, 34, 37.5, 41], [41, 44.5, 48, 51, 53]] };
 const rySpline = T => x => { let i = 0; while (i < T.length - 2 && x > T[i + 1][0]) i++;
   const a = T[Math.max(0, i - 1)], b = T[i], c = T[i + 1], d = T[Math.min(T.length - 1, i + 2)], h = c[0] - b[0], t = clamp((x - b[0]) / h, 0, 1), m1 = (c[1] - a[1]) / (c[0] - a[0]) * h, m2 = (d[1] - b[1]) / (d[0] - b[0]) * h, t2 = t * t, t3 = t2 * t;
@@ -3488,17 +3488,17 @@ const rySl = x0 => { const T = RAY.slope; if (x0 <= T[0][0]) return 0; let i = 0
 const ryX = (x0, c) => { const sl = rySl(x0); let x = x0; if (sl) for (let i = 0; i < 6; i++) x = x0 + sl * lerp(RYS.lead(x), RYS.trail(x), c); return x; };   // where the cut that starts at x0 is, c along the chord
 const ryTop = (x, y) => { const ax = Math.abs(x), yl = RYS.lead(ax), yt = RYS.trail(ax); return rySkin(x, clamp((y - yl) / (yt - yl), 0, 1), false, [0, 0, 0])[2]; };   // how high its back is at a place
 // A patch of that skin, as a shape for a kit. xs, cs: the lines it is cut along; side: 1 the right, -1 its mirror image; o.at: the hinge it hangs on
-// (its own origin); o.bot: the belly; o.lift: raised this far, as a plate, with a wall round it; o.pil: how much its corners' light is turned outward,
+// (its own origin; o.org: any other place for it); o.bot: the belly; o.lift: raised this far, as a plate, with a wall round it; o.pil: how much its corners' light is turned outward,
 // so that it reads as a plate with rounded edges at no cost in triangles.
 function ryPatch(xs, cs, side, o = {}) {
-  const pos = [], nor = [], ox = o.at || 0, oz = o.at ? RAY.az : 0, lift = o.lift || 0, pil = o.pil || 0, A = [0, 0, 0], B = [0, 0, 0], nx = xs.length, nc = cs.length, V = [], e = 0.02;
+  const pos = [], nor = [], ox = o.at || (o.org ? o.org[0] : 0), oy = o.org ? o.org[1] : 0, oz = o.at ? RAY.az : o.org ? o.org[2] : 0, lift = o.lift || 0, pil = o.pil || 0, A = [0, 0, 0], B = [0, 0, 0], nx = xs.length, nc = cs.length, V = [], e = 0.02;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nc; j++) { const c = (o.cs ? o.cs(i) : cs)[j], x = ryX(xs[i], c), p = rySkin(x, c, o.bot, [0, 0, 0]); let n;
     if (c <= 0 || c >= 1) { const d = ((c <= 0 ? RYS.lead : RYS.trail)(Math.abs(x) + e) - (c <= 0 ? RYS.lead : RYS.trail)(Math.max(0, Math.abs(x) - e))) / (Math.abs(x) < e ? e : 2 * e), s = c <= 0 ? 1 : -1; n = [d * s, -s, o.bot ? -0.5 : 0.5]; }
     else { rySkin(x + e, c, o.bot, A); rySkin(Math.max(0, x - e), c, o.bot, B); const ux = A[0] - B[0], uy = A[1] - B[1], uz = A[2] - B[2]; rySkin(x, Math.min(1, c + e), o.bot, A); rySkin(x, Math.max(0, c - e), o.bot, B);
       const vx = A[0] - B[0], vy = A[1] - B[1], vz = A[2] - B[2]; n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; if (o.bot) n = n.map(v => -v); }
     let l = Math.hypot(...n) || 1; n = n.map(v => v / l);
     if (pil) { const u = nx > 1 ? i / (nx - 1) * 2 - 1 : 0, v = nc > 1 ? j / (nc - 1) * 2 - 1 : 0; n[0] += pil * u * u * u; n[1] += pil * v * v * v; l = Math.hypot(...n); n = n.map(q => q / l); }
-    V.push([(p[0] - ox) * side, p[1], p[2] - oz + lift, n[0] * side, n[1], n[2]]); }
+    V.push([(p[0] - ox) * side, p[1] - oy, p[2] - oz + lift, n[0] * side, n[1], n[2]]); }
   const put = (...q) => { for (const v of side > 0 ? q : q.reverse()) { pos.push(v[0], v[1], v[2]); nor.push(v[3], v[4], v[5]); } }, at = (i, j) => V[i * nc + j];
   for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nc - 1; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); if (o.bot) put(a, c, b, a, d, c); else put(a, b, c, a, c, d); }
   if (lift) { const ring = []; for (let i = 0; i < nx; i++) ring.push(at(i, 0)); for (let j = 1; j < nc; j++) ring.push(at(nx - 1, j)); for (let i = nx - 2; i >= 0; i--) ring.push(at(i, nc - 1)); for (let j = nc - 2; j > 0; j--) ring.push(at(0, j));
@@ -3521,26 +3521,27 @@ function ryTube(pts, side, sides = 6) {
   for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; put(R[k][i], R[k + 1][j], R[k][j], R[k][i], R[k + 1][i], R[k + 1][j]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); return g;
 }
+RAY.plate[2] = ryTop(8, -10);
 { const P = Math.PI, C = RAY.cs, X = RAY.xs, [h1, h2, h3] = RAY.hinge, DK = 0x0a4f5c, DK2 = 0x0d6068, TQ = 0x20c8b4, MID = 0x12898a, PL = 0xe6f2ea, BL = 0xc4dcd4, JD = 0x041d25, LT = 0x8fecdc, GL = 0xd6fff4;
   const mk = (n, f) => { geo[n] = f(1); geo[n + '~'] = f(-1); }, p = (n, col, surf) => [n, col, 1, 1, 1, 0, 0, 0, 0, 0, 0, surf], on = (x, y, d = 0) => ryTop(x, y) + d;
-  // the skin of each length, in bands along the chord: the front edge's trim, the back plates, a band behind them, the back edge; then its belly and its knuckle
-  const bands = [[0, 2], [2, 4], [4, 6], [6, 7], [7, 8]], bot = [0, 0.3, 1];
-  X.forEach((xs, k) => { const at = k ? RAY.hinge[k - 1] : 0; bands.forEach(([a, b], i) => mk('ry' + k + i, s => ryPatch(xs, C.slice(a, b + 1), s, { at, pil: i === 1 || i === 2 ? 0.4 : 0.2 })));
+  // the skin of each length, in bands along the chord: the front edge's trim, the back plate, a band behind it, the back edge; then its belly and its knuckle
+  const bands = [[0, 2], [2, 5], [5, 7], [7, 8]], bot = [0, 0.3, 1];
+  X.forEach((xs, k) => { const at = k ? RAY.hinge[k - 1] : 0; bands.forEach(([a, b], i) => mk('ry' + k + i, s => ryPatch(xs, C.slice(a, b + 1), s, { at, pil: i === 1 ? 0.3 : 0.2 })));
     mk('ry' + k + 'b', s => ryPatch(xs, bot, s, { at, bot: true })); if (k < 3) mk('ry' + k + 'n', s => ryNose(RAY.hinge[k], at, s)); });
   mk('ryCav', s => ryPatch([4.6, 7, 9.6, 11.6], [0, 1, 2], s, { lift: 0.04, cs: i => [0.125, lerp(0.125, [0.46, 0.43, 0.38, 0.33][i], 0.5), [0.46, 0.43, 0.38, 0.33][i]] }));   // what its shoulder plates cover: dark, with two pale ribs
-  mk('ryPlate', s => ryPatch([3.4, 4.2, 6.2, 8.6, 11, 12.7], [0, 1, 2, 3], s, { lift: 0.55, pil: 0.5, cs: i => [0, 0.3, 0.7, 1].map(f => lerp([0.13, 0.1, 0.1, 0.104, 0.108, 0.112][i], [0.4, 0.5, 0.475, 0.425, 0.365, 0.315][i], f)) }));
+  mk('ryPlate', s => ryPatch([3.4, 4.2, 6.2, 8.6, 11, 12.7], [0, 1, 2, 3], s, { org: RAY.plate, lift: 0.55, pil: 0.5, cs: i => [0, 0.3, 0.7, 1].map(f => lerp([0.13, 0.1, 0.1, 0.104, 0.108, 0.112][i], [0.4, 0.5, 0.475, 0.425, 0.365, 0.315][i], f)) }));
   mk('rySide', s => ryPatch([13, 16, 19.5, 23, 26.2], [0, 1, 2], s, { at: h1, lift: 0.06, pil: 0.3, cs: i => [0, 0.5, 1].map(f => lerp(0.112 + i * 0.005, [0.305, 0.26, 0.21, 0.17, 0.137][i], f)) }));   // the pale of the shoulder, carried out along the wing
   mk('ryHorn', s => ryTube([[7.6, -17, 0.6, 2.5, 1.7], [7.9, -20.4, 0.8, 2.25, 1.5], [7.7, -23.2, 0.8, 1.8, 1.25]], s)); mk('ryHornTip', s => ryTube([[7.7, -23.2, 0.8, 1.8, 1.25], [7.0, -25.9, 0.6, 1.25, 0.9], [5.9, -28, 0.4, 0.65, 0.5], [5.4, -28.8, 0.3, 0.06, 0.06]], s));
   lathe('ryTail', [[0, -0.03], [1, 0], [1, 0], [0.72, 1], [0.72, 1], [0, 1.03]], 6);
-  const skin = k => [p('ry' + k + '0', TQ, 'shell'), p('ry' + k + '1', DK, 'shell'), p('ry' + k + '2', DK2, 'shell'), p('ry' + k + '3', DK, 'shell'), p('ry' + k + '4', TQ, 'shell'), p('ry' + k + 'b', BL, 'paint'), ...(k < 3 ? [p('ry' + k + 'n', DK, 'shell')] : [])];
+  const skin = k => [p('ry' + k + '0', TQ, 'shell'), p('ry' + k + '1', DK, 'shell'), p('ry' + k + '2', DK2, 'shell'), p('ry' + k + '3', TQ, 'shell'), p('ry' + k + 'b', BL, 'paint'), ...(k < 3 ? [p('ry' + k + 'n', DK, 'shell')] : [])];
   const spot = (x, y, r, at) => ['oct', LT, r * 1.5, r * 0.75, 0.4, x - at, y, on(x, y, 0.1) - (at ? RAY.az : 0), -0.25, 0, 0, 'lit'], along = (x, f) => lerp(RYS.lead(x), RYS.trail(x), f);
   FOE.ray = { ao: RAY.depth,
-    body: [...both(...skin(0), p('ryCav', JD, 'dark'), p('ryHorn', DK, 'shell'), p('ryHornTip', PL, 'paint'),
+    body: [...both(...skin(0), p('ryCav', JD, 'dark'), p('ryHorn', TQ, 'shell'), p('ryHornTip', PL, 'paint'),
         ['slab', LT, 4.6, 0.5, 0.4, 7.2, -10.6, on(7.2, -10.6, 0.25), -0.2, 0, 0, 'lit'], ['slab', LT, 4.2, 0.5, 0.4, 7.4, -7, on(7.4, -7, 0.25), -0.2, 0, 0, 'lit'],
         ['oct', JD, 1.5, 1.7, 1.3, 9.6, -16.4, on(9.6, -16.4, 0.2), 0, 0, 0, 'dark']),
-      ['slab', JD, 11, 2.6, 2.6, 0, -20.6, 0.4, 0, 0, 0, 'dark'], ['slab', PL, 9.4, 0.7, 0.8, 0, -22.1, -0.7, 0, 0, 0, 'paint'], ['fang', JD, 2.2, 3.4, 2.4, 0, 16.4, on(0, 16.4, 0.6), P, 0, 0, 'dark'],
-      ...[[-12, 1.5], [-6.5, 1.8], [-1, 1.8], [4.5, 1.6], [10, 1.3]].map(([y, w]) => ['oct', JD, w, 2.6, 0.8, 0, y, on(0, y, 0.1), 0, 0, 0, 'dark'])],
-    glow: both(['oct', GL, 0.6, 0.6, 0.5, 9.7, -16.7, on(9.7, -16.7, 1)], ...[2.2, 5, 7.8].map(y => ['slab', GL, 3.4, 0.45, 0.35, 5.6, y, on(5.6, y, 0.12), -0.32])),
+      ['slab', JD, 10.4, 1.8, 2.4, 0, -20.4, 0.2, 0, 0, 0, 'dark'], ['fang', JD, 2.2, 3.4, 2.4, 0, 16.4, on(0, 16.4, 0.6), P, 0, 0, 'dark'],
+      ...[[-12, 1.5], [-6.5, 1.8], [-1, 1.8], [4.5, 1.6], [10, 1.3]].map(([y, w]) => ['oct', 0x0a3640, w * 0.8, 2.4, 0.7, 0, y, on(0, y, 0.1), 0, 0, 0, 'dark'])],
+    glow: both(['oct', GL, 0.6, 0.6, 0.5, 9.7, -16.7, on(9.7, -16.7, 1)], ...[2.2, 5, 7.8].map(y => ['slab', GL, 2.8, 0.36, 0.3, 5.6, y, on(5.6, y, 0.12), -0.32])),
     parts: { wingR: [...skin(1), p('rySide', PL, 'paint'), ...[16.5, 20.5, 24].map((x, i) => spot(x, along(x, 0.69), 1.25 - i * 0.1, h1))], midR: [...skin(2), ...[29.5, 33.5, 37.5].map((x, i) => spot(x, along(x, 0.69), 1 - i * 0.1, h2))],
       tipR: [...skin(3), ...[43.5, 47].map((x, i) => spot(x, along(x, 0.66), 0.72 - i * 0.14, h3))], plateR: [p('ryPlate', PL, 'paint')],
       tail1: [['ryTail', DK, 1.3, 13, 1.2, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 1.5, 1.2, 1.4, 0, 0.2, 0, 0, 0, 0, 'dark']], tail2: [['ryTail', MID, 0.94, 13, 0.9, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 1.2, 1, 1.1, 0, 0, 0, 0, 0, 0, 'dark']],
@@ -3551,13 +3552,13 @@ function rayBuild(g) {
   const f = FOE.ray, u = g.userData, rig = u.rig = new THREE.Group(), [h1, h2, h3] = RAY.hinge;
   u.body = kitMesh('ray', f.body, M.foe, f.ao); u.glow = kitMesh('ray-glow', f.glow, M.foeGlow); rig.add(u.body, u.glow); for (const n in f.parts) u[n] = kitMesh('ray-' + n, f.parts[n], M.foe, f.ao);
   for (const [s, q] of [['R', 1], ['L', -1]]) { u['wing' + s].position.set(q * h1, 0, RAY.az); u['mid' + s].position.set(q * (h2 - h1), 0, 0); u['tip' + s].position.set(q * (h3 - h2), 0, 0); u['mid' + s].add(u['tip' + s]); u['wing' + s].add(u['mid' + s]); rig.add(u['wing' + s], u['plate' + s]); }
-  u.tail1.position.set(0, 20.6, 0.4); u.tail2.position.set(0, 13, 0); u.tail3.position.set(0, 13, 0); u.tail2.add(u.tail3); u.tail1.add(u.tail2); rig.add(u.tail1); g.add(rig); u.hurt = 0; rayHurt(g, 0); rayPose(g, 0, 1, 0, 0, 0); return g;
+  u.tail1.position.set(0, 20.6, 0.4); u.tail2.position.set(0, 13, 0); u.tail3.position.set(0, 13, 0); u.tail2.add(u.tail3); u.tail1.add(u.tail2); rig.add(u.tail1); g.add(rig); rig.traverse(m => { if (m.isMesh) m.userData.flash = m === u.glow ? M.foeGlow : M.flashSoft; }); u.hurt = 0; rayHurt(g, 0); rayPose(g, 0, 1, 0, 0, 0); return g;
 }
 // one length of a wing: lifted by `up` about its hinge line, and its front edge dipped by `dip`
 const RYAX = RAY.hinge.map(x => { const sl = rySl(x), l = Math.hypot(1, sl); return [new THREE.Vector3(sl / l, 1 / l, 0), new THREE.Vector3(-sl / l, 1 / l, 0)]; }), RYQ = new THREE.Object3D().quaternion, RYX = new THREE.Vector3(1, 0, 0);
 function ryTurn(m, i, side, up, dip) { m.quaternion.setFromAxisAngle(RYAX[i][side > 0 ? 0 : 1], -up * side); if (dip) m.quaternion.multiply(RYQ.setFromAxisAngle(RYX, dip)); }
 // How the void ray holds itself. t: its own clock; beat: how deeply it beats its wings, 0 (it glides) to 1; bank: its roll, in radians (more than 0: its own
-// right wing, the +x one, goes down, as it does when its heading grows); curl: how far its tail is bent to that side; heading: which way it flies, in radians
+// right wing, the +x one, goes down, as it does when its heading grows); curl: how far its tail trails behind such a turn (the same sign as bank); heading: which way it flies, in radians
 // (0: head down the screen, as every enemy is built; PI: away from the player; Math.atan2(vx, vy) of its speed, y down the screen). No chance, nothing made.
 function rayPose(g, t, beat, bank, curl, heading) {
   const u = g.userData, Y = RAY, ph = t * Y.rate, b = clamp(beat, 0, 1), gl = 1 - b, bk = clamp(bank, -Y.bankMax, Y.bankMax), h = u.hurt || 0;
@@ -3566,12 +3567,12 @@ function rayPose(g, t, beat, bank, curl, heading) {
   g.rotation.set(0, 0, heading); u.rig.rotation.set(b * Y.nod * c0, bk, 0); u.rig.position.z = -b * Y.heave * s0;   // the body sinks as the wings rise
   ryTurn(u.wingR, 0, 1, a0 - ln, b * Y.twist[0] * c0); ryTurn(u.midR, 1, 1, a1, b * Y.twist[1] * c1); ryTurn(u.tipR, 2, 1, a2, b * Y.twist[2] * c2);
   ryTurn(u.wingL, 0, -1, a0 + ln, b * Y.twist[0] * c0); ryTurn(u.midL, 1, -1, a1 * (1 - h * 0.5), b * Y.twist[1] * c1); ryTurn(u.tipL, 2, -1, lerp(a2, -Y.limp, h), b * Y.twist[2] * c2);
-  const T = Y.tail, w = t * T.rate; u.tail1.rotation.z = curl * T.share[0] + Math.sin(w) * T.swing[0]; u.tail2.rotation.z = curl * T.share[1] + Math.sin(w - T.lag) * T.swing[1]; u.tail3.rotation.z = curl * T.share[2] + Math.sin(w - 2 * T.lag) * T.swing[2];
+  const T = Y.tail, w = t * T.rate; u.tail1.rotation.z = -curl * T.share[0] + Math.sin(w) * T.swing[0]; u.tail2.rotation.z = -curl * T.share[1] + Math.sin(w - T.lag) * T.swing[1]; u.tail3.rotation.z = -curl * T.share[2] + Math.sin(w - 2 * T.lag) * T.swing[2];
 }
 // How hurt it looks, 0 to 1: its shoulder plates come away from its back, askew, and show the dark under them, and its left tip hangs (rayPose reads it)
 function rayHurt(g, k) {
   const u = g.userData, q = smooth(clamp(k, 0, 1)); u.hurt = q;
-  u.plateR.position.set(2.6 * q, 1.2 * q, 0.5 * q); u.plateR.rotation.set(0.1 * q, -0.3 * q, -0.22 * q); u.plateL.position.set(-1.6 * q, 2.4 * q, 0.3 * q); u.plateL.rotation.set(-0.12 * q, 0.2 * q, 0.34 * q);
+  const x = RAY.plate[0], y = RAY.plate[1], z = RAY.plate[2]; u.plateR.position.set(x + 3.4 * q, y + 2.2 * q, z + 0.8 * q); u.plateR.rotation.set(0.1 * q, -0.32 * q, -0.3 * q); u.plateL.position.set(-x - 2.2 * q, y + 3.6 * q, z + 0.5 * q); u.plateL.rotation.set(-0.14 * q, 0.22 * q, 0.42 * q);
 }
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
@@ -4963,7 +4964,7 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
     else {
       if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
-      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) if (!m.userData.sheer) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
+      else if (e.flash <= 0 && (!(e.def.boss || e.def.blink) || G.time - (e.blinkAt || 0) > (e.def.blink || 0.22))) { for (const m of e.meshes) if (!m.userData.sheer) m.material = m.userData.flash || (m.geometry.attributes.surf ? M.flashKit : M.flash);   /* blink: an enemy that is not a boss but is under fire as steadily as one. userData.flash: a model's own, gentler blink (the void ray: a third of the screen gone white is a slab) */ e.flash = 0.06; e.blinkAt = G.time; }
       SFX.hit(e.holo ? undefined : e.type);
     }
   }
