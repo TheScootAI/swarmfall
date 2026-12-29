@@ -127,7 +127,7 @@ const VIEWS = {
   // true size on swarm 9's sky, flying away among mites; then (raytrue2..) rolled, turning, head on, hurt, in a hit flash and knocked out by an EMP; raycol:
   // beside a beetle, the ship's shots and a scrap ring. raymove: six frames 1/30 s apart through the fastest of a beat (seams, popping); raybeat: six
   // across one whole beat; rayturn: six across a turn
-  ray: { f: () => { __zoo([], 2, 1); __rayAt(2000); [[0.68, 0], [2.05, 0], [1.37, 0.5], [0.2, -0.7], [0, 0, { beat: 0 }], [1, 0.45, { head: Math.PI / 2, curl: 0.5 }]].forEach(([t, bank, o], i) => __ray(92 + (i % 2) * 176, 130 + (i >> 1) * 215, 1.62, { t, bank, ...o })); __rayDraw(); } },
+  ray: { f: () => { __zoo([], 2, 1); __rayAt(2000); [[0.68, 0], [2.05, 0], [0.9, 0.7], [0.9, -0.7], [0, 0, { beat: 0 }], [1, 0.45, { head: Math.PI / 2, curl: 0.5 }]].forEach(([t, bank, o], i) => __ray(92 + (i % 2) * 176, 130 + (i >> 1) * 215, 1.62, { t, bank, ...o })); __rayDraw(); } },
   ray1: { f: () => { __zoo([], 2, 1); __rayAt(2000); __ray(180, 330, 3.3, { t: 0.45 }); __rayDraw(); }, more: [['x', 0, () => { __rays[0].ro = { t: 2.2, bank: 0.5, hurt: 1 }; __rayDraw(); }], ['ray1b', 0], ['x', 0, () => { __rays[0].ro = { t: 1.2, head: 0, bank: -0.25 }; __rayDraw(); }], ['ray1c', 0]] },
   raytrue: { f: () => { __rayStage(); __ray(180, 190, 1, { t: 0.5 }); __rayDraw(); },
     more: [['x', 0, () => { __rays[0].ro = { t: 1.5, bank: 0.5 }; __rays[0].rx = 110; __ray(270, 330, 1, { t: 2.4, bank: -0.6, curl: -0.3 }); __rayDraw(); }], ['raytrue2', 0],

@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.fb70';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.27e9';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3469,10 +3469,10 @@ function beetlePose(g, open, t) {
 // rate: how fast it beats (radians a second: a beat takes some 2.7 s); lag: how far each length's swing trails the one inboard (the wave); rest, amp:
 // each length's angle at rest and its swing at a full beat; glide: the angles it holds when it does not beat; flick: how much more the tip curls on the
 // upstroke; twist: how far each length's front edge dips as it comes down; heave, nod: how the body rides the beat; bankMax: the most it rolls (its back
-// always faces the eye: its lights are there); lean: how much the outside wing lifts in a roll; tail: each length's share of the curl, its own slow
+// always faces the eye: its lights are there); high: how much of its beat the wing a roll lifts gives up, at the most (or it would stand on edge and look cut off); tail: each length's share of the curl, its own slow
 // wave and how far that swings; limp: how a hurt ray's left tip hangs (rayHurt).
 const RAY = { hinge: [13, 27, 41], slope: [[13, 0], [27, -0.12], [41, -0.36], [51, -0.16], [53, 0]], az: -0.3, depth: [-3, 7], rate: 2.3, lag: 0.8, rest: [0.1, 0.12, 0.1], amp: [0.2, 0.23, 0.22], glide: [0.1, 0.07, 0.1], flick: 0.1, twist: [0.03, 0.06, 0.1],
-  plate: [8, -10, 0], heave: 1.4, nod: 0.045, bankMax: 0.7, lean: 0.25, tail: { share: [0.5, 0.8, 1], rate: 1.7, swing: [0.05, 0.09, 0.14], lag: 1.1 }, limp: 0.55,
+  plate: [8, -10, 0], heave: 1.4, nod: 0.045, bankMax: 0.7, high: 0.75, tail: { share: [0.5, 0.8, 1], rate: 1.7, swing: [0.05, 0.09, 0.14], lag: 1.1 }, limp: 0.55,
   cs: [0, 0.04, 0.12, 0.25, 0.42, 0.6, 0.78, 0.92, 1], xs: [[0, 2, 4.5, 7, 10, 13], [13, 16.5, 20, 23.5, 27], [27, 30.5, 34, 37.5, 41], [41, 44.5, 48, 51, 53]] };
 const rySpline = T => x => { let i = 0; while (i < T.length - 2 && x > T[i + 1][0]) i++;
   const a = T[Math.max(0, i - 1)], b = T[i], c = T[i + 1], d = T[Math.min(T.length - 1, i + 2)], h = c[0] - b[0], t = clamp((x - b[0]) / h, 0, 1), m1 = (c[1] - a[1]) / (c[0] - a[0]) * h, m2 = (d[1] - b[1]) / (d[0] - b[0]) * h, t2 = t * t, t3 = t2 * t;
@@ -3497,7 +3497,7 @@ function ryPatch(xs, cs, side, o = {}) {
     else { rySkin(x + e, c, o.bot, A); rySkin(Math.max(0, x - e), c, o.bot, B); const ux = A[0] - B[0], uy = A[1] - B[1], uz = A[2] - B[2]; rySkin(x, Math.min(1, c + e), o.bot, A); rySkin(x, Math.max(0, c - e), o.bot, B);
       const vx = A[0] - B[0], vy = A[1] - B[1], vz = A[2] - B[2]; n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; if (o.bot) n = n.map(v => -v); }
     let l = Math.hypot(...n) || 1; n = n.map(v => v / l);
-    if (pil) { const u = nx > 1 ? i / (nx - 1) * 2 - 1 : 0, v = nc > 1 ? j / (nc - 1) * 2 - 1 : 0; n[0] += pil * u * u * u; n[1] += pil * v * v * v; l = Math.hypot(...n); n = n.map(q => q / l); }
+    if (pil) { const u = nx > 1 ? i / (nx - 1) * 2 - 1 : 0, v = nc > 1 ? j / (nc - 1) * 2 - 1 : 0; n[0] += pil * 0.5 * u * u * u; n[1] += pil * v * v * v; l = Math.hypot(...n); n = n.map(q => q / l); }
     V.push([(p[0] - ox) * side, p[1] - oy, p[2] - oz + lift, n[0] * side, n[1], n[2]]); }
   const put = (...q) => { for (const v of side > 0 ? q : q.reverse()) { pos.push(v[0], v[1], v[2]); nor.push(v[3], v[4], v[5]); } }, at = (i, j) => V[i * nc + j];
   for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nc - 1; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); if (o.bot) put(a, c, b, a, d, c); else put(a, b, c, a, c, d); }
@@ -3522,7 +3522,7 @@ function ryTube(pts, side, sides = 6) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); return g;
 }
 RAY.plate[2] = ryTop(8, -10);
-{ const P = Math.PI, C = RAY.cs, X = RAY.xs, [h1, h2, h3] = RAY.hinge, DK = 0x0a4f5c, DK2 = 0x0d6068, TQ = 0x20c8b4, MID = 0x12898a, PL = 0xe6f2ea, BL = 0xc4dcd4, JD = 0x041d25, LT = 0x8fecdc, GL = 0xd6fff4;
+{ const P = Math.PI, C = RAY.cs, X = RAY.xs, [h1, h2, h3] = RAY.hinge, DK = 0x0a4558, DK2 = 0x0b4e60, TQ = 0x17a2b2, MID = 0x0f7486, PL = 0xe6f2ea, BL = 0xc4dcd4, JD = 0x041d25, LT = 0x8fecdc, GL = 0xd6fff4;
   const mk = (n, f) => { geo[n] = f(1); geo[n + '~'] = f(-1); }, p = (n, col, surf) => [n, col, 1, 1, 1, 0, 0, 0, 0, 0, 0, surf], on = (x, y, d = 0) => ryTop(x, y) + d;
   // the skin of each length, in bands along the chord: the front edge's trim, the back plate, a band behind it, the back edge; then its belly and its knuckle
   const bands = [[0, 2], [2, 5], [5, 7], [7, 8]], bot = [0, 0.3, 1];
@@ -3536,8 +3536,8 @@ RAY.plate[2] = ryTop(8, -10);
   const skin = k => [p('ry' + k + '0', TQ, 'shell'), p('ry' + k + '1', DK, 'shell'), p('ry' + k + '2', DK2, 'shell'), p('ry' + k + '3', TQ, 'shell'), p('ry' + k + 'b', BL, 'paint'), ...(k < 3 ? [p('ry' + k + 'n', DK, 'shell')] : [])];
   const spot = (x, y, r, at) => ['oct', LT, r * 1.5, r * 0.75, 0.4, x - at, y, on(x, y, 0.1) - (at ? RAY.az : 0), -0.25, 0, 0, 'lit'], along = (x, f) => lerp(RYS.lead(x), RYS.trail(x), f);
   FOE.ray = { ao: RAY.depth,
-    body: [...both(...skin(0), p('ryCav', JD, 'dark'), p('ryHorn', TQ, 'shell'), p('ryHornTip', PL, 'paint'),
-        ['slab', LT, 4.6, 0.5, 0.4, 7.2, -10.6, on(7.2, -10.6, 0.25), -0.2, 0, 0, 'lit'], ['slab', LT, 4.2, 0.5, 0.4, 7.4, -7, on(7.4, -7, 0.25), -0.2, 0, 0, 'lit'],
+    body: [...both(...skin(0), p('ryCav', JD, 'dark'), p('ryHorn', MID, 'shell'), p('ryHornTip', PL, 'paint'),
+        ['slab', LT, 5, 0.8, 0.2, 7.4, -11, on(7.4, -11, 0.08), -0.2, 0, 0, 'lit'], ['slab', LT, 4.4, 0.8, 0.2, 7.4, -7.4, on(7.4, -7.4, 0.08), -0.2, 0, 0, 'lit'],
         ['oct', JD, 1.5, 1.7, 1.3, 9.6, -16.4, on(9.6, -16.4, 0.2), 0, 0, 0, 'dark']),
       ['slab', JD, 10.4, 1.8, 2.4, 0, -20.4, 0.2, 0, 0, 0, 'dark'], ['fang', JD, 2.2, 3.4, 2.4, 0, 16.4, on(0, 16.4, 0.6), P, 0, 0, 'dark'],
       ...[[-12, 1.5], [-6.5, 1.8], [-1, 1.8], [4.5, 1.6], [10, 1.3]].map(([y, w]) => ['oct', 0x0a3640, w * 0.8, 2.4, 0.7, 0, y, on(0, y, 0.1), 0, 0, 0, 'dark'])],
@@ -3545,7 +3545,7 @@ RAY.plate[2] = ryTop(8, -10);
     parts: { wingR: [...skin(1), p('rySide', PL, 'paint'), ...[16.5, 20.5, 24].map((x, i) => spot(x, along(x, 0.69), 1.25 - i * 0.1, h1))], midR: [...skin(2), ...[29.5, 33.5, 37.5].map((x, i) => spot(x, along(x, 0.69), 1 - i * 0.1, h2))],
       tipR: [...skin(3), ...[43.5, 47].map((x, i) => spot(x, along(x, 0.66), 0.72 - i * 0.14, h3))], plateR: [p('ryPlate', PL, 'paint')],
       tail1: [['ryTail', DK, 1.3, 13, 1.2, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 1.5, 1.2, 1.4, 0, 0.2, 0, 0, 0, 0, 'dark']], tail2: [['ryTail', MID, 0.94, 13, 0.9, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 1.2, 1, 1.1, 0, 0, 0, 0, 0, 0, 'dark']],
-      tail3: [['ryTail', TQ, 0.68, 12, 0.66, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 0.9, 0.8, 0.85, 0, 0, 0, 0, 0, 0, 'dark'], ['oct', PL, 0.95, 2.6, 0.6, 0, 13.6, 0, 0, 0, 0, 'paint']] } };
+      tail3: [['ryTail', MID, 0.68, 12, 0.66, 0, 0, 0, 0, 0, 0, 'shell'], ['oct', JD, 0.9, 0.8, 0.85, 0, 0, 0, 0, 0, 0, 'dark'], ['oct', PL, 0.95, 2.6, 0.6, 0, 13.6, 0, 0, 0, 0, 'paint']] } };
   for (const n of ['wing', 'mid', 'tip', 'plate']) FOE.ray.parts[n + 'L'] = FOE.ray.parts[n + 'R'].map(mir); }
 // Its model: the body and its lights on a rig that rolls and rides the beat, the wings' lengths hung one on another, the tail's likewise, and the two shoulder plates
 function rayBuild(g) {
@@ -3563,16 +3563,16 @@ function ryTurn(m, i, side, up, dip) { m.quaternion.setFromAxisAngle(RYAX[i][sid
 function rayPose(g, t, beat, bank, curl, heading) {
   const u = g.userData, Y = RAY, ph = t * Y.rate, b = clamp(beat, 0, 1), gl = 1 - b, bk = clamp(bank, -Y.bankMax, Y.bankMax), h = u.hurt || 0;
   const s0 = Math.sin(ph), s1 = Math.sin(ph - Y.lag), s2 = Math.sin(ph - 2 * Y.lag), up2 = Math.max(0, s2), c0 = Math.cos(ph), c1 = Math.cos(ph - Y.lag), c2 = Math.cos(ph - 2 * Y.lag);
-  const a0 = gl * Y.glide[0] + b * (Y.rest[0] + Y.amp[0] * s0), a1 = gl * Y.glide[1] + b * (Y.rest[1] + Y.amp[1] * s1), a2 = gl * Y.glide[2] + b * (Y.rest[2] + Y.amp[2] * s2 + Y.flick * up2 * up2), ln = bk * Y.lean;
+  const a0 = gl * Y.glide[0] + b * (Y.rest[0] + Y.amp[0] * s0), a1 = gl * Y.glide[1] + b * (Y.rest[1] + Y.amp[1] * s1), a2 = gl * Y.glide[2] + b * (Y.rest[2] + Y.amp[2] * s2 + Y.flick * up2 * up2), kR = 1 - Y.high * Math.max(0, -bk) / Y.bankMax, kL = 1 - Y.high * Math.max(0, bk) / Y.bankMax;
   g.rotation.set(0, 0, heading); u.rig.rotation.set(b * Y.nod * c0, bk, 0); u.rig.position.z = -b * Y.heave * s0;   // the body sinks as the wings rise
-  ryTurn(u.wingR, 0, 1, a0 - ln, b * Y.twist[0] * c0); ryTurn(u.midR, 1, 1, a1, b * Y.twist[1] * c1); ryTurn(u.tipR, 2, 1, a2, b * Y.twist[2] * c2);
-  ryTurn(u.wingL, 0, -1, a0 + ln, b * Y.twist[0] * c0); ryTurn(u.midL, 1, -1, a1 * (1 - h * 0.5), b * Y.twist[1] * c1); ryTurn(u.tipL, 2, -1, lerp(a2, -Y.limp, h), b * Y.twist[2] * c2);
+  ryTurn(u.wingR, 0, 1, a0 * kR, b * Y.twist[0] * c0); ryTurn(u.midR, 1, 1, a1 * kR, b * Y.twist[1] * c1); ryTurn(u.tipR, 2, 1, a2 * kR, b * Y.twist[2] * c2);
+  ryTurn(u.wingL, 0, -1, a0 * kL, b * Y.twist[0] * c0); ryTurn(u.midL, 1, -1, a1 * kL * (1 - h * 0.5), b * Y.twist[1] * c1); ryTurn(u.tipL, 2, -1, lerp(a2 * kL, -Y.limp, h), b * Y.twist[2] * c2);
   const T = Y.tail, w = t * T.rate; u.tail1.rotation.z = -curl * T.share[0] + Math.sin(w) * T.swing[0]; u.tail2.rotation.z = -curl * T.share[1] + Math.sin(w - T.lag) * T.swing[1]; u.tail3.rotation.z = -curl * T.share[2] + Math.sin(w - 2 * T.lag) * T.swing[2];
 }
 // How hurt it looks, 0 to 1: its shoulder plates come away from its back, askew, and show the dark under them, and its left tip hangs (rayPose reads it)
 function rayHurt(g, k) {
   const u = g.userData, q = smooth(clamp(k, 0, 1)); u.hurt = q;
-  const x = RAY.plate[0], y = RAY.plate[1], z = RAY.plate[2]; u.plateR.position.set(x + 3.4 * q, y + 2.2 * q, z + 0.8 * q); u.plateR.rotation.set(0.1 * q, -0.32 * q, -0.3 * q); u.plateL.position.set(-x - 2.2 * q, y + 3.6 * q, z + 0.5 * q); u.plateL.rotation.set(-0.14 * q, 0.22 * q, 0.42 * q);
+  const x = RAY.plate[0], y = RAY.plate[1], z = RAY.plate[2]; u.plateR.position.set(x + 5 * q, y + 3.6 * q, z + 0.9 * q); u.plateR.rotation.set(0.1 * q, -0.32 * q, -0.5 * q); u.plateL.position.set(-x - 3.4 * q, y + 6 * q, z + 0.6 * q); u.plateL.rotation.set(-0.14 * q, 0.22 * q, 0.7 * q);
 }
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
