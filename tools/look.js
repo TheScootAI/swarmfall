@@ -69,7 +69,8 @@ const ZOO = `window.__zoo = (types, cols, k) => { const s = window.__swarmfall; 
   const work = async () => { for (;;) { const n = names.shift(); if (!n) return; const v = VIEWS[n], t0 = Date.now(), ctx = await browser.newContext(PHONE), page = await ctx.newPage();
     try { await page.addInitScript(INIT); page.on('pageerror', e => errors.push(n + ': ' + e.message)); page.on('console', m => { if (m.type() === 'error' || /THREE/.test(m.text())) errors.push(n + ': ' + m.text().slice(0, 900)); });
       await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
-      await page.goto('file://' + GAME + '?intro=off&sim=off&prologue=off&music=off&version=off&' + Q); await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
+      await page.goto('file://' + GAME + '?intro=off&sim=off&prologue=off&music=off&version=off&' + Q); await page.addStyleTag({ content: '#bayFade { display: none !important; }' });   // the fade out of the docking bay runs in real time, so it could catch a picture half dark
+      await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
       await page.evaluate(v.f);
       const keep = async (name, clip) => { await page.evaluate(() => __shoot()); await page.waitForTimeout(120); await page.screenshot({ path: path.join(OUT, name + '.png'), ...(clip ? { clip } : {}) }); if (!clip) made.push(name); };
       if (v.strip) { const fs1 = []; for (let i = 0; i < v.strip; i++) { await keep(n + '-' + i, { x: 0, y: 70, width: 402, height: 420 }); fs1.push(path.join(OUT, n + '-' + i + '.png')); await page.evaluate(() => __step(1)); }

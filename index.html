@@ -1386,6 +1386,7 @@ function setQuad(im, n, kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, r,
 }
 const fx = quads(FX_MAX, FX_ORDER.fx, `
       float seed = vA.x, age = vA.y, p = vA.z, k = vB.x; g = vA.w; int kind = int(vK + 0.5); vec2 P = vQ * vS; float r = length(vQ);
+      if (r > (kind == 6 ? 0.96 : 1.0) && (kind == 1 || kind == 4 || kind == 6 || kind == 8)) discard;   // the empty corners of what is round: no need to work out its noise there
       if (kind == 0) {          // a spark: a streak with a bright round head and a tail that thins out; white-hot at first, then its colour, then dark
         float u = vQ.y * 0.5 + 0.5, w = mix(0.08, 0.46, u), d = abs(vQ.x), hot = (1.0 - age) * (1.0 - age), cap = smoothstep(0.0, 1.0, (1.0 - u) * 2.0 * vS.y / (vS.x * 0.55));
         float body = (1.0 - smoothstep(w * 0.45, w, d)) * u * u * cap, core = (1.0 - smoothstep(0.0, w * 0.6, d)) * u * u * u * cap;
@@ -1410,16 +1411,16 @@ const fx = quads(FX_MAX, FX_ORDER.fx, `
         c = (vec3(0.85, 0.95, 1.0) * l * 1.7 + vC * h) * power * ends * k * smoothstep(1.0, 0.6, age);
       } else if (kind == 4) {   // a fireball: noise that burns away from its edges and from holes within, white-hot, then its colour, then a wisp of dark smoke
         vec2 q = vQ * (0.26 + p * 0.20), sd = vec2(seed, seed * 2.3); float t = age, o = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-        float n = nz(q * (1.0 - 0.22 * o) + sd).r * 0.55 + nz(mat2(0.82, 0.57, -0.57, 0.82) * q * 2.6 + sd.yx - vQ * t * 0.12).g * 0.45, fine = nz(mat2(0.36, 0.93, -0.93, 0.36) * q * 4.2 - sd + vQ * t * 0.2).r, grow = mix(0.46, 1.0, o), e = (1.0 - r / grow) * 0.95 + (n - 0.5) * 1.25 + (fine - 0.5) * 0.28 - mix(-0.10, 0.66, t);
-        float m = smoothstep(0.0, 0.13, e), heat = clamp(1.42 - p * 0.20 - t * 2.35 - r * (0.62 + p * 0.12) + (fine - 0.5) * 1.2 + (n - 0.5) * 1.1, 0.0, 1.0), rim = (1.0 - smoothstep(0.02, 0.22, e)) * (0.2 + 1.5 * fine) * smoothstep(0.68, 0.2, t);
+        vec2 w = nz(mat2(0.82, 0.57, -0.57, 0.82) * q * 3.0 + sd.yx - vQ * t * 0.14).rg; float n = nz(q * (1.0 - 0.22 * o) + sd).r * 0.55 + w.g * 0.45, fine = w.r, grow = mix(0.46, 1.0, o), e = (1.0 - r / grow) * 0.95 + (n - 0.5) * 1.25 + (fine - 0.5) * 0.28 - mix(-0.10, 0.66, t);
+        float m = smoothstep(0.0, 0.13, e), heat = clamp(1.42 - p * 0.20 - t * 2.35 - r * (0.62 + p * 0.12) + (fine - 0.5) * 1.2 + (n - 0.5) * 1.1, 0.0, 1.0), rim = (1.0 - smoothstep(0.02, 0.22, e)) * (0.1 + 1.2 * fine) * smoothstep(0.42, 0.12, t);
         vec3 col = mix(vec3(0.014, 0.014, 0.022) + vC * 0.05, vC * 0.75, smoothstep(0.05, 0.50, heat)); col = mix(col, mix(vC, vec3(1.0, 0.62, 0.22), 0.5) * 1.1, smoothstep(0.42, 0.74, heat)); col = mix(col, vec3(1.5, 1.25, 0.95), smoothstep(0.74, 1.0, heat));
         a = m * mix(0.42, 0.8, heat) * smoothstep(1.0, 0.5, t) * k; c = (col + mix(vC, vec3(1.0, 0.45, 0.12), 0.45) * rim * 0.9) * a; if (glowPass > 0.5) c = vC * a * heat;
       } else if (kind == 5) {   // the flash as something goes up: a hard white star, gone in a frame or two
         vec2 q = abs(vQ); float f = 1.0 - age;
         c = mix(vC, vec3(1.0), 0.8) * (exp(-r * r * 30.0) * 2.2 + exp(-r * 7.0) * 0.28 * (1.0 - r) + exp(-q.x * 34.0) * (1.0 - q.y) * (1.0 - q.y) + exp(-q.y * 34.0) * (1.0 - q.x) * (1.0 - q.x)) * f * k * step(r, 1.0);
       } else if (kind == 6) {   // smoke: billows with a side toward the star and a side away from it; it covers what is behind it
-        vec2 q = P * 0.011 + vec2(seed, seed * 1.9) + vQ * age * 0.05; float n = nz(q).r * 0.7 + nz(q * 2.3).g * 0.3, n2 = nz(q + vec2(-0.045, 0.045)).r * 0.7 + nz(q * 2.3 + vec2(-0.05, 0.05)).g * 0.3;
-        a = smoothstep(0.0, 0.85, (1.0 - r) * 1.2 + (n - 0.55) * 1.3 - age * 0.45) * smoothstep(1.0, 0.7, r) * k; c = vC * clamp(0.42 + (n - n2) * 1.3 + (vQ.y - vQ.x) * 0.24, 0.10, 1.2) * a;
+        vec2 q = P * 0.011 + vec2(seed, seed * 1.9) + vQ * age * 0.05; vec2 w = nz(q).rg; float n = w.r * 0.7 + w.g * 0.3; w = nz(q + vec2(-0.045, 0.045)).rg; float n2 = w.r * 0.7 + w.g * 0.3;
+        a = smoothstep(0.0, 0.75, (1.0 - r) * 1.2 + (n - 0.52) * 1.3 - age * 0.35) * smoothstep(0.96, 0.7, r) * k; c = vC * clamp(0.42 + (n - n2) * 1.3 + (vQ.y - vQ.x) * 0.24, 0.10, 1.2) * a;
       } else if (kind == 7) {   // the nova's wave: a plasma front (see plasma()). p: its radius
         float d = length(P); vec2 w = plasma(p - d, p, atan(P.y, P.x));
         c = (vC * (w.x * 1.2 + w.y * 1.1 + pow(clamp(d / p, 0.0, 1.0), 7.0) * step(d, p) * 0.12 + exp(-abs(p - d) * 0.16) * 0.16) + vec3(1.0, 0.95, 1.0) * w.x) * k * smoothstep(9.0, 5.0, d - p);
@@ -1461,6 +1462,7 @@ function smoke(x, y, c, vx, vy, life, size, a = 0.7) {
 // to finishing) instead of building anything
 const rings = [], zaps = [];
 for (let i = 0; i < 24; i++) rings.push({ t: 0, max: 1, x: 0, y: 0, r0: 0, r1: 0, r: 1, g: 1, b: 1, sd: 0 });
+const boltsDrawn = () => { let k = 0; for (let i = 0; i < fx.count; i++) if (fx.instanceMatrix.array[i * 16 + 3] === FXK.bolt) k++; return k; };   // for the tests: how many lengths of lightning are in the picture just drawn
 const idleOrOldest = pool => { let best = pool[0]; for (const q of pool) { if (q.t <= 0) return q; if (q.t < best.t) best = q; } return best; };
 const ringCol = new THREE.Color();
 function ringFx(x, y, r0, r1, color, ttl = 0.35) {
@@ -1496,7 +1498,7 @@ function killFx(x, y, c, rad, big) {
   boomFx(x, y, rad * 3.0, c, 1.1, 1.5);
   for (let i = 0; i < 7; i++) { const a = i * 2.4, d = rad * (0.4 + 0.12 * i); boomFx(x + Math.cos(a) * d, y + Math.sin(a) * d, rad * (1.1 + 0.6 * fxr()), c, 0.7, 0.8, 0.05 + i * 0.05); }
   shards(x, y, c, 44, 330, 6.5, 1.5);
-  for (let i = 0; i < 12; i++) { const a = i * TAU / 12, v = 30 + 50 * fxr(); smoke(x + Math.cos(a) * rad * 0.5, y + Math.sin(a) * rad * 0.5, SMOKE_RGB, Math.cos(a) * v, Math.sin(a) * v, 1.6 + fxr(), rad * 1.2, 0.4); }
+  for (let i = 0; i < 9; i++) { const a = i * TAU / 9, v = 30 + 50 * fxr(); smoke(x + Math.cos(a) * rad * 0.5, y + Math.sin(a) * rad * 0.5, SMOKE_RGB, Math.cos(a) * v, Math.sin(a) * v, 1.6 + fxr(), rad * 1.2, 0.4); }
 }
 
 // instanced shots
@@ -1577,14 +1579,14 @@ const pbMesh = quads(PB_MAX, FX_ORDER.mine, `
       float u = vQ.y * 0.5 + 0.5, x = abs(P_X), yy = u * 2.0 * vS.y; g = vA.w;
       float hd = 2.0 * vS.y - yy - 2.2, w = 1.75 * vB.x * mix(0.18, 1.0, pow(u, 0.7)), d = hd > 0.0 ? x / w : length(vec2(x / w, (hd - 0.0) / 2.2));
       float body = 1.0 - smoothstep(0.62, 1.0, d), core = 1.0 - smoothstep(0.15, 0.62, d);
-      c = vC * (body * u * u * 1.25 + exp(-d * 1.25) * 0.42 * u * u * u * smoothstep(1.0, 0.55, abs(vQ.x))) + mix(vC, vec3(1.0), 0.8) * core * pow(u, 3.0) * 1.1;
+      c = vC * (body * u * u * 1.25 + exp(-d * 1.25) * 0.42 * u * u * u * smoothstep(1.0, 0.55, abs(vQ.x)) * smoothstep(0.0, 3.5, 2.0 * vS.y - yy)) + mix(vC, vec3(1.0), 0.8) * core * pow(u, 3.0) * 1.1;
       a = core * u * u * u * 0.6;`.replace('P_X', 'vQ.x * vS.x'));
 // Enemy fire. A ball is a white-pink core in a red body with a bright hard edge, a thin dark line round it to lift it off
 // whatever is behind, and a tight halo. The bright body is exactly as big as it hits (p, the shot's own radius) and does not
 // pulse; only its core does. A dart (kind 1) has that same round head, with a needle of a tail behind it.
 const ebMesh = quads(EB_MAX, FX_ORDER.enemy, `
       vec2 P = vQ * vS; float R = vA.z, y = P.y - vB.y, tail = step(0.5, vK) * step(y, 0.0), t = mix(1.0, max(0.02, 1.0 + y / (R * 5.0)), tail), d = mix(length(vec2(P.x, y)) / R, abs(P.x) / (R * t), tail), aa = 0.42 / (R * max(t, 0.25)), thin = smoothstep(0.02, 0.35, t);
-      float disc = (1.0 - smoothstep(1.0 - aa, 1.0 + aa * 0.4, d)) * thin, pulse = 0.5 + 0.5 * sin(fxTime * 13.0 + vA.x * 6.28), cr = mix(0.38 + 0.10 * pulse, 0.40, step(0.5, vK)), core = (1.0 - smoothstep(cr - 0.12, cr + 0.14, d)) * smoothstep(0.3, 0.95, t);
+      float disc = (1.0 - smoothstep(1.0 - aa, 1.0 + aa * 0.4, d)) * thin, pulse = 0.5 + 0.5 * sin(fxTime * 13.0 + vA.x * 6.28), cr = mix(0.38 + 0.10 * pulse, 0.32, step(0.5, vK)), core = (1.0 - smoothstep(cr - 0.12, cr + 0.14, d)) * smoothstep(0.3, 0.95, t);
       float rim = smoothstep(0.72, 0.84, d) * disc, out1 = (d - 1.0) * R * t;
       vec3 red = vec3(1.0, 0.018, 0.045); c = red * (0.46 + 0.5 * rim) * disc; c = mix(c, vec3(1.3, 0.86, 0.90), core * disc);
       a = max(disc, 0.70 * smoothstep(1.9, 0.3, out1) * step(0.0, out1) * thin); c += red * (1.0 - disc) * exp(-max(out1, 0.0) * 0.55) * smoothstep(1.0, 0.7, length(vQ)) * 0.5 * t * thin;
@@ -4260,7 +4262,7 @@ function killEnemy(e) {
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, e.def.col, boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
-  killFx(e.x, e.y, e.def.col, e.rad, boss ? 2 : e.elite ? 1 : 0);
+  killFx(e.x, e.y, e.def.col, e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
   if (boss) {
     // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
@@ -4567,9 +4569,9 @@ function updateLaser(dt) {
 // A cloud is a sheet of drifting noise drawn by a small shader: billows that are lit from one side and thin out to a torn
 // edge, with sparks drifting in it. It has no halo: a shape this big would flood the screen. Four are kept ready and reused.
 const cloudMat = (c, fire = 0) => { const m = sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, hot: { value: fire } }, head: '\n    uniform vec3 color; uniform float opacity, time, hot;', frag: `
-      float r = length(vQ), t = time * (0.05 + 0.09 * hot); vec2 q = vP * 0.0065; vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
-      float n = nz(q + vec2(0.0, -t)).r * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38, n2 = nz(q + vec2(-0.05, 0.05 - t)).r * 0.62 + nz(q * 2.1 + vec2(t - 0.06, 0.46)).g * 0.38;
-      float body = smoothstep(0.98, 0.30, r + (0.5 - n) * 0.65), dens = body * smoothstep(0.12, 0.72, n + body * 0.28), light = clamp(0.55 + (n - n2) * 2.8 + (vQ.y - vQ.x) * 0.16, 0.12, 1.5);
+      float r = length(vQ), t = time * (0.05 + 0.09 * hot); if (r > 1.0) discard; vec2 q = vP * 0.0065; vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
+      float big = nz(q + vec2(0.0, -t)).r, n = big * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38, slope = big - nz(q + vec2(-0.04, 0.04 - t)).r;   // slope: how the gas leans to the light, from its large billows alone
+      float body = smoothstep(0.98, 0.30, r + (0.5 - n) * 0.65) * smoothstep(1.0, 0.82, r), dens = body * smoothstep(0.12, 0.72, n + body * 0.28), light = clamp(0.55 + slope * 2.6 + (n - 0.5) * 0.5 + (vQ.y - vQ.x) * 0.16, 0.12, 1.5);
       vec3 gas = color * light * (0.55 + 0.6 * dens), fl = mix(color * vec3(0.55, 0.22, 0.12), color * 1.25, smoothstep(0.42, 0.62, n)); fl = mix(fl, vec3(1.35, 0.95, 0.45), smoothstep(0.64, 0.80, n) * body);
       a = dens * opacity * mix(0.75, 0.55, hot); c = mix(gas, fl, hot) * dens * opacity * 1.5;` }); return m; };
 const CLOUD_COL = [0x35d46a, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas, 1 is flame
@@ -5556,7 +5558,7 @@ function syncScene(dt) {
     const p = puffs[i]; p.l -= dt;
     if (p.l <= 0) { sparePuffs.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 1.2 * dt;
-    const k = p.l / p.m, s = p.s * 0.62 * (1 + 1.6 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
+    const k = p.l / p.m, s = p.s * 0.56 * (1 + 1.1 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
   }
   for (const b of booms) {
     if (b.t <= 0) continue;
@@ -7150,7 +7152,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
