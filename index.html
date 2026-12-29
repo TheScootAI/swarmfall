@@ -3215,6 +3215,7 @@ const FOE = (() => {
 })();
 // ---- concept looks (see LOOK) ----
 (() => {
+  if (!LOOK.weaver && !LOOK.splitter && !LOOK.cube) return;   // nothing is built for a look that is not asked for
   const P = Math.PI, H = P / 2, V = 0xb98cff, VD = 0x3a1f78, VM = 0x6a3fd0, VP = 0xe2d0ff, VW = 0xf0e4ff;
   // The moth: two broad wings to a side (a forewing swept forward, a round hindwing with an eye spot), a furred body, feathered antennae. Its wings beat (wingR, wingL)
   shape('moFore', [[0.8, -3], [5.8, -7.8], [10.4, -3.6], [8.6, -0.4], [0.8, 1.7]], 0.12, 0.2);
@@ -3231,15 +3232,15 @@ const FOE = (() => {
   shape('ryMark', [[2.4, -5.4], [4.8, -4.6], [8.6, -0.6], [5.6, -1.4], [2.4, 0.4]], 0.2, 0);
   const ryWing = [['ryWing', V, 1, 1, 1.2, 0, 0, 0, 0, 0, 0, 'shell'], ['ryMark', VM, 1, 1, 0.8, 0, 0, 0.75, 0, 0, 0, 'std'], ['slab', VP, 4.4, 0.55, 0.6, 8, 0.5, 0.6, 0.2, 0, 0, 'lit'], ['oct', VP, 0.7, 0.7, 0.5, 5.6, -3, 1.2, 0, 0, 0, 'lit'], ['oct', VP, 0.6, 0.6, 0.5, 7.4, -1.4, 1.1, 0, 0, 0, 'lit']];
   FOE['weaver:ray'] = { body: [['drop', 0x9a6cf0, 2.5, 6.3, 1.9, 0, -3.5, 0.5, 0, 0, 0, 'shell'], ['leaf', VP, 1.3, 7.6, 0.8, 0, -2.6, 2, 0, 0, 0, 'lit'], ['hex', VD, 1.5, 1.7, 0.9, 0, -5.6, 2, 0, 0, 0, 'dark'],
-      ...both(['fang', VD, 1.5, 2.4, 1.5, 2, -9.4, 0.3, 0.2, 0, 0, 'dark'], ['oct', VW, 0.75, 0.75, 0.75, 2.2, -6.9, 1.5, 0, 0, 0, 'lit'], ['slab', VD, 1.6, 0.4, 0.5, 2.3, -2.6, 1.5, 0.3, 0, 0, 'dark'], ['slab', VD, 1.6, 0.4, 0.5, 2.2, -1.4, 1.5, 0.3, 0, 0, 'dark'])],
-    parts: { wingR: ryWing, wingL: ryWing.map(mir), tail1: [['cyl', VM, 0.75, 4.8, 0.75, 0, 2.3, 0, 0, 0, 0, 'std'], ['oct', VD, 1.1, 0.9, 1, 0, 0.2, 0, 0, 0, 0, 'dark']],
-      tail2: [['cyl', V, 0.55, 3.6, 0.55, 0, 1.8, 0, 0, 0, 0, 'std'], ['fang', VP, 2, 1.9, 0.9, 0, 4.4, 0, P, 0, 0, 'lit']] } };
+      ...both(['fang', VD, 1.5, 2.1, 1.5, 2, -8.6, 0.3, 0.2, 0, 0, 'dark'], ['oct', VW, 0.75, 0.75, 0.75, 2.2, -6.9, 1.5, 0, 0, 0, 'lit'], ['slab', VD, 1.6, 0.4, 0.5, 2.3, -2.6, 1.5, 0.3, 0, 0, 'dark'], ['slab', VD, 1.6, 0.4, 0.5, 2.2, -1.4, 1.5, 0.3, 0, 0, 'dark'])],
+    parts: { wingR: ryWing, wingL: ryWing.map(mir), tail1: [['cyl', VM, 0.75, 4.4, 0.75, 0, 2.1, 0, 0, 0, 0, 'std'], ['oct', VD, 1.1, 0.9, 1, 0, 0.2, 0, 0, 0, 0, 'dark']],
+      tail2: [['cyl', V, 0.55, 3, 0.55, 0, 1.5, 0, 0, 0, 0, 'std'], ['fang', VP, 2, 1.6, 0.9, 0, 3.7, 0, P, 0, 0, 'lit']] } };
   // The wyrm: a horned head and four body rings, each smaller than the last, each with a pair of fins. The rings follow the head along the path it has flown
-  const wySeg = [['pod', 0x9a6cf0, 3, 2.5, 2.5, 0, 0, 0, 0, 0, 0, 'shell'], ['collar', VD, 2.5, 0.9, 2.1, 0, -2, 0, 0, 0, 0, 'dark'], ['hex', VP, 1.3, 1.1, 0.8, 0, 0.2, 2.1, 0, 0, 0, 'lit'],
+  const wySeg = [['pod', 0x9a6cf0, 3, 2.2, 2.5, 0, 0, 0, 0, 0, 0, 'shell'], ['collar', VD, 2.5, 0.9, 2.1, 0, -1.7, 0, 0, 0, 0, 'dark'], ['hex', VP, 1.3, 1.1, 0.8, 0, 0.2, 2.1, 0, 0, 0, 'lit'],
     ...both(['fang', VP, 1.5, 2, 0.8, 3.7, 0.5, 0, H + 0.5, 0, 0, 'shell'])];
-  FOE['weaver:wyrm'] = { body: [['pod', 0xcdb0ff, 3.4, 3.3, 2.8, 0, 0, 0, 0, 0, 0, 'shell'], ['leaf', VP, 1.5, 4.2, 0.9, 0, 0.5, 2.4, 0, 0, 0, 'lit'], ...both(['fang', VD, 1.6, 2.6, 1.4, 1.9, -4.4, 0, -0.35, 0, 0, 'dark'], ['oct', VW, 0.95, 0.95, 0.85, 2, -1.6, 1.9, 0, 0, 0, 'lit'],
+  FOE['weaver:wyrm'] = { body: [['pod', 0xcdb0ff, 3.4, 3.3, 2.8, 0, 0, 0, 0, 0, 0, 'shell'], ['leaf', VP, 1.5, 4.2, 0.9, 0, 0.5, 2.4, 0, 0, 0, 'lit'], ...both(['fang', VD, 1.6, 1.7, 1.4, 1.9, -3.2, 0, -0.35, 0, 0, 'dark'], ['oct', VW, 0.95, 0.95, 0.85, 2, -1.6, 1.9, 0, 0, 0, 'lit'],
       ['fang', VD, 1.3, 2.2, 1, 3.6, 1.6, 0, P - 1, 0, 0, 'dark'])],
-    parts: { seg1: wySeg, seg2: wySeg, seg3: wySeg, seg4: [...wySeg.slice(0, 3), ...both(['fang', VP, 1.6, 2.6, 0.8, 1.6, 3.6, 0, P - 0.4, 0, 0, 'shell'])] } };
+    parts: { seg1: wySeg, seg2: wySeg, seg3: wySeg, seg4: [...wySeg.slice(0, 3), ...both(['fang', VP, 1.6, 2, 0.8, 1.5, 3, 0, P - 0.4, 0, 0, 'shell'])] } };
   // The cubecoon: a cube wound in silk, in two halves, orange and yellow, with a seam down the middle where it will split. Each half has a window in its face, and
   // behind it a mite, folded up. Each half and each mite is a kit of its own: the halves part as it is hurt, the mites stir
   const SILK = 0xfff2dc, PIT = 0x33130a;
@@ -3381,11 +3382,11 @@ function eyeParts(ball, core) {
   ball.add(part(geo.iris, EYE_M.iris, 0.6, 0.6, 0.6, 0, 0, 0.76), part(geo.sph, EYE_M.hot, 0.42, 0.42, 0.42, 0, 0, 0.7)); return ball; }
 // A concept look's moving parts (LOOK): each a mesh of its own, hung on userData by name, and what its motion keeps from frame to frame (set up here, once,
 // so that nothing is made while it flies). WYRM: how far apart a wyrm's rings are, and their sizes.
-const WYRM = { gap: 4.5, size: [1, 0.92, 0.82, 0.7] };
+const WYRM = { gap: 3.4, size: [1, 0.92, 0.82, 0.7] };
 function lookBuild(g, key, parts) {
   const u = g.userData; for (const n in parts) { u[n] = kitMesh(key + '-' + n, parts[n], M.foe); g.add(u[n]); }
   u.look = key; u.lx = u.ly = null; u.bank = u.yaw = u.spd = 0; u.a = [0, 0, 0, 0, 0];
-  if (u.tail2) { u.tail1.position.set(0, 1.4, 0); u.tail1.add(u.tail2); u.tail2.position.set(0, 4.7, 0); }
+  if (u.tail2) { u.tail1.position.set(0, 1.4, 0); u.tail1.add(u.tail2); u.tail2.position.set(0, 4.3, 0); }
   if (u.seg1) { u.head = g.children[0]; u.segs = [u.seg1, u.seg2, u.seg3, u.seg4]; u.segs.forEach((m, i) => m.scale.setScalar(WYRM.size[i])); }
   if (u.miteL) { g.children[0].add(u.miteL); u.halfR.add(u.miteR); u.halfL = g.children[0]; u.miteL.position.set(-4.15, 0, 7); u.miteR.position.set(4.15, 0, 7); }
 }
@@ -3408,7 +3409,7 @@ function weaverLook(g, x, y, t, dt) {
     const a = u.a, q = Math.min(1, 11 * dt), S = u.segs, d = WYRM.gap; a[0] = yaw * 1.1; for (let i = 1; i < 5; i++) a[i] += (a[i - 1] - a[i]) * q;
     let px = 0, py = 0, mx = 0, my = 0; g.rotation.set(0, clamp(b * 0.3, -0.3, 0.3), 0);
     const h0 = a[0] + Math.sin(t * 3.2) * 0.3; u.head.rotation.z = h0;
-    for (let i = 0; i < 4; i++) { const h = a[i + 1] + Math.sin(t * 3.2 - (i + 1) * 1.25) * (0.5 + 0.1 * i), l = d * (i ? (WYRM.size[i - 1] + WYRM.size[i]) / 2 : 1); px -= Math.sin(h) * l; py += Math.cos(h) * l; S[i].position.set(px, py, 0); S[i].rotation.z = h; mx += px; my += py; }
+    for (let i = 0; i < 4; i++) { const h = a[i + 1] + Math.sin(t * 3.2 - (i + 1) * 1.25) * (0.62 + 0.1 * i), l = d * (i ? (WYRM.size[i - 1] + WYRM.size[i]) / 2 : 1); px -= Math.sin(h) * l; py += Math.cos(h) * l; S[i].position.set(px, py, 0); S[i].rotation.z = h; mx += px; my += py; }
     mx /= 5; my /= 5; u.head.position.set(-mx, -my, 0); for (let i = 0; i < 4; i++) { S[i].position.x -= mx; S[i].position.y -= my; }
   }
 }
