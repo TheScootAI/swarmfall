@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.7c79';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.df21';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5559,7 +5559,7 @@ function cruiseMite(e, dt) {
   if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 14, W - 14); e.vx *= 1 - Math.min(1, dt); return; }
   if (c.deep < 0.02 && calmNow() && ((c.go -= dt) <= 0 || ray.dead || e.y < 60)) { if (c.go > 0.6) c.go = rand(0.1, 0.6); if (c.go <= 0) { SFX.dive(); diveToLane(e, clamp(P.x + rand(-M.near, M.near), 20, W - 20), -30, true); e.pace = M.pace * rand(0.95, 1.1); return; } }   // it peels off when its time comes, or soon after its ray has gone
   const t = G.time + e.ph, k = Math.min(1, M.pull * dt), on = !ray.dead, tx = clamp((on ? ray.x + c.x : e.x) + 4 * Math.sin(t * 0.9), on && ray.cr.mode === 'curve' ? -90 : 14, on && ray.cr.mode === 'curve' ? W + 90 : W - 14), ty = on ? ray.y + c.y + 3 * Math.sin(t * 1.1) : e.y - 45 * dt / (k || 1);
-  if (on) c.low = ray.cr.low;
+  if (on) c.low = ray.cr.low; else { c.low = Math.max(0, c.low - dt / CHASE.side.rise); if (e.y < -50) { despawn(e); return; } }   // its ray is gone: it comes up into the plane of play by itself, or, off the top already, goes with the herd (held under for good, it would hold the swarm up for ever)
   const vx = (tx - e.x) * M.pull; e.vx += (vx - e.vx) * Math.min(1, 6 * dt); e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
   if (c.deep < 0.1 && Math.random() < 9 * dt) burst(e.x + rand(-2, 2), e.y + 9, WAKE_RGB, 1, 26, 0.3);
 }
