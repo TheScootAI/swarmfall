@@ -132,6 +132,7 @@ const VIEWS = {
   rail: { f: () => { __strat('rail', 17); const s = window.__swarmfall; window.__x = 330; s.RLC.t = 2; __step(18); }, more: [['rail2', 60], ['x', 0, () => { const s = window.__swarmfall; s.RLC.t = 0; s.RLC.up = true; for (const e of s.G.enemies) if (Math.abs(e.x - s.P.x) < 40) s.despawn(e); }], ['rail3', 3]] },
   railbolt: { strip: 6, gap: 3, top: 420, f: () => { __strat('rail', 17); __under(); __step(1); } },
   railfull: { f: () => { __strat('rail', 17); __under(); __step(1); }, more: [['railfull2', 6], ['railfull3', 9]] },
+  railboss: { f: () => { const s = window.__swarmfall; __strat('rail', s.bossAt(1)); __step(400, s => { const e = s.G.enemies.find(e => e.def.boss); if (e) window.__x = e.x; return Math.abs(e.x - s.P.x) < 4; }); s.RLC.t = 0; __step(60, s => s.RAILS.bolts > 0); }, more: [['railboss2', 3]] },
   relay: { f: () => { __strat('relay', 17); const s = window.__swarmfall; s.launchRelay(3); __step(40); __volley(); __step(16); }, more: [['relay2', 7], ['relay3', 12]] },
   relaydrop: { strip: 6, gap: 5, top: 440, f: () => { __strat('relay', 17); const s = window.__swarmfall; s.launchRelay(3); __step(6); } },
   relaybeam: { f: () => { __strat('relay', 17); const s = window.__swarmfall, L = s.G.enemies.find(e => e.laser); s.launchRelay(3); __step(40); if (L) { L.laser.phase = 'fire'; L.laser.t = 1.6; s.RLY.x = L.x; } __step(3); } },

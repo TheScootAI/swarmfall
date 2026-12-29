@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.29c0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.6939';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2903,8 +2903,9 @@ const PLATFORM_PAID = [0, 160, 460, 940];   // what a save had spent on the Sent
 // climbs or drops for each unit across; out: how far off the side it starts and ends. fall: seconds from letting a bomb go to
 // its blast. lead: how far ahead of its blast a bomb is let go. stray: the most a bomb falls off the line. It takes the band
 // with the most enemies in it: one sitting or flying in counts 1, one in flight `flying` (it will have moved on), a boss `boss`.
+// climb: a boss on its way back up is aimed at this many seconds ahead.
 // enough: with less than this to bomb (one enemy, say) it waits for more, few seconds at the most. clear: how near the ship's row a bomb may fall.
-const EAGLE = { every: [14, 12, 10], bombs: [4, 5, 6], gap: 46, r: 34, dmg: [2, 2.2, 2.5], most: 2, speed: 620, lean: 0.17, out: 70, fall: 0.36, lead: 70, stray: 5, flying: 0.4, boss: 3, enough: 1.5, few: 4, clear: 150, z: 36 };
+const EAGLE = { every: [14, 12, 10], bombs: [4, 5, 6], gap: 46, r: 34, dmg: [2, 2.2, 2.5], most: 2, speed: 620, lean: 0.17, out: 70, fall: 0.36, lead: 70, stray: 5, flying: 0.4, boss: 3, climb: 0.65, enough: 1.5, few: 4, clear: 150, z: 36 };
 // Rail Cannon, by level. "It charges for a few seconds, then fires one huge shot through everything in its column." charge:
 // seconds to charge, counted from the last bolt; then it waits for something in the ship's column. dmg: what the first thing
 // it meets takes, × a shot's; each one after takes keep of the one before, never under least of the first. A boss always takes
@@ -5154,16 +5155,18 @@ eagleTrail.visible = false; eagleTrail.frustumCulled = false; scene.add(eagleTra
 const eagBombs = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, x0: 0, y0: 0, t: 0 })), EAG_LINE = { y: 0, m: 0, x: 0, w: 0 };
 // The band to bomb: a line through each enemy in turn, slanting either way, and along it the place for the bombs where they
 // would catch the most. Left in EAG_LINE (y: its height at x = 0, m: its slant, x: the first bomb). False if there is nothing to hurt.
+// (a beetle or Queen that is about to charge or charging is let be; one climbing back is aimed at where it will be when the bombs fall)
+const eagOk = e => stratOk(e) && !(e.def.boss && (e.mode === 'aim' || e.mode === 'charge' || e.fm === 'aim' || e.fm === 'charge')), eagY = e => e.def.boss && (e.mode === 'back' || e.fm === 'back') ? Math.max(140, e.y - SIEGE.back * EAGLE.climb) : e.y;
 function eagleAim(n) {
   const Q = EAGLE, low = P.y - Q.clear, len = (n - 1) * Q.gap, reach = Q.r * 0.8, L = EAG_LINE; L.w = 0;
   for (const a of G.enemies) {
-    if (!stratOk(a) || a.y > low || a.y < 8) continue;
+    const ay = eagY(a); if (!eagOk(a) || ay > low || ay < 8) continue;
     for (let s = -1; s < 2; s += 2) {
-      const m = s * Q.lean, y0 = a.y - m * a.x; if (y0 + m * W / 2 > low) continue;
+      const m = s * Q.lean, y0 = ay - m * a.x; if (y0 + m * W / 2 > low) continue;
       for (const f of G.enemies) for (let mid = 0; mid < 2; mid++) {   // the row of bombs starting under this one, or with its middle there
-        if (!stratOk(f) || Math.abs(f.y - y0 - m * f.x) > reach + f.rad) continue;
+        if (!eagOk(f) || Math.abs(eagY(f) - y0 - m * f.x) > reach + f.rad) continue;
         const x = clamp(f.x - mid * len / 2, 16, W - 16 - len); let w = mid * 0.01;
-        for (const e of G.enemies) if (stratOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(e.y - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1;
+        for (const e of G.enemies) if (eagOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(eagY(e) - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1;
         if (w > L.w) { L.w = w; L.y = y0; L.m = m; L.x = x; }
       }
     }
