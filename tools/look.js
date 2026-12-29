@@ -21,7 +21,8 @@ const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; 
   window.__step = (n, each) => { skip = true; const s = window.__swarmfall; for (let i = 0; i < n; i++) { if (s && window.__safe !== false) { s.P.hp = s.S.maxHp; s.G.revive = 9; } if (window.__x != null) s.P.target = window.__x; if (each && each(s, i)) return i; one(); } return n; };
   // drawing stays on until the first __step: the reflections (PMREM) and anything else baked at load are made with real draws
   window.__shoot = () => { window.__info = { calls: 0, tris: 0 }; skip = false; one(); skip = true; };
-  window.__go = (wave, up = {}, sec = 6.5) => { const s = window.__swarmfall; s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; s.startRun(true); __step(3000, s => s.G.state === 'play'); window.__x = 120; __step(sec * 60); };
+  window.__go = (wave, up = {}, sec = 6.5) => { const s = window.__swarmfall; a = 0x51f15e;   // chance starts over here, so a build that makes more or fewer things as it loads still plays the same game
+     s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; s.startRun(true); __step(3000, s => s.G.state === 'play'); window.__x = 120; __step(sec * 60); };
   window.__clear = () => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; };
   window.__kill = list => { const s = window.__swarmfall; for (const e of list) s.damageEnemy(e, 1e9, e.x, e.y, false); };
 })()`;
