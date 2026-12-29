@@ -235,6 +235,7 @@ node smoke.js --full                 # the full regression, with every slow bot 
 node smoke.js --list                 # every group: its tier, how long it takes and what it covers
 node shots.js <dir> "gfx=high"       # fixed pictures for judging the look by eye; a last word picks one set: bosses, pad, console, version, bay, pwa, field, safe (the script's head says what each takes)
 node look.js <out> [views]            # the quick camera for graphics work: the same moment every run, before and after (swarmfall-graphics)
+node menus.js <out> [names]           # every menu, card, toast and HUD state with the real fonts, on one sheet (a minute); --size 402|320|wide|all, --vs <before> for pairs, --list for the names
 tools/icon.sh                        # takes the home-screen icon from the game's own models and writes icons/
 node stamp.js [--check]              # the build stamp in index.html: write it, or fail if it is stale
 node sim-bot.js                      # the training simulation: an aiming bot on every stage, three times each; `draw <out.png>` draws the stages' lines
