@@ -49,6 +49,7 @@ const RULES = [
   [/\bDBG\b|drawDebug|openDebug|G\.test|testMods|\bZONES?\b|zone[A-Z]|G\.zone|meta\.zone/, ['bench']],
   [/\bINTRO|intro[A-Z]|meta\.seen\b/, ['intro']],
   [/\bBUILD\b|\bVER\b|newRun|latestBuild|newerBuild|askRefresh|refreshTo|scrNew|buildtag/, ['version']],
+  [/boostSays|modSays|\bfigs\(|\bs: ['`[]|const (UP|SHOP) = /, ['says']],   // the short words of a booster or a module, and the figures in them
   [/meta\.stats|STAT_KEYS|freshStats|addStats|bayStats|G\.run\.(kills|kinds|shots|hits|got)/, ['stats']],
   [/\bBAYS?\b|[bB]ay[A-Z]|bayLayout|\.bay|#bay|\bPWA\b|pwa/, ['bay']],
   [/\bCODEX\b|\bCXP?\b|cx[A-Z]|openConsole|drawConsole|scrConsole|btnConsole|seenUp/, ['console']],

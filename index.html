@@ -88,7 +88,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 
 /* HUD */
 #hud{position:absolute;inset:var(--hudtop) 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;
-  padding-block:10px;padding-left:var(--gut-l);padding-right:calc(var(--gut-r) + 46px);   /* room for the feedback button */
+  padding:10px var(--gut-r) 10px var(--gut-l);
   font:700 .95rem/1 var(--display);letter-spacing:.08em;font-variant-numeric:tabular-nums}
 #hull{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
 #hull i{width:13px;height:9px;background:linear-gradient(180deg,#d9fbff 0,var(--arc) 50%,#2fa6c4 100%);box-shadow:0 0 0 1px rgba(3,5,22,.7);transform:skewX(-18deg)}
@@ -97,15 +97,14 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #hull i.sh.off{box-shadow:inset 0 0 0 1.5px #4d57ad}
 #wave{color:#c6ccf6;white-space:nowrap}
 #wave,#scrap{text-shadow:0 1px 2px rgba(3,5,22,.95),0 0 5px rgba(3,5,22,.8)}
-#wave.long{font-size:.8rem;letter-spacing:.03em}   /* a long boss name, set smaller so it stays clear of the scrap count */
+#wave.long{font-size:.8rem;letter-spacing:.03em;text-align:center}   /* a long boss name, set smaller, with HARD under it, so it stays clear of the scrap count */
 .hud-r{display:flex;justify-content:flex-end;align-items:center;gap:10px;min-width:0}
 #scrap{color:var(--gold);white-space:nowrap;display:inline-block}
 #scrap.pop{animation:pop .25s ease-out}
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:none}}
-#btnPause{pointer-events:auto;width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:transparent;color:var(--ink);
-  padding:0;font-size:0;cursor:pointer}
-#btnPause::before{content:"";display:block;width:9px;height:13px;margin:auto;background:linear-gradient(90deg,currentColor 3px,rgba(0,0,0,0) 3px 6px,currentColor 6px)}   /* its two bars, drawn: the letters II came out thin */
-#bossbar{grid-column:1/-1;height:6px;margin-right:-46px;border-radius:1px;background:rgba(3,5,22,.8);box-shadow:0 0 0 1px rgba(3,5,22,.85),0 0 0 2px rgba(140,152,232,.32)}
+#btnPause{pointer-events:auto;flex:none;width:44px;height:44px;min-height:0;margin-block:-6px;padding:0;font-size:0;--cut:8px}
+#btnPause::after{content:"";position:absolute;left:calc(50% - 4.5px);top:calc(50% - 6.5px);width:9px;height:13px;background:linear-gradient(90deg,currentColor 3px,rgba(0,0,0,0) 3px 6px,currentColor 6px)}   /* its two bars, drawn: the letters II came out thin */
+#bossbar{grid-column:1/-1;height:6px;border-radius:1px;background:rgba(3,5,22,.8);box-shadow:0 0 0 1px rgba(3,5,22,.85),0 0 0 2px rgba(140,152,232,.32)}
 #bossbar i{display:block;height:100%;width:100%;border-radius:1px;background:linear-gradient(180deg,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 45%,rgba(0,0,0,.28) 100%),var(--hot);transform-origin:left}
 #bossbar.final{position:relative}
 #bossbar.final::before,#bossbar.final::after{content:"";position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(3,5,22,.85);left:33.33%}
@@ -177,17 +176,18 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
                    <div class="row dockbar"><button class="more" hidden>More below</button> main buttons </div>
                  </div></section>          (and its id in `screens`; show() puts .menu on #ui, which draws #scrim and hides the HUD)
                  Words stand on the header, the deck or the bar, which are solid; between header and deck the scene shows
-                 (a strip of it too thin to be worth showing is closed: .snug, set by fitScreens).
+                 (a strip of it too thin to be worth showing is closed: .snug, set by fitScreens, as it is
+                 on a screen marked .whole).
    A plate       .btn, .card and .item are one thing: a chamfered plate whose background is its rim (--edge) and whose
                  ::before is its face (--face), behind the words. Change a plate by setting --edge, --face, --rim, --cut.
    Keys          .btn (a key)  .btn.primary (the lit key, one a screen)  .btn.sm (44 px)  .btn.quiet (words only)
-                 .btn.set (a setting: data-on="1|0" lights its lamp; without data-on it shows a "more choices" mark)
+                 .btn.set (a setting: data-on="1|0" is a switch, on or off; without data-on it shows a "more choices" mark)
    A rack        <div class="rack"> holds .card or .item plates in a recess.
    A cassette    <button class="card r0|r1|r2"><span class="art">upPic(id)</span><span class="rar">…</span>
                  <span class="nm">…</span><span class="ds">…</span><span class="lv">lamps(…)words</span></button>
                  r1 Rare and r2 Prototype colour the rim, the end cap, the alcove's light and the picture. div.card is
                  a cassette that is not a button. Add .rise (and style="--i:n" to stagger) for the arrival.
-   A row         .item.zone [hive] [on] (a zone: its number in .art, .facts, a .lamp) and .item.cx [r0|r1|r2] (a line of the
+   A row         .item.zone [hive] [on] (a zone: its number in .art, .facts) and .item.cx [r0|r1|r2] (a line of the
                  Console: .art, .nm, .tg); div.cx.locked is an empty place and must give nothing away.
    A stage       <div class="stage [up r0|r1|r2]"> a wide lit alcove for a page about one thing: a model's canvas or upPic(id).
    A panel       .panel: a card of words over the scene, not pressed (introductions, the simulation, full screen); its last
@@ -196,9 +196,10 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    A module      <button class="item buy|dear|max [fresh]"> .art .nm .price .ds .lamps </button> (the station's shop)
    Lamps         lamps(have, to, max): <i class="lamps"><i class="on"></i><i class="add"></i><i></i></i>
    A heading     <h3 class="grp">Name <span>a few plain words</span></h3>
-   Figures       <div class="figs"><p class="readout [gold]"><small>label</small><b>figure</b><i>note</i></p>…</div> for the
-                 ones that matter; <dl class="stats"><dt>…</dt><dd>…</dd></dl> for the rest. .flag is a lit tag.
-   Chips         <div class="loadout"><span>upPic(id)Name <b>2</b></span><span class="none">Nothing yet</span></div>
+   Figures       <div class="figs [hero]"><p class="readout [gold]"><small>label</small><b>figure</b><i>note</i></p>…</div> for the
+                 ones that matter; <dl class="stats"><dt>…</dt><dd>…</dd></dl> for the rest. .flag is a lit tag, .ribbon a lit band across.
+   A kit         <h3 class="grp">Boosters <span></span></h3><div class="kit" id="…"></div>, filled by drawKit(): pictures, 32 px, with level
+                 lamps under them; a tap puts the name in the heading above. Chips, for words: <div class="loadout"><span>Name <b>2</b></span></div>
    Words         .lede (what the screen is for), .fine (small print). Body text is never under 15 px at 402.
    Motion        transform and opacity only: .rise arrives in 0.2 s (never on the dock bar or the title, which are
                  measured), a pressed plate sinks and darkens at once and springs back; none of it with "reduce motion". */
@@ -241,6 +242,7 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 .more{position:absolute;left:0;right:0;top:0;height:33px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0;border:0;cursor:pointer;
   background:linear-gradient(180deg,#171d52,#0b0f30);box-shadow:inset 0 1px 0 rgba(170,186,255,.3),0 1px 0 #000;
   color:var(--arc);font:var(--f-label);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+.more::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% + 1px);height:52px;pointer-events:none;background:linear-gradient(rgba(5,7,22,0),rgba(5,7,22,.72) 55%,var(--s-bar))}   /* what goes on below fades out into the strip: no card ends in the middle of a word */
 .more::after{content:"";width:7px;height:7px;margin-top:-5px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);animation:nudge 1.1s ease-in-out infinite}
 @keyframes nudge{50%{transform:translateY(4px) rotate(45deg)}}
 
@@ -255,7 +257,7 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 .btn.sm{min-height:44px;padding-inline:8px;font-size:clamp(.72rem,calc(var(--colw) * .034),.84rem);letter-spacing:.06em;white-space:nowrap}
 .btn.quiet{min-height:44px;background:transparent;color:var(--dim);clip-path:none}
 .btn.quiet::before,.btn.bay::before{content:none}   /* words only, and the title's stations: no plate */
-.btn.quiet.warn{color:#ffb070}   /* the warm orange of a warning, as Hard mode: red is the enemy's */
+.btn.quiet.warn{color:#ffb070}   /* the warm orange of a warning: red is the enemy's */
 .quietrow{gap:0 4px}.quietrow>.btn{flex:0 1 auto;padding-inline:14px}
 .btn:disabled{opacity:.45;cursor:default}
 /* a card of words that floats over the scene: a plate that is not pressed */
@@ -265,22 +267,24 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 .go{margin:4px -18px -15px!important;padding:13px 18px 14px;background:rgba(3,5,26,.62);box-shadow:inset 0 1px 0 rgba(0,0,0,.7),inset 0 2px 0 rgba(170,186,255,.1);text-align:center;font:var(--f-label);letter-spacing:.18em;text-transform:uppercase;color:#cfd5fb;position:relative}   /* the card's foot: a fresh touch carries on */
 .go::before{content:"";position:absolute;left:calc(50% - 20px);top:0;width:40px;height:3px;background:var(--arc);animation:introGo 1.2s ease-in-out infinite}
 #simGo:not(.on)::before,#simHelloGo:not(.on)::before{content:none}
-/* a setting: a low key with its state at the right, a lamp (data-on) or the mark of a key that steps through choices */
+/* a setting: a low key with its state at the right, a switch (data-on: its knob to the right and its track lit) or the mark of a key that steps through choices */
 .btn.set{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:0 14px 0 16px;--cut:7px;
   --edge:linear-gradient(135deg,#6f7acb 0,#333c8a 26%,#171c4e 70%,#0a0d2c 100%);font:600 1rem/1.15 var(--body);letter-spacing:.01em;text-transform:none;text-align:left}
-.btn.set::after,.lamp{content:"";flex:none;width:22px;height:8px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit)}
-.btn.set[data-on="1"]::after,.on>.lamp{background:linear-gradient(180deg,#fff,var(--lit,var(--arc)) 60%);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
-.btn.set:not([data-on])::after{width:8px;height:8px;margin-right:6px;border-radius:0;background:none;box-shadow:none;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg)}
+.btn.set::after{content:"";flex:none;width:46px;height:24px;border-radius:12px;background:radial-gradient(circle at 12px 50%,#8f99d8 8px,rgba(143,153,216,0) 8.7px),var(--s-pit);box-shadow:var(--pit)}
+.btn.set[data-on="1"]::after{background:radial-gradient(circle at 34px 50%,#fff 8px,rgba(255,255,255,0) 8.7px),linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 45%),var(--lit,#25a3c4);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 1px 0 rgba(160,175,255,.16)}
+.btn.set:not([data-on])::after{width:8px;height:8px;margin-right:9px;border-radius:0;background:none;box-shadow:none;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg)}
 .sets{display:flex;flex-direction:column;gap:4px}
 @media (hover:hover){.btn:not(:disabled):hover,.card:hover,.item:not(:disabled):hover{filter:brightness(1.12)}}
 /* The ring of a keyboard or a game controller (body.pad, once one has been used; touch puts the page back): a plate's
-   rim turns thick and gold, which follows its cut corners; anything else gets a line inside its box. */
-button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:-5px}
+   rim turns thick and white, which follows its cut corners, with a cool glow on its face; anything else gets a line inside its box. */
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:-5px}
 .padonly{display:none}
 body.pad .padonly{display:block}
-body.pad .padfocus{outline:3px solid var(--gold);outline-offset:-5px}
+body.pad .padfocus{outline:3px solid #fff;outline-offset:-5px;box-shadow:inset 0 0 14px 6px rgba(95,232,255,.45)}
 body.pad .chip.padfocus{outline-offset:-4px}
-body.pad .btn.padfocus:not(.quiet):not(.bay),body.pad .card.padfocus,body.pad .item.padfocus{outline-color:transparent;--edge:var(--gold);--rim:3px}
+body.pad .btn.padfocus:not(.quiet):not(.bay),body.pad .card.padfocus,body.pad .item.padfocus{outline-color:transparent;box-shadow:none;--edge:#fff;--rim:3px}
+body.pad .padfocus::before{box-shadow:inset 0 0 18px 3px rgba(130,236,255,.6)}
+body.pad .btn.primary.padfocus:not(.bay)::before{box-shadow:inset 0 0 0 2.5px #0a2f3c}   /* white on the lit key would not show: a dark line inside it */
 
 /* ---- the rack and its cassettes ---- */
 .rack{display:flex;flex-direction:column;gap:6px;padding:9px 7px 7px;border-radius:3px;box-shadow:var(--pit);
@@ -304,6 +308,8 @@ div.card{cursor:default}
 .card .nm{margin-top:6px;font:var(--f-name);letter-spacing:.02em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.6)}
 .card.r1 .nm{color:#bdf6ff}.card.r2 .nm{color:#ffdb8e}
 .card .ds{margin-top:5px;font:var(--f-body);color:#cbd1fb}
+.ds b{font-weight:700;color:#fff}   /* the figure that matters (UP, SHOP) */
+#cards .card{min-height:calc(var(--art) + 42px)}   /* one line of words or two: the same height */
 .card .lv{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin-top:9px;font:var(--f-label);letter-spacing:.14em;color:#dfe4ff}
 /* the alcove a picture sits in, lit from its top lip in the colour of what it holds; .stage is the wide one of a page about one thing */
 .art{display:block;flex:none;padding:10%;border-radius:3px;color:rgb(var(--rgb,226,231,255));box-shadow:var(--pit);
@@ -312,6 +318,7 @@ div.card{cursor:default}
   background:linear-gradient(180deg,rgba(var(--rgb,190,204,255),.95) 0,rgba(var(--rgb,190,204,255),.95) 2px,rgba(0,0,0,0) 2px),radial-gradient(38% 9% at 50% 91%,rgba(var(--rgb,120,170,255),.5),rgba(var(--rgb,120,170,255),0)),radial-gradient(52% 104% at 50% 0,rgba(var(--rgb,140,156,255),.42),rgba(var(--rgb,140,156,255),0) 82%),
     linear-gradient(0deg,rgba(2,3,16,.85) 0,rgba(2,3,16,0) 24%),repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 1px,rgba(150,166,255,.09) 1px 2px,rgba(0,0,0,0) 2px 25%),linear-gradient(180deg,#1b2263,#0a0d2f 74%,#10143f 74.5%,#070922)}
 .stage canvas{display:block;width:var(--ph);height:var(--ph)}
+.whole .stage{--ph:clamp(136px,calc(var(--sh) * .29),260px)}
 .stage>.upic{width:calc(var(--ph) * .62);height:calc(var(--ph) * .62)}
 .stage>.lamps{position:absolute;left:0;right:0;bottom:11px;justify-content:center}
 .card .art{grid-row:1/span 4;width:var(--art);height:var(--art)}
@@ -340,15 +347,20 @@ div.card{cursor:default}
 .rise{animation:rise .2s cubic-bezier(.2,.9,.3,1) calc(var(--i,0) * 40ms) backwards}
 @keyframes rise{from{opacity:.45;transform:translateY(10px)}}
 
-/* ---- chips: what the ship carries ---- */
+/* ---- what the ship carries: pictures with their level under them, a name when one is tapped (kitHtml, drawKit); and chips, for words ---- */
+.kit{--rgb:226,231,255;display:flex;flex-wrap:wrap;gap:6px 4px;padding:7px 6px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit)}
+.kit>span{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:41px;padding:4px 3px 5px;border-radius:2px;color:rgb(var(--rgb));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kit>span.on{background:linear-gradient(180deg,#2c3682,#171d54);box-shadow:inset 0 1px 0 rgba(170,186,255,.4)}
+.kit .upic{width:32px;height:32px}.kit .upic .mb{display:none}   /* a module's corner brackets crowd a picture this small */
+.kit .lamps{display:flex;width:100%;gap:1.5px}.kit .lamps i{flex:1;width:auto;min-width:0;height:4px}.kit .lamps i:not(.on){background:#262e70;box-shadow:none}
+.kit>.none{width:auto;padding:3px;cursor:default;font:var(--f-chip);color:#8f98d2}
+.kit em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* its name, for a screen reader */
 .loadout{display:flex;flex-wrap:wrap;gap:5px 4px;padding:6px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit)}
 .loadout span{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:3px 5px 3px 7px;border-radius:2px;white-space:nowrap;
   font:var(--f-chip);letter-spacing:.015em;color:#d2d7fb;background:linear-gradient(180deg,#252d74,#161c50);box-shadow:inset 0 1px 0 rgba(170,186,255,.3),inset 0 -1px 0 rgba(0,0,0,.5)}
 .loadout span b{min-width:1.5em;padding:3px 4px;border-radius:1px;text-align:center;font-weight:700;color:#fff;background:#060821;box-shadow:inset 0 1px 1px rgba(0,0,0,.8)}
 .loadout span.none{padding-left:3px;background:none;box-shadow:none;color:#8f98d2}
 .loadout span.gold,.loadout span.gold b{color:var(--gold)}
-.loadout .upic{flex:none;width:18px;height:18px;margin-left:-2px;color:#dfe4ff}
-.loadout .upic .mb{display:none}   /* a module's corner brackets crowd a picture this small */
 
 /* ---- headings and figures ---- */
 .grp{margin:8px 2px 0;font:700 .84rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
@@ -360,6 +372,11 @@ div.card{cursor:default}
 .readout b{font:var(--f-fig);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .readout i{min-height:1.35em;font:var(--f-fine);font-style:normal;color:var(--dim)}
 .readout.gold b{color:var(--gold)}
+.hero{grid-template-columns:1.12fr 1fr}
+.hero .readout{justify-content:space-between}
+.hero .readout:not(.gold) b{font-size:clamp(3.4rem,calc(var(--colw) * .21),5.6rem);line-height:.84;letter-spacing:-.01em;color:#fff}
+.ribbon{grid-column:1/-1;padding:9px 12px 8px;text-align:center;font:700 1.05rem/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:#04141c;
+  background:var(--face-lit);clip-path:polygon(0 0,100% 0,calc(100% - 9px) 50%,100% 100%,0 100%,9px 50%)}
 .flag{display:inline-block;padding:3px 6px 2px;font:var(--f-label);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#04141c;background:var(--arc)}
 .stats{display:grid;grid-template-columns:1fr auto;gap:5px 16px;margin:0;padding:0 4px;font:var(--f-fine);font-variant-numeric:tabular-nums}
 .stats dt{color:var(--dim)}
@@ -372,29 +389,31 @@ div.card{cursor:default}
 .item .art{grid-row:1/span 3;width:var(--art-s);height:var(--art-s);padding:7%}
 .item .nm{grid-column:2;align-self:center;font:700 1.08rem/1.15 var(--display);letter-spacing:.02em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.6)}
 .item .nm em{margin-left:6px;vertical-align:2px}
-.item .ds{grid-column:2/-1;margin-top:4px;font:var(--f-body);color:#c5ccf8}
-.item .lamps{grid-column:2/-1;margin-top:8px}
-/* the price: a lit key when the scrap is there, sunk and dim when it is not, plain words when there is no more to buy */
-.item .price{grid-column:3;grid-row:1;min-width:62px;padding:8px 9px 7px;border-radius:2px;text-align:center;white-space:nowrap;font:700 .95rem/1 var(--display);letter-spacing:.03em;font-variant-numeric:tabular-nums;
-  color:var(--gold);background:linear-gradient(180deg,#3d4698,#232a6c);box-shadow:inset 0 1px 0 rgba(205,214,255,.5),inset 0 -1px 0 rgba(0,0,0,.5),0 2px 0 rgba(0,0,0,.5)}
+.item .ds{grid-column:2;margin-top:4px;font:var(--f-body);color:#c5ccf8}
+.item .lamps{grid-column:2/-1;margin-top:9px}
+.item .lamps i{width:18px;height:8px}
+/* the price: a key with a cyan rim when the scrap is there, hollow when it is not, plain words when there is no more to buy */
+.item .price{grid-column:3;grid-row:1/span 2;align-self:start;display:grid;place-items:center;min-width:92px;height:44px;border-radius:3px;white-space:nowrap;font:700 1.12rem/1 var(--display);letter-spacing:.03em;font-variant-numeric:tabular-nums;
+  color:var(--gold);background:linear-gradient(180deg,#36408f,#1d2464);box-shadow:inset 0 0 0 1.5px var(--arc),inset 0 3px 0 -1px rgba(255,255,255,.16),0 2px 0 rgba(0,0,0,.55)}
 .item:disabled{cursor:default}
 .item.dear{--edge:linear-gradient(135deg,#5a64b4 0,#2c3479 24%,#161b4c 66%,#0a0d2c 100%);--face:linear-gradient(180deg,#1a2058 0,#12173f 50%,#0d1034 100%)}
 .item.dear .nm{color:#c3caf6}.item.dear .ds{color:#a2aadb}
-.item.dear .price{color:rgba(255,200,87,.55);background:var(--s-pit);box-shadow:var(--pit)}
+.item.dear .price{color:rgba(255,200,87,.62);background:none;box-shadow:inset 0 0 0 1.5px #3b448f}
 .item.dear .art{opacity:.6}
 .item.max{--edge:linear-gradient(135deg,#090c2a 0,#1a2060 60%,#3f4aa0 100%);--face:linear-gradient(180deg,#0d1136,#10153f);--gloss:none}   /* fitted for good: sunk into the rack, not a key any more */
 .item.max .ds{color:#a2aadb}
-.item.max .price{min-width:0;padding-inline:2px;background:none;box-shadow:none;color:#9aa3dc;font:var(--f-label);letter-spacing:.14em;text-transform:uppercase;line-height:1.9}
+.item.max .price{min-width:0;height:auto;padding-inline:2px;background:none;box-shadow:none;color:#9aa3dc;font:var(--f-label);letter-spacing:.14em;text-transform:uppercase;line-height:1.9}
 .item.fresh{--edge:var(--edge-lit)}
 .bank{font:700 1.15rem/1 var(--display);color:var(--gold);letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
-#scrStation:not(.docked) .bank{position:absolute;right:calc(var(--gut-r) + 48px);top:7px;font-size:.95rem}   /* browsing: beside the eyebrow, always in view */
+#scrStation:not(.docked) .shead{min-height:72px;justify-content:flex-end}
+#scrStation:not(.docked) .eyebrow{margin-bottom:3px}
+#scrStation:not(.docked) .bank{position:absolute;right:calc(var(--gut-r) + 56px);top:9px;font-size:1.4rem}   /* browsing: over the title, always in view, clear of the feedback button */
 #scrStation.docked .bank{margin-top:4px;font-size:1.5rem}   /* docked: the run's scrap has just been banked, so it is a figure of its own */
 .locked{margin:4px 2px 0}
 .scrap{color:var(--gold);white-space:nowrap}   /* a scrap figure inside other words */
 
 /* ---- zones: modules with the zone's number for a picture; the one last flown from is lit ---- */
 .zone{min-height:calc(var(--art-s) + 21px)}
-.zone .lamp{align-self:center;margin-right:3px}
 .zone.on{--edge:var(--edge-lit);--face:linear-gradient(180deg,#24508c 0,#1a3270 46%,#141f56 100%)}
 .zone.on .art{--rgb:150,240,255}
 .zone.hive .art{--rgb:203,170,255}
@@ -404,8 +423,8 @@ div.card{cursor:default}
 .facts .gold{color:var(--gold)}
 #zoneHardRow{flex:0 0 100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
 #zoneHard{min-width:min(196px,52vw);white-space:nowrap}
-#zoneHard{--lit:#ff9a3c}
-#zoneHard[data-on="1"]{--edge:linear-gradient(135deg,#ffd9b0 0,#d97a26 26%,#6b3a10 70%,#241204 100%);color:#ffd2a8}
+#zoneHard{--lit:#8a55d6}   /* the violet of the elites' ring, which it is full of */
+#zoneHard[data-on="1"]{--edge:linear-gradient(135deg,#ecdcff 0,#a874ea 26%,#4d2c86 70%,#170b30 100%);color:#e2ccff}
 #scrZone .dockbar{flex-wrap:wrap}
 
 /* ---- the Console: what this save has met, and an empty place for the rest ---- */
@@ -438,7 +457,14 @@ div.card{cursor:default}
 .lvls b{margin-right:8px;font:var(--f-label);letter-spacing:.1em;color:var(--arc)}
 
 /* ---- the screens' own ---- */
-#newBuilds span{display:block;white-space:nowrap}
+#draftKit .grp{margin:0 2px 6px}
+@media (max-width:360px){#draftLoadout{padding:0;background:none;box-shadow:none}}   /* a narrow phone: the tray is the pictures alone, and the room goes to the cards */
+#scrNew .deck{min-height:calc(var(--sh) * .33);justify-content:center;gap:16px}   /* up to the foot of the bay's stations, over their bare wall */
+#scrNew .lede{color:var(--ink)}
+#newBuilds{display:flex;flex-direction:column;gap:8px}
+#newBuilds span{display:flex;justify-content:space-between;align-items:baseline;padding:15px 14px 13px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);white-space:nowrap}
+#newBuilds b{font:700 1.05rem/1 var(--display);font-variant-numeric:tabular-nums;color:#c3caf6}
+#newBuilds span:last-child b{color:var(--arc)}
 #scrPwa .inner{padding-top:52px}   /* one card over the docking bay: in the middle, clear of the feedback button */
 #scrPwa .pwacard{margin-block:auto}
 #scrPause .dockbar{flex-wrap:wrap;row-gap:6px}
@@ -446,11 +472,12 @@ div.card{cursor:default}
 @media (max-height:600px){   /* a short phone: one-line titles, smaller pictures, tighter plates */
   :root{--f-title:700 1.1rem/1.05 var(--display);--art:60px;--art-s:44px;--gap:9px}
   .shead{min-height:48px;gap:4px;padding-block:6px 7px}.shead .eyebrow{letter-spacing:.1em}
+  #cards .card{min-height:0}
   .card{padding:8px 22px 9px 8px;column-gap:10px}.card .nm{margin-top:4px}.card .ds{margin-top:3px}.card .lv{margin-top:6px}
   .card::after{width:9px}
   #cxBody{--art-s:44px}.cx.locked{min-height:38px}
-  .item{padding:8px 9px 9px 8px;column-gap:9px}.item .nm{font-size:.95rem}.item .price{min-width:52px;padding-inline:6px;font-size:.88rem}
-  #scrStation:not(.docked) .bank{top:4px;font-size:.84rem}
+  .item{padding:8px 9px 9px 8px;column-gap:9px}.item .nm{font-size:.95rem}.item .price{min-width:74px;font-size:.98rem}
+  #scrStation:not(.docked) .shead{min-height:56px}#scrStation:not(.docked) .bank{top:7px;font-size:1.15rem}
   .lamps.many i{width:6px}
   .btn{min-height:46px}.btn.set{min-height:44px}
   .dockbar{padding-block:8px 9px}.screen.scrolls .dockbar{padding-top:38px}.more{height:30px}
@@ -479,18 +506,18 @@ div.card{cursor:default}
 /* The bottom bar is the three stations with the stats panel and then Start over and the build stamp under them (the
    owner: "Start over and build number should be at the bottom"). It takes every pixel under the window band. The
    stations are a fixed height (half what they were) and sit right under the windows (the owner: "move the stations up to
-   under the window (remove tag line) and use the space for the stats"); the stats panel (#bayStats) takes what is left,
-   down to the strip kept clear above Start over (--stripe), where bayLayout draws the deck's hazard stripe. The panel
-   never makes the bar taller: rows that do not fit are hidden, the last first (bayFitStats). */
+   under the window (remove tag line) and use the space for the stats"); the stats panel (in #bayStats) is as tall as
+   its rows, and may go down to the strip kept clear above Start over (--stripe), where bayLayout draws the deck's hazard
+   stripe. It never makes the bar taller: rows that do not fit are hidden, the last first (bayFitStats). */
 #scrTitle .dockbar{position:relative;flex:1 1 auto;flex-direction:column;justify-content:flex-start;gap:0;margin:auto 0 0;padding:0;background:none;box-shadow:none;--stripe:24px}
 #scrTitle .dockbar::before{content:none}
 #scrTitle .bayrow{flex:0 0 auto;display:flex;gap:6px;height:clamp(88px,calc(var(--sh) * .375 - 82px),165px)}   /* half what they were (197 px at 320 by 480, 330 at most) */
 #scrTitle .dockbar>.padonly{margin-top:6px;font-size:.72rem}
-#bayStats{flex:1 1 0;min-height:0;overflow:hidden;margin:var(--baygap) 0 4px;padding:3px 8px 4px;display:flex;flex-direction:column;
-  background:linear-gradient(180deg,#1b2264 0,#121744 40px,#0b0e30 100%);box-shadow:inset 0 0 0 1.5px #56609f,inset 0 2.5px 0 rgba(186,198,255,.3);font-family:var(--body)}
+#bayStats{flex:1 1 0;min-height:0;margin:var(--baygap) 0 4px;display:flex;flex-direction:column;font-family:var(--body)}   /* the room there is; the panel in it (.in) ends with its content */
+#bayStats .in{flex:0 1 auto;min-height:0;overflow:hidden;padding:3px 8px 4px;display:flex;flex-direction:column;gap:clamp(3px,calc(var(--sh) * .017 - 7.25px),12.75px);
+  background:linear-gradient(180deg,#1b2264 0,#121744 40px,#0b0e30 100%);box-shadow:inset 0 0 0 1.5px #56609f,inset 0 2.5px 0 rgba(186,198,255,.3)}
 #bayStats.none{visibility:hidden}
-#bayStats .in{flex:1;min-height:0;margin:0;display:flex;flex-direction:column;gap:clamp(3px,calc(var(--sh) * .017 - 7.25px),12.75px)}
-#bayStats .sr{flex:1 0 auto;max-height:66px;display:flex;gap:5px}   /* the rows share what height the panel has to spare */
+#bayStats .sr{flex:0 1 clamp(44px,calc(var(--sh) * .0715),66px);display:flex;gap:5px}   /* they draw in to the height of their words before any is hidden */
 #bayStats .sr>div{flex:1 1 0;min-width:0;padding:0 2px 0 clamp(4px,calc(var(--colw) * .02),9px);display:flex;flex-direction:column;justify-content:center;gap:1px;border-radius:2px;background:var(--s-pit);box-shadow:var(--pit)}
 #bayStats .sr>div:nth-child(2){flex-grow:1.15}
 #bayStats small{font-size:clamp(.56rem,min(calc(var(--colw) * .029),calc(var(--sh) * .016)),.78rem);font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#a4adea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -520,7 +547,9 @@ div.card{cursor:default}
 .pwarow{display:flex;gap:14px;align-items:center}.pwarow>div{min-width:0}.pwarow .phoneArt{flex:none;width:clamp(64px,20vw,84px);height:auto}
 .phoneMe{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}   /* the game's own icon among the grey ones */
 #hardTag:empty{display:none}
-#hardTag{font:700 .62rem/1 var(--body);letter-spacing:.12em;color:#ffb070;margin-left:6px;vertical-align:middle}
+#wave.long #hardTag:not(:empty){display:block;margin:4px 0 -3px}
+#hardTag{font:700 .62rem/1 var(--body);letter-spacing:.12em;color:#cda8ff;margin-left:6px;vertical-align:middle}
+@media (max-width:360px){#hardTag:not(:empty){display:block;margin:3px 0 -3px;text-align:center}}   /* a narrow phone: under any name */
 .pwacard h3{margin:4px 0 0;font:700 .85rem/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--arc)}
 .pwacard li{text-wrap:pretty}
 .pwacard ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
@@ -595,6 +624,10 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
   max-height:calc(100% - 12px);pointer-events:none}
 #fbBtn{flex:none;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;pointer-events:auto;--cut:8px;--face:var(--face-key)}
 #fbBtn svg{width:20px;height:20px;display:block}
+/* in play it is a quiet outline under the pause button, a thumb's width away from it, and out of the HUD's row */
+#ui:not(.menu) #hud:not([hidden])~#fb{top:calc(74px + var(--hudtop))}
+#ui:not(.menu) #hud:not([hidden])~#fb #fbBtn[aria-expanded="false"]{background:none;clip-path:none;border-radius:3px;box-shadow:inset 0 0 0 1.5px currentColor;color:#a8b0e2;opacity:.5}
+#ui:not(.menu) #hud:not([hidden])~#fb #fbBtn[aria-expanded="false"]::before{content:none}
 #fbBtn[aria-expanded="true"]{--edge:var(--edge-lit);--face:var(--face-lit);color:#04141c}
 /* its card scrolls (a short phone with its keyboard up), so its plate is drawn as backgrounds, which stay put */
 #fbCard{width:min(350px,100%);min-height:0;overflow-y:auto;padding:16px 16px 18px;display:flex;flex-direction:column;gap:11px;pointer-events:auto;touch-action:pan-y;border:1.5px solid transparent;
@@ -661,7 +694,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
     <header id="hud" hidden>
       <div id="hull" aria-label="Hull"></div>
       <div id="wave"><span id="waveLbl">FIRST CONTACT</span><span id="hardTag"></span></div>
-      <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" aria-label="Pause">II</button></div>
+      <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" class="btn" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
     <div id="toast" aria-live="polite"></div>
@@ -689,7 +722,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
       <div class="inner">
         <header class="shead"><p class="eyebrow" id="draftEyebrow">Swarm cleared</p><h2>Choose a booster</h2></header>
         <div class="deck"><div class="rack" id="cards"></div>
-        <div class="loadout rise" id="draftLoadout" style="--i:3"></div></div>
+        <div class="rise" id="draftKit" style="--i:3"><h3 class="grp">Your boosters <span></span></h3><div class="kit" id="draftLoadout"></div></div></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnReroll" class="btn">Reroll</button>
@@ -701,9 +734,9 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
     <section id="scrPause" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow">Paused</p><h2 id="pauseWave">Swarm 1</h2></header>
-        <div class="deck"><div class="loadout rise" id="pauseLoadout"></div>
+        <div class="deck"><h3 class="grp">Boosters <span></span></h3><div class="kit rise" id="pauseLoadout"></div>
         <p class="fine rise">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
-        <div class="sets rise" style="--i:1"><button id="btnSound2" class="btn set">Turn sound off</button><button id="btnGfx" class="btn set">Graphics: auto</button><button id="btnRumble" class="btn set">Rumble: on</button></div>
+        <div class="sets rise" style="--i:1"><button id="btnSound2" class="btn set">Sound: on</button><button id="btnGfx" class="btn set">Graphics: auto</button><button id="btnRumble" class="btn set">Rumble: on</button></div>
         <div class="row rise" style="--i:2"><button id="btnRestart" class="btn sm">Restart run</button><button id="btnQuit" class="btn sm">End this run</button></div>
         <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p></div>
         <div class="row dockbar">
@@ -716,12 +749,12 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 
     <section id="scrDead" class="screen" hidden>
       <div class="inner">
-        <header class="shead"><p class="eyebrow" id="deadEyebrow">Ship lost</p><h2 id="deadTitle">Swarm 1</h2></header>
-        <div class="deck"><div class="figs rise" id="deadFigs"></div>
+        <header class="shead"><p class="eyebrow" id="deadEyebrow">Run over</p><h2>Ship lost</h2></header>
+        <div class="deck"><div class="figs hero rise" id="deadFigs"></div>
         <dl class="stats rise" id="deadStats" style="--i:1"></dl>
         <h3 class="grp">Destroyed this run</h3><div class="loadout" id="deadKills"></div>
-        <h3 class="grp">Boosters</h3><div class="loadout" id="deadBoost"></div>
-        <h3 class="grp">Station modules</h3><div class="loadout" id="deadMods"></div>
+        <h3 class="grp">Boosters <span></span></h3><div class="kit" id="deadBoost"></div>
+        <h3 class="grp">Station modules <span></span></h3><div class="kit" id="deadMods"></div>
         <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -878,7 +911,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.640a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.3cdc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3152,37 +3185,75 @@ const FLASH_RGB = [1, 1, 0.8];
 // more than 3 hull upgrades. 5 plus shield is nuts", then "only 2", then "for ship upgrades you can only buy one hull
 // upgrade and then you could get a booster for two", after buying a second level that the rule then took away.
 const HULL_UPGRADES = 2;
+// A booster's words: d is the long text, in full (the Console, the upgrade guide); s is the short one its card carries, two lines at the most, with *what
+// matters* in white. A # in it is a figure from f, which gives it (or a list, for several) for the ship's stats at a level (s) and without the booster (o):
+// the card asks recalc() for both (boostSays), so no number is typed twice, and a card that takes a booster up a level shows both, "+20% → +40%" (@: the new
+// one alone). [new, level up] where the two need different words. A booster without s shows its long text, all of it. (Other tables are named in f only: tools/upgrade-guide.js reads this one by itself.) A module's (SHOP) are the same.
+const pc = v => Math.round(v * 100) + '%', secs = v => +v.toFixed(1) + '\u00a0s';
+const plus = (v, whole) => (v < 0 ? '−' : '+') + (whole ? Math.abs(v) : pc(Math.abs(v)));   // whole: a count, not a share
+const everyNth = n => n < 2 ? 'every' : 'every ' + n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+const PATCH = 2, CRIT = 2.5, COIL = { chance: 0.2, to: 2, dmg: 0.7 };   // Patch Kit: the hull it repairs; Weak-Point Scanner: what a lucky shot is worth; Arc Coil: a hit's chance to arc, a level, to how many, for how much of the shot
 const UP = [
-  { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.' },
-  { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.' },
-  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys:\u00a0Q\u00a0and\u00a0E.)' },
-  { id: 'plate', c: 'a', n: 'Hull Plate', r: 0, max: HULL_UPGRADES, d: '+1 max hull, so you can take 1 more hit. Repairs 1 now.', ok: () => mlv('hull') + ulv('plate') < HULL_UPGRADES },
-  { id: 'velocity', c: 'w', n: 'Rail Coils', r: 0, max: 4, d: '+25% shot speed and +10% damage.' },
-  { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. Recharges in 3 seconds. The ship drifts home by itself. (Keys: up and down.)' },
-  { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull scrap in from much farther away.' },
-  { id: 'patch', c: 'a', n: 'Patch Kit', r: 0, max: 99, d: 'Repair 2 hull now.', ok: () => P.hp < S.maxHp },
-  { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every 2nd volley fires 1 extra shot.', 'Every volley fires 1 extra shot: two solid barrels.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
-  { id: 'pierce', c: 'w', n: 'Piercing Core', r: 1, max: 3, d: 'Shots pass through 1 more enemy.' },
-  { id: 'shield', c: 'h', n: 'Aegis Shell', r: 1, max: 3, d: 'A shield absorbs one hit, then recharges. More levels recharge faster.' },
-  { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
-  { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.' },
-  { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.' },
-  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'Half the time, a hit shot bounces off at a random angle for half damage.' },
-  { id: 'flame', c: 'w', n: 'Flame Cloud', r: 1, max: 3, d: 'Lob a cloud of flame ahead of your ship. Enemies that fly through it burn slowly.' },
-  { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.' },
-  { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.' },
-  { id: 'beam', c: 's', n: 'Laser Drone', r: 2, max: 3, d: 'A drone at your wing locks a thin laser onto an enemy or a missile in flight and burns it up.' },
-  { id: 'missile', c: 's', n: 'Seeker Pod', r: 2, max: 3, ok: () => mlv('missile') + ulv('missile') < 3, d: 'Launch homing missiles, one at a time, that deal 2× damage in a small blast.' },
-  { id: 'arc', c: 'w', n: 'Arc Caster', r: 2, max: 3, d: 'Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.' },
-  { id: 'orb', c: 'w', n: 'Ball Lightning', r: 2, max: 3, d: 'Send a ball of lightning slowly up the field. It arcs to whatever it passes: enemies, missiles and bosses. More levels: further and harder, then two arcs at a time.' },
-  { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.' },
-  { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.' },
-  { id: 'emp', c: 's', n: 'EMP Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. Its blast ring knocks out every enemy it reaches: they cannot fire or steer, and drift the way they were going.' },
-  { id: 'chain', c: 's', n: 'Arc Coil', r: 2, max: 3, d: 'Hits have a 20% chance to arc lightning to 2 nearby enemies.' },
-  { id: 'over', c: 'w', n: 'Overdrive', r: 2, max: 2, d: '+40% fire rate and +20% damage, but −1 max hull.', ok: () => S.maxHp > 1 },
-  { id: 'slow', c: 'h', n: 'Time Dilation', r: 2, max: 2, d: 'Enemy shots travel 20% slower.' },
-  { id: 'gas', c: 's', n: 'Confusion Gas', r: 2, max: 3, d: 'Lob a gas cloud ahead of your ship. An enemy that flies through it turns and rams one of its own.' },
-  { id: 'nova', c: 'h', n: 'Reactive Nova', r: 2, max: 2, d: 'Taking a hit blasts away every enemy and shot in a circle round the ship.' },
+  { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.',
+    s: '# fire rate.', f: (s, o) => plus(s.rate / o.rate - 1) },
+  { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.',
+    s: '# damage.', f: (s, o) => plus(s.dmg / o.dmg - 1) },
+  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys:\u00a0Q\u00a0and\u00a0E.)',
+    s: '# steering. Flick sideways to *warp*, unhurt.', f: (s, o) => plus(s.move / o.move - 1) },
+  { id: 'plate', c: 'a', n: 'Hull Plate', r: 0, max: HULL_UPGRADES, d: '+1 max hull, so you can take 1 more hit. Repairs 1 now.', ok: () => mlv('hull') + ulv('plate') < HULL_UPGRADES,
+    s: '# max hull, already repaired.', f: (s, o) => plus(s.maxHp - o.maxHp, 1) },
+  { id: 'velocity', c: 'w', n: 'Rail Coils', r: 0, max: 4, d: '+25% shot speed and +10% damage.',
+    s: '# shot speed, # damage.', f: (s, o) => [plus(s.shotSpeed / o.shotSpeed - 1), plus(s.dmg / o.dmg - 1)] },
+  { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. Recharges in 3 seconds. The ship drifts home by itself. (Keys: up and down.)',
+    s: 'Flick up or down to *warp*, unhurt. Ready every #.', f: () => secs(WARPH.vert) },
+  { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull scrap in from much farther away.',
+    s: 'Pulls scrap in from # as far.', f: (s, o) => +(s.magnet / o.magnet).toFixed(1) + '×' },
+  { id: 'patch', c: 'a', n: 'Patch Kit', r: 0, max: 99, d: 'Repair 2 hull now.', ok: () => P.hp < S.maxHp,
+    s: 'Repairs # now.', f: () => PATCH + ' hull' },
+  { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every 2nd volley fires 1 extra shot.', 'Every volley fires 1 extra shot: two solid barrels.'],
+    s: '# volley fires 1 extra shot.', f: s => everyNth(SPLIT[s.split].every) },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
+  { id: 'pierce', c: 'w', n: 'Piercing Core', r: 1, max: 3, d: 'Shots pass through 1 more enemy.',
+    s: 'Enemies each shot passes through: #.', f: s => '' + s.pierce },
+  { id: 'shield', c: 'h', n: 'Aegis Shell', r: 1, max: 3, d: 'A shield absorbs one hit, then recharges. More levels recharge faster.',
+    s: 'Blocks a hit, then is back in #.', f: s => secs(s.shieldCD) },
+  { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.',
+    s: 'Drones at your side firing aimed shots: #.', f: s => '' + s.drones },
+  { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.',
+    s: '# chance of a hit for @ damage.', f: s => [pc(s.crit), CRIT + '×'] },
+  { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.',
+    s: '1 kill in @ explodes for # damage nearby.', f: s => [Math.round(1 / BLAST.chance), pc(BLAST.dmg[s.blast - 1])] },
+  { id: 'rico', c: 'w', n: 'Ricochet', r: 1, max: 2, d: 'Half the time, a hit shot bounces off at a random angle for half damage.',
+    s: 'Half of hits bounce on for @ damage. Bounces: #.', f: s => [pc(RICO.dmg), s.rico] },
+  { id: 'flame', c: 'w', n: 'Flame Cloud', r: 1, max: 3, d: 'Lob a cloud of flame ahead of your ship. Enemies that fly through it burn slowly.',
+    s: 'Lobs a burning cloud ahead, one every #.', f: s => secs(CLOUD.every[s.flame - 1]) },
+  { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.',
+    s: '# scrap for the rest of this run.', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1) },
+  { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.',
+    s: 'A satellite that shoots beside you for #.', f: s => secs(SENTRY.life[s.sentry - 1]) },
+  { id: 'beam', c: 's', n: 'Laser Drone', r: 2, max: 3, d: 'A drone at your wing locks a thin laser onto an enemy or a missile in flight and burns it up.',
+    s: ['A laser that locks on: @ of a shot a second.', 'Its laser burns # of a shot a second.'], f: s => pc(LASER.dps[s.beam - 1]) },
+  { id: 'missile', c: 's', n: 'Seeker Pod', r: 2, max: 3, ok: () => mlv('missile') + ulv('missile') < 3, d: 'Launch homing missiles, one at a time, that deal 2× damage in a small blast.',
+    s: 'A homing missile every #, for @ damage.', f: s => [secs(SEEKER.wait[s.missile - 1]), SEEKER.dmg + '×'] },
+  { id: 'arc', c: 'w', n: 'Arc Caster', r: 2, max: 3, d: 'Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.',
+    s: 'Lightning strikes up to # enemies near your ship.', f: s => '' + ARC.hits[s.arc - 1] },
+  { id: 'orb', c: 'w', n: 'Ball Lightning', r: 2, max: 3, d: 'Send a ball of lightning slowly up the field. It arcs to whatever it passes: enemies, missiles and bosses. More levels: further and harder, then two arcs at a time.',
+    s: 'A slow ball that zaps all it passes, one every #.', f: s => secs(ORB.every[s.orb - 1]) },
+  { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.',
+    s: 'A slow bomb that bursts into # small ones.', f: s => '' + CLUSTER.lets[s.cluster - 1] },
+  { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.',
+    s: ['A foul cloud that *poisons* all it meets. Blame Uncle Bob.', 'Stronger poison: # of a shot a second.'], f: s => pc(TOOT.dps[s.toot - 1]) },
+  { id: 'emp', c: 's', n: 'EMP Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. Its blast ring knocks out every enemy it reaches: they cannot fire or steer, and drift the way they were going.',
+    s: 'A slow bomb that shuts enemies down for #.', f: s => secs(EMP.stun[s.emp - 1]) },
+  { id: 'chain', c: 's', n: 'Arc Coil', r: 2, max: 3, d: 'Hits have a 20% chance to arc lightning to 2 nearby enemies.',
+    s: '# of hits arc on to @ enemies nearby.', f: s => [pc(COIL.chance * s.chain), COIL.to] },
+  { id: 'over', c: 'w', n: 'Overdrive', r: 2, max: 2, d: '+40% fire rate and +20% damage, but −1 max hull.', ok: () => S.maxHp > 1,
+    s: '# fire rate, # damage, # hull.', f: (s, o) => [plus(s.rate / o.rate - 1), plus(s.dmg / o.dmg - 1), plus(s.maxHp - o.maxHp, 1)] },
+  { id: 'slow', c: 'h', n: 'Time Dilation', r: 2, max: 2, d: 'Enemy shots travel 20% slower.',
+    s: 'Enemy shots fly # slower.', f: s => pc(1 - s.ebMul) },
+  { id: 'gas', c: 's', n: 'Confusion Gas', r: 2, max: 3, d: 'Lob a gas cloud ahead of your ship. An enemy that flies through it turns and rams one of its own.',
+    s: 'A gas cloud every #. Enemies in it ram their own.', f: s => secs(CLOUD.every[s.gas - 1]) },
+  { id: 'nova', c: 'h', n: 'Reactive Nova', r: 2, max: 2, d: 'Taking a hit blasts away every enemy and shot in a circle round the ship.',
+    s: ['A hit on you *blasts away* everything close by.', 'The blast when you are hit is @ wider.'], f: s => pc(NOVA.r[s.nova - 1] / NOVA.r[0] - 1) },
 ];
 const UPBY = {}; UP.forEach(u => UPBY[u.id] = u);
 const GROUPS = [
@@ -3196,30 +3267,30 @@ const GROUPS = [
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
 const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
-  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 50, 125, 310, 780] },
-  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [20, 50, 125, 310, 780] },
-  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', cost: [20, 50, 125, 310, 780] },
+  { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', s: 'Damage', f: (s, o) => plus(s.dmg / o.dmg - 1), cost: [20, 50, 125, 310, 780] },
+  { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', s: 'Fire rate', f: (s, o) => plus(s.rate / o.rate - 1), cost: [20, 50, 125, 310, 780] },
+  { g: 'weapons', id: 'speed', n: 'Mass Driver', d: '+8% bullet speed.', s: 'Bullet speed', f: (s, o) => plus(s.shotSpeed / o.shotSpeed - 1), cost: [20, 50, 125, 310, 780] },
   // Training Rig: the owner, "Add a ship upgrade for 25% faster fire rate in training stages. Have it unlocked from start". Only the
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
-  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
-  { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every 2nd volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 1 extra shot (two solid barrels).'], cost: [200, 450, 800] },
-  { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [150] },
-  { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
-  { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [300] },
-  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: ['Shields recharge 15% faster than the base.', 'Shields recharge 30% faster than the base.', 'Shields recharge 45% faster than the base.'], cost: [100, 500, 1000] },
+  { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], s: 'Fire rate in training', f: (s, o, l) => plus(SIM.rig[l - 1]), cost: [100, 300, 500] },
+  { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every 2nd volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 1 extra shot (two solid barrels).'], s: 'Extra-shot volleys', f: s => SPLIT[s.split].every > 1 ? everyNth(SPLIT[s.split].every) : 'all', cost: [200, 450, 800] },
+  { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', s: 'Take *1 more hit* every run.', cost: [150] },
+  { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', s: 'Survive *one killing blow* a run.', cost: [300] },
+  { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', s: 'Start with a shield that *blocks a hit*.', cost: [300] },
+  { g: 'shields', id: 'charge', n: 'Fast Recharge', d: ['Shields recharge 15% faster than the base.', 'Shields recharge 30% faster than the base.', 'Shields recharge 45% faster than the base.'], s: 'Shield recharge', f: (s, o) => plus(o.shieldCD / s.shieldCD - 1), cost: [100, 500, 1000] },
   // the two lanes: the owner, "make the 2 lane feature a ship upgrade. It is available to purchase from the start but costs 300 scrap". Without it a flick
   // up or down does nothing but Burst Thrusters (laneGo).
-  { g: 'specials', id: 'lanes', n: 'Lane Jets', d: 'Flick up to fly a little higher, clear of your thumb. Flick down to come back.', cost: [300] },
-  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
-  { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
-  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
-  { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
-  { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.', cost: [30, 70, 130] },
-  { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', cost: [300] },
+  { g: 'specials', id: 'lanes', n: 'Lane Jets', d: 'Flick up to fly a little higher, clear of your thumb. Flick down to come back.', s: '*Flick up* to fly higher, down to come back.', cost: [300] },
+  { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', s: 'Start with a *wing drone*.', cost: [300] },
+  { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', s: 'Start with *homing missiles*.', cost: [300] },
+  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], s: 'Scrap from every run', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1), cost: [40, 90, 170] },
+  { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', s: 'Scrap pickup reach', f: (s, o) => plus(s.magnet / o.magnet - 1), cost: [20, 50] },
+  { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.', s: 'Booster rerolls a run', f: (s, o, l) => plus(l, 1), cost: [30, 70, 130] },
+  { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', s: 'A *free booster* before each launch.', cost: [300] },
   // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
   // twice and four times the dearest module's top level (Emergency Reboot, 300). The owner: "add a new ship upgrade that will
   // allow you to get boosters that start at level 2 and then level 3. This is probably the last one you unlock and it costly."
-  { g: 'salvage', id: 'amp', n: 'Booster Amp', d: ['Boosters start at level 2.', 'Boosters start at level 3.'], cost: [600, 1200] },
+  { g: 'salvage', id: 'amp', n: 'Booster Amp', d: ['Boosters start at level 2.', 'Boosters start at level 3.'], s: 'Boosters start at', f: (s, o, l) => 'level ' + (l + 1), cost: [600, 1200] },
 ];
 
 // older saves had every module available: keep whatever was already bought
@@ -3234,6 +3305,7 @@ if (meta.mods.includes('sentry') || meta.up.sentry) {
 const SHOPBY = {}; SHOP.forEach(m => SHOPBY[m.id] = m);
 // A module's words: one line, or (a list, as Booster Amp's) one line a level: the shop shows the next level's (the last once
 // bought out), and with no level given every level's, for the Console.
+// (a module's short text with an f reads "Damage: now +30%, next +40%", from modSays)
 const modText = (m, lv) => !Array.isArray(m.d) ? m.d : lv == null ? m.d.map((t, i) => 'Level ' + (i + 1) + ': ' + t).join(' ') : m.d[Math.min(lv, m.d.length - 1)];
 const nextMod = () => UNLOCK_ORDER.find(id => !meta.mods.includes(id));
 // Modules per NEW boss destroyed. The owner: "yes, the modules should only unlock after each new boss is defeated." A boss
@@ -5492,7 +5564,7 @@ function shot(x, y, ang, kind, dmgMul) {
   if (G.pb.length >= PB_MAX) return null;
   if (!G.sim) G.run.shots++;   // the stats panel's shots fired (the bare ship in the simulation does not count)
   const sp = kind === 1 ? 300 : kind === 2 ? S.shotSpeed * DRONE.speed : S.shotSpeed, crit = kind !== 1 && Math.random() < S.crit;
-  G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? 2.5 : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false, scored: false });
+  G.pb.push({ x, y, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, dmg: S.dmg * dmgMul * (crit ? CRIT : 1), pierce: kind === 0 ? S.pierce : 0, rico: kind === 0 ? S.rico : 0, crit, kind, hit: null, life: 0, dead: false, scored: false });
   return G.pb[G.pb.length - 1];
 }
 // Burst Thrusters: the ship lunges forward (dir -1) or drops back (dir 1) and then drifts home by itself. One burst at
@@ -6015,10 +6087,10 @@ function onHit(b, e) {
   damageEnemy(e, b.dmg); if (b.kind === 4) { CLUS.shardHits++; if (e.dead) CLUS.kills++; }
   burst(b.x, b.y, b.crit ? CRIT_RGB : HIT_RGB, b.crit ? 6 : 2, 110, 0.25);
   if (b.kind === 1) { areaDamage(b.x, b.y, 38, b.dmg * 0.5, e); boomFx(b.x, b.y, 30, SEEKER_RGB, 0.4); ringFx(b.x, b.y, 6, 40, 0xff9a4d, 0.25); b.dead = true; return; }
-  if (S.chain > 0 && Math.random() < 0.2 * S.chain) {
+  if (S.chain > 0 && Math.random() < COIL.chance * S.chain) {
     const pts = [e]; let from = e;
-    for (let i = 0; i < 2; i++) { const t = nearest(from.x, from.y, pts, 120); if (!t) break; pts.push(t); from = t; }
-    if (pts.length > 1) { zapFx(pts); for (let i = 1; i < pts.length; i++) damageEnemy(pts[i], b.dmg * 0.7); }
+    for (let i = 0; i < COIL.to; i++) { const t = nearest(from.x, from.y, pts, 120); if (!t) break; pts.push(t); from = t; }
+    if (pts.length > 1) { zapFx(pts); for (let i = 1; i < pts.length; i++) damageEnemy(pts[i], b.dmg * COIL.dmg); }
   }
   if (b.pierce > 0) { b.pierce--; (b.hit || (b.hit = [])).push(e); }
   else if (b.rico > 0) {
@@ -6604,6 +6676,7 @@ function skyStep(dt, sp, room) {
   c.setRGB(lerp(c.r, w[0], f), lerp(c.g, w[1], f), lerp(c.b, w[2], f));
 }
 nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
+const DRAFT = { look: 0 };   // while a booster is chosen: how far down the camera looks, so that the ship, with the shuttle or the station beside it, shows above the cards (draftLook)
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -6611,7 +6684,7 @@ function syncScene(dt) {
   const room = G.state === 'title' || G.state === 'browse';   // the docking bay
   edgeTone(GATE.hidden === false ? 'gate' : room ? 'room' : 'space');
   camX = lerp(camX, (P.x - W / 2) * 0.035 + (room && !reduceMotion ? Math.sin(G.time * BAY.swayRate) * BAY.sway : 0), Math.min(1, 4 * dt));   // in the bay, a slow sway: the outside moves against the windows
-  camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3, camBase);
+  camera.position.set(camX + rand(-1, 1) * shakeAmt * 0.3, rand(-1, 1) * shakeAmt * 0.3 - DRAFT.look, camBase);
   if (room !== bay.visible) { bay.visible = room; const f = $('bayFade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }   // into or out of the bay: a quick fade from dark
   wallL.visible = wallR.visible = BAYS.walls && !room;
   const masks = FIELD.bars && !room; if (masks !== FIELD.shown) { FIELD.shown = masks; $('maskT').hidden = $('maskB').hidden = !masks; }   // the docking bay fills the window
@@ -6841,11 +6914,11 @@ function bayStats() {
   const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b' + (val[0] === '◆' ? ' class="gold"' : '') + '>' + val + '</b></div>';
   const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
   const kinds = STAT_KINDS.filter(([k]) => meta.seen[k] || t.kinds[k] > 0).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
-  $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' +
+  $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' + (!t.kills && !meta.runs ? '<p class="kinds">Nothing destroyed yet. It starts with your first run.</p>' :   // a new save: a line, not nine zeros
     '<div class="sr">' + cell('Destroyed', n(t.kills)) + cell('Accuracy', acc) + cell('Bosses', n(t.bosses)) + '</div>' +
     '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Scrap earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
     '<div class="sr">' + cell('Runs flown', n(meta.runs)) + cell('Deepest', meta.best ? 'Swarm ' + meta.best : '–') + cell('Shots fired', n(t.shots)) + '</div>' +
-    '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p>' + pwaRow() + '</div>';
+    '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p>') + pwaRow() + '</div>';
   bayFitStats();
 }
 // Hides the rows that do not fit in the panel, the last first; with none left the panel itself is hidden.
@@ -7040,8 +7113,14 @@ const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'sc
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
 function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 14; } }
 function fitScreens() {
-  for (const id of screens) { const el = $(id); if (el.hidden) continue; const h = el.querySelector('.shead'), d = el.querySelector('.deck'); el.classList.remove('scrolls', 'snug'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); if (h && d && !d.hidden && d.offsetTop - h.offsetTop - h.offsetHeight < 64) el.classList.add('snug'); }   // measured as a plain row, so the answer cannot flip back and forth
-  moreHint(); bayLayout();
+  for (const id of screens) { const el = $(id); if (el.hidden) continue; const h = el.querySelector('.shead'), d = el.querySelector('.deck'); el.classList.remove('scrolls', 'snug'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); if (h && d && !d.hidden && (el.classList.contains('whole') || d.offsetTop - h.offsetTop - h.offsetHeight < 64)) el.classList.add('snug'); }   // measured as a plain row, so the answer cannot flip back and forth
+  moreHint(); bayLayout(); DRAFT.look = draftLook();
+}
+// While a booster is chosen the strip above the cards shows the ship and what has come alongside: how far the camera must look down for that (0: there is no strip).
+function draftLook() {
+  const el = $('scrDraft'); if (el.hidden || G.state !== 'draft' || el.classList.contains('snug') || el.classList.contains('scrolls')) return 0;
+  const top = el.querySelector('.shead').getBoundingClientRect().bottom, bot = el.querySelector('.deck').getBoundingClientRect().top;
+  return (winH() - top - bot) / 2 * unitsPerPx - TY(P.y);
 }
 let screenUp = null;   // the screen on show, if any
 function show(id, focus) {
@@ -7073,14 +7152,17 @@ function drawHud() {
   if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? zoneLabel(G.zone).toUpperCase() : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : G.wave <= 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave; hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
 }
 function popScrap() { const el = hudEl.scrap; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-function loadoutHtml() {
-  const ids = Object.keys(G.up);
-  return ids.length ? ids.map(id => '<span>' + upPic(id) + UPBY[id].n + ' <b>' + G.up[id] + '</b></span>').join('') : '<span class="none">No boosters yet</span>';
+// What the ship carries, as pictures with their level under them: list of [picture's id, name, level, top level, rarity's class]. The heading above says how to
+// read a name, and shows it once a picture is tapped; the names are in the page for a screen reader (and title, for a mouse).
+function drawKit(id, list, none) {
+  const el = $(id); el.previousElementSibling.lastElementChild.textContent = list.length ? 'Tap one to name it' : '';
+  el.innerHTML = list.map(([pic, name, lv, max, r]) => { const says = name + (max > 1 ? ', level ' + lv : ''); return '<span class="' + r + '" title="' + says + '">' + upPic(pic) + '<em>' + says + '</em>' + lamps(lv, lv, max) + '</span>'; }).join('') || '<span class="none">' + none + '</span>';
 }
-// The pause screen's settings are .btn.set keys: data-on lights a switch's lamp (the words stay as they were).
+const drawBoosters = id => drawKit(id, Object.keys(G.up).map(k => [k, UPBY[k].n, G.up[k], UPBY[k].max, 'r' + UPBY[k].r]), 'No boosters yet');
+$('ui').addEventListener('click', e => { const s = e.target.closest('.kit>span:not(.none)'); if (!s) return; const kit = s.parentNode; for (const x of kit.children) x.classList.toggle('on', x === s); kit.previousElementSibling.lastElementChild.textContent = s.title; });
+// The pause screen's settings are .btn.set keys: data-on is a switch's position.
 function gfxLabels() { $('btnGfx').textContent = 'Graphics: ' + GFX.mode + (GFX.mode === 'auto' && GFX.q < 2 ? (GFX.q ? ' (reduced)' : ' (effects off)') : ''); }
-function soundLabels() { $('btnSound2').dataset.on = meta.mute ? 0 : 1; $('btnSound2').textContent =   // the sound switch is on the pause screen only (the owner: "That should only be in the settings/pause screen")
-  meta.mute ? 'Sound is off: turn on' : 'Turn sound off'; }
+function soundLabels() { $('btnSound2').dataset.on = meta.mute ? 0 : 1; $('btnSound2').textContent = 'Sound: ' + (meta.mute ? 'off' : 'on'); }   // the sound switch is on the pause screen only (the owner: "That should only be in the settings/pause screen")
 function toggleMute() {
   meta.mute = !meta.mute; save(); soundLabels();
   if (meta.mute && hush) { try { hush.pause(); } catch (e) {} hush = null; }
@@ -7214,6 +7296,27 @@ function nextWave() {
   if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : chaseWave(G.wave) ? ' · ' + CHASE.says.toLowerCase() : ''), true);
   else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : chaseWave(G.wave) ? CHASE.says : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
 }
+// The figures a booster or a module (in: the levels it is one of) gives at a level, from recalc() itself, which is then put back.
+function figs(u, have, lv) {
+  const was = have[u.id], at = l => { have[u.id] = l; recalc(); return { ...S }; }, o = at(0), s = at(lv);
+  if (was === undefined) delete have[u.id]; else have[u.id] = was; recalc();
+  return [].concat(u.f(s, o, lv));
+}
+const bolds = t => t.replace(/\*([^*]+)\*/g, '<b>$1</b>'), upFirst = t => t.replace(/^(<b>)?([a-z])/, (m, b, c) => (b || '') + c.toUpperCase());
+// A card's words for a pick that takes the booster from level lv (0: new) to `to`: see UP.
+function boostSays(u, lv, to, shown) {
+  if (!u.s) return Array.isArray(u.d) ? u.d[Math.min(shown - 1, u.d.length - 1)] : u.d;
+  let t = Array.isArray(u.s) ? u.s[lv ? 1 : 0] : u.s;
+  if (u.f && /[#@]/.test(t)) { const a = lv ? figs(u, G.up, lv) : [], b = figs(u, G.up, to); let i = 0;
+    t = t.replace(/[#@]/g, c => { const x = a[i], y = b[i++]; return '*' + (c === '#' && x && x !== y ? x + '\u00a0→\u00a0' + y : y) + '*'; }); }
+  return upFirst(bolds(t));
+}
+function modSays(m, lv) {
+  if (!m.s) return modText(m, lv);
+  if (!m.f) return bolds(m.s);
+  const has = testMods || meta.up, fig = l => '<b>' + figs(m, has, l) + '</b>', max = m.cost.length;
+  return m.s + (lv && lv < max ? ': now ' + fig(lv) + ', next ' + fig(lv + 1) : ': ' + fig(Math.max(1, lv)));
+}
 function rollCards(kind) {
   const w = kind === 'boss' ? [0, 60, 40] : kind === 'head' ? [70, 30, 0] : kind === 'start' ? [55, 35, 10] : [55, 35, 8 + Math.min(10, G.wave)];
   const avail = UP.filter(u => ulv(u.id) < u.max && (!u.ok || u.ok())), out = [];
@@ -7233,12 +7336,12 @@ function drawDraft() {
   if (!G.test) { let fresh = false; for (const u of G.cards) if (!meta.seenUp[u.id]) { meta.seenUp[u.id] = true; fresh = true; } if (fresh) save(); }   // the Console logs a booster once a card has offered it (never on a test run)
   $('cards').innerHTML = G.cards.map((u, i) => {
     const off = u.id === 'twin' || u.id === 'missile' ? mlv(u.id) : 0, lv = ulv(u.id) + (ulv(u.id) ? off : 0), to = upNext(u) + off;   // Split Barrel: the card says the level the ship will really have
-    return '<button class="card rise r' + u.r + '" data-i="' + i + '" style="--i:' + i + '"><span class="art">' + upPic(u.id) + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="nm">' + u.n + '</span><span class="ds">' + (Array.isArray(u.d) ? u.d[Math.min(to - 1, u.d.length - 1)] : u.d) + '</span>' +
+    return '<button class="card rise r' + u.r + '" data-i="' + i + '" style="--i:' + i + '"><span class="art">' + upPic(u.id) + '</span><span class="rar">' + CATEGORY[u.c] + ' · ' + RARITY[u.r] + '</span><span class="nm">' + u.n + '</span><span class="ds">' + boostSays(u, ulv(u.id), upNext(u), to) + '</span>' +
       (u.id === 'patch' ? '' : '<span class="lv">' + lamps(lv || off, to, u.max) + (lv ? 'LEVEL ' + lv + ' → ' + to : to > 1 ? 'NEW · LEVEL ' + to : 'NEW') + '</span>') + '</button>';
   }).join('');
   const st = G.draftKind === 'start';   // the starting picks cannot be skipped or rerolled
   $('btnReroll').textContent = 'Reroll · ' + G.rerolls + ' left'; $('btnReroll').disabled = G.rerolls <= 0; $('btnReroll').hidden = !mlv('reroll') || st; $('btnSkip').hidden = st;
-  $('draftLoadout').innerHTML = loadoutHtml();
+  drawBoosters('draftLoadout'); $('draftKit').hidden = !Object.keys(G.up).length;
   fitScreens();
 }
 function openDraft(kind) {
@@ -7273,7 +7376,7 @@ function upNext(u) {
   return to;
 }
 function applyUpgrade(u) {
-  if (u.id === 'patch') { repair(2); return; }
+  if (u.id === 'patch') { repair(PATCH); return; }
   const was = ulv(u.id); G.up[u.id] = upNext(u); recalc();
   if (u.id === 'plate') repair(G.up[u.id] - was);
   if (u.id === 'shield') P.shieldUp = true;
@@ -7287,7 +7390,7 @@ function choose(i) {
 function togglePause() {
   if (IN.on || SIMS.ended || SIMS.wait) return;   // the game is already stopped for an introduction, or one of the simulation's cards is up
   if (inPlay()) {
-    hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : G.wave === 1 ? 'First Contact' : 'Swarm ' + G.wave; $('pauseLoadout').innerHTML = loadoutHtml(); show('scrPause', 'btnResume');
+    hushRage(); rumbleStop(); G.prev = G.state; G.state = 'pause'; $('pauseWave').textContent = G.prev === 'sim' ? 'Training simulation' : G.wave === 1 ? 'First Contact' : 'Swarm ' + G.wave; drawBoosters('pauseLoadout'); show('scrPause', 'btnResume');
   } else if (G.state === 'pause') { G.state = G.prev; show(null); }
 }
 // A real run's counts go into the lifetime stats (meta.stats); endRun saves them.
@@ -7300,24 +7403,23 @@ function addStats() {
 function endRun() {
   if (PRO.on) { proRewind(); return; }   // the first-launch tease: no death screen, the rewind instead
   // what the run had, read before the bench's stand-in module levels are put away: the boosters, the station modules, and what it destroyed
-  const chip = (n, v, pic) => '<span' + (v === undefined ? ' class="none"' : '') + '>' + (pic ? upPic(pic) : '') + n + (v === undefined ? '' : ' <b>' + v + '</b>') + '</span>';
+  const chip = (n, v) => '<span' + (v === undefined ? ' class="none"' : '') + '>' + n + (v === undefined ? '' : ' <b>' + v + '</b>') + '</span>';
   const kindsHtml = STAT_KINDS.filter(([k]) => G.run.kinds[k] > 0).map(([k, name]) => chip(name, G.run.kinds[k])).join('') + (G.run.bosses ? chip(G.run.bosses > 1 ? 'Bosses' : 'Boss', G.run.bosses) : '');
-  const modsHtml = SHOP.filter(m => mlv(m.id) > 0).map(m => chip(m.n, mlv(m.id), 'm:' + m.id)).join('');
+  const mods = SHOP.filter(m => mlv(m.id) > 0).map(m => ['m:' + m.id, m.n, mlv(m.id), m.cost.length, '']);
   testMods = null; LK.on = false;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
-  const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
+  const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, had = meta.best, best = !test && G.wave > had;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
   G.state = 'dead'; P.alive = false; ship.visible = false; standDown();   // (a run ended from the pause screen still had its ship: the swarm behind the death screen could hit it, and end the run a second time)
-  $('deadEyebrow').textContent = (test ? 'Test run over · nothing saved' : best && meta.runs > 1 ? 'Ship lost · new record' : 'Ship lost') + (G.hard ? ' · hard mode' : '');
+  $('deadEyebrow').textContent = (test ? 'Test run over · nothing saved' : 'Run over') + (G.hard ? ' · hard mode' : '');
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
-  $('deadTitle').textContent = 'Reached swarm ' + G.wave;
   // the figures that matter, large: how far the run got (and whether that is a record) and the scrap it banked; the rest are quiet rows
-  $('deadFigs').innerHTML = '<p class="readout"><small>Swarm reached</small><b>' + G.wave + '</b><i>' + (test ? '' : best && meta.runs > 1 ? '<em class="flag">New record</em>' : 'Best ' + meta.best) + '</i></p>' +
+  $('deadFigs').innerHTML = (best && had ? '<p class="ribbon">New record</p>' : '') + '<p class="readout"><small>Reached swarm </small><b>' + G.wave + '</b><i>' + (test || !had ? '' : best ? 'Your best was ' + had : 'Your best is ' + had) + '</i></p>' +
     '<p class="readout gold"><small>Banked now</small><b>◆ ' + got + '</b><i>Station total <span class="scrap">◆ ' + meta.scrap + '</span></i></p>';
   $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd>' + (G.run.shots ? '<dt>Accuracy</dt><dd>' + Math.round(G.run.hits / G.run.shots * 100) + '%</dd>' : '') + '<dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus + '</dd>';
   $('deadKills').innerHTML = kindsHtml || chip('Nothing destroyed');
-  $('deadBoost').innerHTML = loadoutHtml();
-  $('deadMods').innerHTML = modsHtml || chip('None fitted');
+  drawBoosters('deadBoost');
+  drawKit('deadMods', mods, 'None fitted');
   show('scrDead', 'btnDeadStation');
 }
 function drawShop() {
@@ -7340,7 +7442,7 @@ function drawShop() {
       const lv = mlv(s.id), max = s.cost.length, cost = s.cost[lv];
       const state = lv >= max ? 'max' : cost > meta.scrap ? 'dear' : 'buy';   // the whole cassette is the button: fitted for good, too dear, or ready to buy
       return '<button class="item ' + state + (fresh(s.id) ? ' fresh' : '') + '" data-i="' + i + '"' + (state === 'buy' ? '' : ' disabled') + '><span class="art">' + upPic('m:' + s.id) + '</span><span class="nm">' + s.n + (fresh(s.id) ? ' <em class="flag">New</em>' : '') + '</span>' +
-        '<span class="price">' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</span><span class="ds">' + modText(s, lv) + '</span>' + lamps(lv, lv, max, 'Level ' + lv + ' of ' + max) + '</button>';
+        '<span class="price">' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</span><span class="ds">' + modSays(s, lv) + '</span>' + lamps(lv, lv, max, 'Level ' + lv + ' of ' + max) + '</button>';
     }).join('');
     return rows ? '<h3 class="grp">' + name + ' <span>' + blurb + '</span></h3><div class="rack">' + rows + '</div>' : '';
   }).join('') + '<p class="fine locked">' + (next ? 'Next module: ' + SHOPBY[next].n + '. Destroy a boss you have not beaten before and the station will fit it. ' + (SHOP.length - meta.mods.length) + ' still to earn.' : 'Every module is fitted.') + '</p>';
@@ -7383,7 +7485,7 @@ function latestBuild() {
 const newerBuild = latest => !!latest && latest !== BUILD && latest.slice(0, 10) >= BUILD.slice(0, 10);
 function askRefresh(latest) {
   VER.latest = latest; VER.asks++;
-  $('newBuilds').innerHTML = '<span>This copy: build ' + BUILD + '.</span> <span>Latest: build ' + cxEsc(latest) + '.</span>';   // each stamp on a line of its own, never broken in the middle of its date
+  $('newBuilds').innerHTML = '<span>This copy <b>' + BUILD + '</b></span> <span>Latest <b>' + cxEsc(latest) + '</b></span>';   // each stamp on a line of its own, never broken in the middle of its date
   show('scrNew', 'btnNewGo');
 }
 // A new run, from a screen (from: its id). The check's answer counts only if the player is still on that screen.
@@ -7425,7 +7527,7 @@ function zonePick(from) {
   let h = '';   // a rack for the three zones, and one for each hive after them
   for (let i = 0; i < Math.min(meta.zone, ZONES.start.length); i++) {
     const z = i + 1, facts = [ZONES.picks[i] && !ZONES.every ? ZONES.picks[i] + ' boosters at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? 'boosters start at level ' + ZONES.boost[i] : ''], pay = zoneScrapNote(i).replace(' · ', '');
-    h += (i % 3 ? '' : (i ? '</div>' : '') + '<div class="rack">') + '<button class="item zone' + (z > 3 ? ' hive' : '') + (z === z0 ? ' on' : '') + '" id="zoneBtn' + z + '" data-z="' + z + '"' + (z === z0 ? ' aria-current="true"' : '') + '><span class="art">' + zonePic(z) + '</span><span class="nm">' + zoneLabel(z) + '</span><i class="lamp"></i><span class="ds">From swarm ' + ZONES.start[i] + '</span>' +
+    h += (i % 3 ? '' : (i ? '</div>' : '') + '<div class="rack">') + '<button class="item zone' + (z > 3 ? ' hive' : '') + (z === z0 ? ' on' : '') + '" id="zoneBtn' + z + '" data-z="' + z + '"' + (z === z0 ? ' aria-current="true"' : '') + '><span class="art">' + zonePic(z) + '</span><span class="nm">' + zoneLabel(z) + '</span><span class="ds">From swarm ' + ZONES.start[i] + '</span>' +
       (facts[0] || pay ? '<span class="facts">' + (facts[0] ? '<span>' + facts[0] + '</span>' : '') + (pay ? '<span class="gold">' + pay + '</span>' : '') + '</span>' : '') + '</button>';
   }
   $('zoneList').innerHTML = h + '</div>';
@@ -7688,6 +7790,7 @@ function cxPics(dt) {
 }
 function drawConsole() {
   const open = CX.open, lists = !open && cxLists(CX.tab);
+  $('scrConsole').classList.toggle('whole', !!open);   // a page with a picture of its own: no strip of the scene above it (fitScreens)
   $('cxTabs').hidden = !!open; $('cxNote').hidden = !!open;
   $('cxTabE').classList.toggle('on', CX.tab === 'e'); $('cxTabU').classList.toggle('on', CX.tab === 'u');
   if (open) {
@@ -8557,7 +8660,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { boostSays, modSays, nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
