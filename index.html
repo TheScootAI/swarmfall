@@ -33,7 +33,7 @@ if (location.hostname === 'thescootai.github.io') {
 <style>
 /* Layout: a full-bleed 3D stage; one centred column, exactly as wide as the playfield, carries the HUD and every menu. */
 :root{
-  --void:#080b1f; --panel:#131945; --panel-hi:#1d2560; --line:#3a4391;
+  --void:#080b1f;   --line:#3a4391;
   --ink:#eef0ff; --dim:#a8b0e2;
   --arc:#5fe8ff; --hot:#ff4f8b; --gold:#ffc857; --violet:#c79bff;
   --display:'Chakra Petch','Trebuchet MS',system-ui,sans-serif;
@@ -104,7 +104,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:none}}
 #btnPause{pointer-events:auto;width:44px;height:44px;margin:-8px -8px -8px 0;border:0;background:transparent;color:var(--ink);
   padding:0;font-size:0;cursor:pointer}
-#btnPause::before{content:"";display:block;width:11px;height:13px;margin:auto;background:linear-gradient(90deg,currentColor 3.5px,rgba(0,0,0,0) 3.5px 7.5px,currentColor 7.5px)}   /* its two bars, drawn: the letters II came out thin */
+#btnPause::before{content:"";display:block;width:9px;height:13px;margin:auto;background:linear-gradient(90deg,currentColor 3px,rgba(0,0,0,0) 3px 6px,currentColor 6px)}   /* its two bars, drawn: the letters II came out thin */
 #bossbar{grid-column:1/-1;height:6px;margin-right:-46px;border-radius:1px;background:rgba(3,5,22,.8);box-shadow:0 0 0 1px rgba(3,5,22,.85),0 0 0 2px rgba(140,152,232,.32)}
 #bossbar i{display:block;height:100%;width:100%;border-radius:1px;background:linear-gradient(180deg,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 45%,rgba(0,0,0,.28) 100%),var(--hot);transform-origin:left}
 #bossbar.final{position:relative}
@@ -176,7 +176,8 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
                    <div class="deck">…blocks…</div>                                      gather at the bottom, by the thumb
                    <div class="row dockbar"><button class="more" hidden>More below</button> main buttons </div>
                  </div></section>          (and its id in `screens`; show() puts .menu on #ui, which draws #scrim and hides the HUD)
-                 Words stand on the header, the deck or the bar, which are solid; between header and deck the scene shows.
+                 Words stand on the header, the deck or the bar, which are solid; between header and deck the scene shows
+                 (a strip of it too thin to be worth showing is closed: .snug, set by fitScreens).
    A plate       .btn, .card and .item are one thing: a chamfered plate whose background is its rim (--edge) and whose
                  ::before is its face (--face), behind the words. Change a plate by setting --edge, --face, --rim, --cut.
    Keys          .btn (a key)  .btn.primary (the lit key, one a screen)  .btn.sm (44 px)  .btn.quiet (words only)
@@ -186,6 +187,12 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
                  <span class="nm">…</span><span class="ds">…</span><span class="lv">lamps(…)words</span></button>
                  r1 Rare and r2 Prototype colour the rim, the end cap, the alcove's light and the picture. div.card is
                  a cassette that is not a button. Add .rise (and style="--i:n" to stagger) for the arrival.
+   A row         .item.zone [hive] [on] (a zone: its number in .art, .facts, a .lamp) and .item.cx [r0|r1|r2] (a line of the
+                 Console: .art, .nm, .tg); div.cx.locked is an empty place and must give nothing away.
+   A stage       <div class="stage [up r0|r1|r2]"> a wide lit alcove for a page about one thing: a model's canvas or upPic(id).
+   A panel       .panel: a card of words over the scene, not pressed (introductions, the simulation, full screen); its last
+                 line, .go, is the foot that says how to carry on.
+   Tabs, chips   <div class="tabs"><button class="chip on">…</button>…</div>; the test bench uses .chip on its own.
    A module      <button class="item buy|dear|max [fresh]"> .art .nm .price .ds .lamps </button> (the station's shop)
    Lamps         lamps(have, to, max): <i class="lamps"><i class="on"></i><i class="add"></i><i></i></i>
    A heading     <h3 class="grp">Name <span>a few plain words</span></h3>
@@ -208,6 +215,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 /* the deck: a solid lacquered shelf that rises from the dock bar, as tall as what stands on it; the scene shows above it */
 .deck{position:relative;display:flex;flex-direction:column;gap:var(--gap);margin:0 calc(-1 * var(--gut-r)) 0 calc(-1 * var(--gut-l));padding:14px var(--gut-r) 14px var(--gut-l);
   background:var(--s-deck);box-shadow:inset 0 1px 0 rgba(176,190,255,.5),inset 0 2px 0 rgba(0,0,0,.5),0 -1px 0 #000,0 -14px 22px rgba(3,5,22,.55)}
+.snug .deck{flex:1}.snug .shead{margin-bottom:0}   /* too thin a strip of the scene to be worth showing (fitScreens): the deck closes it */
 .shead{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:50px;
   margin:0 calc(-1 * var(--gut-r)) auto calc(-1 * var(--gut-l));padding:8px calc(var(--gut-r) + 48px) 10px var(--gut-l);   /* the right: the feedback button's */
   background:var(--s-bar);box-shadow:0 1px 0 var(--seam)}
@@ -394,7 +402,8 @@ div.card{cursor:default}
 .facts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .facts span{padding:5px 8px;border-radius:2px;white-space:nowrap;font:var(--f-chip);color:#dfe4ff;background:rgba(3,5,26,.72);box-shadow:var(--pit)}
 .facts .gold{color:var(--gold)}
-#zoneHardRow{flex:0 0 100%;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:12px}
+#zoneHardRow{flex:0 0 100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+#zoneHard{min-width:min(196px,52vw);white-space:nowrap}
 #zoneHard{--lit:#ff9a3c}
 #zoneHard[data-on="1"]{--edge:linear-gradient(135deg,#ffd9b0 0,#d97a26 26%,#6b3a10 70%,#241204 100%);color:#ffd2a8}
 #scrZone .dockbar{flex-wrap:wrap}
@@ -537,7 +546,6 @@ div.card{cursor:default}
 #bayFade.go{animation:bayFade .4s ease-out both}
 @keyframes bayFade{from{opacity:1}to{opacity:0}}
 h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;text-wrap:balance}
-h1 b{color:var(--hot);font-weight:700}
 .dbgdisp{margin:0;padding:9px 11px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
 /* The build stamp: small and dim, and taking no height, so it never pushes a screen's buttons down. */
 .buildtag{height:0;overflow:visible;margin-top:-14px!important;font:500 .68rem/1 var(--body);letter-spacing:.06em;color:var(--dim);opacity:.6;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -555,6 +563,7 @@ h1 b{color:var(--hot);font-weight:700}
 @media (prefers-reduced-motion:reduce){#gate span{animation:none}}
 #gate small{display:flex;align-items:center;justify-content:center;gap:16px;position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-bottom,0px));margin:0 auto;padding:12px 16px;max-width:min(21em,calc(100% - 64px));border-radius:3px;background:#070a27;box-shadow:var(--pit),0 0 0 2px #02030e;box-sizing:content-box;text-align:left;letter-spacing:0;text-transform:none;color:#c3c9f3}
 #gate small[hidden]{display:none}
+@media (max-height:600px){#gate small{bottom:12px;padding-block:8px}#gate svg.phoneArt{width:50px}#gate::before{height:150px}}
 #gate .gadd{display:inline-flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 16px;border:1px solid var(--arc);border-radius:999px;background:rgba(95,232,255,.1);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;touch-action:manipulation}
 #gate small .gadd{animation:none;text-transform:none;letter-spacing:0;line-height:1.2;color:var(--ink);font-family:var(--display)}
 #gate svg.shr,#pwaSteps svg.shr{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
@@ -591,7 +600,7 @@ h1 b{color:var(--hot);font-weight:700}
 #fbCard{width:min(350px,100%);min-height:0;overflow-y:auto;padding:16px 16px 18px;display:flex;flex-direction:column;gap:11px;pointer-events:auto;touch-action:pan-y;border:1.5px solid transparent;
   background:linear-gradient(135deg,#aab4f5 9.6px,rgba(170,180,245,0) 10.1px) border-box,linear-gradient(315deg,#0b0e30 9.6px,rgba(11,14,48,0) 10.1px) border-box,linear-gradient(180deg,#222b78 0,#171d58 64px,#0f1340 100%) padding-box,var(--edge) border-box;
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
-#fbCard h3{margin:0;font:700 1.12rem/1.2 var(--display);letter-spacing:.02em}
+#fbCard h3{margin:0;text-wrap:balance;font:700 1.12rem/1.2 var(--display);letter-spacing:.02em}
 #fbText{width:100%;height:120px;resize:none;padding:11px 12px;border:1.5px solid transparent;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);color:var(--ink);
   font:400 16px/1.35 var(--body);outline:none;-webkit-user-select:text;user-select:text;touch-action:auto}
 #fbText:focus{border-color:var(--arc)}
@@ -601,7 +610,7 @@ h1 b{color:var(--hot);font-weight:700}
 #fbShot canvas{width:auto;height:auto;max-width:96px;max-height:84px;flex:none;box-shadow:0 0 0 1px var(--line)}
 #fbShotSide{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .fb-row{display:flex;gap:8px;justify-content:flex-end}
-.fb-row .btn{min-height:46px;padding:0 14px;font-size:.88rem;display:inline-grid;place-items:center;text-decoration:none}
+.fb-row .btn{min-height:46px;padding:0 13px;font-size:.86rem;letter-spacing:.05em;white-space:nowrap;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
 @media (prefers-reduced-motion:reduce){.go::before{animation:none}#simPlus.go{animation-duration:1.4s}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing::after{animation:none}#intro{transition:none}#toast.go{animation-name:toastFade}#scrap.pop{animation:none}}
@@ -869,7 +878,7 @@ h1 b{color:var(--hot);font-weight:700}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.897c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.bf9e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6730,7 +6739,7 @@ const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'sc
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
 function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 14; } }
 function fitScreens() {
-  for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // measured as a plain row, so the answer cannot flip back and forth
+  for (const id of screens) { const el = $(id); if (el.hidden) continue; const h = el.querySelector('.shead'), d = el.querySelector('.deck'); el.classList.remove('scrolls', 'snug'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); if (h && d && !d.hidden && d.offsetTop - h.offsetTop - h.offsetHeight < 44) el.classList.add('snug'); }   // measured as a plain row, so the answer cannot flip back and forth
   moreHint(); bayLayout();
 }
 let screenUp = null;   // the screen on show, if any
