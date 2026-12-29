@@ -1172,13 +1172,15 @@ FXU.noise.value = (() => {
 const FX_HEAD = `uniform float glowPass, plain, fxTime; uniform sampler2D noise;
     float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
     vec3 nz(vec2 p) { return textureLod(noise, p, 0.0).rgb; }
-    // A wave of electricity whose front has reached R: x is how far inside the front this point is (game units), ang its
-    // direction. Gives the thin line at the front, and the threads of plasma trailing behind it.
-    vec2 plasma(float x, float R, float ang) {
-      float u = ang / 6.2831853, k = max(3.0, floor(R / 26.0));
-      float n = nz(vec2(u * k, x * 0.013 + fxTime * 0.5)).b * 0.7 + nz(vec2(u * k * 2.0 + 0.3, x * 0.022 - fxTime * 0.8)).b * 0.5, wob = (nz(vec2(u * k, fxTime * 0.9)).r - 0.5) * 5.0;
-      float e = x + wob * smoothstep(0.0, 20.0, R) - 2.5, line = smoothstep(-1.2, 0.2, e) * exp(-max(e, 0.0) * 0.55);
-      return vec2(line, n * smoothstep(-1.0, 3.0, e) * exp(-max(e, 0.0) / (7.0 + R * 0.09)));
+    // A wave whose front has reached R: x is how far inside the front this point is (game units), ang its direction. Gives
+    // the thin line exactly at R, and what trails just inside it: a short skirt of light, and here and there a tatter, a
+    // few torn threads. All of it is gone within some thirty units, so inside a wave the field is as plain as outside it.
+    vec2 front(float x, float R, float ang) {
+      float u = ang / 6.2831853, k = max(2.0, floor(R / 22.0)), k2 = max(1.0, floor(R / 60.0)), far = min(R * 0.4, 32.0);
+      float line = smoothstep(-0.9, 0.2, x) * exp(-max(x, 0.0) * 0.75), skirt = smoothstep(-0.5, 0.8, x) * exp(-max(x, 0.0) * 0.26);
+      vec2 w = nz(vec2(u * k2 + 0.21, fxTime * 0.35)).rg; float len = far * (0.25 + 0.75 * w.r), here = smoothstep(0.40, 0.72, w.g);
+      float th = nz(vec2(u * k + w.r * 0.12 + x * 0.004, x * 0.0065 + fxTime * 0.45)).b * smoothstep(-0.5, 1.5, x) * (1.0 - smoothstep(len * 0.3, len, x));
+      return vec2(line, skirt * 0.5 + th * (0.18 + 0.82 * here));
     }`;
 const FX_TAIL = `
       if (glowPass > 0.5) c *= g;
@@ -1217,24 +1219,24 @@ const aimMat = c => sheetMat({ order: FX_ORDER.enemy, uniforms: { col: { value: 
       a = l * (0.25 + 0.4 * dash); if (glowPass > 0.5) c = col * l; g = 0.22 * dash;` }, '5.0, 0.0');
 // An engine's flame: the mesh stands at the nozzle and its height is the flame's length. A white-blue core with shock
 // diamonds in it (the bright beads of a real afterburner) in an orange sheath that tears off at the end.
-const flameMat = () => fxMat({ depth: true, vars: 'varying vec2 vQ; varying float vL;\n', vert: `
+const flameMat = () => fxMat({ depth: true, uniforms: { power: { value: 1 } }, head: '\n    uniform float power;', vars: 'varying vec2 vQ; varying float vL;\n', vert: `
     void main() { float w = length(modelMatrix[0].xyz), l = length(modelMatrix[1].xyz); vQ = vec2(position.x * 2.0, 0.5 - position.y); vL = l / w;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * 3.0, (position.y - 0.5) * 1.45, 0.0, 1.0); }`, frag: `
       float y = vQ.y, n = nz(vec2(vQ.x * 0.18, y * vL * 0.055 - fxTime * 2.3)).r, x = abs(vQ.x + (n - 0.5) * 0.35 * y), w = mix(0.36, 0.1, y) * (1.0 + 0.2 * sin(min(y * 9.0, 3.14159)));
       float body = (1.0 - smoothstep(w * 0.3, w, x)) * smoothstep(1.0, 0.25, y + (n - 0.5) * 0.7), core = (1.0 - smoothstep(0.0, w * 0.55, x)) * smoothstep(0.75, 0.0, y);
       float bead = pow(0.5 + 0.5 * cos(y * vL * 3.6 - 0.6), 3.0) * smoothstep(0.85, 0.05, y);
       c = vec3(1.0, 0.36, 0.07) * body * 0.95 + vec3(0.75, 0.88, 1.0) * core * (0.45 + 1.7 * bead) + vec3(1.0, 0.4, 0.1) * exp(-x * 4.5) * (1.0 - y) * (1.0 - y) * smoothstep(1.0, 0.6, abs(vQ.x)) * 0.22;
-      g = 0.34;` });
+      c *= power; g = 0.34;` });
 // A pickup's ring: a crisp line (its size pulses, from the game), a brighter arc running round it, and a faint wash inside.
 const haloMat = c => sheetMat({ uniforms: { col: { value: new THREE.Color(c) } }, head: '\n    uniform vec3 col;', frag: `
       float r = length(vP), R = vZ.x * 0.93, x = abs(r - R), an = atan(vP.y, vP.x), arc = pow(0.5 + 0.5 * cos(an * 2.0 + fxTime * 4.5), 6.0), l = 1.0 - smoothstep(0.55, 1.25, x);
       c = col * (l * (0.85 + 0.9 * arc) + exp(-x * 0.55) * 0.22 * smoothstep(5.0, 2.0, r - R) + 0.10 * smoothstep(0.2, 1.0, r / R) * step(r, R)) + vec3(1.0) * l * arc * 0.55; g = 0.42;` }, '5.0, 5.0');
-// The EMP Bomb's wave: its front (web 0) is a white-hot line with threads of plasma behind it; the disc inside it (web 1) a faint web of the same.
+// The EMP Bomb's wave: a thin shell of electricity (web 0; see front()), and inside it (web 1) next to nothing: a few faint threads and a small hot middle.
 const waveMat = (c, web) => sheetMat({ glow: !web, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 } }, head: '\n    uniform vec3 color; uniform float opacity;', frag: web ? `
-      float r = length(vP), R = vZ.x, n = nz(vP * 0.006 + vec2(fxTime * 0.05, 0.0)).b * nz(vP * 0.004 - vec2(0.0, fxTime * 0.07)).g;
-      c = color * (0.10 + 0.55 * pow(r / R, 5.0) + n * 1.3) * step(r, R) * opacity; a = 0.12 * step(r, R) * opacity;` : `
-      float r = length(vP), R = vZ.x; vec2 p = plasma(R - r, R, atan(vP.y, vP.x));
-      c = (color * (p.x * 1.1 + p.y * 0.9) + vec3(1.0) * p.x * 0.8 + color * exp(-abs(R - r) * 0.2) * 0.14) * smoothstep(7.0, 3.0, r - R) * opacity; g = 0.3;` }, '7.0, 7.0');
+      float r = length(vP), R = vZ.x, n = nz(vP * 0.009 + vec2(fxTime * 0.05, 0.0)).b * smoothstep(0.45, 0.8, nz(vP * 0.005 - vec2(0.0, fxTime * 0.07)).g) * 1.8;
+      c = (color * (0.015 + 0.10 * pow(r / R, 6.0) + n * 0.22) + vec3(0.75, 0.9, 1.0) * exp(-r * 0.30) * 1.3) * step(r, R) * opacity;` : `
+      float r = length(vP), R = vZ.x, u = atan(vP.y, vP.x), lit = 0.10 + 1.5 * smoothstep(0.25, 0.8, nz(vec2(u / 6.2831853 * 3.0, fxTime * 0.8)).r), jag = nz(vec2(u / 6.2831853 * max(1.0, floor(R / 18.0)), floor(fxTime * 24.0) * 0.137)).g - 0.5;   // jag: its line jumps about like a spark, a unit or two either way
+      vec2 p = front(R - r + jag * 4.0 * smoothstep(8.0, 40.0, R), R, u); c = (color * (p.x * 0.9 + p.y * 0.8) + vec3(1.0) * p.x * 0.7) * lit * opacity; if (glowPass > 0.5) c = color * p.x * opacity; g = 0.2;` }, '7.0, 7.0');
 // The shield: a thin bubble, bright only where it turns away from the eye, with a faint skin of hexagons that light up in
 // a band climbing over it. The ship inside has to stay plain to see.
 const shieldMat = () => fxMat({ order: FX_ORDER.mine, vars: 'varying vec3 vN; varying vec3 vL;\n', vert: 'void main() { vN = normalize(normalMatrix * normal); vL = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', head: `
@@ -1262,13 +1264,14 @@ const M = {
   cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
   triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
   siegeCore: glowing(basic(0xfff1c0)), finalCore: glowing(basic(0xfff1c0)), finalAura: glowMat(0xf6dcff, 0),   // the Swarm Queen's open heart (white-hot, as the Siege Beetle's) and its berserk glow, a thin pale pink-white ring: never red, gold, green or a blue halo
-  eye: basic(0xffffff), elite: basic(ENEMY_RED), elite2: basic(0xc084ff), elite3: basic(0xff4fd8), flash: basic(0xffffff), 
+  eye: basic(0xffffff), elite: basic(ENEMY_RED), elite2: basic(0xc084ff), elite3: basic(0xff4fd8), 
+  flash: pbr(0xffffff, 0x9fb4d8, 0.1, 0.5), flashKit: foeMat(1.3),   // the blink of a hit: bright, but still lit and shaded, so it is the same machine and not a white hole. flashKit is for a model made of kits, which keeps some of its own colours under it
   scrap: pbr(0xffd257, 0x9a6a00, 0.9, 0.25), heart: pbr(0x35f06e, 0x0c6a2c, 0.3, 0.4), halo: haloMat(0x35c8ff), haloRepair: haloMat(0x2dff74),   // a pickup's ring: blue round scrap, green round a repair cross, so the two are told apart at a glance
   drone: pbr(0xc7b0ff, 0x2a1a5a), laserOn: beamMat(0xffb916, 0xfff4c8, 0, FX_ORDER.mine, 7),
   shield: shieldMat(),
   wall: new THREE.MeshBasicMaterial({ color: 0x3a4391, transparent: true, opacity: 0.6, fog: false }),
 };
-M.beamCore.visible = false;
+M.beamCore.visible = false; M.flashKit.emissive.setRGB(0.40, 0.44, 0.52);
 function part(g, m, sx, sy, sz, x = 0, y = 0, z = 0, rz = 0) {
   const mesh = new THREE.Mesh(g, m); mesh.scale.set(sx, sy, sz); mesh.position.set(x, y, z); mesh.rotation.z = rz;
   if (m.userData.glow) mesh.layers.enable(GLOW);
@@ -1620,11 +1623,11 @@ function quads(max, order, frag, head) {
   im.setColorAt(0, new THREE.Color(1, 1, 1)); im.frustumCulled = false; im.count = 0; im.renderOrder = order; im.layers.enable(GLOW); scene.add(im); return im;
 }
 // One quad: its middle (three coordinates), the way its length points (dx, dy), half its length and width, seed, age (0
-// new, 1 gone), p (each kind's own number), glow (how strong its halo is, 0 none), k its strength, and its colour (linear).
-function setQuad(im, n, kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, r, g, b) {
+// new, 1 gone), p (each kind's own number), glow (how strong its halo is, 0 none), k its strength, its colour (linear), and q (a second number of the kind's own).
+function setQuad(im, n, kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, r, g, b, q = 0) {
   const m = im.instanceMatrix.array, c = im.instanceColor.array, i = n * 16, j = n * 3;
   m[i] = x; m[i + 1] = y; m[i + 2] = z; m[i + 3] = kind; m[i + 4] = dx; m[i + 5] = dy; m[i + 6] = hl; m[i + 7] = hw;
-  m[i + 8] = seed; m[i + 9] = age; m[i + 10] = p; m[i + 11] = glow; m[i + 12] = k; c[j] = r; c[j + 1] = g; c[j + 2] = b;
+  m[i + 8] = seed; m[i + 9] = age; m[i + 10] = p; m[i + 11] = glow; m[i + 12] = k; m[i + 13] = q; c[j] = r; c[j + 1] = g; c[j + 2] = b;
 }
 const fx = quads(FX_MAX, FX_ORDER.fx, `
       float seed = vA.x, age = vA.y, p = vA.z, k = vB.x; g = vA.w; int kind = int(vK + 0.5); vec2 P = vQ * vS; float r = length(vQ);
@@ -1635,11 +1638,11 @@ const fx = quads(FX_MAX, FX_ORDER.fx, `
         c = (vC * (body * 1.5 + (1.0 - d) * (1.0 - d) * u * u * cap * 0.22) + mix(vC, vec3(1.0), 0.75) * core * (0.25 + 1.6 * hot)) * pow(1.0 - age, 0.8) * k;
       } else if (kind == 1) {   // a breath of gas or exhaust: soft, with a torn edge
         float n = nz(P * 0.030 + vec2(seed, seed * 1.7)).r * 0.6 + nz(P * 0.066 + seed * 2.9).g * 0.4, m = clamp((1.0 - r) * 0.95 + (n - 0.62) * 1.5, 0.0, 1.0) * smoothstep(1.0, 0.55, r);
-        c = mix(vC, vec3(1.0), 0.45 * (1.0 - age) * m) * m * (1.0 - age) * k;
-      } else if (kind == 2) {   // a shockwave: a thin sharp front, and a wash that fades away inside it. p: the front's radius
-        float d = length(P), x = p - d, u = atan(P.y, P.x) / 6.2831853, n = nz(vec2(u * 3.0 + seed, seed + d * 0.004)).r, wide = clamp(p * 0.05, 1.2, 5.0), lit = 0.35 + 1.1 * nz(vec2(u * 2.0 + seed * 3.0, seed)).g;
-        float line = smoothstep(-0.7, 0.35, x) * exp(-max(x, 0.0) / wide), hair = smoothstep(-0.7, 0.2, x) * exp(-max(x, 0.0) * 1.3), wash = pow(clamp(d / p, 0.0, 1.0), 4.0) * step(0.0, x) * (0.4 + 1.2 * n) * min(1.0, 60.0 / p);
-        c = (vC * (line * lit * 0.32 + wash * lit * 0.05) + mix(vC, vec3(1.0), 0.6) * hair * lit * 0.85) * k; if (glowPass > 0.5) c = vC * hair * k;
+        c = mix(vC, vec3(1.0), 0.25 * (1.0 - age) * m) * m * (1.0 - age) * k * 0.8;
+      } else if (kind == 2) {   // a shockwave: a front brighter in some places than others, thin and sharp, or broad and soft for one that grows large (a hard edge there would read as a bubble). p: its radius. q: how soft
+        float d = length(P), x = p - d, u = atan(P.y, P.x) / 6.2831853, big = vB.y, wide = mix(clamp(p * 0.045, 1.0, 2.5), min(p * 0.25, mix(9.0, 20.0, smoothstep(60.0, 160.0, p))), big), lit = 0.15 + 1.25 * smoothstep(0.25, 0.88, nz(vec2(u * 2.0 + seed * 3.0, seed)).g);
+        float line = mix(smoothstep(-0.8, 0.4, x), exp(-min(x, 0.0) * min(x, 0.0) * 0.05), big) * exp(-max(x, 0.0) / wide) * mix(1.0, 0.2 + 1.6 * nz(vec2(u * 4.0 + seed, d * 0.012)).r, big), hair = smoothstep(-0.7, 0.2, x) * exp(-max(x, 0.0) * 1.1) * (1.0 - big);
+        c = (vC * line * lit * mix(0.42, 0.34, big) + mix(vC, vec3(1.0), 0.45) * hair * lit * 0.5) * k; if (glowPass > 0.5) c = vC * hair * lit * k;
       } else if (kind == 3) {   // lightning from one end of the quad to the other: jagged, struck afresh 24 times a second, with two branches
         float s = P.y + vS.y, L = vS.y * 2.0, sd = floor(fxTime * 24.0) * 3.7 + seed * 91.0, amp = min(8.0, L * 0.13), env = smoothstep(0.0, 9.0, min(s, L - s));
         #define JAG(q, o) (mix(h1(floor(q) + o), h1(floor(q) + 1.0 + o), fract(q)) * 2.0 - 1.0)
@@ -1651,29 +1654,30 @@ const fx = quads(FX_MAX, FX_ORDER.fx, `
           l += (1.0 - smoothstep(0.1, 0.9, db)) * on * 0.6; h += exp(-db * 0.6) * on * 0.16; }
         float ends = smoothstep(-0.5, 1.5, s) * smoothstep(-0.5, 1.5, L - s) * smoothstep(1.0, 0.8, abs(vQ.x));
         c = (vec3(0.85, 0.95, 1.0) * l * 1.7 + vC * h) * power * ends * k * smoothstep(1.0, 0.6, age);
-      } else if (kind == 4) {   // a fireball: noise that burns away from its edges and from holes within, white-hot, then its colour, then a wisp of dark smoke
+      } else if (kind == 4) {   // a fireball: noise that burns away from its edges and from holes within, white-hot, then its colour, then a wisp of dark smoke. q: how far it keeps to its own colour
         vec2 q = vQ * (0.26 + p * 0.20), sd = vec2(seed, seed * 2.3); float t = age, o = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
         vec2 w = nz(mat2(0.82, 0.57, -0.57, 0.82) * q * 3.0 + sd.yx - vQ * t * 0.14).rg; float n = nz(q * (1.0 - 0.22 * o) + sd).r * 0.55 + w.g * 0.45, fine = w.r, grow = mix(0.46, 1.0, o), e = (1.0 - r / grow) * 0.95 + (n - 0.5) * 1.25 + (fine - 0.5) * 0.28 - mix(-0.10, 0.66, t);
         float m = smoothstep(0.0, 0.13, e), heat = clamp(1.42 - p * 0.20 - t * 2.35 - r * (0.62 + p * 0.12) + (fine - 0.5) * 1.2 + (n - 0.5) * 1.1, 0.0, 1.0), rim = (1.0 - smoothstep(0.02, 0.22, e)) * (0.1 + 1.2 * fine) * smoothstep(0.42, 0.12, t);
         vec3 col = mix(vec3(0.014, 0.014, 0.022) + vC * 0.05, vC * 0.75, smoothstep(0.05, 0.50, heat)); col = mix(col, mix(vC, vec3(1.0, 0.62, 0.22), 0.5) * 1.1, smoothstep(0.42, 0.74, heat)); col = mix(col, vec3(1.5, 1.25, 0.95), smoothstep(0.74, 1.0, heat));
-        a = m * mix(0.42, 0.8, heat) * smoothstep(1.0, 0.5, t) * k; c = (col + mix(vC, vec3(1.0, 0.45, 0.12), 0.45) * rim * 0.9) * a; if (glowPass > 0.5) c = vC * a * heat;
-      } else if (kind == 5) {   // the flash as something goes up: a hard white star, gone in a frame or two
+        a = m * mix(0.42, 0.8, heat) * smoothstep(1.0, 0.5, t) * k; col = mix(col, vC * (0.30 + 0.95 * heat), vB.y); c = (col + mix(vC, vec3(1.0, 0.45, 0.12), 0.45) * rim * (0.9 - 0.6 * vB.y)) * a; if (glowPass > 0.5) c = vC * a * heat;
+      } else if (kind == 5) {   // the flash as something goes up: a hard white point, gone in a frame or two. p: its four spikes (0 for an ordinary enemy)
         vec2 q = abs(vQ); float f = 1.0 - age;
-        c = mix(vC, vec3(1.0), 0.8) * (exp(-r * r * 30.0) * 2.2 + exp(-r * 7.0) * 0.28 * (1.0 - r) + exp(-q.x * 34.0) * (1.0 - q.y) * (1.0 - q.y) + exp(-q.y * 34.0) * (1.0 - q.x) * (1.0 - q.x)) * f * k * step(r, 1.0);
+        c = mix(vC, vec3(1.0), 0.7) * (exp(-r * r * 30.0) * 1.8 + exp(-r * 7.0) * 0.2 * (1.0 - r) + p * (exp(-q.x * 34.0) * (1.0 - q.y) * (1.0 - q.y) + exp(-q.y * 34.0) * (1.0 - q.x) * (1.0 - q.x))) * f * k * step(r, 1.0);
       } else if (kind == 6) {   // smoke: billows with a side toward the star and a side away from it; it covers what is behind it
         vec2 q = P * 0.011 + vec2(seed, seed * 1.9) + vQ * age * 0.05; vec2 w = nz(q).rg; float n = w.r * 0.7 + w.g * 0.3; w = nz(q + vec2(-0.045, 0.045)).rg; float n2 = w.r * 0.7 + w.g * 0.3;
         a = smoothstep(0.0, 0.75, (1.0 - r) * 1.2 + (n - 0.52) * 1.3 - age * 0.35) * smoothstep(0.96, 0.7, r) * k; c = vC * clamp(0.42 + (n - n2) * 1.3 + (vQ.y - vQ.x) * 0.24, 0.10, 1.2) * a;
-      } else if (kind == 7) {   // the nova's wave: a plasma front (see plasma()). p: its radius
-        float d = length(P); vec2 w = plasma(p - d, p, atan(P.y, P.x));
-        c = (vC * (w.x * 1.2 + w.y * 1.1 + pow(clamp(d / p, 0.0, 1.0), 7.0) * step(d, p) * 0.12 + exp(-abs(p - d) * 0.16) * 0.16) + vec3(1.0, 0.95, 1.0) * w.x) * k * smoothstep(9.0, 5.0, d - p);
+      } else if (kind == 7) {   // the nova's wave: a thin bright band exactly where it has got to (see front()). p: its radius
+        float d = length(P); vec2 w = front(p - d, p, atan(P.y, P.x));
+        c = (vC * (w.x * 1.4 + w.y * 1.5 + pow(clamp(d / p, 0.0, 1.0), 5.0) * step(d, p) * 0.05 + exp(-max(d - p, 0.0) * 0.5) * step(p, d) * 0.22) + vec3(1.0, 0.94, 1.0) * (w.x * 1.15 + w.y * 0.16)) * k * smoothstep(9.0, 5.0, d - p);
+        if (glowPass > 0.5) c = vC * w.x * k;   // only the line has a halo: halos are added over everything, enemy fire too
       } else if (kind == 8) {   // a soft light round something small
         float f = max(0.0, 1.0 - r); c = vC * f * f * k;
       } else if (kind == 9) {   // a missile's flame, trailing behind it: the quad's head is at the nozzle
         float y = 0.5 - vQ.y * 0.5, n = nz(vec2(vQ.x * 0.2 + seed, y * 0.35 - fxTime * 2.6)).r, x = abs(vQ.x + (n - 0.5) * 0.7 * y), w = mix(0.62, 0.12, y);
         float body = (1.0 - smoothstep(w * 0.3, w, x)) * smoothstep(1.0, 0.1, y + (n - 0.5) * 0.6); c = (vC * body * 1.3 + mix(vC, vec3(1.0), 0.7) * (1.0 - smoothstep(0.0, w * 0.5, x)) * smoothstep(0.55, 0.0, y) * 1.3) * k;
-      } else {                  // Ball Lightning: a white heart, threads of plasma writhing out to a thin shell, and a glow
-        float an = atan(P.y, P.x), d = length(P), x = d / p, u = an / 6.2831853; float th = nz(vec2(u * 2.0 + fxTime * 0.35, d * 0.018 - fxTime * 0.5)).b + nz(vec2(u * 3.0 - fxTime * 0.5, d * 0.03 - fxTime * 0.9)).b * 0.7;
-        c = vec3(0.9, 0.97, 1.0) * exp(-x * x * 13.0) * 2.2 + (vC * 0.7 + 0.35) * th * smoothstep(1.02, 0.7, x) * 1.15 + vC * (smoothstep(0.70, 0.96, x) * smoothstep(1.06, 0.98, x) * 0.9 + exp(-x * 1.7) * 0.42 * smoothstep(vS.x / p, 1.0, x)); a = 0.0;
+      } else {                  // Ball Lightning: a small white heart, threads of plasma writhing out to a thin shell, and a little glow
+        float an = atan(P.y, P.x), d = length(P), x = d / p, u = an / 6.2831853; float th = nz(vec2(u + d * 0.012 + fxTime * 0.35, d * 0.022 - fxTime * 0.5)).b + nz(vec2(u - d * 0.016 - fxTime * 0.5, d * 0.03 - fxTime * 0.9)).b * 0.8;
+        c = vec3(0.9, 0.97, 1.0) * exp(-x * x * 34.0) * 2.2 + (vC * 0.8 + 0.3) * th * smoothstep(1.02, 0.7, x) * 1.05 + mix(vC, vec3(1.0), 0.25) * smoothstep(0.84, 0.95, x) * smoothstep(1.05, 0.97, x) * (0.35 + 0.9 * nz(vec2(u * 2.0 - fxTime * 0.6, 0.4)).g) + vC * exp(-x * 2.4) * 0.26 * smoothstep(vS.x / p, 1.0, x); a = 0.0;
       }`);
 
 // particles
@@ -1707,8 +1711,8 @@ for (let i = 0; i < 24; i++) rings.push({ t: 0, max: 1, x: 0, y: 0, r0: 0, r1: 0
 const boltsDrawn = () => { let k = 0; for (let i = 0; i < fx.count; i++) if (fx.instanceMatrix.array[i * 16 + 3] === FXK.bolt) k++; return k; };   // for the tests: how many lengths of lightning are in the picture just drawn
 const idleOrOldest = pool => { let best = pool[0]; for (const q of pool) { if (q.t <= 0) return q; if (q.t < best.t) best = q; } return best; };
 const ringCol = new THREE.Color();
-function ringFx(x, y, r0, r1, color, ttl = 0.35) {
-  const r = idleOrOldest(rings); ringCol.set(color); r.x = x; r.y = y; r.r0 = r0; r.r1 = r1; r.t = r.max = ttl; r.r = ringCol.r; r.g = ringCol.g; r.b = ringCol.b; r.sd = fxr();
+function ringFx(x, y, r0, r1, color, ttl = 0.35) {   // color: a number, or an rgb constant such as HIT_RGB
+  const r = idleOrOldest(rings); if (color.length === 3) ringCol.setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace); else ringCol.set(color); r.x = x; r.y = y; r.r0 = r0; r.r1 = r1; r.t = r.max = ttl; r.r = ringCol.r; r.g = ringCol.g; r.b = ringCol.b; r.sd = fxr();
 }
 for (let i = 0; i < 18; i++) zaps.push({ t: 0, max: 1, n: 0, p: new Float32Array(8), sd: 0 });   // enough for an Arc Caster's bolt (up to six lines), an Arc Coil's and two balls of lightning at once. p: its corners, four at the most
 function zapFx(pts, life = 0.13) {
@@ -1719,9 +1723,9 @@ function zapFx(pts, life = 0.13) {
 // of smoke. r: its size. Small ones are over in a third of a second: twenty can happen in a few seconds, and the field
 // has to stay easy to read.
 const booms = [];
-for (let i = 0; i < 40; i++) booms.push({ t: 0, max: 1, x: 0, y: 0, r: 1, wait: 0, star: 0, real: 0, sd: 0, cr: 1, cg: 1, cb: 1 });
-function boomFx(x, y, r, c, ttl = 0.4, star = 1, wait = 0) {
-  const b = idleOrOldest(booms); b.x = x; b.y = y; b.r = r; b.t = b.max = ttl; b.star = star; b.real = 0; b.wait = wait; b.sd = fxr(); b.cr = lin(c[0]); b.cg = lin(c[1]); b.cb = lin(c[2]);
+for (let i = 0; i < 40; i++) booms.push({ t: 0, max: 1, x: 0, y: 0, r: 1, wait: 0, star: 0, real: 0, sd: 0, cr: 1, cg: 1, cb: 1, own: 0 });
+function boomFx(x, y, r, c, ttl = 0.4, star = 1, wait = 0, own = 0) {   // own: 1 keeps it to its own colour and nearly without a halo (an ordinary enemy: many go up at once)
+  const b = idleOrOldest(booms); b.x = x; b.y = y; b.r = r; b.t = b.max = ttl; b.star = star; b.real = 0; b.wait = wait; b.own = own; b.sd = fxr(); b.cr = lin(c[0]); b.cg = lin(c[1]); b.cb = lin(c[2]);
 }
 // What is left of an enemy: a few pieces of its shell in its own colour, thrown out turning, that catch the light and shrink away.
 const SHARD_MAX = 110, shardList = [];
@@ -1734,9 +1738,12 @@ function shards(x, y, c, n, sp, size, ttl) {
     q.s = size * (0.6 + 0.8 * fxr()); q.t = q.max = ttl * (0.7 + 0.5 * fxr()); q.r = lin(c[0]); q.g = lin(c[1]); q.bl = lin(c[2]);
   }
 }
+// What an enemy bursts into: its own colour made pale, so it can be told from the enemies still there, and pink and red ones
+// from enemy fire (a spark goes redder as it dies out, so the mites' starts well over toward magenta).
+const paled = new Map(), HUE = { spark: 0, fire: 1 }, pale = (c, k = HUE.spark) => { let p = paled.get(c); if (!p) { const red = c[0] > 0.8 && c[1] < 0.4; paled.set(c, p = red ? [[1, 0.6, 0.92], [1, 0.4, 0.8]] : [c.map(v => lerp(v, 1, 0.36)), c.map(v => lerp(v, 1, 0.14))]); } return p[k]; };   // worked out once for each colour; its fireball keeps more of it than its sparks do
 // An enemy is destroyed (called once, from killEnemy). big: 0 an ordinary one, 1 an elite, 2 a boss.
 function killFx(x, y, c, rad, big) {
-  if (big < 2) { boomFx(x, y, rad * (big ? 2.5 : 2.1), c, big ? 0.48 : 0.38, big ? 1.3 : 1); shards(x, y, c, big ? 8 : 5, big ? 190 : 150, big ? 4.2 : 3.4, 0.55); smoke(x, y, SMOKE_RGB, 0, -14, 0.8, rad * 1.5, 0.22); return; }
+  if (big < 2) { boomFx(x, y, rad * (big ? 2.5 : 2.1), c, big ? 0.48 : 0.38, big ? 1.3 : 1, 0, big ? 0.35 : 0.8); shards(x, y, c, big ? 8 : 5, big ? 190 : 150, big ? 4.2 : 3.4, 0.55); smoke(x, y, SMOKE_RGB, 0, -14, 0.8, rad * 1.5, 0.22); return; }
   boomFx(x, y, rad * 3.0, c, 1.1, 1.5);
   for (let i = 0; i < 7; i++) { const a = i * 2.4, d = rad * (0.4 + 0.12 * i); boomFx(x + Math.cos(a) * d, y + Math.sin(a) * d, rad * (1.1 + 0.6 * fxr()), c, 0.7, 0.8, 0.05 + i * 0.05); }
   shards(x, y, c, 44, 330, 6.5, 1.5);
@@ -1847,10 +1854,10 @@ const PB_RGB = [...PB_COL, CRIT_COL].map(c => { const k = new THREE.Color(c); re
 // what is behind them and have only a small halo, so enemy fire stays the plainest thing on the screen.
 const pbMesh = quads(PB_MAX, FX_ORDER.mine, `
       float u = vQ.y * 0.5 + 0.5, x = abs(P_X), yy = u * 2.0 * vS.y; g = vA.w;
-      float hd = 2.0 * vS.y - yy - 2.2, w = 1.75 * vB.x * mix(0.18, 1.0, pow(u, 0.7)), d = hd > 0.0 ? x / w : length(vec2(x / w, (hd - 0.0) / 2.2));
+      float hd = 2.0 * vS.y - yy - 2.2, w = 2.3 * vB.x * mix(0.2, 1.0, pow(u, 0.6)), d = hd > 0.0 ? x / w : length(vec2(x / w, (hd - 0.0) / 2.2));
       float body = 1.0 - smoothstep(0.62, 1.0, d), core = 1.0 - smoothstep(0.15, 0.62, d);
-      c = vC * (body * u * u * 1.25 + exp(-d * 1.25) * 0.42 * u * u * u * smoothstep(1.0, 0.55, abs(vQ.x)) * smoothstep(0.0, 3.5, 2.0 * vS.y - yy)) + mix(vC, vec3(1.0), 0.8) * core * pow(u, 3.0) * 1.1;
-      a = core * u * u * u * 0.6;`.replace('P_X', 'vQ.x * vS.x'));
+      c = vC * (body * u * 1.5 + exp(-d * 1.25) * 0.5 * u * u * u * smoothstep(1.0, 0.55, abs(vQ.x)) * smoothstep(0.0, 3.5, 2.0 * vS.y - yy)) + mix(vC, vec3(1.0), 0.8) * core * pow(u, 2.0) * 1.35;
+      a = core * u * u * 0.6;`.replace('P_X', 'vQ.x * vS.x'));
 // Enemy fire. A ball is a white-pink core in a red body with a bright hard edge, a thin dark line round it to lift it off
 // whatever is behind, and a tight halo. The bright body is exactly as big as it hits (p, the shot's own radius) and does not
 // pulse; only its core does. A dart (kind 1) has that same round head, with a needle of a tail behind it.
@@ -1885,8 +1892,11 @@ const ship = new THREE.Group(), SHIP_KIT = (() => { const P = Math.PI, W0 = 0xf2
         ['cyl', D, 1, 8.6, 1, 14.9, -5.4, 0.5, 0, 0, 0, 'metal'], ['spike', W0, 1, 2.4, 1, 14.9, 1.3, 0.5, P, 0, 0, 'paint'], ['collar', B, 1.25, 1.4, 1.25, 14.9, -4, 0.5, 0, 0, 0, 'paint'],
         ['bell', D, 2.1, 3.6, 2.1, 2.3, -12.4, 0, 0, 0, 0, 'metal'])],
     glow: [['drop', 0x9ff3ff, 1.5, 3.8, 1.2, 0, 5.4, 2.6], ...both(['oct', 0x9ff3ff, 0.9, 0.9, 0.9, 14.9, -10.6, 0.6], ['oct', 0xbff6ff, 1.2, 1, 1.2, 2.3, -13.2, 0])] }; })();
-ship.name = 'ship'; ship.add(kitMesh('ship', SHIP_KIT.body, M.craft), kitMesh('ship-glow', SHIP_KIT.glow, M.foeGlow));
-const flame = part(geo.plane, M.flame, 8, 12, 1, 0, -12.5, 0); ship.add(flame);
+// Its materials are its own (the same shaders as the rest, so nothing more to build): while it cannot be hurt it turns dim and back (shipDim).
+const SHIPM = { body: foeMat(1.1), glow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), flame: flameMat() };
+function shipDim(on) { SHIPM.body.color.setHex(on ? 0x1c3a5c : 0xffffff); SHIPM.body.envMapIntensity = on ? 0.3 : 1.1; SHIPM.glow.color.setHex(on ? 0x2f5f78 : 0xffffff); SHIPM.flame.uniforms.power.value = on ? 0.3 : 1; }
+ship.name = 'ship'; ship.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow));
+const flame = part(geo.plane, SHIPM.flame, 8, 12, 1, 0, -12.5, 0); ship.add(flame);
 const shieldMesh = part(geo.ball, M.shield, 23, 23, 23); ship.add(shieldMesh);
 scene.add(ship);
 // The space station: a domed hub with a glass cupola, a docking arm and a gold port above and below, a slowly turning ring of cabins and two
@@ -2204,7 +2214,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura]) g.add(new THREE.Mesh(geo.plane, m)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.scrap, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash]) g.add(new THREE.Mesh(geo.plane, m)); scene.add(g);
   try { renderer.setRenderTarget(q ? composer.renderTarget1 : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
 let composer = null, bloom = null, mixPass = null, glowRT = null;
@@ -2801,7 +2811,7 @@ const DART = { rate: 0.14, total: 0.1 };
 const CLOUD = { every: [7, 5.5, 4], r: 46, rMore: 8, fly: 0.8, hang: 4.5,
   near: 150, far: 270, side: 70, conf: 5, confRest: 3, ramSpeed: 300, ramShare: 0.5, ramBoss: 0.03,
   burn: 3, burnShare: 0.06, burnMore: 0.03, burnBoss: 0.125, burnFloor: 0.1 };
-const GAS_RGB = [0.45, 1, 0.6], FLAME_RGB = [1, 0.6, 0.15];
+const GAS_RGB = [0.72, 1, 0.3], FLAME_RGB = [1, 0.6, 0.15];
 // The EMP Bomb, by level. The owner: "It goes out and detonates sending out a circular wave that disables ships hit by
 // it to lose ability to shoot and steer so they just drift in the direction they were headed." every: seconds between
 // bombs. r: how far its ring spreads. stun: seconds an enemy it reaches stays knocked out. speed: how fast the bomb
@@ -2832,7 +2842,7 @@ const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg
 // (1 at first, at the owner's "Have it last 1 second less"; then 3; then 5: "It is still too long. Cut it by 2 more
 // seconds"). fade: the seconds it takes to thin out and go.
 const TOOT = { rest: 5, r: [55, 62, 70], grow: 0.7, sink: 70, dps: [0.3, 0.4, 0.5], linger: 1.5, early: 5, fade: 1.2 };
-const TOOT_COL = 0x9fb82a, TOOT_RGB = [0.62, 0.72, 0.16];   // a sickly yellow-green: not the Confusion Gas's mint, the repair cross's green or scrap's gold
+const TOOT_COL = 0xb5a52a, TOOT_RGB = [0.66, 0.6, 0.18];   // a sickly mustard: not the Confusion Gas's chartreuse, the repair cross's green or scrap's gold
 // Ball Lightning, by level. The owner: "a ball of lightning that travels up and arcs to enemies doing damage as well
 // including missles and bosses". every: seconds between balls. speed: how fast it climbs, straight up from where the
 // ship was. zap: seconds between its arcs. arcs: how many things one arc strikes at once. reach: how far it arcs (to a
@@ -3715,7 +3725,7 @@ const LATS = { sequel: 0, blasts: 0, parts: 0, ring: 0, kills: 0, slowest: 1, po
 function latchBlast(x, y, k) {
   const B = LATCH.blast, n = Math.round(B.parts * k);
   burst(x, y, SEEKER_RGB, n, B.sp * k, 0.7); burst(x, y, FLASH_RGB, Math.round(n * 0.4), B.sp * 0.6 * k, 0.5); burst(x, y, ENEMY_RED_RGB, Math.round(n * 0.25), B.sp * 0.8 * k, 0.45);   // orange-white, with a little of its own red casing
-  boomFx(x, y, B.ring * 0.62 * k, SEEKER_RGB, 0.6, 1.8 * k); ringFx(x, y, 8, B.ring * k, 0xff9a4d, 0.45); ringFx(x, y, 4, B.ring * 0.55 * k, 0xffffff, 0.3);
+  boomFx(x, y, B.ring * 0.62 * k, SEEKER_RGB, 0.6, 1.8 * k); ringFx(x, y, 8, B.ring * k, 0xff9a4d, 0.45); ringFx(x, y, 4, B.ring * 0.55 * k, 0xffc99a, 0.3);
   flash(x, y, B.flash * k); shake(B.shake * k);
   if (k >= 1) { SFX.latchBlast(false); LATS.blasts++; LATS.parts = n + Math.round(n * 0.4) + Math.round(n * 0.25); LATS.ring = B.ring; }
 }
@@ -4675,7 +4685,7 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
     else {
       if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
-      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = M.flash; e.flash = 0.06; e.blinkAt = G.time; }
+      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
       SFX.hit(e.holo ? undefined : e.type);
     }
   }
@@ -4708,14 +4718,14 @@ function killEnemy(e) {
   const boss = !!e.def.boss;
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
-  burst(e.x, e.y, e.def.col, boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
-  killFx(e.x, e.y, e.def.col, e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
+  burst(e.x, e.y, pale(e.def.col), boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
+  killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
   if (boss) {
     // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
-    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, 0xffffff, 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
-    SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, 0xffffff, 0.7); finaleStart(e);
+    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, pale(e.def.col), 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
+    SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, pale(e.def.col), 0.7); finaleStart(e);
     G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock(); hardUnlock();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) { m.wide = 0; popMissile(m, true); }   // but a missile goes up with it: the owner could not shoot one that was still coming
     for (const o of G.enemies) if (!o.dead && o !== e) killEnemy(o);
@@ -4752,7 +4762,7 @@ function shake(a) { if (!reduceMotion) shakeAmt = Math.max(shakeAmt, a); }
 // ---- a boss's death scene (numbers in FINALE) ----
 const FIN = { on: false, t: 0, x: 0, y: 0, next: 0, col: FLASH_RGB, toast: false, dur: 2.5 };   // dur: this scene's length (FINALE.dur, longer for the Swarm Queen)
 const CORE_TOAST = () => toast(bossFor(G.wave).down, 'Returning to the station');
-function finaleStart(e) { if (reduceMotion) return; FIN.on = true; FIN.t = 0; FIN.x = e.x; FIN.y = e.y; FIN.next = FINALE.blastEvery; FIN.col = e.def.col; FIN.dur = e.type === 'final' ? FINAL.finale : FINALE.dur; }
+function finaleStart(e) { if (reduceMotion) return; FIN.on = true; FIN.t = 0; FIN.x = e.x; FIN.y = e.y; FIN.next = FINALE.blastEvery; FIN.col = pale(e.def.col, HUE.fire); FIN.dur = e.type === 'final' ? FINAL.finale : FINALE.dur; }
 // Moves the scene on by real time and returns how fast game time runs this frame (1 is normal speed).
 function finaleStep(real) {
   if (!FIN.on) return 1;
@@ -4762,7 +4772,7 @@ function finaleStep(real) {
   if (FIN.t >= FIN.next) {   // the core keeps going up: smaller blasts around where it was
     FIN.next += FINALE.blastEvery;
     const a = rand(TAU), d = rand(8, 46), x = FIN.x + Math.cos(a) * d, y = FIN.y + Math.sin(a) * d;
-    burst(x, y, FIN.col, 18, 170, 1); burst(x, y, FLASH_RGB, 8, 90, 0.5); boomFx(x, y, 40, FIN.col, 0.6, 1.4); ringFx(x, y, 6, 58, 0xffffff, 0.45); flash(x, y, 140000); shake(4); SFX.rumble();
+    burst(x, y, FIN.col, 18, 170, 1); burst(x, y, FLASH_RGB, 8, 90, 0.5); boomFx(x, y, 40, FIN.col, 0.6, 1.4); ringFx(x, y, 6, 58, FIN.col, 0.45); flash(x, y, 140000); shake(4); SFX.rumble();
   }
   return lerp(1, FINALE.slow, smooth(Math.min(1, FIN.t / FINALE.easeIn)));
 }
@@ -4774,17 +4784,17 @@ const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
 // `boss` damage per level) and every enemy shot inside a circle round the ship, not the whole screen, and game time slows (`slow`) while a
 // wave spreads out to the circle's edge in `dur` real seconds, wiping each thing as the wave reaches it.
 const NOVA = { r: [225, 285], boss: 45, slow: 0.1, easeIn: 0.08, dur: 1.6, out: 0.5 };   // the owner: "you can do more slow down for it" (it was 0.2 for 1 s)
-const NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0, rad: 0 };
+const NOVA_RGB = [0.78, 0.6, 1], NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0, rad: 0 };
 function novaWipe(rad) {
   for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && (e.x - NV.x) ** 2 + (e.y - NV.y) ** 2 < (rad + e.rad) ** 2) {
     e.nv = NV.n; damageEnemy(e, e.def.boss || e.def.guard ? NV.d : 1e6, false, true);   // ships a boss has just let loose too
   }
   novaClear(G.eb, rad); novaClear(G.em, rad);
 }
-function novaClear(a, rad) { for (const b of a) if (!b.dead && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, ENEMY_RED_RGB, 2, 80, 0.3); } }
+function novaClear(a, rad) { for (const b of a) if (!b.dead && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, NOVA_RGB, 2, 80, 0.3); } }   // what the wave has wiped out sparks in the wave's colour: red is only what can still hit
 function nova(d, lv = 1) {
   NV.n++; NV.x = P.x; NV.y = P.y; NV.r = NOVA.r[Math.min(NOVA.r.length, Math.max(1, lv)) - 1]; NV.d = d; NV.t = 0;
-  flash(P.x, P.y, 420000); shake(8); ringFx(P.x, P.y, 10, 60, 0xffffff, 0.3);
+  flash(P.x, P.y, 420000); shake(8); ringFx(P.x, P.y, 10, 60, 0xc79bff, 0.3);
   SFX.nova();
   if (reduceMotion) { novaWipe(NV.r); ringFx(P.x, P.y, 20, NV.r, 0xc79bff, 0.5); return; }   // no slow time for a player who asked for less motion
   NV.on = true; NV.rad = 14; novaWipe(14);
@@ -4815,7 +4825,7 @@ function hitPlayer() {
     P.shieldUp = false; P.shieldT = S.shieldCD; P.inv = 0.7; ringFx(P.x, P.y, SHIELD_R, 70, 0xc79bff); burst(P.x, P.y, [0.78, 0.6, 1], 26, 190, 0.5);
     SFX.shield(); rumble('shield'); clearShotsNear(P.x, P.y, 70); drawHud(); return;
   }
-  P.hp--; P.inv = 1.5; shake(10); SFX.hurt(); rumble('hit'); burst(P.x, P.y, [1, 0.4, 0.5], 26, 230); clearShotsNear(P.x, P.y, 90);
+  P.hp--; P.inv = 1.5; shake(10); SFX.hurt(); rumble('hit'); burst(P.x, P.y, HIT_RGB, 26, 230); clearShotsNear(P.x, P.y, 90);
   if (S.nova > 0) nova(NOVA.boss * S.nova, S.nova);
   if (P.hp <= 0) {
     if (G.revive > 0) { G.revive--; P.hp = 1; P.inv = 2.5; nova(80, 2); toast('REBOOTED', 'Emergency Reboot kept you alive'); }
@@ -5013,17 +5023,24 @@ function updateLaser(dt) {
 }
 
 // ---- clouds (Confusion Gas and Flame Cloud) ----
-// A cloud is a sheet of drifting noise drawn by a small shader: billows that are lit from one side and thin out to a torn
-// edge, with sparks drifting in it. It has no halo: a shape this big would flood the screen. Four are kept ready and reused.
-const cloudMat = (c, fire = 0) => { const m = sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, hot: { value: fire } }, head: '\n    uniform vec3 color; uniform float opacity, time, hot;', frag: `
-      float r = length(vQ), t = time * (0.05 + 0.09 * hot); if (r > 1.0) discard; vec2 q = vP * 0.0065; vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
+// A cloud is a sheet of drifting noise drawn by a small shader: a thin body with a torn, brighter edge and wisps curling in
+// it, never a solid smudge. It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. It has no
+// halo: a shape this big would flood the screen. Four are kept ready and reused. twist: how far its wisps wind round its
+// middle (the Confusion Gas's alone, which tells it from the Toxic Toot).
+const cloudMat = (c, twist = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, hot: { value: 0 }, twist: { value: twist } }, head: '\n    uniform vec3 color; uniform float opacity, time, hot, twist;', frag: `
+      float r = length(vQ), t = time * (0.05 + 0.09 * hot); if (r > 1.0) discard;
+      float tw = twist * (1.0 - hot) * ((1.0 - r) * 3.4 + time * 0.5), sn = sin(tw), cs = cos(tw); vec2 q = mat2(cs, sn, -sn, cs) * vP * 0.0065;
+      vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
       float big = nz(q + vec2(0.0, -t)).r, n = big * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38, slope = big - nz(q + vec2(-0.04, 0.04 - t)).r;   // slope: how the gas leans to the light, from its large billows alone
-      float body = smoothstep(0.98, 0.30, r + (0.5 - n) * 0.65) * smoothstep(1.0, 0.82, r), dens = body * smoothstep(0.12, 0.72, n + body * 0.28), light = clamp(0.55 + slope * 2.6 + (n - 0.5) * 0.5 + (vQ.y - vQ.x) * 0.16, 0.12, 1.5);
-      vec3 gas = color * light * (0.55 + 0.6 * dens), fl = mix(color * vec3(0.55, 0.22, 0.12), color * 1.25, smoothstep(0.42, 0.62, n)); fl = mix(fl, vec3(1.35, 0.95, 0.45), smoothstep(0.64, 0.80, n) * body);
-      a = dens * opacity * mix(0.75, 0.55, hot); c = mix(gas, fl, hot) * dens * opacity * 1.5;` }); return m; };
-const CLOUD_COL = [0x35d46a, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas, 1 is flame
+      float d = (1.0 - r) * 1.25 + (n - 0.5) * 1.5 - 0.12, body = smoothstep(0.0, 0.24, d) * smoothstep(1.0, 0.80, r), edge = body * (1.0 - smoothstep(0.12, 0.40, d));   // d: how far inside its torn edge
+      float wisp = smoothstep(0.42, 0.95, nz(vec2(q.x * 0.9 + q.y * 0.5, q.y * 2.6 - q.x * 1.4) + wp * 0.5 + 0.17).g) * body * smoothstep(1.0, 0.45, r), light = clamp(0.6 + slope * 2.4 + (vQ.y - vQ.x) * 0.16, 0.2, 1.4);
+      float dens = body * (0.10 + 0.34 * smoothstep(0.35, 0.8, n)) + edge * 0.18 + wisp * 0.34;
+      vec3 gas = mix(color * light, mix(color, vec3(1.0), 0.12) * 1.1, clamp(edge * 0.3 + wisp * 0.6, 0.0, 1.0)), fl = mix(color * vec3(0.6, 0.24, 0.12), color * 1.2, smoothstep(0.42, 0.62, n)); fl = mix(fl, vec3(1.3, 0.9, 0.42), clamp(smoothstep(0.66, 0.82, n) * body + wisp * 0.3, 0.0, 1.0));
+      a = dens * opacity * 0.4; c = mix(gas, fl, hot) * dens * opacity * 1.7;` });
+const CLOUD_Z = -20, cloudPut = c => { const k = bayK(CLOUD_Z); c.mesh.position.set(TX(c.x) * k, TY(c.y) * k, CLOUD_Z); c.mesh.scale.set(c.r * 2.5 * k, c.r * 2.5 * k, 1); };   // behind the enemies, and that much further out and larger, so it is seen exactly where it works
+const CLOUD_COL = [0x9bff2e, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas (a sharp chartreuse, well away from the repair cross's green), 1 is flame
 const clouds = [];
-for (let i = 0; i < 4; i++) { const mesh = part(geo.plane, cloudMat(0xffffff), 1, 1, 1); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); clouds.push({ on: false, kind: 0, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, r: 0, mesh }); }
+for (let i = 0; i < 4; i++) { const mesh = part(geo.plane, cloudMat(0xffffff, 1), 1, 1, 1); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); clouds.push({ on: false, kind: 0, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, r: 0, mesh }); }
 function launchCloud(kind, tx, ty, lv) {
   let c = null; for (const o of clouds) if (!o.on) { c = o; break; }
   if (!c) return false;
@@ -5153,7 +5170,7 @@ function updateToots(dt) {
     if (c.round && c.y >= end) { c.on = false; c.mesh.visible = false; continue; }
     if (c.y > bottom) { c.round = true; c.y = -c.r * 1.3; }   // off the bottom the first time: it comes back in at the top
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * (c.round ? clamp((end - c.y) / (TOOT.sink * TOOT.fade), 0, 1) : 1);   // it thins out over its last moments
-    c.mesh.position.set(TX(c.x), TY(c.y), 3); c.mesh.scale.set(c.r * 2.5, c.r * 2.5, 1);
+    cloudPut(c);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 1, 14, 0.7); }
     for (const e of G.enemies) {
       if (e.dead || e.z < -60 || e.state === 'latch' || e.holo) continue;
@@ -5281,7 +5298,7 @@ function updateClouds(dt) {
     const k = Math.min(1, c.t / C.fly), ease = 1 - (1 - k) * (1 - k), full = C.r + C.rMore * (c.lv - 1);
     c.x = lerp(c.x0, c.tx, ease); c.y = lerp(c.y0, c.ty, ease); c.r = full * (0.25 + 0.75 * ease);
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * Math.min(1, (total - c.t) / 0.7);   // fades out at the end
-    c.mesh.position.set(TX(c.x), TY(c.y), 3); c.mesh.scale.set(c.r * 2.5, c.r * 2.5, 1);
+    cloudPut(c);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, CLOUD_RGB[c.kind], 1, 16, 0.6); }
     for (const e of G.enemies) {
       if (e.dead || e.z < -60) continue;
@@ -5333,7 +5350,7 @@ function updateRam(e, dt) {
   e.vx += (dx / d * C.ramSpeed - e.vx) * k; e.vy += (dy / d * C.ramSpeed - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt;
   if (d < e.rad + t.rad) {   // it rams: the rammer is destroyed, and its target is badly hurt
     e.conf = 0; e.ramAt = null;
-    ringFx(e.x, e.y, 6, 44, 0x7dffa0, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : C.ramShare)); killEnemy(e);
+    ringFx(e.x, e.y, 6, 44, 0xb4ff4d, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : C.ramShare)); killEnemy(e);
   }
 }
 function onHit(b, e) {
@@ -5482,7 +5499,9 @@ function updatePicks(dt) {
     else {
       p.mesh.position.set(TX(p.x), TY(p.y), 0);
       if (p.kind === 'heart') p.core.rotation.y = Math.sin(G.time * 3 + p.ph) * 0.7; else p.core.rotation.y += 5 * dt;
-      const hs = 26 * p.big * (1 + Math.sin(G.time * 7 + p.ph) * 0.16); p.halo.scale.set(hs, hs, 1);
+      // Its halo opens a moment after it has burst out, and in a boss's shower only as the rings settle: a dozen halos on one spot looked like bubbles.
+      if (p.open === undefined) { p.open = 0; p.late = FIN.on ? 0.6 : 0.16; }
+      p.open += dt; const ok = smooth(clamp((p.open - p.late) / 0.25, 0, 1)), hs = 26 * p.big * (1 + Math.sin(G.time * 7 + p.ph) * 0.16) * (0.4 + 0.6 * ok); p.halo.visible = ok > 0; p.halo.scale.set(hs, hs, 1);
     }
   }
   if (got) drawHud();   // once a frame, however many were collected
@@ -5941,7 +5960,8 @@ function syncScene(dt) {
   if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
   else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
   ship.rotation.y = clamp(P.vx / 420, -0.7, 0.7);
-  if (P.alive) ship.visible = P.inv <= 0 || G.state === 'cut' || Math.floor(G.time * 14) % 2 === 0;   // no hit-blink during cutscenes
+  if (P.alive) ship.visible = true;
+  shipDim(P.alive && P.inv > 0 && G.state !== 'cut' && Math.floor(G.time * 14) % 2 !== 0);   // while it cannot be hurt it flickers between itself and a dim ghost of itself, never out of sight; not during cutscenes
   flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
   shieldMesh.visible = P.shieldUp; FXU.fxTime.value = G.time % 600;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
@@ -6031,25 +6051,25 @@ function syncScene(dt) {
     if (b.t <= 0) continue;
     if (b.wait > 0) { b.wait -= dt; continue; }
     b.t -= dt; if (b.t <= 0) continue;
-    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), 0.32, 1, b.cr, b.cg, b.cb);
+    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), b.own ? 0.15 : 0.26, 1, b.cr, b.cg, b.cb, b.own);
   }
   ripN = 0; RIP[3] = RIP[7] = RIP[11] = RIP[15] = 0;
   for (const r of rings) {
     if (r.t <= 0) continue;
     r.t -= dt; if (r.t <= 0) continue;
-    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), h = s + 2; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b);
+    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), q = clamp((r.r1 - 40) / 18, 0, 1), h = s + 2 + 10 * q; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b, q);
     if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
   }
-  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.3, o, 0.34, 0.12, 1); rippleAt(NV.x, NV.y, NV.rad, 0.012 * o); }
+  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
   for (const m of G.em) {   // an enemy missile's flame and a little light round it
     if (m.dead || n + 2 > FX_MAX) continue;
     const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
     setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 4.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
   }
-  for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 24, 24, 0, 0, 0, 0.3, 0.75 + 0.25 * Math.sin(c.t * 14), 0.12, 0.42, 1);
-  for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 23, 23, 0, 0, 0, 0.3, 0.7 + 0.25 * Math.sin(c.t * 12), 1, 0.30, 0.05);
+  for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1);
+  for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
   for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
-  for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.3, 1, 0.10, 0.36, 1);
+  for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
   for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
     const p = parts[i]; p.l -= dt;
     if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
@@ -6057,14 +6077,14 @@ function syncScene(dt) {
     if (n >= FX_MAX) continue;
     const age = 1 - p.l / p.m;
     if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
-    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
+    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
   }
   for (const z of zaps) {
     if (z.t <= 0) continue;
     z.t -= dt; if (z.t <= 0) continue;
     for (let i = 0; i < z.n - 1 && n < FX_MAX; i++) { const x0 = TX(z.p[i * 2]), y0 = TY(z.p[i * 2 + 1]), x1 = TX(z.p[i * 2 + 2]), y1 = TY(z.p[i * 2 + 3]), len = Math.hypot(x1 - x0, y1 - y0) || 1; setQuad(fx, n++, FXK.bolt, (x0 + x1) / 2, (y0 + y1) / 2, 2, (x1 - x0) / len, (y1 - y0) / len, len / 2, 20, z.sd + i * 0.37, 1 - z.t / z.max, 0, 0.32, 1, 0.12, 0.42, 1); }
   }
-  for (const b of booms) { const s = b.real; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < 0.075 && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * 1.35 * b.star; setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / 0.075, 0, 0.14, 0.9, b.cr, b.cg, b.cb); } }
+  for (const b of booms) { const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
   commitInst(fx, n);
   // background
   const sp = G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
