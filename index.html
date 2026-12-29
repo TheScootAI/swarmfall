@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.8ae5';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.072a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2225,10 +2225,11 @@ const ebMesh = quads(EB_MAX, FX_ORDER.enemy, `
 // A missile is a thing and not a light: a small red dart of a machine with a white-hot nose, dark fins and a flame behind
 // it (fx draws the flame). Pieces of destroyed enemies (shards) are made the same way, so both share one shader.
 SURF.fire = [0.15, 0.32, 1.05, 0];   // enemy fire's own surface: lacquer that also gives its own red light, so it never falls into shadow
-geo.missile = turned([[0, -7], [1.9, -7], [2.5, -5.6], [2.6, 1.5], [2.1, 4], [1.2, 6], [0, 7.5]], 10); geo.shard = new THREE.TetrahedronGeometry(1, 0);
+// Pale fins and a body a little wider than a dart, so that it never reads as one (the owner: "hard to tell a missle from a dart now. Missles need to be a bit wider", every missile, not just the rays'; and of a body 8.6 across: "a little to fat. Just a bit wider" and the fins "might be enough").
+geo.missile = turned([[0, -7.2], [2.4, -7.2], [3.1, -5.6], [3.2, 1.8], [2.6, 4.4], [1.5, 6.6], [0, 8.2]], 12); geo.shard = new THREE.TetrahedronGeometry(1, 0);
 const lit = (key, parts, max) => { const im = new THREE.InstancedMesh(kit(key, parts), M.foe, max); im.setColorAt(0, tmpC.set(0xffffff)); im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
-const emMesh = lit('missile', [['missile', ENEMY_RED, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'fire'], ['cone', 0xffe3e6, 1.5, 3.2, 1.5, 0, 5.9, 0, 0, 0, 0, 'lit'], ['torus', 0x3a0d18, 2.1, 2.1, 2.1, 0, 0.6, 0, 0, 1.5708, 0, 'dark'],
-  ['box', 0x5a1222, 7.8, 3.4, 0.9, 0, -5, 0, 0, 0, 0, 'metal'], ['box', 0x5a1222, 0.9, 3.4, 7.8, 0, -5, 0, 0, 0, 0, 'metal']], EM_MAX);
+const emMesh = lit('missile', [['missile', ENEMY_RED, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'fire'], ['cone', 0xffe3e6, 1.8, 3.6, 1.8, 0, 6.5, 0, 0, 0, 0, 'lit'], ['torus', 0x3a0d18, 2.6, 2.6, 2.6, 0, 0.8, 0, 0, 1.5708, 0, 'dark'],
+  ['box', 0xffdfe4, 11.5, 4.2, 1.2, 0, -5.4, 0, 0, 0, 0, 'shell'], ['box', 0xffdfe4, 1.2, 4.2, 11.5, 0, -5.4, 0, 0, 0, 0, 'shell']], EM_MAX);
 const shardMesh = lit('shard', [['shard', 0xffffff, 1.25, 0.8, 0.45, 0, 0, 0, 0.4, 0.3, 0, 'shell']], SHARD_MAX);
 emMesh.renderOrder = shardMesh.renderOrder = 0;
 
@@ -2964,7 +2965,8 @@ const CHASE = {
   // curl: how far the tail hooks round; back: seconds in which it swings to rest.
   // Then the owner: "The way they fire from their tales is amazing! Need a bit more darts and the large ones should throw missles". A great ray (CHASE.great) throws a missile off its tail every other time in place of a
   // barb, while fewer than `air` of the herd's are flying (a barb otherwise), already `fling` seconds into its speeding up (it is thrown, not dropped); then it homes as any does, and can be shot down.
-  sting: { air: 2, fling: 0.75, first: 4, every: [1.7, 2.6], most: 3, rest: 4.5, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
+  // The owner, with a bare ship: "The migration is not hard at all. Easy even with no upgrades or boosters. A bit more firing is fine": so `every`, `most`, `rest` and `air` went up from [1.7, 2.6], 3, 4.5 and 2.
+  sting: { air: 3, fling: 0.75, first: 3, every: [1.05, 1.7], most: 4, rest: 3.4, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
   // Its mites (the owner: "more mites escorting"): how many go with a grown ray and with a great one (the owner: "big rays need 4-5 escorts. Smaller 3-4"), and their places round it, on its flanks and behind (`roam`: how far each strays from its own).
   // stay: the share that never leaves a living ray, and swims off with it. The others peel off and dive at the ship `peel` seconds after they have risen, within `near` of it, and so does one whose
   // ray is dead; but no more than `most` are ever on their way down at once, `gap` seconds apart. pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
@@ -7517,7 +7519,7 @@ function syncScene(dt) {
     else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
     else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
   }
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (e.cr.big ? 0.8 : 1) * (1 + 0.1 * Math.sin(G.time * 22)));   // one that is growing on a tail, not let go yet
+  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && !e.cr.big && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22)));   // one that is growing on a tail, not let go yet
   commitInst(ebMesh, n);
   n = 0;
   for (const m of G.em) {
@@ -7560,10 +7562,11 @@ function syncScene(dt) {
     if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
   }
   if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
+  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < FX_MAX) { const h = 24 * e.cr.barb * (1 + 0.12 * Math.sin(G.time * 22)); setQuad(fx, n++, FXK.light, TX(e.cr.tx), TY(e.cr.ty), 0, 0, 1, h, h, 0, 0, 0, 0.25, 0.7 * e.cr.barb, RED_LIN.r, RED_LIN.g, RED_LIN.b); }   // the warning light round one that is growing on a great ray's tail
   for (const m of G.em) {   // an enemy missile's flame and a little light round it
     if (m.dead || n + 2 > FX_MAX) continue;
     const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
-    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 4.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
+    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
   }
   for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1);
   for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
