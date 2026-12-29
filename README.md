@@ -104,15 +104,18 @@ node smoke.js --only core,intro  # only some groups; --list names them
 node shots.js <dir> "gfx=high"   # fixed pictures for judging the look by eye
 node artifact.js [out.html]      # the copy of the game published as a claude.ai artifact
 node portraits.js                # re-renders the enemy pictures for the guide
+node look.js <out> [views]        # the quick camera for graphics work: the same views every run, for before and after
+./icon.sh                        # takes the home-screen icon (icons/) from the game's own models; needs ffmpeg
 node build-three.js              # rebuilds vendor/three.min.js (after changing three-entry.js or the three.js version)
 node upgrade-guide.js            # rewrites the booster and station module guide from the game's tables
 node stamp.js [--check]          # writes the build stamp (const BUILD) in index.html; run it before every push to main
 ```
 
-The picture is drawn with glow on chosen objects (bloom), glossy materials that mirror a small environment, a nebula backdrop, an energy-bubble shield and two moving lights, then tone-mapped. `CLAUDE.md` explains the drawing steps and the rules for adding to them.
+The look is lacquered war machines lit by a near star, over a painted deep-space sky: one warm key light, lacquer and metal that mirror a small room of light panels, shots, blasts, beams and clouds drawn by small shaders, glow on chosen objects only (bloom), then tone-mapping. `CLAUDE.md` explains the drawing steps and the rules for adding to them; `.claude/skills/swarmfall-graphics/` explains how to change the look.
 
 - `artifacts/enemy-guide/` is the source of the enemy guide page.
 - `artifacts/upgrade-guide/` is the booster and station module guide, written by `tools/upgrade-guide.js`. Do not edit it by hand.
 - `CLAUDE.md` has the code map and conventions.
 - `docs/design-log.md` has the history of the design: what the owner asked for, what was tried, and where the numbers came from.
 - `.claude/skills/swarmfall-dev/` has the change, test and publish workflow.
+- `.claude/skills/swarmfall-graphics/` has how the look works and how to change it.
