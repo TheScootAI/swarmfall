@@ -1449,7 +1449,7 @@ for (let i = 0; i < 4; i++) {
 }
 // The live stars, spread through depth so that they pass at different speeds, and in front of them a few streaks of dust,
 // all but invisible, that give the ship its speed. One mesh of small quads moved by the graphics chip alone (scroll: how
-// far the sky has gone by); at launch they draw out into lines (stretch). A star far off does not shine through the planet.
+// far the sky has gone by); at launch they draw out into lines (stretch). No star shines through the planet; dust may cross it.
 const stars = (() => {
   const N = 330, D = 46, n = N + D, at = new Float32Array(n * 12), co = new Float32Array(n * 8), inf = new Float32Array(n * 16), col = new Float32Array(n * 12), ix = new Uint16Array(n * 6);
   for (let i = 0; i < n; i++) {
@@ -1467,7 +1467,7 @@ const stars = (() => {
         vec3 p = vec3(position.x + corner.x * info.x, y + corner.y * (info.x + len), position.z);
         vC = vec2(corner.x, corner.y * (info.x + len) / info.x); vL = vec2(len / info.x, corner.y); vT = tint / (1.0 + 0.12 * len / info.x * (1.0 - info.w)) * (1.0 + stretch * info.w);
         vec3 cam = cameraPosition; vec2 onBall = cam.xy + (p.xy - cam.xy) * (cam.z + 1650.0) / (cam.z - p.z);   // where it falls on the planet, seen from here
-        vT *= mix(1.0, smoothstep(0.98, 1.04, distance(onBall, ball.xy) / ball.z), smoothstep(-250.0, -500.0, p.z));
+        vT *= mix(1.0, smoothstep(0.98, 1.04, distance(onBall, ball.xy) / ball.z), 1.0 - info.w);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `varying vec2 vC; varying vec2 vL; varying vec3 vT;
