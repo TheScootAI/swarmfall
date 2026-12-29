@@ -673,7 +673,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.f140';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.7985';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3015,7 +3015,7 @@ const CODEX = {
     splitter: { where: 'Mixed into any row from swarm 8 on.',
       threat: 'Fast diver. When destroyed it breaks into two mites that dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
-    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a spinning red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
+    elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
@@ -3169,7 +3169,7 @@ const FOE = (() => {
     // The pawn: a moth of a bug, an arrowhead flying point first. A dark wedge of a head with one pale eye and two fangs, a lacquered teardrop of a body, and one pair of pale wings swept back from dark shoulders
     mite: { body: [['drop', 0xff62a0, 3.7, 7.4, 3.6, 0, 3.4, 0, 0, 0, 0, 'paint'], ['miteHead', 0x6a1638, 1, 1, 5.6, 0, 0, 0.4, 0, 0, 0, 'std'],
         ...both(['miteWing', 0xffb4cd, 1, 1, 2, 0, 0, 0.4, 0, 0, -0.14, 'shell'], ['box', 0x6a1638, 3, 5, 2.8, 3, 1, 1.3, -0.12, 0, 0, 'dark'], ['fang', 0x6a1638, 1.4, 2.2, 1.5, 2.1, -11.4, 0.2, -0.3, 0, 0, 'dark'])],
-      glow: [['oct', 0xffe6ee, 2.2, 2.2, 1.5, 0, -7.4, 3.4]] },
+      glow: both(['oct', 0xffa9c6, 0.85, 1.15, 0.8, 1.35, -7.6, 3.6]) },
     // A dart with a sting: a long banded body that comes to a point, a thorax and a dark head at the back, two pairs of narrow glass wings, two small eyes
     wasp: { body: [['sting', 0xffb02e, 3.6, 9.5, 3.4, 0, -2.6, 0, 0, 0, 0, 'paint'], ['collar', 0x5a2c00, 3.7, 1.5, 3.5, 0, 1.2, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 2.75, 1.4, 2.6, 0, -2.6, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 1.65, 1.3, 1.6, 0, -6, 0, 0, 0, 0, 'dark'],
         ['pod', 0xd98a12, 3.5, 3.1, 3.7, 0, 7, 0.6, 0, 0, 0, 'shell'], ['oct', 0x5a2c00, 2.8, 2, 2.6, 0, 10.4, 1, 0, 0, 0, 'dark'],
