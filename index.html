@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.dae5';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.8e62';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2363,7 +2363,7 @@ const CATEGORY = { w: 'Weapons', a: 'Armor', h: 'Shields', s: 'Specials' };
 // the rare booster, so no shuttle comes after a boss wave: the count never lands on one.
 const SHUTTLE = { after: [1, 4], every: 6 }, BOSS_EVERY = 6;
 // The chance that one card of a shuttle's (or a boss's) offer is an upgrade to a booster already picked this run: as first dealt, then after each reroll of that offer.
-const UPAGAIN = [0.5, 0.75, 0.9];
+const UPAGAIN = [0.4, 0.75, 0.9];
 // The owner: the Hive Core is the 7th swarm, then 8, 9, 10, a booster, 11, 12 and the next boss: swarms 1 to 6, a boss on 7, and one more every 6 (7, 13, 19, ...).
 // bossNo(n) is the number of the boss that swarm n is, or leads to; bossAt(k) is the swarm boss k is on.
 const bossNo = n => Math.max(1, Math.ceil((n - 1) / BOSS_EVERY)), bossAt = k => 1 + k * BOSS_EVERY;
