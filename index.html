@@ -878,7 +878,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.82c8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.c55d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -5312,7 +5312,7 @@ function cruiseRay(e, dt) {
   } else {   // down the screen, on a line it does not leave
     const sp = e.vy + (Q.speed - e.vy) * Math.min(1, 1.6 * dt), far = Q.bend * (shipY() - c.y0), u = clamp((e.y - c.y0) / far, 0, 1), slope = 6 * u * (1 - u) * (c.lane - c.x0) / far; e.vy = sp;
     e.y += sp / Math.hypot(1, slope) * dt; e.x = lerp(c.x0, c.lane, smooth(clamp((e.y - c.y0) / far, 0, 1))); e.head = Math.atan2(slope, 1); want = e.head * 0.7; curl = want * 0.7;
-    if (e.y > H + 75) { c.mode = 'swim'; c.deep = 1; c.low = 0; c.hx = e.x; c.ox = c.ov = 0; e.vx = 0; e.y = H + C.start; e.head = Math.PI; c.bank = c.curl = 0; return; }   // off the bottom: it goes on with the herd, under the ship again
+    if (e.y > H + 75) { if (!G.flights) { CHASES.gone++; despawn(e); return; } e.burn = e.tox = e.lit = 0; c.mode = 'swim'; c.deep = 1; c.low = 0; c.hx = e.x; c.ox = c.ov = 0; e.vx = 0; e.y = H + C.start; e.head = Math.PI; c.bank = c.curl = 0; return; }   // off the bottom: it goes on with the herd, under the ship again, or if the last of them has come by, it is gone
   }
   const k = Math.min(1, 3 * dt); c.bank += (want - c.bank) * k; c.curl += (curl - c.curl) * k;   // it leans the way it goes; its tail trails behind it, or swings out behind a turn
 }
@@ -5369,7 +5369,8 @@ function glimSpot(q) {   // a place along the edges of its wings or on its shoul
   q.sx = bx; q.sy = by;
 }
 function glimJoin(e) {
-  const T = CHASE.glim; let k = Math.round(rand(...(GFX.q ? T.per : T.low)));
+  const T = CHASE.glim; let k = Math.round(rand(...(GFX.q ? T.per : T.low)) * (e.sz < 0.7 ? 0.45 : 1));   // (a young one has fewer)
+ 
   for (const q of GLIM.list) { if (!k) break; if (q.m) continue; k--; q.m = 1; q.e = e; glimSpot(q); q.x = e.x + rand(-40, 40); q.y = e.y + rand(0, 40); q.vx = q.vy = 0; q.hop = rand(...T.hop); q.up = 0; q.ph = rand(TAU); q.sd = rand(1); q.light = 1; q.deep = e.cr.deep; q.big = rand(1.05, 1.5); q.dx = 0; q.dy = 1; }
 }
 function glimMourn(e) { const T = CHASE.glim; for (const q of GLIM.list) if (q.m === 1 && q.e === e) { const a = Math.atan2(q.y - e.y, q.x - e.x) + rand(-0.4, 0.4), v = reduceMotion ? 20 : rand(60, 110); q.m = 2; q.e = null; q.t = rand(...T.mourn); q.cx = e.x; q.cy = e.y; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.r = rand(...T.ring); q.w = rand(0.75, 1.1); q.up = 0; } }
@@ -6133,7 +6134,7 @@ function updateRam(e, dt) {
     if (e.c != null) {   // it flies home from where it is (startReturn would bring it in from the top of the screen)
       const sl = slotPos(e), hx = sl.x, hy = sl.y;
       e.p0 = { x: e.x, y: e.y }; e.p1 = { x: e.x, y: e.y - 70 }; e.p2 = { x: hx, y: hy + 60 }; e.state = 'enter'; e.u = 0; e.dur = 1.5 / enterPace(); e.z0 = 0;
-    } else if (e.cr && !e.cr.ray.dead && !e.cr.go) e.state = 'cruise';   // a Void Ray's mite: back to its side
+    } else if (e.cr && !e.cr.ray.dead && e.cr.go > 0) e.state = 'cruise';   // a Void Ray's mite: back to its side
     else if (e.pack) { e.state = 'dive'; e.t = 0; e.asideLeft = 0; e.lane = clamp(e.x, 16, W - 16); }   // a Siege Beetle's beetle flies on down from here, keeping what missiles it has left (kidFly applies `late`)
     else startDive(e);
     return;
