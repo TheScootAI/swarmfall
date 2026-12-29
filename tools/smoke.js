@@ -3380,7 +3380,8 @@ const GROUPS = {
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    check(c.tab === 'u' && c.locked === 39 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && /Logged 8 of 47/.test(c.note), 'fresh save: every booster is "???"; of the modules only the eight a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
+    const upsAll = await page.evaluate(() => window.__swarmfall.UP.length + window.__swarmfall.SHOP.length);   // every booster and every station module
+    check(c.tab === 'u' && upsAll >= 47 && c.locked === upsAll - 8 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && c.note.includes('Logged 8 of ' + upsAll), 'fresh save: every booster is "???"; of the modules only the eight a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
@@ -3425,7 +3426,7 @@ const GROUPS = {
       check(w.shut.join() === 'false,true' && w.open.join() === 'true,false' && w.again.join() === 'false,true', 'the large beetle opens its wings now and then, and is closed in between', JSON.stringify(w)); }
     await page.evaluate(() => { const s = window.__swarmfall; s.CX.tab = 'e'; s.drawConsole(); }); await drawn(page); await page.waitForTimeout(200); const pa = await inked(page);
     check(pa.rows.length === 18 && pa.rows.every(r => r.ink > 0.08 && !r.dot), 'with everything met, all nine enemies, six bosses, the two pickups and the missile have a picture, and no dot is left', JSON.stringify(pa.rows.map(r => r.id + ' ' + r.ink)));
-    check(all.shown.join() === '18,47' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 47 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(all.shown.join() === '18,' + upsAll && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and ' + upsAll + ' entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });
