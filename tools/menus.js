@@ -119,7 +119,7 @@ const VIEWS = [
   { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 1234', 'Reroll Chips')],
     ['station-rich-mid', () => { __m.scroll('scrStation', 0.5); __m.step(4); }, () => __m.vis('shop')], ['station-rich-end', () => { __m.scroll('scrStation', 1); __m.step(4); }, () => __m.has('shop', 'Next module')]] },
   { on: 'menu', pics: [['station-unlocked', () => { const s = __swarmfall, m = s.meta; m.mods.push('scrap'); m.scrap = 60; m.runs = 4; m.best = 8; m.bossBeaten = 1; s.save(); __m.click('btnStation'); __m.step(3); const r = [...document.querySelectorAll('#shop .item')].find(e => e.textContent.includes('Salvage Rig')); if (r) r.scrollIntoView({ block: 'center' }); __m.step(4); }, () => __m.has('shop', 'Salvage Rig')]] },   // the module the first boss earns, in the list between runs
-  { on: 'console', pics: [['console-fresh', () => __m.console('e'), () => __m.has('cxBody', '0 of 9', '???')]] },
+  { on: 'console', pics: [['console-fresh', () => __m.console('e'), () => __m.has('cxBody', '0 of 10', '???')]] },
   { on: 'console', pics: [['console-enemies', () => { __m.rich(); __m.console('e'); }, () => __m.has('cxBody', 'Wasp', '???') && document.querySelectorAll('#cxBody .pic canvas').length > 5],
     ['console-enemies-end', () => { __m.scroll('scrConsole', 1); __m.step(4); }, () => __m.has('cxBody', 'Missile')]] },
   { on: 'console', pics: [['console-enemy', () => { __m.rich(); __m.console('e', 'e:wasp'); }, () => __m.has('cxTitle', 'Wasp') && __m.vis('cxPic')]] },
