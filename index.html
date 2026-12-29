@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.06f3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.9272';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2954,7 +2954,10 @@ const CHASE = {
   // Its mites: how many go with each ray in turn, their places tucked in behind its wings, and when they peel off and dive at the ship (seconds after they have risen; within `near` of it).
   // pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
   mite: { with: [1, 1, 0, 2, 0, 1], x: [-27, 27], y: 25, pull: 3.4, peel: [1, 6], near: 22, pace: 1.25, passes: 2 },
-  far: { n: 18, z: [-1000, -1750], speed: [22, 34] },   // the rest of the herd, far below: scenery
+  // The rest of the herd, below the plane of play: scenery, in layers, the farthest first (the owner: "Put more rays in the back ground! I love the layering").
+  // n: how many; z: how deep; size; speed: how fast they swim, so that near layers slide past far ones; flock: how many swim together, and how loosely; haze: 0 clear, 1 almost lost in the dark.
+  far: [{ n: 54, z: [-2200, -2500], size: [0.62, 0.95], speed: [15, 19], flock: 9, loose: 250, haze: [0.86, 1] }, { n: 30, z: [-1350, -1750], size: [0.8, 1.1], speed: [24, 30], flock: 5, loose: 230, haze: [0.55, 0.72] },
+    { n: 12, z: [-720, -900], size: [0.8, 1.15], speed: [34, 42], flock: 3, loose: 170, haze: [0.32, 0.44] }, { n: 1, z: [-1150, -1150], size: [5.2, 5.2], speed: [21, 21], flock: 1, loose: 0, haze: [0.5, 0.5] }],   // the last: one great elder
   // A share of them comes in from a side: from `y` (shares of the field's height), still under the plane of play, in a banked curve `up` as long upward as it is across, then rises in `rise` seconds.
   side: { share: 0.4, y: [0.66, 0.74], up: 0.42, rise: 1.6 },
   fold: [1.25, 0.5],   // seconds a destroyed one takes to fold up and break apart: high on the field, and near the ship's rows
@@ -4033,27 +4036,41 @@ function ryPlateAt(u, kind, dx, dy, dz, rx, ry, rz) {
     q[j] = E[0] * a + E[4] * b + E[8] * c; q[j + 1] = E[1] * a + E[5] * b + E[9] * c; q[j + 2] = E[2] * a + E[6] * b + E[10] * c; }
   ap.needsUpdate = an.needsUpdate = true;
 }
-// The rest of the herd, far below (CHASE.far): flat, dim outlines of a ray, drawn in one go, each beating its wings in its own time.
+// The rest of the herd, below (CHASE.far): flat, dim rays in layers, all drawn in one go, each beating its wings in its own time. The nearer it is, the more of it shows:
+// its pale shoulders, the lit front edge and the row of lights along its wings; far down only an outline is left in the haze. A larger one beats more slowly.
 const FARHERD = (() => {
-  const xs = [-53, -44, -34, -24, -13, -5, 0, 5, 13, 24, 34, 44, 53], pos = [], ix = []; for (const x of xs) pos.push(x, RYS.lead(Math.abs(x)), 0, x, RYS.trail(Math.abs(x)), 0);
+  const half = [2, 5, 7, 9, 13, 18, 23, 28, 33, 38, 42, 45, 47.5, 49.5, 51, 52, 53], xs = [...half.map(x => -x).reverse(), 0, ...half], pos = [], ch = [], ix = []; for (const x of xs) { pos.push(x, RYS.lead(Math.abs(x)), 0, x, RYS.trail(Math.abs(x)), 0); ch.push(0, 1); }
   for (let i = 0; i < xs.length - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  const q = pos.length / 3; pos.push(-1.4, 18, 0, 1.4, 18, 0, 0, 66, 0); ix.push(q, q + 2, q + 1);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(ix);
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 }, power: { value: 0 } },
-    vertexShader: `uniform float time; varying float vL, vF; void main() { float n = float(gl_InstanceID), w = abs(position.x) / 53.0, b = sin(time * (1.5 + 0.35 * fract(n * 0.37)) + n * 2.4 - w * 1.5); vec3 p = position; p.x *= 1.0 - 0.13 * w * (1.0 + b); p.y += 5.0 * w * b;
-      vL = 0.75 + 0.35 * b * w + 0.5 * exp(-position.x * position.x / 90.0); vF = fract(n * 0.618); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float power; varying float vL, vF; void main() { gl_FragColor = vec4(mix(vec3(0.030, 0.066, 0.125), vec3(0.018, 0.042, 0.088), vF) * vL, power * mix(0.62, 0.4, vF));
+  const q = pos.length / 3; pos.push(-1.4, 18, 0, 1.4, 18, 0, 0, 66, 0); ch.push(2, 2, 2); ix.push(q, q + 2, q + 1);
+  for (const k of [-1, 1]) { const p = pos.length / 3; pos.push(k * 3.4, -19, 0, k * 7.6, -18, 0, k * 6.4, -28, 0); ch.push(2, 2, 2); ix.push(p, p + 1, p + 2); }   // its two horns
+  const all = CHASE.far, n = all.reduce((a, l) => a + l.n, 0), at = []; let s = 0.37; const rnd = (a, b) => { s = (s * 9301 + 0.49297) % 1; return a + (b - a) * s; };
+  for (const L of all) { let cx = 0, cy = 0, cs = 1; for (let i = 0; i < L.n; i++) { if (i % L.flock === 0) { const f = i / L.flock, m = Math.ceil(L.n / L.flock); cx = ((f * 0.618 + 0.2) % 1 - 0.5) * 1.7; cy = ((f + 0.5) / m - 0.5) * 2; cs = rnd(...L.speed); }
+    const z = rnd(...L.z), size = rnd(...L.size), a = rnd(0, TAU), d = Math.sqrt(rnd(0.12, 1)) * L.loose; at.push({ haze: rnd(...L.haze), slow: 1 / Math.sqrt(Math.max(1, size)), u: cx, v: cy, ox: Math.cos(a) * d, oy: Math.sin(a) * d, z, size, sp: cs, ph: rnd(0, TAU), y: 0 }); } }
+  at.sort((a, b) => a.z - b.z);   // the farthest is drawn first
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('chord', new THREE.BufferAttribute(new Float32Array(ch), 1)); g.setIndex(ix);
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 }, power: { value: 0 } },
+    vertexShader: `attribute float chord; uniform float time; varying vec3 vP; varying float vL, vH, vN; void main() { vN = instanceColor.z; float n = float(gl_InstanceID), w = abs(position.x) / 53.0, b = sin(time * (1.5 + 0.35 * fract(n * 0.37)) * instanceColor.y + n * 2.4 - w * 1.5); vec3 p = position; p.x *= 1.0 - 0.13 * w * (1.0 + b); p.y += 5.0 * w * b;
+      vP = vec3(position.x, position.y, chord); vL = 0.75 + 0.35 * b * w + 0.5 * exp(-position.x * position.x / 90.0); vH = instanceColor.x; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform float power; varying vec3 vP; varying float vL, vH, vN; void main() { float near = 1.0 - vH, x = abs(vP.x), wing = step(vP.z, 1.0);
+      vec3 c = mix(vec3(0.020, 0.062, 0.110), vec3(0.014, 0.036, 0.078), vH) * vL;
+      float edge = exp(-vP.z * 9.0) * wing, plate = wing * smoothstep(1.0, 0.55, length(vec2((x - 11.5) / 6.0, (vP.z - 0.20 - 0.016 * x) / (0.13 + 0.020 * (18.0 - x))))), dots = wing * smoothstep(14.0, 18.0, x) * smoothstep(0.42, 0.16, length(vec2(fract(x * vN / 5.0) - 0.5, (vP.z - 0.66) * 4.0 * vN)));
+      c += (vec3(0.02, 0.13, 0.17) * edge + vec3(0.10, 0.17, 0.22) * plate + vec3(0.16, 0.36, 0.40) * dots) * near * near * 1.25;
+      gl_FragColor = vec4(c, power * mix(0.86, 0.34, vH));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const n = CHASE.far.n, im = new THREE.InstancedMesh(g, mat, n); im.frustumCulled = false; im.renderOrder = -8; im.visible = false; im.name = 'far herd'; scene.add(im);
-  const at = Array.from({ length: n }, (_, i) => ({ x: ((i * 0.618 + 0.13) % 1 - 0.5) * 900, y: ((i * 0.383) % 1 - 0.5) * 1900, z: lerp(CHASE.far.z[0], CHASE.far.z[1], (i * 0.618) % 1), sp: lerp(CHASE.far.speed[1], CHASE.far.speed[0], (i * 0.618) % 1), ph: i * 1.9 }));
+  const im = new THREE.InstancedMesh(g, mat, n); im.frustumCulled = false; im.renderOrder = -8; im.visible = false; im.name = 'far herd'; scene.add(im);
+  at.forEach((a, i) => im.setColorAt(i, new THREE.Color(a.haze, a.slow, a.size > 3 ? 2.4 : 1)));   // no colour: how hazy each is, how slowly it beats and how fine its row of lights is, for the shader
   return { im, mat, at, o: new THREE.Object3D(), k: 0 };
 })();
 function farHerd(dt) {
   const F = FARHERD, on = chaseWave(G.wave) && (G.state === 'play' || G.state === 'clear' || G.state === 'dying' || G.state === 'pause'); F.k = on ? Math.min(1, F.k + dt * 0.7) : Math.max(0, F.k - dt * 1.5); if (G.state === 'title' || G.state === 'browse' || SIMS.on) F.k = 0; SKY.u.mote.value = F.k;
   F.im.visible = F.k > 0; if (!F.im.visible) return; F.mat.uniforms.power.value = smooth(F.k); if (!reduceMotion) F.mat.uniforms.time.value += dt;
-  for (let i = 0; i < F.at.length; i++) { const a = F.at[i]; a.y += a.sp * dt; if (a.y > 950) a.y = -950; const dx = Math.sin(a.ph + G.time * 0.12); F.o.position.set(a.x + dx * 26, a.y, a.z); F.o.rotation.z = Math.PI - 0.1 * Math.cos(a.ph + G.time * 0.12); F.o.updateMatrix(); F.im.setMatrixAt(i, F.o.matrix); } F.im.instanceMatrix.needsUpdate = true;
+  const cz = camera.position.z || 1;
+  for (let i = 0; i < F.at.length; i++) {   // each layer fills the window at its own depth, and a flock that leaves at the top comes in again at the bottom
+    const a = F.at[i], far = (cz - a.z) / cz, hh = (H / 2 + 90) * far + 60 * a.size + 260, t = a.ph + G.time * 0.12; if (!reduceMotion) a.y += a.sp * dt; let y = a.v * hh + a.oy + a.y; if (y > hh) a.y -= 2 * hh;
+    F.o.position.set(a.u * (W / 2) * far + a.ox + Math.sin(t) * 20, y > hh ? y - 2 * hh : y, a.z); F.o.rotation.z = Math.PI - 0.1 * Math.cos(t); F.o.scale.setScalar(a.size); F.o.updateMatrix(); F.im.setMatrixAt(i, F.o.matrix); }
+  F.im.instanceMatrix.needsUpdate = true;
 }
 // one length of a wing: lifted by `up` about its hinge line, and its front edge dipped by `dip`
 const RYAX = RAY.hinge.map(x => { const sl = rySl(x), l = Math.hypot(1, sl); return [new THREE.Vector3(sl / l, 1 / l, 0), new THREE.Vector3(-sl / l, 1 / l, 0)]; }), RYQ = new THREE.Object3D().quaternion, RYX = new THREE.Vector3(1, 0, 0);
