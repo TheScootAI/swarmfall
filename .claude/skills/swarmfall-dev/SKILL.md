@@ -30,8 +30,9 @@ For a branch, `tools/setup-worktree.sh <dir> <branch>` makes the worktree and li
 - **Sounds:** the `SFX` table. Keep them short and quiet, and call them through `limited()` if they can fire many times a second.
 - **New enemy type:** it needs an entry in each of these, or it will throw every frame:
   - `ET`
-  - a model branch in `buildEnemy()`
-  - a rotation branch in the per-frame chain in `updateEnemies()` (the final `else` there is the Hive Core)
+  - its model: a kit in `FOE` (its moving parts in the kit's `parts`)
+  - its motion: a branch in the per-frame chain in `updateEnemies()` (the final `else` there is the Hive Core), the same in `cxPose()` (its picture in the Console), and in `bayStep()` if it moves by a function of its own (it flies past the title)
+  - its words in `CODEX`, the Console's entry
   - a probability in `queueFlight()` (or a place in `slotType()`) and an entry in `UNLOCK`
   - its introduction: two lines in `INTRO_TEXT` and its name in `INTRO_NAME`
   - a card in the enemy guide, and a portrait added to `tools/portraits.js`
