@@ -1208,69 +1208,310 @@ function pointCloud(max, size) {
   return { g, pos, col, p };
 }
 
-// stars: one cloud spread through depth, so the perspective camera gives parallax for free
-const STARS = 420, stars = pointCloud(STARS, 9);
-const starV = new Float32Array(STARS);
-for (let i = 0; i < STARS; i++) {
-  const z = -rand(60, 1500), spread = 1 + -z / 700;
-  stars.pos[i * 3] = rand(-420, 420) * spread; stars.pos[i * 3 + 1] = rand(-520, 520) * spread; stars.pos[i * 3 + 2] = z;
-  const b = rand(0.35, 1), tint = Math.random();
-  stars.col[i * 3] = lin(b * (tint < 0.2 ? 1 : 0.75)); stars.col[i * 3 + 1] = lin(b * 0.82); stars.col[i * 3 + 2] = lin(b * (tint > 0.8 ? 0.7 : 1));
-  starV[i] = rand(50, 90);
-}
-stars.g.attributes.color.needsUpdate = true;
-// Backdrop: a soft nebula painted once into a small texture that tiles and scrolls, far behind everything.
-// It stays in blues, violets and teals: red is reserved for danger.
-const nebula = (() => {
-  const w = 256, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data;
-  const hash = (x, y, sd) => { const n = Math.sin(x * 127.1 + y * 311.7 + sd * 74.7) * 43758.5453; return n - Math.floor(n); };
-  const vnoise = (x, y, px, py, sd) => {   // value noise that repeats every px by py cells, so the texture tiles
-    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-    const at = (i, k) => hash(((x0 + i) % px + px) % px, ((y0 + k) % py + py) % py, sd);
-    return lerp(lerp(at(0, 0), at(1, 0), ux), lerp(at(0, 1), at(1, 1), ux), uy);
-  };
-  const fbm = (u, v, sd) => { let a = 0, amp = 0.5, fx = 3, fy = 6; for (let o = 0; o < 5; o++) { a += amp * vnoise(u * fx, v * fy, fx, fy, sd + o); amp *= 0.5; fx *= 2; fy *= 2; } return a; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u0 = x / w, v0 = y / h, u = u0 + 0.22 * (fbm(u0, v0, 31) - 0.5), v = v0 + 0.11 * (fbm(u0, v0, 47) - 0.5);   // bend the pattern so it wisps instead of banding
-    const dens = smooth(clamp((fbm(u, v, 1) - 0.4) / 0.34, 0, 1)), hue = fbm(u * 0.999, v, 9), k = (y * w + x) * 4;
-    const t = clamp((hue - 0.35) / 0.3, 0, 1);   // indigo through violet to teal
-    d[k] = 255 * dens * 0.5 * lerp(lerp(0.16, 0.42, Math.min(1, t * 2)), 0.06, Math.max(0, t * 2 - 1));
-    d[k + 1] = 255 * dens * 0.5 * lerp(lerp(0.16, 0.14, Math.min(1, t * 2)), 0.40, Math.max(0, t * 2 - 1));
-    d[k + 2] = 255 * dens * 0.5 * lerp(lerp(0.52, 0.60, Math.min(1, t * 2)), 0.50, Math.max(0, t * 2 - 1));
-    d[k + 3] = 255;
+// ---- the sky ----
+// Behind everything, far to near: a painted sheet of gas and fine stars (nebula), a planet that drifts by, far rocks,
+// and one mesh of live stars and faint streaks of dust. All of it stays in blues, violets and teals (red is danger, gold
+// and green are pickups), darker than anything you can touch, and darker still where the ship flies (SKY_FRAG).
+// The sheet and a small tile of noise are painted once on the graphics chip (skyBake, from resize()), so a frame costs
+// two lookups. Nothing here is part of the game: it reads G to know how fast to go and which mood to wear, no more, and
+// takes its chances from its own seeded numbers.
+let skySeed = 0x2f6e2b1;
+const skyRnd = (a = 1, b) => { skySeed = (skySeed + 0x6D2B79F5) | 0; let t = Math.imul(skySeed ^ (skySeed >>> 15), 1 | skySeed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return b === undefined ? t * a : a + (b - a) * t; };
+// SKY.rate: how far the sheet moves, in sheet heights a second; near: the thin gas in front of it. planet, rock: units a second at their own depth.
+const SKY = { key: '', bakes: 0, scroll: 0, rate: 0.0062, near: 0.0086, planet: 21, rock: 34, mood: 0, moods: [[1, 1, 1], [1.12, 0.86, 1.06], [0.72, 1.1, 1.02], [0.86, 0.9, 1.22]],
+  a: 1, next: 0, passes: 0, sp: 0.35, u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, stretch: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
+// Shared by everything of the sky's: the tone mapping takes the smallest of red, green and blue away from a dark colour,
+// which turns a painted dusk into black with one pure colour in it. inky() puts back what it will take, so a dark colour
+// shows as it was painted. grit(): half a step of noise where the picture goes straight to the screen (level 0).
+const INKY = `
+  vec3 inky(vec3 c) { float m = min(c.r, min(c.g, c.b)); return c + (m < 0.04 ? 0.4 * sqrt(max(m, 0.0)) - m : 0.04); }
+  vec3 toScreen(vec3 c) { c = min(max(c, 0.0), 1.0); vec3 a = sqrt(c), b = sqrt(a); return max(0.662002687 * a + 0.684122060 * b - 0.323583601 * sqrt(b) - 0.0225411470 * c, min(c, 0.0031308) * 12.92); }   // a close fit of the sRGB curve without its costly power, for level 0
+  float grit() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`;
+// Noise that repeats: whole-number hashes, so every phone's chip paints the same picture. per: the tile's size in cells.
+const NOISE = `
+  uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
+  vec3 h3(ivec2 c, ivec2 per, int sd) { c = ((c % per) + per) % per; return vec3(pcg(uvec3(uint(c.x), uint(c.y), uint(sd)))) / 4294967295.0; }
+  float gn(vec2 p, ivec2 per, int sd) {
+    ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(h3(i, per, sd).xy * 2.0 - 1.0, f), b = dot(h3(i + ivec2(1, 0), per, sd).xy * 2.0 - 1.0, f - vec2(1.0, 0.0)),
+      c = dot(h3(i + ivec2(0, 1), per, sd).xy * 2.0 - 1.0, f - vec2(0.0, 1.0)), d = dot(h3(i + ivec2(1, 1), per, sd).xy * 2.0 - 1.0, f - vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
-  g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  const m = new THREE.Mesh(geo.plane, new THREE.MeshBasicMaterial({ map: tex, fog: false, depthWrite: false, depthTest: false }));
+  float fbm(vec2 p, ivec2 per, int oct, int sd) { float a = 0.0, k = 1.0; for (int o = 0; o < oct; o++) { a += k * gn(p, per, sd + o); p *= 2.0; per *= 2; k *= 0.5; } return a; }
+  float ridge(vec2 p, ivec2 per, int oct, int sd) { float a = 0.0, k = 0.5; for (int o = 0; o < oct; o++) { a += k * (1.0 - abs(gn(p, per, sd + o)) * 2.2); p *= 2.0; per *= 2; k *= 0.5; } return a; }`;
+const bakeMat = (frag, uniforms = {}) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }', fragmentShader: 'precision highp int;\nvarying vec2 vUv;\n' + NOISE + frag });
+const bakeSheet = new THREE.Mesh(geo.plane), bakeScene = new THREE.Scene(); bakeSheet.frustumCulled = false; bakeScene.add(bakeSheet);
+// Paints a texture in one draw, leaving the renderer as it was.
+function bake(rt, mat) { SKY.baking = true; bakeSheet.material = mat; const t = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(bakeScene, camera); renderer.setRenderTarget(null); renderer.toneMapping = t; SKY.baking = false; }
+// The noise tile (512 by 512, repeats): r soft clouds, g folds, b craters (0.5 is level ground), a scuffs and scratches. For the planet and the docking bay's walls.
+const grainRT = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: 1008 });   // 1008: LinearMipmapLinearFilter
+const grainMat = bakeMat(`
+  float pits(vec2 p, int n, int sd) {   // the nearest crater's shape: a bowl with a raised lip
+    p *= float(n); ivec2 i = ivec2(floor(p)); float v = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 c = i + ivec2(x, y); vec3 h = h3(c, ivec2(n), sd); float r = 0.16 + 0.3 * h.z * h.z, d = length(p - vec2(c) - 0.2 - 0.6 * h.xy) / r;
+      if (h.x + h.y > 0.75) v += d < 1.0 ? mix(-0.8, 0.5, d * d * d) : 0.5 * exp(-(d - 1.0) * 5.0) * step(d, 1.8); }
+    return v; }
+  void main() {
+    float a = fbm(vUv * 4.0, ivec2(4), 7, 11), g = ridge(vUv * 4.0 + 0.35 * a, ivec2(4), 6, 31), c = pits(vUv, 3, 5) + 0.6 * pits(vUv, 7, 6) + 0.35 * pits(vUv, 17, 7);
+    float s = 0.0; for (int k = 0; k < 3; k++) { float n = gn(vec2(vUv.x * (k == 1 ? 6.0 : 3.0) , vUv.y * (k == 1 ? 90.0 : 120.0)) + vec2(0.0, a * float(k) * 2.0), ivec2(k == 1 ? 6 : 3, k == 1 ? 90 : 120), 60 + k); s += smoothstep(0.32, 0.5, n); }
+    gl_FragColor = vec4(a * 0.62 + 0.5, g, 0.5 + 0.3 * c, clamp(s, 0.0, 1.0));
+  }`);
+// The sheet. A river of gas winds down the sky, folded by noise that bends noise, lit on the side that faces the star
+// (up on the left) and cut by lanes of dark dust; round it is deep violet-blue dusk full of fine stars, thicker along the
+// river. per.x is how many phone widths the tile holds (more on a wide window, so nothing repeats across it).
+// The colours are linear light; the target stores them as screen colour, which keeps the darks smooth. a: the thin near gas.
+const skyMat = bakeMat(`
+  uniform float plain; uniform vec2 per, texel;
+  ivec2 P(int f) { return ivec2(per) * f; }
+  vec2 body(vec2 p, vec2 q, vec2 r) {   // clouds with folds in them. x: all of it, y: without the finest layers, for its slope
+    vec2 b = p + (q * 0.55 + r * 0.22) * 0.33, a = vec2(0.0), u = b * 3.0, v = b * 4.0; ivec2 pu = P(3), pv = P(4); float k = 0.62, m = 0.375;
+    for (int o = 0; o < 6; o++) { float w = gn(v, pv, 101 + o), t = k * gn(u, pu, 81 + o) + m * (1.0 - sqrt(w * w + 0.0016) * 2.2); a.x += t; if (o < 4) a.y += t; u *= 2.0; v *= 2.0; pu *= 2; pv *= 2; k *= 0.5; m *= 0.5; }
+    return a - 0.465; }
+  vec3 dots(vec2 p, float f, float keep, float size, int sd, float thick) {   // one star at most to a cell, well inside it
+    vec2 c = p * f; ivec2 i = ivec2(floor(c)); vec3 h = h3(i, P(int(f)), sd), g = h3(i, P(int(f)), sd + 1);
+    if (h.z > keep * thick) return vec3(0.0);
+    vec2 d = (c - vec2(i) - 0.16 - 0.68 * h.xy) / f; float s = max(size, 0.95 * texel.y), m = g.x * g.x * g.x;
+    vec3 tint = g.y < 0.5 ? mix(vec3(0.55, 0.7, 1.0), vec3(0.8, 0.88, 1.0), g.z) : g.y < 0.82 ? vec3(0.8, 0.66, 1.0) : g.y < 0.94 ? vec3(0.5, 0.95, 1.0) : vec3(1.0, 0.86, 0.82);
+    return tint * (0.1 + 0.9 * m) * exp(-dot(d, d) / (s * s)) * min(1.0, size * size / (s * s) + 0.35);
+  }
+  void main() {
+    vec2 p = vUv * per;
+    vec2 q = vec2(fbm(p * 2.0, P(2), 3, 1), fbm(p * 2.0, P(2), 3, 21)), r = vec2(fbm(p * 5.0 + q, P(5), 2, 41), fbm(p * 5.0 + q, P(5), 2, 61));   // the folds: noise that bends the noise below
+    float river = 0.5 + 0.5 * sin(6.28318 * (p.x * floor(per.x * 0.67 + 0.5) / per.x + p.y * 0.5) + 2.6 * q.x + 1.2), wide = (river - 0.55) * 0.62;
+    vec2 m = body(p, q, r); float d = m.x + wide, fall = (dFdx(m.y) * 0.0045 - dFdy(m.y) * 0.0060) / texel.y, thick = smoothstep(-0.16, 0.5, d), edge = clamp(fall * 6.0 + 0.34, 0.0, 1.6);   // fall: how it drops away toward the star
+    vec4 g = vec4(d, river, r);
+    float lane = ridge(p * 3.0 + r * 0.35 + q * 0.5, P(3), 5, 121), dust = smoothstep(0.66, 0.92, lane) * smoothstep(0.0, 0.35, d + 0.1);
+    float hue = clamp(0.5 + 1.5 * fbm(p * 2.0 + 0.3 * g.zw, P(2), 3, 141), 0.0, 1.0), deep = fbm(p * 2.0 - g.zw * 0.5, P(2), 3, 161);
+    vec3 indigo = vec3(0.020, 0.030, 0.135), violet = vec3(0.070, 0.022, 0.150), teal = vec3(0.008, 0.075, 0.115);
+    vec3 col = hue < 0.5 ? mix(teal, indigo, smoothstep(0.12, 0.5, hue)) : mix(indigo, violet, smoothstep(0.5, 0.85, hue));
+    vec3 rim = mix(vec3(0.10, 0.26, 0.42), vec3(0.26, 0.17, 0.48), smoothstep(0.3, 0.75, hue));
+    vec3 c = vec3(0.0024, 0.0024, 0.0098) * (1.0 + 0.9 * deep) + vec3(0.002, 0.0015, 0.008) * g.y;   // the dusk behind it all
+    c += col * thick * (0.07 + 0.80 * edge * edge) * 0.80 + rim * thick * pow(edge, 3.5) * 0.17;
+    c += rim * pow(smoothstep(0.36, 0.95, d), 2.0) * 0.30 * edge;   // hearts where the gas is thickest
+    c *= 1.0 - 0.80 * dust;
+    float crowd = smoothstep(0.15, 0.95, g.y + 0.5 * deep) * (1.0 - 0.7 * dust), nest = smoothstep(0.30, 0.55, fbm(p * 3.0, P(3), 2, 181)) * crowd;
+    vec3 st = dots(p, 131.0, 0.20, 0.00072, 201, 0.25 + 1.6 * crowd + 2.0 * nest) * 0.10 + dots(p, 83.0, 0.17, 0.00095, 211, 0.4 + 1.1 * crowd + 2.5 * nest) * 0.22 + dots(p + 0.31, 37.0, 0.12, 0.00130, 221, 0.6 + 0.8 * crowd + nest) * 0.42;
+    c += st * (1.0 - 0.55 * thick * (1.0 - dust)) * (1.0 - 0.6 * dust);
+    c += vec3(0.030, 0.034, 0.070) * nest * 0.35;
+    vec3 n = h3(ivec2(gl_FragCoord.xy), ivec2(4096), 7) - 0.5; c += n * 0.0011 * sqrt(max(c, 0.0) * 8.0 + 0.04);   // a little noise, or eight bits would show as steps
+    float near = pow(smoothstep(0.50, 0.98, ridge(p * vec2(4.0, 3.0) + 0.5 * r + 0.8 * q + 3.7, ivec2(per) * ivec2(4, 3), 5, 241)), 1.5) * smoothstep(-0.12, 0.5, fbm(p * 2.0 + 9.1, P(2), 3, 261));
+    c = max(c, 0.0); gl_FragColor = vec4(plain > 0.5 ? mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)) : c, near);
+  }`, { per: { value: new THREE.Vector2(1, 2) }, texel: { value: new THREE.Vector2(1, 1) }, plain: { value: 0 } });
+const nebula = (() => {
+  const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), tex = rt.texture;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, fog: false, depthWrite: false, depthTest: false });
+  // the sheet is drawn with its near gas laid over it at its own pace, and calmed toward the bottom of the window, where the ship flies
+  // (at level 0, where this material draws straight to the screen and TONE_MAPPING is set, without the gas and with no
+  // conversions: its tile holds screen colours already). Its first and last rows settle to one colour, the page's own beyond them (EDGE).
+  mat.onBeforeCompile = sh => { sh.uniforms.near = SKY.u.near;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvS = uv; vE = gl_Position.y / gl_Position.w;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE; uniform vec2 near;' + INKY)
+      .replace('#include <map_fragment>', `vec4 s = texture2D(map, vMapUv); float calm = mix(0.46, 1.0, smoothstep(0.12, 0.62, vS.y)), rim = smoothstep(0.93, 1.0, abs(vE));
+        #ifdef TONE_MAPPING
+          vec3 c = mix(s.rgb, vec3(0.044, 0.044, 0.122), rim); diffuseColor.rgb = c * sqrt(diffuseColor.rgb * calm);
+        #else
+          float g = texture2D(map, vMapUv + near).a;
+          vec3 c = s.rgb * (1.0 - 0.3 * g) + mix(vec3(0.008, 0.018, 0.045), vec3(0.022, 0.012, 0.045), vS.x) * g;
+          diffuseColor.rgb = inky(diffuseColor.rgb * mix(c, vec3(0.0034, 0.0034, 0.0137), rim) * calm);
+        #endif`)
+      .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '#ifdef TONE_MAPPING\n\tgl_FragColor.rgb += grit();\n#else\n\t#include <colorspace_fragment>\n#endif'); };
+  const m = new THREE.Mesh(geo.plane, mat); m.name = 'sky';
   m.position.z = -1700; m.renderOrder = -10; m.frustumCulled = false; scene.add(m);
-  return { m, tex, mat: m.material };
+  return { m, tex, mat, rt };
 })();
-// The simulation's backdrop: a neon grid, drawn on the nebula's own sheet (so it fills the view at any shape of
-// screen). Fine violet squares with a brighter blue line every fourth, sliding slowly toward the ship, and a band of
-// light that sweeps down it now and then. No halo: it covers the whole screen. `cell` is one square's width, set in resize().
+// Paints the sky for the canvas as it is now (resize()): `asp` is the window's shape. Painted again only when the
+// tile's size changes, or when the phone has thrown the graphics chip's memory away (webglcontextrestored).
+function skyBake(asp, px) {
+  const a = Math.min(6, Math.max(1, Math.ceil(asp * 2 - 0.3))), h = GFX.q === 0 ? 1024 : a === 1 ? 2048 : px > 1100 ? 1536 : 1024, plain = GFX.q === 0, key = a + ' ' + h + (plain ? ' plain' : '');
+  SKY.a = a; nebula.tex.repeat.set(Math.max(1, asp * 2) / a, 1);
+  if (key === SKY.key) return; SKY.key = key; SKY.bakes++;
+  const w = h / 2 * a; nebula.rt.setSize(w, h); skyMat.uniforms.per.value.set(a, 2); skyMat.uniforms.texel.value.set(a / w, 2 / h);
+  skyMat.uniforms.plain.value = plain ? 1 : 0; nebula.tex.colorSpace = plain ? '' : THREE.SRGBColorSpace; nebula.rt.dispose();   // level 0: the tile holds the screen's own colours, so the sheet is one plain read a pixel there
+  planet.stale = true; try { bake(grainRT, grainMat); bake(nebula.rt, skyMat); } catch (e) { console.warn('sky', e); }
+}
+canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(resize); });
+// The simulation's backdrop: a hall made of light, drawn on the nebula's own sheet (so it fills the view at any shape of
+// screen). A grid of thin violet lines with a bluer one every fourth and a small cross where those meet, over a second,
+// deeper grid that slides more slowly; sparks of data run down some lines, a few squares breathe, and a band of light
+// sweeps down now and then. Quieter toward the bottom, where the ship is. No halo: it covers the whole screen. `cell` is
+// one square's width, set in resize().
 const gridMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, cell: { value: 200 } }, fog: false, depthWrite: false, depthTest: false,
-  vertexShader: 'varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform float time, cell; varying vec2 vW;
-    float lines(vec2 p, float w) { vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p); return 1.0 - min(min(g.x, g.y) / w, 1.0); }
+  vertexShader: 'varying vec2 vW; varying vec2 vS; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xy; vS = uv; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: 'precision highp int;\n' + NOISE + INKY + `uniform float time, cell; varying vec2 vW; varying vec2 vS;
+    float line(float p, float w) { float d = abs(fract(p - 0.5) - 0.5) / fwidth(p); return clamp(w + 0.5 - d, 0.0, 1.0); }
     void main() {
-      vec2 p = vW / cell; p.y += time * 0.22;
-      vec2 q = abs(fract(p - 0.5) - 0.5); float near = exp(-min(q.x, q.y) * 16.0);
-      float sweep = smoothstep(0.93, 1.0, sin(p.y * 0.42 + time * 1.3));
-      vec3 c = vec3(0.006, 0.005, 0.03) + vec3(0.2, 0.07, 0.62) * (lines(p, 1.3) * 0.4 + near * 0.12) * (1.0 + sweep * 1.4) + vec3(0.1, 0.3, 0.9) * lines(p * 0.25, 1.6) * 0.4;
-      gl_FragColor = vec4(c, 1.0);
+      vec2 p = vW / cell, b = p * 1.7 + 0.37; p.y += time * 0.22; b.y += time * 0.12;
+      vec2 q = abs(fract(p - 0.5) - 0.5), m = abs(fract(p * 0.25 - 0.5) - 0.5) * 4.0; ivec2 id = ivec2(floor(p)), P = ivec2(4096);
+      float up = smoothstep(0.05, 0.95, vS.y), calm = mix(0.42, 1.0, up), sweep = pow(max(0.0, sin(p.y * 0.21 + time * 0.65)), 24.0);
+      float fine = max(line(p.x, 0.5), line(p.y, 0.5)), big = max(line(p.x * 0.25, 0.8), line(p.y * 0.25, 0.8)), far = max(line(b.x, 0.3), line(b.y, 0.3));
+      float halo = exp(-min(m.x, m.y) * 9.0), node = exp(-dot(m, m) * 90.0), arm = step(max(m.x, m.y), 0.30) * big;
+      // data running down the lines: each line has its own pace and gap
+      ivec2 ln = ivec2(floor(p.x + 0.5), 0); vec3 h = h3(ln, P, 5); float run = fract((p.y + time * (1.6 + 2.6 * h.x)) / (9.0 + 9.0 * h.y) + h.z), spark = pow(smoothstep(0.90, 1.0, run) * smoothstep(0.0, 0.012, 1.0 - run), 2.0) * step(0.35, h.y) * exp(-q.x * q.x * 1500.0);
+      vec3 k = h3(id, P, 9); float tile = step(0.93, k.x) * (0.5 + 0.5 * sin(time * (0.5 + k.y) + k.z * 6.28)) * smoothstep(0.0, 0.10, min(q.x, q.y));
+      vec3 c = mix(vec3(0.0030, 0.0022, 0.0150), vec3(0.0100, 0.0050, 0.0420), up * up) + vec3(0.02, 0.05, 0.15) * pow(vS.y, 5.0) * 0.5;
+      c += (vec3(0.030, 0.018, 0.110) * far * 0.5 + vec3(0.085, 0.036, 0.300) * fine * (0.5 + 1.1 * sweep) + vec3(0.050, 0.150, 0.420) * big * 0.75 + vec3(0.020, 0.030, 0.150) * halo * 0.35
+        + vec3(0.18, 0.55, 0.95) * (node * 0.35 + arm * 0.35) + vec3(0.10, 0.30, 0.80) * spark * 0.6 + vec3(0.016, 0.022, 0.095) * tile + vec3(0.006, 0.009, 0.045) * sweep) * calm;
+      gl_FragColor = vec4(inky(c), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      #ifdef TONE_MAPPING
+        gl_FragColor.rgb += grit();
+      #endif
     }`,
 });
-// far rocks drifting behind the field, for depth
-const hulks = [];
-for (let i = 0; i < 3; i++) {
-  const mat = pbr([0x141a33, 0x1c1530, 0x10222e][i], 0, 0, 0.9); mat.fog = false; mat.envMapIntensity = 0.5;   // dim: far scenery, never mistaken for something in the playfield
-  const m = new THREE.Mesh(geo.ico, mat);
-  const sc = rand(26, 52); m.scale.set(sc, sc * rand(0.7, 1), sc * rand(0.7, 1)); m.position.set(rand(-420, 420), rand(-600, 600), -rand(900, 1500)); scene.add(m); hulks.push(m);
+// The star that lights everything stands high on the left; from out here its light comes a little from behind, so a
+// planet or a rock shows a lit edge up there and a long dark side.
+const SKY_L = 'const vec3 L = vec3(-0.70, 0.69, 0.18);\n';
+// A planet, one quad: the ball is worked out in the shader (its face from the noise tile, so it can turn), with a thin
+// lit skin of air. One at a time: over the docking bay's window on the title, left behind at launch, and now and then
+// another drifts down behind the field, each of the PLANETS in turn. kind: 0 a banded giant, 1 a cratered moon, 2 cloud over sea.
+const PLANETS = [
+  { kind: 2, r: [430, 560], a: [0.006, 0.050, 0.150], b: [0.110, 0.200, 0.350], air: [0.16, 0.42, 0.80] },
+  { kind: 1, r: [190, 330], a: [0.045, 0.045, 0.080], b: [0.130, 0.125, 0.190], air: [0.10, 0.11, 0.20] },
+  { kind: 0, r: [420, 620], a: [0.030, 0.018, 0.100], b: [0.120, 0.082, 0.235], air: [0.30, 0.24, 0.75] },
+  { kind: 1, r: [150, 240], a: [0.020, 0.055, 0.075], b: [0.075, 0.140, 0.175], air: [0.06, 0.18, 0.26] }];
+const planet = (() => {
+  const u = { grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
+  const over = { depthTest: false, depthWrite: false, fog: false, blending: 5, blendSrc: 201, blendDst: 205 };   // 5, 201, 205: CustomBlending, OneFactor, OneMinusSrcAlphaFactor: it hides the sheet behind it and adds its air
+  const live = new THREE.ShaderMaterial({ ...over, uniforms: u,
+    vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
+    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform float time, kind, turn, off, power; uniform vec3 a, b, air; varying vec2 vQ; varying float vY;
+      void main() {
+        float r = length(vQ);
+        #ifdef STILL
+          if (r > 1.34) { gl_FragColor = vec4(0.0); return; }   // painted clear: the still is cleared to a solid colour first
+        #endif
+        if (r > 1.34) discard; float w = fwidth(r), ball = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, r); vec3 l = normalize(L), c = vec3(0.0);
+        float toward = dot(vQ / max(r, 0.001), l.xy);
+        vec3 halo = air * smoothstep(-0.25, 0.9, toward) * (exp(-max(r - 1.0, 0.0) * 42.0) * 0.55 + exp(-max(r - 1.0, 0.0) * 12.0) * 0.09) * smoothstep(1.34, 1.15, r);
+        if (ball > 0.0) {
+          vec3 n = vec3(vQ, sqrt(max(0.0, 1.0 - r * r))); float cs = cos(turn), sn = sin(turn); vec3 m = vec3(n.x * cs + n.y * sn, n.y * cs - n.x * sn, n.z);
+          vec2 s = vec2(atan(m.x, m.z) / 3.14159 + time * 0.0016 + off, asin(clamp(m.y, -1.0, 1.0)) / 3.14159);
+          float lit = dot(n, l), k; vec3 face;
+          if (kind < 0.5) {   // bands that shear past each other, with curls along their edges
+            float wob = texture2D(grain, s * vec2(1.0, 3.0)).r - 0.5, fine = texture2D(grain, vec2(s.x * 0.8 + wob * 0.1, s.y * 9.0 + wob * 0.8)).r;
+            k = texture2D(grain, vec2(0.37 + s.x * 0.05, s.y * 2.3 + wob * 0.16 + off)).r; face = mix(a, b, smoothstep(0.32, 0.68, k + (fine - 0.5) * 0.35)); lit += (fine - 0.5) * 0.06;
+          } else if (kind < 1.5) {   // craters: light from the slope of the ground toward the star
+            vec2 e = vec2(-0.011, 0.011); float h = texture2D(grain, s * 1.5).b, h2 = texture2D(grain, s * 1.5 + e).b, f = texture2D(grain, s * 4.0).b, f2 = texture2D(grain, s * 4.0 + e).b;
+            k = texture2D(grain, s).r; face = mix(a, b, smoothstep(0.35, 0.65, k)) * (0.75 + 0.5 * h); lit += ((h - h2) * 1.5 + (f - f2) * 0.6) * smoothstep(-0.25, 0.25, lit);
+          } else {   // sea, and cloud over it that throws a little shadow
+            float wob = texture2D(grain, s * 1.3).r - 0.5; vec2 t = s * vec2(1.4, 2.1) + vec2(time * 0.0008, 0.0) + wob * 0.22;
+            float cl = texture2D(grain, t).g, sh = cl;
+            cl = cl * 0.56 + texture2D(grain, t * 2.7 + 0.3).g * 0.28 + texture2D(grain, t * 7.0 + 0.7).g * 0.16; sh = texture2D(grain, t + vec2(-0.012, 0.012)).g;
+            cl = smoothstep(0.54, 0.86, cl);
+            face = mix(a * (1.0 - 0.35 * smoothstep(0.4, 0.7, sh)), b, cl); lit += (cl - 0.5) * 0.05;
+          }
+          float day = smoothstep(-0.10, 1.05, lit); day *= day; float rim = pow(1.0 - n.z, 3.0);
+          c = face * day * 1.3 + face * 0.010 + vec3(0.0010, 0.0011, 0.0036);
+          c += air * (rim * 0.55 + 0.05) * smoothstep(-0.12, 0.6, lit);   // air: thicker toward the edge, only where the star reaches it
+        }
+        #ifdef STILL
+          gl_FragColor = vec4(toScreen(mix(halo, c, ball)) + grit() * ball, ball); return;
+        #endif
+        c = mix(halo, c, ball) * power * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY)) + vec3(0.0016, 0.0016, 0.0062) * ball;   // the last part: starlight on the night side, so it is the sky's own deep blue and never a black hole
+        gl_FragColor = vec4(mix(c, inky(c), ball), ball);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #ifdef TONE_MAPPING
+          gl_FragColor.rgb += grit() * ball;
+        #endif
+      }` });
+  // Level 0 draws a still of it: painted once by the same shader each time a planet is set (skyStep), then one read a pixel.
+  const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false });
+  const paint = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, defines: { STILL: 1 }, fragmentShader: live.fragmentShader, vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; vY = 1.0; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }' });
+  const still = new THREE.ShaderMaterial({ ...over, uniforms: { map: { value: rt.texture }, power: u.power }, vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
+    fragmentShader: 'uniform sampler2D map; uniform float power; varying vec2 vUv; varying float vY; void main() { vec4 t = texture2D(map, vUv); if (t.r + t.g + t.b + t.a < 0.004) discard; gl_FragColor = vec4(sqrt(t.rgb * t.rgb * (power * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY))) + vec3(0.0004, 0.0004, 0.0056) * t.a), t.a); }' });
+  const m = new THREE.Mesh(geo.plane, live);
+  m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
+})();
+function planetSet(i, r, x, y) {
+  const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
+  u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
 }
+// Far rocks, drifting behind the field: split by flat breaks, pitted by craters, with a few splinters keeping them
+// company. Big, dim and blue with distance, so they are never taken for something in play.
+const hulks = [], rockGeo = [0, 1].map(k => {
+  const base = new THREE.IcosahedronGeometry(1, 7), one = [], pos = [], nor = [], col = [], V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const dir = () => { const z = skyRnd(-1, 1), a = skyRnd(TAU), r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; };
+  const lump = (g, tri, cuts, holes, sx, sy, sz, ox, oy, oz) => {
+    const bs = [1.9, 3.3, 6.1].map(f => [dir().map(v => v * f), dir().map(v => v * f), skyRnd(TAU)]);
+    const cut = Array.from({ length: cuts }, () => [...dir(), skyRnd(0.58, 0.9)]), pit = Array.from({ length: holes }, () => [...dir(), skyRnd(0.16, 0.5)]);
+    const at = v => { let r = 1, dark = 1; for (const c of cut) { const d = v.x * c[0] + v.y * c[1] + v.z * c[2]; if (d > 0.05) r = Math.min(r, c[3] / d + 0.02); }
+      for (const p of pit) { const d = Math.acos(clamp(v.x * p[0] + v.y * p[1] + v.z * p[2], -1, 1)) / p[3]; if (d < 1.35) { r += (d < 1 ? -0.34 * (1 - d * d) + 0.07 * d : 0.07 * (1.35 - d) / 0.35) * p[3]; if (d < 0.85) dark = Math.min(dark, 0.62 + 0.3 * d); } }
+      bs.forEach(([p, q, o], i) => { r += 0.05 / (i + 1) * Math.sin(v.x * p[0] + v.y * p[1] + v.z * p[2] + o + 1.3 * Math.sin(v.x * q[0] + v.y * q[1] + v.z * q[2])); }); at.dark = dark; return r; };
+    const a = g.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const [v, t, b, p1, p2] = V; v.set(a[i], a[i + 1], a[i + 2]).normalize(); const r = at(v), d = at.dark;
+      t.set(Math.abs(v.x) < 0.8 ? 1 : 0, Math.abs(v.x) < 0.8 ? 0 : 1, 0).cross(v).normalize(); b.copy(v).cross(t);
+      p1.copy(v).addScaledVector(t, 0.03).normalize(); p1.multiplyScalar(at(p1)); p2.copy(v).addScaledVector(b, 0.03).normalize(); p2.multiplyScalar(at(p2)); v.multiplyScalar(r);
+      p1.sub(v); p2.sub(v); p1.cross(p2).normalize(); if (p1.dot(v) < 0) p1.multiplyScalar(-1);
+      pos.push(v.x * sx + ox, v.y * sy + oy, v.z * sz + oz); p1.set(p1.x / sx, p1.y / sy, p1.z / sz).normalize(); nor.push(p1.x, p1.y, p1.z); col.push(d);
+    }
+  };
+  lump(base, 0, 9 + k * 3, 7 - k * 2, 1, k ? 0.62 : 0.8, 0.7, 0, 0, 0);
+  const small = new THREE.IcosahedronGeometry(1, 2); for (let i = 0; i < 5 + k * 3; i++) { const a = skyRnd(TAU), r = skyRnd(1.25, 2.1), s = skyRnd(0.05, 0.17); lump(small, 0, 5, 1, s, s * 0.7, s * 0.8, Math.cos(a) * r, Math.sin(a) * r * 0.7, skyRnd(-0.7, 0.7)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(col), 1)); return g;
+});
+for (let i = 0; i < 4; i++) {
+  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
+    vertexShader: 'attribute float shade; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY; void main() { vN = mat3(modelMatrix) * normal; vO = normal; vP = position; vD = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
+    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform vec3 tint; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY;
+      void main() {
+        // the noise tile laid on from three sides, so it never smears: x how pale, y the pits
+        vec3 l = normalize(L + vec3(0.0, 0.0, 0.30)), m = normalize(vN), w = pow(abs(vO), vec3(4.0)); w /= w.x + w.y + w.z;
+        vec2 tx = texture2D(grain, vP.yz * 0.8).rb * w.x + texture2D(grain, vP.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, vP.xy * 0.8 + 0.6).rb * w.z;
+        #ifdef TONE_MAPPING
+          vec2 tl = vec2(0.5);   // level 0: no slope of its own from the grain
+        #else
+          vec3 at = vP + vec3(-0.02, 0.02, 0.01); vec2 tl = texture2D(grain, at.yz * 0.8).rb * w.x + texture2D(grain, at.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, at.xy * 0.8 + 0.6).rb * w.z;
+        #endif
+        float lit = clamp(dot(m, l) + ((tx.y - tl.y) * 1.3 + (tx.x - tl.x) * 1.6), 0.0, 1.0) * smoothstep(-0.12, 0.2, dot(m, l));
+        vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * (lit * lit * 0.8 + lit * 0.45 + 0.07) * vec3(1.10, 1.0, 0.95);
+        c += tint * vec3(0.25, 0.42, 0.75) * pow(1.0 - max(m.z, 0.0), 3.0) * max(0.0, dot(m.xy, vec2(0.7, -0.5))) * 0.4 + vec3(0.0022, 0.0027, 0.0085);   // a breath of the sky's own light on the other edge, and distance laid over it all
+        c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY));
+        #ifdef TONE_MAPPING
+          gl_FragColor = vec4(toScreen(c), 1.0);
+        #else
+          gl_FragColor = vec4(inky(c), 1.0);
+          #include <colorspace_fragment>
+        #endif
+      }` }));
+  m.name = 'rock'; const sc = [96, 74, 60, 84][i]; m.scale.setScalar(sc); m.position.set([-330, 360, -60, 210][i], [420, -300, -900, 1150][i], [-1120, -1300, -1480, -1420][i]); m.rotation.set(skyRnd(TAU), skyRnd(TAU), skyRnd(TAU)); scene.add(m); hulks.push(m);
+}
+// The live stars, spread through depth so that they pass at different speeds, and in front of them a few streaks of dust,
+// all but invisible, that give the ship its speed. One mesh of small quads moved by the graphics chip alone (scroll: how
+// far the sky has gone by); at launch they draw out into lines (stretch). No star shines through the planet; dust may cross it.
+const stars = (() => {
+  const N = 330, D = 46, n = N + D, at = new Float32Array(n * 12), co = new Float32Array(n * 8), inf = new Float32Array(n * 16), col = new Float32Array(n * 12), ix = new Uint16Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const dust = i >= N, z = dust ? -skyRnd(20, 260) : -skyRnd(60, 1500), sp = 1 - z / 700, x = skyRnd(-420, 420) * sp, y = skyRnd(-520, 520) * sp, big = skyRnd() < 0.07, t = skyRnd();
+    const s = dust ? skyRnd(0.7, 1.2) : (big ? skyRnd(1.5, 2.1) : skyRnd(0.8, 1.35)) * (1 - z / 1269), v = dust ? skyRnd(420, 700) : skyRnd(50, 90), len = dust ? skyRnd(16, 34) : 0, k = dust ? skyRnd(0.012, 0.03) : big ? skyRnd(0.35, 0.55) : skyRnd(0.05, 0.3);
+    const c = dust ? [0.6, 0.75, 1] : t < 0.5 ? [0.62, 0.76, 1] : t < 0.8 ? [0.8, 0.88, 1] : t < 0.92 ? [0.8, 0.66, 1] : [0.55, 0.95, 1];
+    for (let q = 0; q < 4; q++) { const j = i * 4 + q; at.set([x, y, z], j * 3); co.set([q & 1 ? 1 : -1, q & 2 ? 1 : -1], j * 2); inf.set([s * 2.2, v, len, dust ? 1 : 0], j * 4); col.set(c.map(e => e * k), j * 3); }
+    ix.set([0, 1, 2, 2, 1, 3].map(q => i * 4 + q), i * 6);
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', at, 3], ['corner', co, 2], ['info', inf, 4], ['tint', col, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  const m = new THREE.ShaderMaterial({ uniforms: { scroll: SKY.u.scroll, stretch: SKY.u.stretch, ball: SKY.u.ball }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec2 corner; attribute vec4 info; attribute vec3 tint; uniform float scroll, stretch; uniform vec3 ball; varying vec2 vC; varying vec2 vL; varying vec3 vT;
+      void main() {
+        float lim = 560.0 * (1.0 - position.z / 700.0), y = mod(position.y - info.y * scroll + lim, 2.0 * lim) - lim, len = info.z * (1.0 + 3.0 * stretch) + (1.0 - info.w) * stretch * info.y * 0.55 * (1.0 - position.z / 1500.0);
+        vec3 p = vec3(position.x + corner.x * info.x, y + corner.y * (info.x + len), position.z);
+        vC = vec2(corner.x, corner.y * (info.x + len) / info.x); vL = vec2(len / info.x, corner.y); vT = tint / (1.0 + 0.12 * len / info.x * (1.0 - info.w)) * (1.0 + stretch * info.w);
+        vec3 cam = cameraPosition; vec2 onBall = cam.xy + (p.xy - cam.xy) * (cam.z + 1650.0) / (cam.z - p.z);   // where it falls on the planet, seen from here
+        vT *= mix(1.0, smoothstep(0.98, 1.04, distance(onBall, ball.xy) / ball.z), 1.0 - info.w) * (1.0 - 0.5 * stretch * (1.0 - info.w));   // and drawn out at launch it is fainter, so it is never taken for a shot
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `varying vec2 vC; varying vec2 vL; varying vec3 vT;
+      void main() {
+        float d = length(vec2(vC.x, max(0.0, abs(vC.y) - vL.x))), a = exp(-d * d * 4.5) - 0.011;
+        if (a <= 0.0) discard;
+        gl_FragColor = vec4(vT * a * (vL.x > 0.0 ? 1.0 - 0.75 * abs(vL.y) : 1.0), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const p = new THREE.Mesh(g, m); p.name = 'stars'; p.frustumCulled = false; scene.add(p); return { g, p };
+})();
 const wallL = part(geo.plane, M.wall, 1.5, 1, 1), wallR = wallL.clone(); scene.add(wallL, wallR);
 
 // particles
@@ -1498,8 +1739,44 @@ const ST = { on: false, y: 0 }, SH = { on: false, x: 0, y: 0, rot: 0, pod: true,
 // Upgrade bay), which stand behind the title's three buttons. Same palette as ST_KIT, so it reads as the place the ship
 // docks at. Everything inside (bayIn) is placed from the page's rects by bayLayout() and follows the camera's sway, so
 // it stays on its buttons; outside (the station's ring and the fliers, bayOut) does not, which gives the parallax.
-// The wall is matte (M.bay, plain Phong): M.craft mirrors the environment and big flat panels in it read as white glare, and it costs more to draw over most of the screen.
-M.bay = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 10, specular: 0x14182e });
+// The room's one material (M.bay): its own light, worked out here, not the stage's four lights, which are the sun's and
+// belong outside. Eight fixtures (BAYL: a place, a colour, a reach; put in place by bayLayout() over the stations, beside
+// the logo, along the deck and in the windows) throw pools on the walls, so the light falls where the lamps are. `surf`
+// (SURF, as on the models) says how metallic, how rough and how lit each part is; the noise tile gives grime, runs and
+// scuffs, and the cut edges are worn to bare metal. No environment: big flat panels in one read as white glare.
+const BAYL = { n: 8, at: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -9999, 0)) }, col: { value: Array.from({ length: 8 }, () => new THREE.Color(0)) }, reach: { value: new Float32Array(8).fill(1) },
+  set(i, x, y, z, reach, c, k) { this.at.value[i].set(x, y, z); this.reach.value[i] = reach; this.col.value[i].set(c).multiplyScalar(k); } };
+Object.assign(SURF, { wall: [0.25, 0.5, 0, 1], tread: [0.7, 0.42, 0, 1] });   // the room's own surfaces; the last number here means: a slope, not a worn edge
+M.bay = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+M.bay.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, { grain: { value: grainRT.texture }, lampAt: BAYL.at, lampCol: BAYL.col, lampR: BAYL.reach });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf; varying vec3 vW; varying vec3 vNo;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf; vW = (modelMatrix * vec4(position, 1.0)).xyz - vec3(cameraPosition.x, 0.0, 0.0); vNo = normalMatrix * normal;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vW; varying vec3 vNo; uniform sampler2D grain; uniform vec3 lampAt[8]; uniform vec3 lampCol[8]; uniform float lampR[8];' + INKY + `
+    vec3 n, V, lit, hot; float rough, shine;
+    void lamp(vec3 at, vec3 c, float r) { vec3 d = at - vW; float l2 = dot(d, d), k2 = l2 / (r * r); if (k2 > 7.0) return;   // past here a lamp gives nothing, and costs nothing
+      float a = 1.0 / (1.0 + k2) - 0.125; a *= a * 1.4; d *= inversesqrt(l2); lit += c * (a * max(0.0, dot(n, d) * 0.85 + 0.15));
+      #ifndef TONE_MAPPING
+        if (a > 0.02) hot += c * (a * pow(max(0.0, dot(n, normalize(d + V))), shine) * (1.0 - rough * 0.8));
+      #endif
+    }`)
+    .replace('#include <opaque_fragment>', `
+      n = normalize(vNo); V = normalize(vec3(0.0, cameraPosition.yz) - vW); vec3 base = diffuseColor.rgb;
+      vec4 g = texture2D(grain, vW.xy * 0.0071), f = texture2D(grain, vW.xy * 0.031 + 0.37);
+      float runs = g.a;
+      float cut = smoothstep(0.75, 0.97, 1.0 - max(abs(n.z), max(abs(n.x), abs(n.y))) + 0.68), worn = cut * smoothstep(0.35, 0.7, f.r + (g.r - 0.5) * 0.7) * (1.0 - vSurf.w);
+      base *= (0.62 + 0.76 * mix(g.r, f.r, 0.4)) * (1.0 - 0.28 * runs * (1.0 - vSurf.x)); base = mix(base, vec3(dot(base, vec3(0.33))) * 1.6 + 0.05, worn * 0.55);
+      rough = clamp(vSurf.y + (f.r - 0.5) * 0.5 - worn * 0.2, 0.12, 1.0); shine = mix(90.0, 7.0, sqrt(rough));
+      lit = vec3(0.10, 0.115, 0.19) * (0.65 + 0.35 * n.y); hot = vec3(0.0);
+${Array.from({ length: 8 }, (_, i) => `lamp(lampAt[${i}], lampCol[${i}], lampR[${i}]);`).join(' ')}
+      float sky = smoothstep(0.1, 1.0, dot(n, vec3(-0.35, 0.80, 0.49)));   // metal mirrors the lit ceiling
+      outgoingLight = base * lit * (1.0 - 0.45 * vSurf.x) + mix(vec3(0.06), base, vSurf.x) * (hot * 2.2 + lit * sky * vSurf.x * 1.6) + diffuseColor.rgb * vSurf.z;
+      #ifdef TONE_MAPPING
+        gl_FragColor = vec4(toScreen(outgoingLight) + grit(), 1.0);
+      #else
+        gl_FragColor = vec4(inky(outgoingLight), 1.0);
+      #endif`)
+    .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '#ifndef TONE_MAPPING\n\t#include <colorspace_fragment>\n#endif'); };
 // The room stays inside the page's column (#col, where the stations and the panel are), not the whole window. The owner,
 // of a wide computer window: "The window goes full width. Everything should stay within the playable area I think."
 // Two planes through the camera, standing on the column's edges on screen (bayClipAt, every frame in the room), cut the
@@ -1509,75 +1786,145 @@ const BAYCLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6), new THREE.Pla
 if (renderer) renderer.localClippingEnabled = true;
 M.bay.clippingPlanes = BAYCLIP;
 const bayClip = m => { let c = BAYMATS.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.clippingPlanes = BAYCLIP; BAYMATS.set(m, c); } return c; };   // a copy of a shared material that the planes cut (made once a material)
+// Shapes of the room's own. bar: a post one unit high with its four long edges cut, so it can be stretched without its
+// cuts stretching too. niche…: an alcove drawn as its five sides, which lean in toward a smaller back wall, so each
+// station has depth though the eye looks straight at it (made in the 100 by 100 box of an `…Up` kit, z 9 at the front).
+const facing = (...q) => q.flatMap(([a, b, c, d]) => { const up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0; return up ? [a, b, c, a, c, d] : [a, c, b, a, d, c]; });   // quads, each turned to the eye
+{ const c = 0.24, o = [[-0.5, 0.5 - c], [-0.5 + c, 0.5], [0.5 - c, 0.5], [0.5, 0.5 - c], [0.5, -0.5], [-0.5, -0.5]], t = [];   // the back has no cuts: it is never seen
+  o.forEach((p, i) => { const q = o[(i + 1) % 6]; t.push([p[0], -0.5, p[1]], [q[0], -0.5, q[1]], [q[0], 0.5, q[1]], [p[0], -0.5, p[1]], [q[0], 0.5, q[1]], [p[0], 0.5, p[1]]); });
+  geo.bar = triGeo(t); }
+geo.turned1 = turned([[0, 0], [1, 0], [1, 0.72], [0.9, 1], [0, 1]], 24);   // a disc or a drum with a cut rim
+const NICHE = { x: 36, top: 39, bot: -36, z: -1, f: 9 }, NQ = (sx, y0, y1, a, b, lift = 0) => { const N = NICHE, at = (k, y) => [sx * lerp(47, N.x, k) - sx * lift, lerp(y ? 48 : -50, y ? N.top : N.bot, k), lerp(N.f, N.z, k) + lift], P = (k, v) => { const lo = at(k, 0), hi = at(k, 1); return [lo[0], lerp(lo[1], hi[1], v), lo[2]]; }; return [P(a, y0), P(b, y0), P(b, y1), P(a, y1)]; };
+geo.nicheSide = triGeo(facing(NQ(-1, 0, 1, 0, 1), NQ(1, 0, 1, 0, 1)));
+geo.nicheRibs = triGeo(facing(...[-1, 1].flatMap(s => [NQ(s, 0, 1, 0.12, 0.24, 0.6), NQ(s, 0, 1, 0.62, 0.72, 0.6), NQ(s, 0.40, 0.44, 0.24, 0.62, 0.5), NQ(s, 0.74, 0.78, 0.24, 0.62, 0.5)])));
+geo.nicheTop = triGeo(facing([[-47, 48, 9], [47, 48, 9], [36, 39, -1], [-36, 39, -1]]));
+geo.nicheFloor = triGeo(facing([[-47, -50, 9], [47, -50, 9], [36, -36, -1], [-36, -36, -1]]));
+geo.nicheSeams = triGeo(facing(...[-0.6, -0.2, 0.2, 0.6].map(k => [[k * 47 - 0.5, -50, 9.3], [k * 47 + 0.5, -50, 9.3], [k * 36 + 0.4, -36, -0.7], [k * 36 - 0.4, -36, -0.7]]), [[-42.5, -44.2, 5], [42.5, -44.2, 5], [42.2, -43.6, 5.2], [-42.2, -43.6, 5.2]]));
 const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Group(), BAY_KIT = (() => {
-  const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, LT = 0x9ff3ff, ARC = 0x5fe8ff;
-  const WA = 0x1b2252, WB = 0x222b62, WC = 0x161c46, R = Math.PI / 2, SPAN = 1800;   // wall shades: dark navy, so the words over it stay legible
+  const HL = 0xb9c2e8, MID = 0x7f8ac0, DK = 0x3a4378, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1f2c66, GOLD = 0xe0a63c, LT = 0x9ff3ff, ARC = 0x5fe8ff, WARM = 0xffd9a6;
+  const WA = 0x252d5e, WB = 0x303a74, WC = 0x1f2650, INK = 0x0c1130, R = Math.PI / 2, SPAN = 1800, NEAR = 440;   // wall shades: dark slate blue, so the words over it stay legible. NEAR: no detail is needed further out than this (the column is never wider)
   const top = [], topA = [], topB = [], floor = [], deck = [], deckGlow = [], pillar = [], mull = [];
-  // the header beam over the windows: its bottom edge is the windows' top (y = 0), and it runs up past the top of any screen
-  top.push(['box', WA, SPAN, 420, 4, 0, 210, 0], ['box', HL, SPAN, 4, 7, 0, 2, 3], ['box', FR, SPAN, 3, 5, 0, 6.5, 2]);
-  for (let i = -11; i <= 11; i++) top.push(['box', i % 2 ? WB : WC, 78, 26, 3, i * 84, 26, 1.5]);
-  top.push(['cyl', MID, 3, SPAN, 3, 0, 48, 4, R]);
-  for (let i = -8; i <= 8; i++) top.push(['cyl', HL, 5, 4, 5, i * 110 + 55, 48, 4, R]);   // collars on the pipe, like the docking arms'
-  for (const x of [-150, -115, 115, 150]) { top.push(['box', FR, 9, 9, 3, x, 14, 4]); (Math.abs(x) > 130 ? topA : topB).push(['oct', LT, 2.6, 2.6, 2.6, x, 14, 6.5]); }   // four lights that blink in pairs, as the station's do
+  // a slatted vent; a cable that hangs between two points; bolts at a panel's corners
+  const vent = (L, x, y, w, h, z) => { L.push(['slab', INK, w, h, 0.6, x, y, z, 0, 0, 0, 'matte']); const n = Math.max(3, Math.round(h / 3)); for (let i = 0; i < n; i++) L.push(['slab', DK, w - 1.5, 1.1, 1.4, x, y + h / 2 - (i + 0.5) * h / n, z + 0.7, 0, 0.7, 0, 'metal']); };
+  const cable = (L, c, x0, y0, x1, y1, sag, z, r = 1.1) => { const n = 7; let px = x0, py = y0; for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(x0, x1, k), y = lerp(y0, y1, k) - sag * 4 * k * (1 - k), l = Math.hypot(x - px, y - py); L.push(['slab', c, l + 0.5, r, r, (x + px) / 2, (y + py) / 2, z, Math.atan2(y - py, x - px), 0, 0, 'dark']); px = x; py = y; } };
+  const bolts = (L, x, y, w, h, z) => { for (const a of [-1, 1]) for (const b of [-1, 1]) L.push(['oct', HL, 0.8, 0.8, 0.7, x + a * (w / 2 - 2.6), y + b * (h / 2 - 2.6), z, 0, 0, 0, 'metal']); };
+  // the header over the windows: its bottom edge is the windows' top (y = 0), and it runs up past the top of any screen.
+  // A rail over the glass, a dark channel, a row of plates (vents and access hatches among them), then the pipes
+  top.push(['slab', WC, SPAN, 420, 4, 0, 210, 0, 0, 0, 0, 'matte'], ['bar', HL, 4, SPAN, 8, 0, 2, 3, R, 0, 0, 'metal'], ['slab', INK, SPAN, 2.4, 5, 0, 5.4, 1, 0, 0, 0, 'matte'], ['bar', DK, 3, SPAN, 7, 0, 8, 2, R, 0, 0, 'metal']);
+  const plates = [[0, 150], [-103, 50], [103, 50], [-152, 42], [152, 42], [-198, 44], [198, 44], [-246, 46], [246, 46], [-298, 52], [298, 52], [-356, 58], [356, 58], [-416, 56], [416, 56]];
+  plates.forEach(([x, w], i) => { top.push(['box', i % 3 ? WB : WA, w, 27, 4, x, 25, 2, 0, 0, 0, 'paint']); if (i) bolts(top, x, 25, w, 27, 4.2); if (i === 3 || i === 4 || i === 9 || i === 10) vent(top, x + (x > 0 ? 7 : -7), 27, 20, 12, 4); });
+  for (const x of [-103, 103]) top.push(['box', FR, 30, 9, 2, x, 32, 4, 0, 0, 0, 'paint'], ['slab', DK, 22, 1.4, 1, x, 32, 5.4, 0, 0, 0, 'metal']);
+  top.push(['bar', MID, 5, SPAN, 5, 0, 42.6, 5, R, 0, 0, 'metal'], ['slab', INK, SPAN, 62, 4, 0, 77, 1.2, 0, 0, 0, 'matte'], ['bar', 0x161c42, 9, SPAN, 8, 0, 62, 2, R, 0, 0, 'dark'], ['bar', 0x161c42, 4, SPAN, 4, 0, 72, 2, R, 0, 0, 'dark']);   // dark above the pipe, where most screens end: the strip over the page wears this colour (EDGE)
+  for (let i = -4; i <= 3; i++) top.push(['box', HL, 5, 7, 8, i * 110 + 55, 42.6, 5, 0, 0, 0, 'metal']);   // collars on the pipe, like the docking arms'
+  for (let r = 0; r < 3; r++) for (let i = -4; i <= 4; i++) top.push(['box', (i + r) % 2 ? WA : WC, 92, 42, 4, i * 96 + (r % 2) * 48, 98 + r * 46, 1, 0, 0, 0, 'paint']);   // plain plates above, for a tall window
+  for (const x of [-150, -115, 115, 150]) { top.push(['box', DK, 9, 9, 5, x, 15, 4, 0, 0, 0, 'metal'], ['slab', INK, 6, 6, 1, x, 15, 6.6, 0, 0, 0, 'matte']); (Math.abs(x) > 130 ? topA : topB).push(['oct', LT, 2.4, 2.4, 1.6, x, 15, 7.4]); }   // four marker lights in their housings
   // the window frame: a pillar at each side and two mullions, made one unit high and stretched to the band's height
-  pillar.push(['box', WA, 28, 1, 8], ['box', MID, 3, 1, 10, -11, 0, 1], ['box', MID, 3, 1, 10, 11, 0, 1], ['box', WB, 12, 1, 9, 0, 0, 1]);
-  mull.push(['box', WA, 9, 1, 6], ['box', HL, 2, 1, 8]);
-  const glass = [];   // the windows' glass: two faint streaks a pane, light added to what is behind (the wall hides what runs past the band)
-  for (let x = -780; x <= 780; x += 130) glass.push(['plane', 0x9ff3ff, 26, 1400, 1, x - 24, 0, 0, -0.55], ['plane', 0x9ff3ff, 8, 1400, 1, x + 14, 0, 0, -0.55]);
-  // the lower wall: the sill, two pipes on brackets and rows of panels. Its top edge is the windows' bottom (y = 0)
-  floor.push(['box', WA, SPAN, 900, 4, 0, -450, 0], ['box', HL, SPAN, 6, 10, 0, -3, 5], ['box', FR, SPAN, 4, 6, 0, -8, 3]);   // the words under the windows sit on the plain strip below the sill
-  for (let r = 0; r < 8; r++) for (let i = -10; i <= 10; i++) floor.push(['box', (i + r) % 2 ? 0x1e2759 : 0x19204c, 90, 42, 3, i * 96 + (r % 2) * 48, -64 - r * 48, 1.5]);
-  // the deck: its top edge is the line just above Start over (bayLayout), with a band of hazard stripes (gold and blue, never red) and floor lights
-  deck.push(['box', 0x0f1436, SPAN, 400, 4, 0, -200, 2], ['box', MID, SPAN, 3, 6, 0, -1.5, 4]);
-  deck.push(['box', 0x0b0f2c, SPAN, 9, 1, 0, -8, 4.2]);
-  for (let i = -128; i <= 128; i++) deck.push(['box', i % 2 ? GOLD : PN, 3.6, 8, 1, i * 7, -8, 5, 0.6]);   // slanted bars, apart, so none overlaps the next
-  for (let i = -15; i <= 15; i++) deckGlow.push(['box', ARC, 7, 1.6, 1, i * 60 + 30, -15, 5]);
+  pillar.push(['bar', WB, 30, 1, 8, 0, 0, 0, 0, 0, 0, 'paint'], ['bar', MID, 3, 1, 11, -11, 0, 1, 0, 0, 0, 'metal'], ['bar', HL, 2.4, 1, 12, 11, 0, 1, 0, 0, 0, 'metal'], ['bar', DK, 12, 1, 10, 0, 0, 1, 0, 0, 0, 'metal'], ['bar', INK, 5, 1, 2, 0, 0, 5.6, 0, 0, 0, 'matte'], ['bar', DK, 2, 1, 3, 0, 0, 5.8, 0, 0, 0, 'dark']);
+  mull.push(['bar', DK, 10, 1, 7, 0, 0, 0, 0, 0, 0, 'metal'], ['bar', MID, 4.5, 1, 11, 0, 0, 0.5, 0, 0, 0, 'metal'], ['slab', INK, 1, 1, 12, 0, 0, 0.6, 0, 0, 0, 'matte']);
+  // the lower wall: the sill, a dark channel under it and rows of plates. Its top edge is the windows' bottom (y = 0)
+  floor.push(['slab', WC, SPAN, 900, 4, 0, -450, 0, 0, 0, 0, 'matte'], ['bar', MID, 6, SPAN, 10, 0, -3, 5, R, 0, 0, 'metal'], ['slab', INK, SPAN, 5, 5, 0, -8.5, 1, 0, 0, 0, 'matte'], ['bar', DK, 3, SPAN, 6, 0, -12, 2, R, 0, 0, 'metal']);   // the words under the windows sit on the plain strip below the sill
+  for (let i = -8; i <= 8; i++) floor.push(['slab', INK, 1.2, 6.2, 10.4, i * 50, -3, 5, 0, 0, 0, 'matte']);   // joints in the sill
+  for (let r = 0; r < 9; r++) for (let i = -4; i <= 4; i++) floor.push(['box', (i + r) % 2 ? WA : WC, 93, 43, 4, i * 96 + (r % 2) * 48, -40 - r * 46, 1, 0, 0, 0, 'paint']);
+  // the deck: its top edge is the line just above Start over (bayLayout), with a band of hazard stripes (gold and blue, never red), floor lights and dark plates
+  deck.push(['slab', INK, SPAN, 400, 4, 0, -200, 2, 0, 0, 0, 'matte'], ['bar', MID, 3, SPAN, 7, 0, -1.5, 4, R, 0, 0, 'metal'], ['slab', 0x090d26, SPAN, 9, 1, 0, -8, 4.2, 0, 0, 0, 'matte'], ['slab', DK, SPAN, 1, 2, 0, -13.2, 4.6, 0, 0, 0, 'metal']);
+  for (let i = -64; i <= 64; i++) deck.push(['slab', i % 2 ? GOLD : 0x2a3c8c, 3.4, 7.6, 1, i * 7, -8, 5, 0.6, 0, 0, 'paint']);   // slanted bars, apart, so none overlaps the next
+  for (let r = 0; r < 4; r++) for (let i = -5; i <= 5; i++) deck.push(['box', (i + r) % 2 ? 0x141a40 : 0x11163a, 78, 44, 3, i * 80 + (r % 2) * 40, -40 - r * 46, 3.2, 0, 0, 0, 'dark']);
+  for (let i = -7; i <= 7; i++) { deck.push(['box', DK, 11, 4, 3, i * 60, -16.4, 5, 0, 0, 0, 'metal']); deckGlow.push(['slab', ARC, 7, 1.4, 1, i * 60, -16.4, 6.6]); }
   // The three stations. Each is three kits: its frame (`box`, made in a 100 by 100 box and stretched over the whole button),
-  // its wall (`…Up`, a 100 by 100 box stretched over the part of the button above its words: panels, pylons, racks, which
-  // read the same however tall) and its furniture (`…`, kept to its own shape, scaled by the button's width and standing
-  // on the line just above the words; its floor is y = 0). The buttons are tall and the furniture is not, so the wall
-  // fills the height. The bottom of each button is kept dark and plain: the words sit there.
-  const box = [['box', 0x10163c, 96, 96, 2, 0, 0, -2.5], ['box', MID, 100, 4, 6, 0, 48, 0], ['box', MID, 4, 100, 6, -48, 0, 0], ['box', MID, 4, 100, 6, 48, 0, 0], ['box', DK, 100, 5, 7, 0, -47.5, 0]];
-  const con = [], conGlow = [], conUp = [['box', 0x18225a, 88, 92, 1, 0, 0, -1]], conUpGlow = [], gate = [], gateGlow = [], gateUp = [['box', 0x141d50, 88, 92, 1, 0, 0, -1]], gateUpGlow = [], shop = [], shopGlow = [], shopUp = [['box', 0x18225a, 88, 92, 1, 0, 0, -1]], shopUpGlow = [];
-  // the Console: a wall screen up high, and a desk with a slanted terminal on it
-  conUp.push(['box', MID, 74, 34, 2, 0, 26, 0.5], ['box', PN, 66, 27, 1, 0, 26, 1.6]);
-  for (let i = 0; i < 4; i++) conUpGlow.push(['box', ARC, 44 - i * 9, 1.4, 1, -10 + i * 4.5, 35 - i * 6, 2.4]);
-  conUpGlow.push(['oct', LT, 1.6, 1.6, 1.6, 40, 44, 4]);
-  con.push(['box', DK, 66, 7, 16, 0, 4, -1], ['box', MID, 66, 2, 2, 0, 7.5, 7], ['box', FR, 7, 10, 4, 0, 12, -3],
-    ['box', MID, 58, 32, 3, 0, 29, -1, 0, -0.3], ['box', PN, 50, 24, 1, 0, 29.5, 1, 0, -0.3]);
-  for (let i = 0; i < 3; i++) con.push(['box', ARC, 32 - i * 8, 1.6, 1, -6 + i * 4, 35 - i * 5, 2.4, 0, -0.3]);
-  for (const x of [-24, -16, -8]) conGlow.push(['oct', ARC, 1.8, 1.8, 1.8, x, 6, 8]);
-  // the Launch bay: an open gate (pylons up the sides, a lintel with lights across the top) and a gold port pad (the
-  // docking port's) that the ship stands on, with chevrons on the back wall pointing up and out
-  gateUp.push(['box', FR, 70, 92, 1, 0, -2, -0.2], ['box', DK, 10, 96, 10, -40, -2, 0], ['box', DK, 10, 96, 10, 40, -2, 0], ['box', HL, 13, 5, 12, -40, 44, 1], ['box', HL, 13, 5, 12, 40, 44, 1],
-    ['box', MID, 92, 7, 8, 0, 44, 2]);
-  for (const x of [-30, -10, 10, 30]) gateUpGlow.push(['oct', LT, 1.8, 1.8, 1.8, x, 44, 7]);
-  for (const sd of [-1, 1]) gateUpGlow.push(['box', ARC, 2, 76, 1, sd * 34, -4, 5.5]);   // light strips down the pylons
-  gate.push(['box', GOLD, 40, 5, 16, 0, 4.5, 2], ['box', DK, 44, 2, 17, 0, 1, 2]);
-  for (const sd of [-1, 1]) gate.push(['box', PN2, 14, 3, 1, sd * 6, 38, -3, sd * -0.55], ['box', PN, 14, 3, 1, sd * 6, 31, -3, sd * -0.55]);
-  // the Upgrade bay: racks of panels up the back wall, a workbench with a module crate on it and a two-part arm over it
-  for (let r = 0; r < 3; r++) shopUp.push(['box', PN, 22, 10, 1, -26, 38 - r * 16, 0], ['box', PN2, 22, 10, 1, -2, 38 - r * 16, 0], ['box', MID, 54, 2, 3, -14, 32 - r * 16, 0.5]);
-  shopUpGlow.push(['oct', ARC, 1.6, 1.6, 1.6, -40, 43, 4]);
-  shop.push(['box', MID, 66, 4, 18, -4, 8.5, 0], ['box', DK, 4, 7, 4, -32, 3.5, 0], ['box', DK, 4, 7, 4, 24, 3.5, 0],
-    ['box', GOLD, 18, 14, 14, -14, 17.5, 2], ['box', DK, 19.5, 3, 15, -14, 17.5, 2], ['box', PN, 12, 8, 10, 6, 14.5, 1],
-    ['box', DK, 8, 8, 8, 32, 12.5, 0], ['box', MID, 5, 32, 5, 32, 30.5, 0], ['box', MID, 28, 4, 5, 20, 45.5, 0, 0.32], ['box', HL, 7, 7, 7, 7, 38.5, 1]);
-  shopGlow.push(['oct', LT, 2, 2, 2, 7, 34, 5]);
-  return { top, topA, topB, pillar, mull, glass, floor, deck, deckGlow, box, con, conGlow, conUp, conUpGlow, gate, gateGlow, gateUp, gateUpGlow, shop, shopGlow, shopUp, shopUpGlow };
+  // its alcove (`…Up`, a 100 by 100 box stretched over the part of the button above its words: the niche and what hangs on
+  // its back wall, which read the same however tall) and its furniture (`…`, kept to its own shape, scaled by the button's
+  // width and standing on the line just above the words; its floor is y = 0). The bottom of each button is kept dark and
+  // plain: the words sit there.
+  const box = [['slab', INK, 96, 96, 2, 0, 0, -2.5, 0, 0, 0, 'matte'], ['slab', HL, 100, 2, 7, 0, 49, 7.5, 0, 0, 0, 'metal'], ['slab', DK, 97, 1.6, 6, 0, 47.4, 7, 0, 0, 0, 'metal'], ['bar', MID, 3.6, 100, 8, -48.2, 0, 7, 0, 0, 0, 'metal'], ['bar', MID, 3.6, 100, 8, 48.2, 0, 7, 0, 0, 0, 'metal'], ['slab', DK, 100, 2.4, 9, 0, -48.8, 7, 0, 0, 0, 'metal']];
+  const niche = (wall, side, back = 'paint') => [['slab', wall, 76, 78, 1, 0, 1.5, -1.5, 0, 0, 0, back], ['nicheSide', side, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'wall'], ['nicheRibs', DK, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'tread'], ['nicheTop', DK, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'wall'], ['nicheFloor', 0x39427a, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'tread'], ['nicheSeams', INK, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'matte'],
+    ['slab', DK, 74, 1.6, 1, 0, -35, -0.4, 0, 0, 0, 'metal'], ['slab', DK, 74, 1.4, 1, 0, 38, -0.4, 0, 0, 0, 'metal']];
+  const con = [], conGlow = [], conUp = niche(0x2c3a80, 0x35427f), conUpGlow = [], gate = [], gateGlow = [], gateUp = niche(0x2b3878, 0x39478c, 'metal'), gateUpGlow = [], shop = [], shopGlow = [], shopUp = niche(0x3a3f78, 0x443f72), shopUpGlow = [];
+  // the Console: a wall of screens over a desk with a slanted terminal on it. The big screen shows a map of the sky (rings
+  // and contacts), the small ones columns of figures
+  conUp.push(['box', DK, 48, 32, 3, -9, 20, 0.5, 0, 0, 0, 'metal'], ['slab', 0x0d2350, 43, 27, 1, -9, 20, 1.8, 0, 0, 0, 'matte'], ['box', DK, 17, 14.5, 3, 25.5, 28.6, 0.5, 0, 0, 0, 'metal'], ['slab', 0x0d2350, 14, 11.5, 1, 25.5, 28.6, 1.8, 0, 0, 0, 'matte'], ['box', DK, 17, 14.5, 3, 25.5, 11.4, 0.5, 0, 0, 0, 'metal'], ['slab', 0x0d2350, 14, 11.5, 1, 25.5, 11.4, 1.8, 0, 0, 0, 'matte'],
+    ['slab', FR, 70, 8, 1.4, 0, -4, 0, 0, 0, 0, 'paint']);
+  vent(conUp, -22, -18, 18, 14, -0.8); vent(conUp, 22, -18, 18, 14, -0.8); cable(conUp, 0x18204c, 33, 2, 12, -14, 5, 0.4, 1.3); cable(conUp, 0x2a56d8, 35, 1, 4, -20, 7, 0.8, 0.9);
+  for (const [r, k] of [[12, 1], [7.5, 1], [3.2, 1]]) conUpGlow.push(['ring', 0x1f7f9c, r, r, 1, -12, 20, 2.5]);
+  conUpGlow.push(['slab', 0x1f7f9c, 25, 0.5, 0.5, -12, 20, 2.5], ['slab', 0x1f7f9c, 0.5, 25, 0.5, -12, 20, 2.5], ['slab', ARC, 12, 0.8, 0.5, -7.8, 24.2, 2.6, 0.785]);
+  for (const [x, y] of [[-17, 26], [-6, 15], [-19, 15], [-3, 25]]) conUpGlow.push(['oct', LT, 1, 1, 0.6, x, y, 2.8]);
+  for (let i = 0; i < 6; i++) conUpGlow.push(['slab', i % 3 ? 0x2a9fc0 : LT, [7, 5, 8, 4, 7, 6][i], 1, 0.5, 6 + [7, 5, 8, 4, 7, 6][i] / 2, 30.5 - i * 4, 2.5]);
+  [5, 8, 6.5, 9, 4].forEach((h, i) => conUpGlow.push(['slab', i === 3 ? LT : 0x2a9fc0, 1.6, h, 0.5, 20.6 + i * 2.5, 23.8 + h / 2, 2.5]));
+  for (let i = 0; i < 4; i++) conUpGlow.push(['slab', i ? 0x2a9fc0 : LT, [10, 7, 9, 5][i], 0.9, 0.5, 20.5 + [10, 7, 9, 5][i] / 2, 15.2 - i * 2.5, 2.5]);
+  con.push(['box', 0x4a5594, 72, 3, 18, 0, 9.5, 4, 0, 0, 0, 'metal'], ['box', DK, 64, 8, 10, 0, 4, 1, 0, 0, 0, 'paint'], ['slab', INK, 26, 5.6, 1, 0, 4, 6.4, 0, 0, 0, 'matte'], ['box', FR, 14, 6, 2, -23, 4, 6, 0, 0, 0, 'paint'], ['box', FR, 14, 6, 2, 23, 4, 6, 0, 0, 0, 'paint'],
+    ['box', MID, 8, 7, 5, 0, 14, -1, 0, 0, 0, 'metal'], ['box', DK, 46, 26, 4, 0, 28, 1, 0, -0.32, 0, 'metal'], ['slab', 0x0d2350, 41, 21, 1, 0, 28.6, 3, 0, -0.32, 0, 'matte'], ['box', 0x5663a8, 30, 1.6, 7, 0, 11.6, 10, 0, 0.3, 0, 'paint'], ['box', DK, 9, 4, 6, -28, 13, 5, 0, 0, 0, 'metal'], ['turned1', WARM, 3.4, 5, 3.4, 28, 11, 6, 0, 0, 0, 'paint']);
+  for (let i = 0; i < 5; i++) conGlow.push(['slab', i % 2 ? 0x2a9fc0 : LT, [24, 30, 18, 27, 12][i], 1.2, 0.5, -17 + [24, 30, 18, 27, 12][i] / 2, 35.6 - i * 3.6, 5.2 - i * 1.15, 0, -0.32]);
+  for (const x of [-9, -4.5, 0, 4.5, 9]) conGlow.push(['slab', ARC, 3, 0.7, 0.6, x, 12.8, 12.4]);
+  conGlow.push(['oct', ARC, 1, 1, 1, -30, 14, 8.6], ['oct', LT, 1, 1, 1, -26, 14, 8.6]);
+  // the Launch bay: an open gate (pylons with a strip of light up each side, a lintel with lamps across the top), blast
+  // doors in the back wall and a gold-rimmed port pad (the docking port's) that the ship stands on
+  gateUp.push(['box', 0x35448c, 33, 70, 2, -17.2, 1.5, -0.4, 0, 0, 0, 'metal'], ['box', 0x35448c, 33, 70, 2, 17.2, 1.5, -0.4, 0, 0, 0, 'metal'], ['slab', INK, 1.2, 70, 1, 0, 1.5, 0, 0, 0, 0, 'matte']);
+  for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) gateUp.push(['box', i % 2 ? 0x2a3778 : 0x3d4d9c, 25, 15, 1.6, sd * 17, 24 - i * 19, 0.8, 0, 0, 0, 'paint']); gateUp.push(['slab', PN2, 13, 2.4, 0.8, sd * 6.2, 10, 1.8, sd * -0.55, 0, 0, 'lit'], ['slab', PN, 13, 2.4, 0.8, sd * 6.2, 4, 1.8, sd * -0.55, 0, 0, 'lit'], ['slab', FR, 13, 2.4, 0.8, sd * 6.2, -2, 1.8, sd * -0.55, 0, 0, 'lit']); 
+    gateUp.push(['bar', DK, 8, 96, 9, sd * 41, 0, 7, 0, 0, 0, 'metal'], ['bar', MID, 3, 96, 4, sd * 44.4, 0, 10.5, 0, 0, 0, 'metal'], ['slab', INK, 3, 80, 1, sd * 38.6, -3, 11.6, 0, 0, 0, 'matte'], ['slab', HL, 11, 3.4, 11, sd * 41, 42, 7.5, 0, 0, 0, 'metal'], ['slab', HL, 11, 2.4, 11, sd * 41, -45.5, 7.5, 0, 0, 0, 'metal']);
+    gateUpGlow.push(['slab', ARC, 1.3, 76, 0.6, sd * 38.6, -3, 12.4]); }
+  gateUp.push(['slab', DK, 82, 6, 8, 0, 44.6, 7, 0, 0, 0, 'metal'], ['slab', MID, 82, 1.3, 9, 0, 41.4, 7.5, 0, 0, 0, 'metal']);
+  for (const x of [-24, -8, 8, 24]) { gateUp.push(['slab', INK, 9, 3, 1, x, 44.8, 11.2, 0, 0, 0, 'matte']); gateUpGlow.push(['slab', LT, 6.4, 1.2, 0.6, x, 44.8, 12]); }
+  gate.push(['turned1', DK, 27, 4, 12, 0, 0.2, 3, 0, 0, 0, 'metal'], ['turned1', GOLD, 23, 3, 10, 0, 3, 3, 0, 0, 0, 'metal'], ['turned1', FR, 20.4, 0.9, 9, 0, 5.8, 3, 0, 0, 0, 'dark']);
+  for (const sd of [-1, 1]) { gate.push(['box', DK, 5, 9, 6, sd * 30, 4.5, 3, 0, 0, 0, 'metal'], ['slab', GOLD, 5.2, 1.6, 6.4, sd * 30, 6.8, 3, 0, 0, 0, 'paint']); cable(gate, 0x18204c, sd * 30, 7, sd * 21, 3, 3, 8, 1.2); }
+  for (let i = -3; i <= 3; i++) gateGlow.push(['slab', ARC, 3, 0.9, 0.5, i * 6.4, 2, 14.4 - Math.abs(i) * 0.6]);
+  // the Upgrade bay: racks of modules up the back wall, a workbench with a module crate under a warm lamp, and a two-part arm over it
+  for (let r = 0; r < 2; r++) { const y = 29 - r * 19; shopUp.push(['bar', MID, 2, 62, 5, -5, y - 8.4, 2, R, 0, 0, 'metal'], ['slab', INK, 60, 15, 0.8, -5, y, -0.7, 0, 0, 0, 'matte']);
+    [[-28, 11, 12, PN], [-15.5, 9, 9, 0x5b4aa8], [-4, 11, 13, 0x35448c], [9, 10, 8, PN2], [20, 8, 12, 0x5663a8]].forEach(([x, w, h, c], i) => { const k = (i + r * 2) % 5, H = [12, 9, 13, 8, 11][k]; shopUp.push(['box', [PN, 0x5b4aa8, 0x35448c, PN2, 0x5663a8][k], w, H, 5, x, y - 7.4 + H / 2, 2.4, 0, 0, 0, 'paint'], ['slab', INK, w - 4, 1.2, 0.6, x, y - 7.4 + H * 0.66, 5.2, 0, 0, 0, 'matte']); if (k !== 1) shopUpGlow.push(['slab', k === 2 ? WARM : LT, 1.4, 1.2, 0.5, x - w / 2 + 2.4, y - 7.4 + H * 0.3, 5.5]); }); }
+  shopUp.push(['bar', DK, 2.4, 74, 5, -35.4, 2, 2, 0, 0, 0, 'metal'], ['bar', DK, 2.4, 74, 5, 27, 2, 2, 0, 0, 0, 'metal'], ['box', DK, 20, 4, 6, -8, 43, 7, 0, 0, 0, 'metal']); shopUpGlow.push(['slab', WARM, 15, 1.2, 1.4, -8, 40.6, 8.6]);
+  cable(shopUp, 0x18204c, 33, 38, 31, -8, 2, 1.5, 1.4);
+  shop.push(['box', 0x59639c, 68, 3, 18, -3, 11, 4, 0, 0, 0, 'metal'], ['box', DK, 4, 10, 8, -32, 5, 3, 0, 0, 0, 'metal'], ['box', DK, 4, 10, 8, 25, 5, 3, 0, 0, 0, 'metal'], ['box', FR, 22, 7, 8, 12, 6, 3, 0, 0, 0, 'paint'], ['slab', HL, 7, 0.9, 1, 12, 7, 7.6, 0, 0, 0, 'metal'], ['slab', DK, 54, 1.4, 6, -4, 2.4, 2, 0, 0, 0, 'metal'],
+    ['bar', GOLD, 19, 13, 10, -15, 19, 5, 0, 0, 0, 'paint'], ['slab', DK, 20, 2, 11, -15, 13.4, 5, 0, 0, 0, 'metal'], ['bar', 0xc48c2e, 20.6, 3, 11.4, -15, 25, 5, 0, 0, 0, 'paint'], ['slab', DK, 2.4, 13, 11, -21, 19, 5, 0, 0, 0, 'metal'], ['slab', DK, 2.4, 13, 11, -9, 19, 5, 0, 0, 0, 'metal'], ['slab', INK, 6, 5, 1, -15, 18.6, 10.2, 0, 0, 0, 'matte'], ['box', 0x5b4aa8, 11, 7, 9, 5, 16, 4, 0.12, 0, 0, 'paint'], ['slab', HL, 9, 1, 1.2, -29, 13, 9, 0.4, 0, 0, 'metal'], ['slab', HL, 6, 1, 1.2, 17, 13, 10, -0.3, 0, 0, 'metal'],
+    ['turned1', DK, 6, 3.6, 6, 33, 12.4, 3, 0, 0, 0, 'metal'], ['box', 0x8d97c8, 5, 30, 5, 33, 30, 3, 0, 0, 0, 'paint'], ['oct', DK, 4.6, 4.6, 4.6, 33, 45, 3, 0, 0, 0, 'metal'], ['box', 0x8d97c8, 28, 4, 5, 20.4, 44.4, 3.4, 0.05, 0, 0, 'paint'], ['oct', DK, 3.8, 3.8, 3.8, 7.4, 43.6, 3.4, 0, 0, 0, 'metal'], ['box', MID, 3, 8, 3, 7.4, 38.4, 3.4, 0, 0, 0, 'metal'], ['slab', DK, 1.2, 5, 1.2, 5.4, 33, 3.4, 0.35, 0, 0, 'metal'], ['slab', DK, 1.2, 5, 1.2, 9.4, 33, 3.4, -0.35, 0, 0, 'metal']);
+  shopGlow.push(['oct', LT, 1.3, 1.3, 1.3, 7.4, 34, 5.4], ['slab', LT, 3.4, 1.2, 0.5, -15, 19.4, 11]);
+  // the ring outside: a hoop of pressure hull with cabins round it, their windows lit, on four trussed spokes
+  const ring = [['band', 0x6d7494, 58, 58, 58, 0, 0, 0, 0, 0, 0, 'dark'], ['turned1', 0x8088a8, 9, 12, 9, 0, 0, -6, 0, R, 0, 'metal'], ['turned1', 0x4a5070, 6, 4, 6, 0, 0, 6, 0, R, 0, 'dark']], ringGlow = [];
+  for (let i = 0; i < 36; i++) { const a = i * TAU / 36, c = Math.cos(a), s = Math.sin(a), k = i % 9, big = k === 0, w = big ? 15 : k % 3 === 0 ? 11 : 9.2, h = big ? 12 : 10.2;
+    ring.push([big || k % 3 === 0 ? 'box' : 'slab', big ? 0xa9afc6 : [0x7c829c, 0x565c7a, 0x6a708e][k % 3], w, h, big ? 13 : k % 3 === 0 ? 11 : 8.6, c * 62, s * 62, 0, a, 0, 0, k % 2 ? 'dark' : 'matte']);
+    if (big) ring.push(['slab', 0x3a4060, 6, 17, 4, c * 71, s * 71, 0, a, 0, 0, 'dark']);   // a radiator fin on every ninth
+    else for (const o of [-2.6, 0, 2.6]) if ((i * 7 + o * 5) % 4 > -1.5) { const x = c * (63 + (k % 3 ? 0 : 1)) - s * o, y = s * (63 + (k % 3 ? 0 : 1)) + c * o; ringGlow.push(['slab', i % 5 === 0 ? LT : WARM, 2.6, 1, 0.6, x, y, k % 3 === 0 ? 5.7 : 4.5, a], ['slab', WARM, 0.6, 1, 2.4, c * (62 + w / 2 + 0.2) - s * o, s * (62 + w / 2 + 0.2) + c * o, 0, a]); } }
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4, c = Math.cos(a), s = Math.sin(a); for (const o of [-2.6, 2.6]) ring.push(['slab', 0x59639c, 48, 1.3, 1.3, c * 32 - s * o, s * 32 + c * o, 0, a, 0, 0, 'metal']); for (let k = 0; k < 8; k++) ring.push(['slab', 0x7f8ac0, 7.6, 0.9, 0.9, c * (13 + k * 5.6), s * (13 + k * 5.6), 0, a + (k % 2 ? 0.78 : -0.78), 0, 0, 'metal']); }
+  return { top, topA, topB, pillar, mull, floor, deck, deckGlow, box, con, conGlow, conUp, conUpGlow, gate, gateGlow, gateUp, gateUpGlow, shop, shopGlow, shopUp, shopUpGlow, ring, ringGlow };
 })();
+// The windows' glass, one sheet laid over the band (bayLayout): two soft slanted streaks a pane, the room's lamps
+// mirrored near the top, dust gathered along the frame. It only adds a little light to what is outside.
+const bayGlass = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, clippingPlanes: BAYCLIP });
+bayGlass.userData.pane = { value: new THREE.Vector2(1, 1) };   // a pane's width, the band's height
+bayGlass.onBeforeCompile = sh => { sh.uniforms.grain = { value: grainRT.texture }; sh.uniforms.pane = bayGlass.userData.pane;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvW = (modelMatrix * vec4(position, 0.0)).xy;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D grain; uniform vec2 pane;')
+    .replace('#include <opaque_fragment>', `
+      vec2 p = vW / pane.xy + 0.5; vec2 q = vec2(fract(p.x), p.y); float g = texture2D(grain, vW * 0.012).r, s = q.x + q.y * 0.42 + floor(p.x) * 0.17;
+      float band = smoothstep(0.30, 0.34, s) * smoothstep(0.62, 0.58, s) * 0.55 + smoothstep(0.68, 0.70, s) * smoothstep(0.76, 0.74, s) * 0.4;
+      vec2 e = min(q, 1.0 - q) * pane; float rimd = exp(-min(e.x, e.y) * 0.16);
+      float lamps = exp(-pow((q.x - 0.5) * 5.0, 2.0)) * exp(-pow((q.y - 0.86) * 26.0, 2.0));
+      vec3 c = vec3(0.010, 0.016, 0.030) * band * (0.4 + 0.6 * q.y) * (0.5 + g) + vec3(0.012, 0.014, 0.026) * rimd * smoothstep(0.3, 0.75, g) + vec3(0.050, 0.036, 0.020) * lamps;
+      outgoingLight = c; diffuseColor.a = 1.0;
+      #include <opaque_fragment>`); };
+// A lamp's beam in the room's air: a soft-edged sheet that widens as it falls (one unit wide and high, hung from its top).
+const bayBeamGeo = new THREE.PlaneGeometry(1, 1); bayBeamGeo.translate(0, -0.5, 0);
+const bayBeam = (c, k, narrow) => new THREE.Mesh(bayBeamGeo, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c).multiplyScalar(k) }, narrow: { value: narrow } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  vertexShader: 'uniform float narrow; varying vec2 vQ; void main() { vQ = vec2(position.x * 2.0, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * mix(narrow, 1.0, vQ.y), position.yz, 1.0); }',
+  fragmentShader: INKY + `uniform vec3 c; varying vec2 vQ; void main() { float x = max(0.0, 1.0 - vQ.x * vQ.x); float y = max(0.0, 1.0 - vQ.y); gl_FragColor = vec4(c * x * x * y * sqrt(y), 1.0);
+      #ifdef TONE_MAPPING
+        gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
+      #endif
+    }` }));
+// the beams in each station, in its alcove's 100 by 100 box: from x, y, how wide at the foot, how long, colour, strength, how narrow at the lamp
+const BAY_BEAMS = { con: [[-9, 37, 60, 60, 0x4fb8ff, 0.05, 0.75]], gate: [[-24, 42, 26, 86, 0x9fdcff, 0.13, 0.3], [-8, 42, 26, 90, 0x9fdcff, 0.15, 0.3], [8, 42, 26, 90, 0x9fdcff, 0.15, 0.3], [24, 42, 26, 86, 0x9fdcff, 0.13, 0.3]], shop: [[-8, 40, 66, 84, 0xffc78a, 0.20, 0.25]] };
 const BAYM = { top: kitMesh('bay-top', BAY_KIT.top, M.bay), topA: kitMesh('bay-top-a', BAY_KIT.topA, bayClip(M.foeGlow)), topB: kitMesh('bay-top-b', BAY_KIT.topB, bayClip(M.foeGlow)),
   floor: kitMesh('bay-floor', BAY_KIT.floor, M.bay), deck: kitMesh('bay-deck', BAY_KIT.deck, M.bay), deckGlow: kitMesh('bay-deck-glow', BAY_KIT.deckGlow, bayClip(M.foeGlow)),
-  glass: new THREE.Mesh(kit('bay-glass', BAY_KIT.glass), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.009, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, clippingPlanes: BAYCLIP })),
+  glass: new THREE.Mesh(geo.plane, bayGlass),
   pillars: [0, 1].map(() => kitMesh('bay-pillar', BAY_KIT.pillar, M.bay)), mulls: [0, 1].map(() => kitMesh('bay-mull', BAY_KIT.mull, M.bay)),
   // each station: box (stretched over the button), up (stretched over the part above its words) and kit (its furniture, kept to shape)
   st: ['con', 'gate', 'shop'].map(k => { const box = kitMesh('bay-box', BAY_KIT.box, M.bay), up = new THREE.Group(), kt = new THREE.Group();
     up.add(kitMesh('bay-' + k + '-up', BAY_KIT[k + 'Up'], M.bay), kitMesh('bay-' + k + '-up-glow', BAY_KIT[k + 'UpGlow'], M.foeGlow));
-    kt.add(kitMesh('bay-' + k, BAY_KIT[k], M.craft), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); return { box, up, kit: kt }; }) };
+    kt.add(kitMesh('bay-' + k, BAY_KIT[k], M.bay), kitMesh('bay-' + k + '-glow', BAY_KIT[k + 'Glow'], M.foeGlow)); for (const [x, y, w, h, c, p, n] of BAY_BEAMS[k]) { const b = bayBeam(c, p, n); b.position.set(x, y, 9.6); b.scale.set(w, h, 1); up.add(b); }
+    return { box, up, kit: kt }; }) };
 const bayTop = new THREE.Group(); bayTop.add(BAYM.top, BAYM.topA, BAYM.topB);
 const bayDeck = new THREE.Group(); bayDeck.add(BAYM.deck, BAYM.deckGlow);
 bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mulls, ...BAYM.st.flatMap(s => [s.box, s.up, s.kit]));
 // outside: a second copy of the station's ring turning by, and the fliers (bayStep). Neither glows: the glow pass draws
 // glowing things alone, so a halo out there would shine through the wall.
-const bayRingG = new THREE.Group(), bayRing = kitMesh('station-ring', ST_KIT.ring, bayClip(M.craft)); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
+const bayRingG = new THREE.Group(), bayRing = kitMesh('bay-ring', BAY_KIT.ring, bayClip(M.craft)); bayRing.add(kitMesh('bay-ring-glow', BAY_KIT.ringGlow, bayClip(M.foeGlow))); bayRing.children[0].layers.disable(GLOW); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
 bay.add(bayIn, bayRingG, bayOut); bay.visible = false; scene.add(bay);
 const droneMeshes = [0, 1, 2].map(() => { const m = part(geo.oct, M.drone, 5, 7, 5); m.visible = false; scene.add(m); return m; });
 // The Laser Drone: a small drone off the ship's wing, with its beam (thin and yellow with a pale core, never red: it is yours).
@@ -1677,7 +2024,8 @@ function resize() {
   camera.updateProjectionMatrix();   // syncScene() places the camera every frame
   smokeCloud.m.uniforms.scale.value = camDist * pr / unitsPerPx;   // a puff `size` units across looks that size where the ships are
   scene.fog.near = camDist + 80; scene.fog.far = camDist + 900;
-  const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh * (2 * bh - vh) / vh, 1); nebula.tex.repeat.set(Math.max(1, asp * 2), 1);   // fill the view at its distance
+  const nd = camDist + 1700, nh = 2 * nd * Math.tan(FOV * Math.PI / 360) * 1.08; nebula.m.scale.set(nh * Math.max(asp, 0.5), nh * (2 * bh - vh) / vh, 1);   // fill the view at its distance
+  skyBake(asp, bh * pr);
   gridMat.uniforms.cell.value = 40 * nd / camDist;   // a square of the simulation's grid looks 40 units wide where the ships are
   // The page's column (#col: the HUD and every screen) is the field's width, but never under a phone's 402 px while the
   // window has room: screens stay window-sized, not field-sized. --fw, --fh: the field on screen, in px; --ftop: the bar
@@ -5262,13 +5610,33 @@ function arriveStation() {
 // space. The root is tiled down its own height with the bottom colour in each tile's top half and the top colour in its
 // lower half: the canvas covers the root's own tile, so above the page the strip is the top colour and below it the
 // bottom one. theme-color (the status bar's tint where a browser uses it) takes the top colour. Written only on change.
-const EDGE = { room: ['#091c66', '#020e43'], space: ['#010104', '#010108'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
+const EDGE = { room: ['#060a1e', '#03061b'], space: ['#090a20', '#060514'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
 const GATE = $('gate') || {};
 function edgeTone(k) {
   if (k === EDGE.k) return; EDGE.k = k; const [t, b] = EDGE[k], st = document.documentElement.style;
   st.background = 'linear-gradient(' + b + ' 50%,' + t + ' 50%) 0 0/100% 100% repeat-y ' + t;
   if (EDGE.meta) EDGE.meta.content = t;
 }
+// One frame of the sky. sp: how fast the ship goes by it (1 in play). The sheet, its near gas, the planet, the rocks, the
+// stars and the dust each move faster the nearer they are.
+function skyStep(dt, sp, room) {
+  const u = SKY.u, m = planet.m.position, launch = G.state === 'cut' && G.cut.kind === 'launch', off = nebula.tex.offset;
+  SKY.scroll += sp * dt; u.scroll.value = SKY.scroll; u.time.value += dt; u.stretch.value = clamp((sp - 1) / 0.8, 0, 1);
+  off.y = (off.y + SKY.rate * sp * dt) % 1; u.near.value.y = (u.near.value.y + (SKY.near - SKY.rate) * sp * dt) % 1; u.near.value.x = 0.37;
+  if (room !== SKY.room) { SKY.room = room; if (room) { planetSet(0, 640, 700, 560); SKY.passes = 1; } }   // the title: the station hangs over a blue world, seen through the window
+  if (!room) {
+    m.y -= SKY.planet * (launch ? 1 + 7 * G.cut.t / G.cut.dur : 1) * sp * dt;   // left behind at launch
+    if (m.y < -1200 - planet.m.scale.y / 2 && m.y > -8000) { m.y = -9000; SKY.next = skyRnd(25, 60); }
+    if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
+  }
+  planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
+  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.36, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
+  for (const h of hulks) { h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
+  // each six swarms the light of the sky turns a little, among its blues, violets and teals
+  const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = nebula.mat.color, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1;
+  c.setRGB(lerp(c.r, w[0], f), lerp(c.g, w[1], f), lerp(c.b, w[2], f));
+}
+nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -5386,10 +5754,7 @@ function syncScene(dt) {
   for (const z of zaps) if (z.t > 0) { z.t -= dt; if (z.t <= 0) z.line.visible = false; }
   // background
   const sp = G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
-  for (let i = 0; i < STARS; i++) { const j = i * 3 + 1, lim = 520 * (1 - stars.pos[j + 1] / 700); stars.pos[j] -= starV[i] * sp * dt; if (stars.pos[j] < -lim) stars.pos[j] = lim; }
-  stars.g.attributes.position.needsUpdate = true;
-  nebula.tex.offset.y += 0.012 * sp * dt;
-  for (const h of hulks) { h.position.y -= 14 * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = rand(-500, 500); } }
+  SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room);
 }
 
 // ---------- docking bay ----------
@@ -5424,7 +5789,7 @@ function bayLayout() {
   const hh = (BAYS.top - BAYS.bot) * k + 6, my = (BAYS.top + BAYS.bot) / 2 * k;
   BAYM.pillars.forEach((m, i) => { m.position.set((cc + (i ? 1 : -1) * (vis / 2 - 8)) * k, my, 10); m.scale.y = hh; });
   BAYM.mulls.forEach((m, i) => { m.position.set((cc + (i ? 1 : -1) * vis / 6) * k, my, 10); m.scale.y = hh; });
-  BAYM.glass.position.set(0, my, 6);
+  BAYM.glass.position.set(cc * k, my, 6); BAYM.glass.scale.set(vis * k + 30, hh, 1); bayGlass.userData.pane.value.set(vis / 3 * k, hh);
   // the stations: the floor they stand on is level, just above the highest of their words (a Range finds the words' top)
   const ids = ['btnConsole', 'btnPlay', 'btnStation'], rs = ids.map(id => $(id).getBoundingClientRect());
   let floor = 1e9;
@@ -5435,6 +5800,7 @@ function bayLayout() {
     s.up.position.set(cx, sy((r.top + fl) / 2) * ks, 14); s.up.scale.set(r.width * u / 100 * ks, (fl - r.top) * u / 100 * ks, 1);
     const c = Math.min(r.width * 0.9, (fl - r.top) * 0.95 * 100 / BAY.kitH) * u / 100;   // the furniture: as wide as the button lets it be, never taller than the wall
     s.kit.position.set(cx, sy(fl) * ks, 14); s.kit.scale.setScalar(c * ks);
+    BAYL.set(i, cx, sy(r.top) * ks - 10, 46, r.width * u * 0.5, [0x86d4ff, 0xd4ecff, 0xffc890][i], [4.6, 6.5, 6.5][i]);   // each station's own lamp: cool, white, and warm over the workbench
     if (i === 1) BAYS.ship = { x: W / 2 + sx(r.left + r.width / 2), y: H / 2 + FIELD.fy - (sy(fl) + c * BAY.padTop + BAY.shipUp) };   // the ship stands on the Launch bay's pad
   });
   // the deck: its top edge ("the line": the edge and the hazard stripe under it, BAY.stripe units deep in all) sits in the
@@ -5443,6 +5809,9 @@ function bayLayout() {
   const rr = $('btnReset').getBoundingClientRect(), ds = BAY.stripePx * u * k / BAY.stripe;
   bayDeck.scale.setScalar(ds); bayDeck.position.set(0, sy(rr.top - BAY.stripeGap - BAY.stripePx) * k, 10);
   BAYS.line = rr.top - BAY.stripeGap - BAY.stripePx;   // the deck's top edge on screen, in px (the tests read it)
+  // the other fixtures: two warm lamps over the header, two cool ones low on the deck, and the light of the world outside coming in through the glass
+  for (const sd of [-1, 1]) { BAYL.set(sd < 0 ? 3 : 4, (cc + sd * vis * 0.36) * k, BAYS.top * k + 34, 34, 38, 0xffcf9a, 5); BAYL.set(sd < 0 ? 5 : 6, (cc + sd * vis * 0.25) * k, bayDeck.position.y - 8, 26, 60, 0xa9c2ff, 1.4); }
+  BAYL.set(7, cc * k, my, 12, vis * 0.4, 0x7fb6ff, 2.6);
   const kr = bayK(BAY.ringZ); bayRingG.position.set((cc - vis * 0.22) * kr, (BAYS.top * 0.6 + BAYS.bot * 0.4) * kr, BAY.ringZ); bayRingG.scale.setScalar(BAY.ringScale);
 }
 // The planes that keep the room inside the column: each passes through the camera and the column's edge on screen, so it

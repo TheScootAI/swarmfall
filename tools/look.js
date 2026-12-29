@@ -15,11 +15,10 @@ const OUT = path.resolve(A[0] || path.join(__dirname, 'out', 'look')), ONLY = A[
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
 const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let cb = null, t = 1000, skip = false; window.requestAnimationFrame = f => { cb = f; return 1; };
-  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...x) { if (skip) return; const I = window.__info; I.calls++; I.tris += (k[4] === 'E' ? x[1] : x[2]) / 3 * (/Inst/.test(k) ? x[x.length - 1] : 1); return o.apply(this, x); }; }
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...x) { const w = window.__swarmfall, b = w && w.backdrop && w.backdrop.userData.SKY; if (skip && !(b && b.baking)) return; const I = window.__info; I.calls++; I.tris += (k[4] === 'E' ? x[1] : x[2]) / 3 * (/Inst/.test(k) ? x[x.length - 1] : 1); return o.apply(this, x); }; }
   const one = () => { t += 1000 / 60; const f = cb; cb = null; if (f) f(t); };
   // n frames, nothing drawn. each: run before every frame. safe: the ship cannot be lost (default)
   window.__step = (n, each) => { skip = true; const s = window.__swarmfall; for (let i = 0; i < n; i++) { if (s && window.__safe !== false) { s.P.hp = s.S.maxHp; s.G.revive = 9; } if (window.__x != null) s.P.target = window.__x; if (each && each(s, i)) return i; one(); } return n; };
-  // drawing stays on until the first __step: the reflections (PMREM) and anything else baked at load are made with real draws
   window.__shoot = () => { window.__info = { calls: 0, tris: 0 }; skip = false; one(); skip = true; };
   window.__go = (wave, up = {}, sec = 6.5) => { const s = window.__swarmfall; s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; s.startRun(true); __step(3000, s => s.G.state === 'play'); window.__x = 120; __step(sec * 60); };
   window.__clear = () => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; };
@@ -45,20 +44,34 @@ const VIEWS = {
   sim: { f: () => { const s = window.__swarmfall, G = s.G; __go(3, {}, 1); __clear(); G.wave = s.bossAt(1); s.startSim(); s.SIMS.waitT = 9; s.simBegin(); __step(420); } },
   shuttle: { f: () => { __go(1, {}, 5); const s = window.__swarmfall; s.G.queue.length = 0; s.G.flights = 0; __kill(s.G.enemies.filter(e => !e.dead)); __step(1800, s => { if (s.G.enemies.some(e => !e.dead)) __kill(s.G.enemies.filter(e => !e.dead)); return s.G.state === 'cut' && s.G.cut.kind === 'shuttle' && s.G.cut.t > s.G.cut.dur * 0.72; }); } },
   dock: { f: () => { const s = window.__swarmfall, G = s.G; __go(s.bossAt(1), {}, 6); __kill(G.enemies.filter(e => !e.dead && e.def.boss)); __step(3000, s => { if (s.G.boss == null) for (const e of s.G.enemies) if (!e.dead) s.despawn(e); return s.G.state === 'cut' && s.G.cut.kind === 'dock' && s.G.cut.t > s.G.cut.dur * 0.5; }); } },
+  // the sky alone: nothing in play, no words. sky: where it starts; sky2..: further on; moods, a planet of each kind; then a wide window
+  sky: { f: () => { __sky(3); }, more: [['sky2', 0, () => __skyGo(26)], ['sky2', 0], ['sky3', 0, () => __skyGo(27)], ['sky3', 0], ['sky4', 0, () => __skyGo(27)], ['sky4', 0]] },
+  sky812: { dev: { viewport: { width: 402, height: 812 }, deviceScaleFactor: 2 }, f: () => { __sky(3); }, more: [['sky812b', 0, () => __skyGo(40)], ['sky812b', 0], ['sky812c', 0, () => __skyGo(40)], ['sky812c', 0]] },   // the owner's window: no bars above and below the field, for the page's edge colours (EDGE)
+  skymood: { dev: { viewport: { width: 402, height: 812 }, deviceScaleFactor: 2 }, f: () => { __sky(3); }, more: [['skymood1', 0, () => { __sky(9); __skyGo(20); }], ['skymood1', 0], ['skymood2', 0, () => { __sky(15); __skyGo(20); }], ['skymood2', 0], ['skymood3', 0, () => { __sky(21); __skyGo(20); }], ['skymood3', 0]] },   // the sky's light as the bosses go by (SKY.moods)
+  skymoon: { f: () => { __sky(9, 1, 240, 60, 300); } },
+  skygiant: { f: () => { __sky(15, 2, 560, 330, 250); } },
+  skysea: { f: () => { __sky(21, 0, 500, 300, 100); } },
+  skylaunch: { f: () => { __sky(2); const k = window.__swarmfall.backdrop.userData; k.SKY.sp = 1.85; k.skyStep(1 / 60, 1.85, false); } },
+  skywide: { dev: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, f: () => { __sky(3, 2, 560, 330, 250); } },
+  titlewide: { dev: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, f: () => { __step(420); } },
+  titlesmall: { dev: { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2 }, f: () => { __step(420); } },
   // every ordinary kind, large, on the plain backdrop: for judging the models. Then the bosses.
   zoo: { f: () => { __zoo(['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], 2, 3.1); } },
   bosszoo: { f: () => { __zoo(['boss', 'cube', 'warden', 'siege', 'triad', 'final'], 2, 1.5); } },
   shipzoo: { f: () => { __zoo([], 2, 1); const s = window.__swarmfall; s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; } },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
-const ZOO = `window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201;
+const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
+  k.planet.m.position.y = -9000; k.SKY.next = 1e9; k.SKY.sp = 1; __skyGo(20); if (kind != null) k.planetSet(kind, r, x, y); };
+window.__skyGo = sec => { const k = window.__swarmfall.backdrop.userData; for (let i = 0; i < sec * 10; i++) k.skyStep(0.1, 1, false); dispatchEvent(new Event('resize')); };
+window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201;
   const es = types.map(t => { const e = s.spawnEnemy(t, 0, 0, t === 'boss' ? { tint: 0xff4f8b } : {}); e.state = 'form'; return e; }); s.G.state = 'pause'; s.G.eb.length = s.G.pb.length = 0;
   es.forEach((e, i) => { const x = (i % cols + 0.5) * 402 / cols - 201, y = 300 - Math.floor(i / cols) * (types.length > 6 ? 165 : 215); e.g.visible = true; e.g.position.set(x, y, 0); e.g.scale.setScalar(k * (e.elite ? 0.8 : 1)); e.g.rotation.set(0.2, 0.3, 0); }); }`;
 (async () => {
   const names = Object.keys(VIEWS).filter(n => !ONLY || ONLY.includes(n)), errors = []; fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const made = [];
-  const work = async () => { for (;;) { const n = names.shift(); if (!n) return; const v = VIEWS[n], t0 = Date.now(), ctx = await browser.newContext(PHONE), page = await ctx.newPage();
+  const work = async () => { for (;;) { const n = names.shift(); if (!n) return; const v = VIEWS[n], t0 = Date.now(), ctx = await browser.newContext(v.dev || PHONE), page = await ctx.newPage();
     try { await page.addInitScript(INIT); page.on('pageerror', e => errors.push(n + ': ' + e.message)); page.on('console', m => { if (m.type() === 'error' || /THREE/.test(m.text())) errors.push(n + ': ' + m.text().slice(0, 900)); });
       await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
       await page.goto('file://' + GAME + '?intro=off&sim=off&prologue=off&music=off&version=off&' + Q); await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
