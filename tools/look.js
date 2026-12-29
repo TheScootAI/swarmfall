@@ -158,9 +158,25 @@ const VIEWS = {
   amberturn: { f: () => { __amber(3, 6, [[1, 100, 170, 0.4], [3, 290, 330, 1.1]]); const s = window.__swarmfall; window.__ap = s.G.picks.slice(); s.G.picks.length = 0; },
     more: Array.from({ length: 76 }, (_, i) => ['amberturn' + String(i >> 1).padStart(2, '0'), 0, i % 2 ? null : () => { for (const p of window.__ap) p.core.rotation.y += 5 / 30; }]) },
   ambertrue: { f: () => { __ambertrue(3); }, more: [['x', 0, () => __shower()], ['ambertrue-shower', 12], ['ambertrue-shower2', 40], ['x', 0, () => __ambertrue(15)], ['ambertrue2', 0], ['x', 0, () => __shower()], ['ambertrue2-shower', 30]] },
+  // the Eagle Strike's pass (six frames, a tenth of a second apart), then one whole frame of it; the Rail Cannon charging, charged, then its bolt
+  // (railbolt: six frames, a 30th apart); the Shield Relay's dome with fire stopping on it, and its beacon on the way (relaydrop: six frames)
+  eagle: { strip: 6, gap: 9, top: 60, f: () => { __strat('eagle', 17); __step(24); } },
+  eagle1: { f: () => { __strat('eagle', 17); __step(46); }, more: [['eagle2', 22]] },
+  eagleboss: { f: () => { const s = window.__swarmfall; __strat('eagle', s.bossAt(1)); __step(58); } },
+  eaglezoo: { f: () => { __zoo([], 2, 1); const s = window.__swarmfall, o = s.scene.getObjectByName('eagle'); s.P.y = 2000; [[0, 230, 0], [0, -20, 0.9], [0, -260, -0.7]].forEach(([x, y, r]) => { const c = o.clone(); c.visible = true; c.position.set(x, y, 0); c.scale.setScalar(8); c.rotation.order = 'ZYX'; c.rotation.set(0, r, 0); s.scene.add(c); }); } },
+  rail: { f: () => { __strat('rail', 17); const s = window.__swarmfall; window.__x = 330; s.RLC.t = 2; __step(18); }, more: [['rail2', 60], ['x', 0, () => { const s = window.__swarmfall; s.RLC.t = 0; s.RLC.up = true; for (const e of s.G.enemies) if (Math.abs(e.x - s.P.x) < 40) s.despawn(e); }], ['rail3', 3]] },
+  railbolt: { strip: 6, gap: 3, top: 420, f: () => { __strat('rail', 17); __under(); __step(1); } },
+  railfull: { f: () => { __strat('rail', 17); __under(); __step(1); }, more: [['railfull2', 6], ['railfull3', 9]] },
+  railboss: { f: () => { const s = window.__swarmfall; __strat('rail', s.bossAt(1)); __step(400, s => { const e = s.G.enemies.find(e => e.def.boss); if (e) window.__x = e.x; return Math.abs(e.x - s.P.x) < 4; }); s.RLC.t = 0; __step(60, s => s.RAILS.bolts > 0); }, more: [['railboss2', 3]] },
+  relay: { f: () => { __strat('relay', 17); const s = window.__swarmfall; s.launchRelay(3); __step(40); __volley(); __step(16); }, more: [['relay2', 7], ['relay3', 12]] },
+  relaydrop: { strip: 6, gap: 5, top: 440, f: () => { __strat('relay', 17); const s = window.__swarmfall; s.launchRelay(3); __step(6); } },
+  relaybeam: { f: () => { __strat('relay', 17); const s = window.__swarmfall, L = s.G.enemies.find(e => e.laser); s.launchRelay(3); __step(40); if (L) { L.laser.phase = 'fire'; L.laser.t = 1.6; s.RLY.x = L.x; } __step(3); } },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
-const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
+const ZOO = `window.__strat = (id, wave) => { const s = window.__swarmfall; __go(wave, { [id]: 3, twin: 1 }, wave > 17 || s.isBossWave(wave) ? 9 : 7.2); s.clearStrats(); s.EAG.wait = id === 'eagle' ? 0 : 99; s.RLC.t = 99; s.RLY.wait = 99; };
+window.__under = () => { const s = window.__swarmfall, L = s.G.enemies.filter(e => !e.dead && e.state === 'form'); let b = 0; for (const e of L) { const n = L.filter(o => Math.abs(o.x - e.x) < 20).length; if (n > b) { b = n; window.__x = e.x; } } __step(90); s.RLC.t = 0; __step(400, s => { const e = s.G.enemies.find(e => !e.dead && e.state === 'form' && Math.abs(e.x - s.P.x) < 60) || s.G.enemies.find(e => !e.dead); if (e) window.__x = e.x; return s.RAILS.bolts > 0; }); };
+window.__volley = () => { const s = window.__swarmfall, G = s.G, x = s.RLY.x; G.eb.length = 0; for (let i = 0; i < 9; i++) G.eb.push({ x: x - 100 + i * 25, y: s.RLY.y - 120 + (i * 37) % 50, vx: (i % 3 - 1) * 14, vy: 210, r: i % 3 ? 5 : 7, kind: 0, dead: false }); s.fireMissile(x + 60, s.RLY.y - 170, -40, 150); s.fireMissile(x - 90, s.RLY.y - 190, 50, 150); };
+window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
   k.planet.m.position.y = -9000; k.SKY.next = 1e9; k.SKY.sp = 1; __skyGo(20); if (kind != null) k.planetSet(kind, r, x, y); };
 window.__skyGo = sec => { const k = window.__swarmfall.backdrop.userData; for (let i = 0; i < sec * 10; i++) k.skyStep(0.1, 1, false); dispatchEvent(new Event('resize')); };
 window.__icon = () => { const s = window.__swarmfall, k = s.backdrop.userData, fix = (o, key, v) => Object.defineProperty(o, key, { get: () => v, set() {} });   // fix: held at this value whatever each frame sets

@@ -24,6 +24,7 @@ const RULES = [
   [/\bSIMS?\b|sim[A-Z]|[hH]olo|\bWARP\b|startSim|G\.sim/, ['sim']],
   [/\bEMP\b|emp[A-Z]|launchEmp/, ['emp']],
   [/\bORBS?\b|[oO]rb[A-Z]|launchOrb/, ['orb']],
+  [/\bEAGLE_?\w*\b|\bEAG\b|[eE]agle|\bRAILS?\b|\bRAIL_RGB\b|\bRLC\b|\brail[A-Z]|[a-z]Rail\b|\bRELAY|\bRLY\b|[rR]elay|[sS]trat/, ['stratagem']],
   [/\bCLUSTER\b|\bCLUS\b|[cC]luster/, ['cluster']],
   [/\bTOOTS?\b|[tT]oot/, ['toot']],
   [/\bARC\b|updateArc|arcNearest/, ['arc']],
@@ -60,7 +61,7 @@ const RULES = [
 ];
 // The groups that draw with the effects' shaders: the looks of the boosters' clouds, blasts, bolts and drones, and the
 // screens' bottom bars (small), which the fast tier has anyway.
-const FX_GROUPS = ['gfx', 'clouds', 'toot', 'emp', 'arc', 'orb', 'cluster', 'sentry', 'small'];
+const FX_GROUPS = ['gfx', 'clouds', 'toot', 'emp', 'arc', 'orb', 'cluster', 'stratagem', 'sentry', 'small'];
 // Whole sections that bring in groups whatever the line says. The stage's own sub-sections are named too: a line belongs
 // to the nearest marker above it.
 const SECTIONS = {
