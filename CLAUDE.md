@@ -136,7 +136,7 @@ The script is split into sections, each marked with a `// ---------- name ------
 | the prologue | `startPrologue`, `proStep`, `PRO` |
 | version check | `latestBuild`, `askRefresh`, `newRun`, `refreshTo` (`BUILD` is at the top of the script) |
 | zones | `zonePick`, `zoneUnlock`, `hardUnlock` |
-| the Console | `openConsole`, `drawConsole`, `cxGo` |
+| the Console | `openConsole`, `drawConsole`, `cxGo`; its pictures of the enemies, drawn from their models as it runs: `CXP`, `cxPics`, `cxPose`, `cxShoot` (a new boss needs its parts' motion in `cxPose`) |
 | enemy introductions | `INTRO_TEXT`, `INTRO_NAME`, `introScan`, `introShow` |
 | test bench | `DBG`, `drawDebug`; a test run is `G.test`, `G.god` |
 | feedback | the speech-bubble button (a prefilled GitHub issue) |
@@ -177,7 +177,7 @@ A hidden screen the owner uses to try things on their phone. Open it from the ti
   - How hard: the owner found the Fracture Cube and Beam Warden "a touch too easy" on first meeting, asked for mites to come down while the Warden's beams are on, and for bosses to do more each time they are met. First-meeting numbers and their growth per visit are in `CUBE`, `WARDEN`, `SIEGE` and `TRIAD`.
   - Design rules the owner's preferences imply: one attack of the boss's own to read at a time (its helpers may fly meanwhile); every attack leaves a safe place reachable within its warning time at base steering speed (240 a second); gaps between beams must clear the ship and its shield (`BEAM_HALF + SHIELD_R` each side); bodies stay out of the ship's rows unless the lane is marked first (the Siege Beetle's charge, its only attack of its own: it shakes and smokes, harder and harder, and for the second half of that holds still over its lane, which is its own width straight below it, and drifts at most half its width as it comes down; no lines, since the owner took red lines for lasers); the model must look as wide as its hit circle (`e.rad`).
   - A glowing part cannot be hidden behind another part: the glow pass draws glowing things alone. Hide it with `visible` (the Siege Beetle's core while its shell is shut).
-  - A new boss needs: an `ET` entry, a line in `BOSSES`, a kit in `BOSSKIT` and a model branch in `buildEnemy()` that hangs its moving parts on `userData` (an ordinary enemy needs only an entry in `FOE`), set-up in `spawnBoss()`, an `update…` function called from `updateBoss()`, a branch in the model-motion chain in `updateEnemies()`, checks in `smoke.js`, pictures in `shots.js`, a portrait, and a card in the enemy guide.
+  - A new boss needs: an `ET` entry, a line in `BOSSES`, a kit in `BOSSKIT` and a model branch in `buildEnemy()` that hangs its moving parts on `userData` (an ordinary enemy needs only an entry in `FOE`), set-up in `spawnBoss()`, an `update…` function called from `updateBoss()`, a branch in the model-motion chain in `updateEnemies()`, checks in `smoke.js`, pictures in `shots.js`, a portrait, its motion in `cxPose` (the Console's picture), and a card in the enemy guide.
   - The Beam Warden's beams are `e.bm` and `e.beams`, not `e.laser`: that field marks a lancer everywhere.
 - **Two clocks.** `frame()` passes game time (`dt`) to everything. It runs slow during a boss's death scene (`G.speed` is below 1). Anything that must keep real pace, such as shake fading or a scene's own timer, uses `realDt`. The camera is placed afresh every frame in `syncScene()` from `camBase`; never set its position anywhere else.
 - **Graphics.** See the next section before touching anything that is drawn.

@@ -370,6 +370,19 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 .cx.locked{cursor:default;background:rgba(18,24,68,.45)}
 .cx.locked .nm{color:var(--dim);letter-spacing:.3em}
 .cx.locked .dot{display:grid;place-items:center;width:18px;height:18px;background:none;box-shadow:0 0 0 1.5px var(--line) inset;font:700 .7rem/1 var(--display);color:var(--dim)}
+/* The Enemies tab wears pictures of the models themselves (see cxPics); its pickups keep their dots, in the same column */
+.cxp .cx{grid-template-columns:var(--pic) minmax(0,1fr) auto;gap:0 10px;padding:3px 14px 3px 6px;min-height:58px}
+.cxp .cx.locked{min-height:44px}
+.cxp{--pic:52px}
+.cxp .cx .dot,.cxp .cx.locked .dot{justify-self:center}
+.cx .pic,.cx .pic canvas{display:block;width:var(--pic);height:var(--pic)}
+.cx .pic{background:radial-gradient(closest-side,rgba(104,116,214,.38),rgba(80,92,190,.2) 60%,rgba(60,70,160,0))}   /* a little light behind it, so its dark legs and rings show */
+.cx .pic .dot{margin:19px}
+/* An open enemy's model, on a soft light with no edge */
+#cxPic{align-self:center;flex:none;width:100%;max-width:340px;height:var(--ph);margin:-10px 0 -4px;--ph:clamp(150px,calc(var(--sh)*.25),216px);display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(92,104,206,.72),rgba(70,80,180,.56) 38%,rgba(46,54,136,.3) 68%,rgba(32,38,104,.1) 86%,rgba(28,34,96,0))}
+#cxPic[hidden]{display:none}
+#cxPic canvas{display:block;width:var(--ph);height:var(--ph)}
 .cxd{display:flex;flex-direction:column;gap:10px;min-width:0}
 .cxd p{line-height:1.45}
 .cxd .lede{max-width:none}
@@ -584,6 +597,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 
     <section id="scrConsole" class="screen" hidden>
       <div class="inner">
+        <div id="cxPic" aria-hidden="true" hidden><canvas></canvas></div>
         <p class="eyebrow" id="cxEyebrow">Ship's console</p>
         <h2 id="cxTitle">Console</h2>
         <p class="fine" id="cxNote"></p>
@@ -1007,7 +1021,7 @@ scene.fog = new THREE.Fog(0x080b1f, 1000, 2000);
 const FOV = 38;
 const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 4000);
 // Things on the GLOW layer are drawn a second time into a small buffer, blurred, and added back as a halo.
-const GLOW = 1;
+const GLOW = 1, PIC = 2;   // PIC: a model having its picture taken for the Console (cxShoot), and nothing else
 // A near star, high on the left: a warm key light, with little fill, so every model has a lit side and a dark side. The
 // cool light on the other edge is the rim in SURF_GLSL and the strips in the environment below, not a fifth light.
 const ambient = new THREE.AmbientLight(0x7d86d8, 0.28);
@@ -1017,7 +1031,7 @@ const sun = new THREE.DirectionalLight(0xfff0dc, 3.1); sun.position.set(-0.72, 0
 const shipLight = new THREE.PointLight(0x5fe8ff, 0, 190, 2), flashLight = new THREE.PointLight(0xffd0a0, 0, 420, 2);
 let flashPower = 0;
 function flash(x, y, power) { if (power > flashPower) { flashPower = power; flashLight.position.set(TX(x), TY(y), 45); } }
-for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(GLOW); scene.add(l); }   // on both layers, so both passes see the same lights
+for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(GLOW); l.layers.enable(PIC); scene.add(l); }   // on every layer, so each pass, and the Console's pictures, see the same lights
 // Reflections: a studio built for this game, mirrored by every glossy surface. A dark indigo room with one large warm
 // panel up on the left (the star), a cool strip down the right, a thin bright line overhead and a violet glow from below.
 // What faces the eye mirrors the dark behind the camera, so colours stay deep and only edges and curves catch light.
@@ -1419,7 +1433,7 @@ function skyBake(asp, px) {
   skyMat.uniforms.plain.value = plain ? 1 : 0; nebula.tex.colorSpace = plain ? '' : THREE.SRGBColorSpace; nebula.rt.dispose();   // level 0: the tile holds the screen's own colours, so the sheet is one plain read a pixel there
   planet.stale = true; try { bake(grainRT, grainMat); bake(nebula.rt, skyMat); } catch (e) { console.warn('sky', e); }
 }
-canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(() => { try { studio(); } catch (e) {} resize(); }); });   // the reflections are painted on the chip too
+canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(() => { try { studio(); } catch (e) {} resize(); cxRedo(); }); });   // the reflections are painted on the chip too
 // The simulation's backdrop: a hall made of light, drawn on the nebula's own sheet (so it fills the view at any shape of
 // screen). A grid of thin violet lines with a bluer one every fourth and a small cross where those meet, over a second,
 // deeper grid that slides more slowly; sparks of data run down some lines, a few squares breathe, and a band of light
@@ -3313,6 +3327,9 @@ geo.iris = new THREE.TorusGeometry(1, 0.13, 4, 16); geo.facet = new THREE.TorusG
 function eyeParts(ball, core) {
   if (core) { ball.add(part(geo.facet, EYE_M.facet, 0.74, 0.74, 0.74, 0, 0, 0.7), part(geo.facet, EYE_M.facet, 0.4, 0.4, 0.4, 0, 0, 0.95, Math.PI / 6), part(geo.sph, EYE_M.hot, 0.3, 0.3, 0.3, 0, 0, 0.8)); return ball; }
   ball.add(part(geo.iris, EYE_M.iris, 0.6, 0.6, 0.6, 0, 0, 0.76), part(geo.sph, EYE_M.hot, 0.42, 0.42, 0.42, 0, 0, 0.7)); return ball; }
+// An elite's ring, sized to its enemy. A whole wave can be elite, so the ring must sit inside its own place in the formation
+// (38 wide) and must not glow: forty glowing red rings washed every enemy's own colour out.
+function eliteRing(type, tier) { const hr = Math.min(ET[type].r + 4, ELITE.ring); return part(geo.eliteHoop, tier === 3 ? M.elite3 : tier === 2 ? M.elite2 : M.elite, hr, hr, hr); }
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
   if (FOE[type]) { const f = FOE[type]; g.add(kitMesh(type, f.body, M.foe, f.ao)); if (f.glow) g.add(kitMesh(type + '-glow', f.glow, M.foeGlow));
@@ -3357,11 +3374,9 @@ function spawnEnemy(type, c, r, o = {}) {
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 3 ? ELITE.t3.hp : e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
-    // A whole wave can be elite, so the ring must sit inside its own place in the formation (38 wide) and must not
-    // glow: forty glowing red rings washed every enemy's own colour out. A lancer keeps its size: its beam is part
-    // of its model, and must look as wide as it hits.
+    // A lancer keeps its size: its beam is part of its model, and must look as wide as it hits.
     if (type !== 'lancer') { e.g.scale.setScalar(ELITE.size); e.rad *= 1.1; }
-    const hr = Math.min(def.r + 4, ELITE.ring); e.halo = part(geo.eliteHoop, e.tier === 3 ? M.elite3 : e.tier === 2 ? M.elite2 : M.elite, hr, hr, hr); e.g.add(e.halo);
+    e.halo = eliteRing(type, e.tier); e.g.add(e.halo);
   }
   e.meshes = []; e.g.traverse(m => { if (m.isMesh) { m.userData.base = m.material; e.meshes.push(m); } });
   if (type === 'lancer') {   // its beam: added after the list above so the hit-flash leaves it alone
@@ -6218,9 +6233,9 @@ function bayModel(key) {   // a model from that kind's spares, or a new one (bui
   const list = BAYS.models[key] || (BAYS.models[key] = []);
   let g = list.pop();
   if (!g) {
-    const elite = key.endsWith('!'), type = elite ? key.slice(0, -1) : key, def = ET[type];
+    const elite = key.endsWith('!'), type = elite ? key.slice(0, -1) : key;
     g = buildEnemy(type);
-    if (elite) { const hr = Math.min(def.r + 4, ELITE.ring), h = part(geo.eliteHoop, M.elite, hr, hr, hr); g.add(h); g.userData.halo = h; }
+    if (elite) g.add(g.userData.halo = eliteRing(type, 1));
     g.traverse(o => { o.layers.disable(GLOW); if (o.material) o.material = bayClip(o.material); }); g.scale.setScalar(BAY.scale * (BAY.size[type] || 1) * (elite && type !== 'lancer' ? ELITE.size : 1)); bayOut.add(g);
   }
   g.visible = true; g.rotation.set(0, 0, 0); return g;
@@ -6755,8 +6770,8 @@ const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // th
 // The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, colour.
 function cxLists(tab) {
   if (tab === 'e') {
-    const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k), col: cxCol(k === 'elite' ? ENEMY_RED_RGB : ET[k].col) }));
-    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + bossAt(i + 1), col: cxCol(ET[b.type].col) }));
+    const foe = CX_ORDER.map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: 'Swarm ' + codexArrives(k), col: cxCol(k === 'elite' ? ENEMY_RED_RGB : ET[k].col), pic: true }));
+    const boss = BOSSES.map((b, i) => ({ key: 'e:' + b.type, seen: !!meta.seen[b.type], name: b.name, tag: 'Swarm ' + bossAt(i + 1), col: cxCol(ET[b.type].col), pic: true }));
     const odd = ['scrap', 'heart', 'missile'].map(k => ({ key: 'e:' + k, seen: !!meta.seen[k], name: INTRO_NAME[k], tag: INTRO_KIND[k], col: CX_GOOD[k] }));
     return [['Enemies', foe], ['Bosses', boss], ['Pickups and hazards', odd]];
   }
@@ -6792,6 +6807,119 @@ function cxDetail(key) {
   return { eyebrow: 'Station module', name: m.n, html: '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
     cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
 }
+// The pictures. The owner: "show the enemies instead of just a dot. And the detail page for them." The pictures are the game's own
+// models (buildEnemy), drawn as the game runs, so a changed model shows here by itself. A model is put in the game's scene
+// for one draw, alone on the PIC layer, so the usual lights, reflections and shaders are used and nothing is added; it is
+// drawn into a corner of the game's own canvas (no second WebGL context: phones limit them) and copied from there to a small
+// 2D canvas, just before the frame itself is drawn over it (cxPics, from frame()). The list's pictures are drawn once, a few
+// a frame, and kept; an open entry's is drawn afresh each time the room behind is. Only what this save has met is ever drawn.
+// still: the moment of its motion each is shown at in the list (0 when not named). pace: its motion against the game's.
+// fill: how much of its picture a model takes up (a boss more). turn: how far it leans to each side to show itself off.
+const CXP = { got: {}, key: '', want: [], live: null, t: 0, rt: null, mat: null, aa: true, dirty: false, pace: 0.55, fill: 0.9, bossFill: 0.98, liveFill: 0.94, turn: 0.32, tip: 0.24, shots: 0,
+  still: { final: Math.PI / 4 / 0.9 }, arm: 36 };   // the Queen: her plates in the corners. arm: how far out the Triad's guards are (in play from TRIAD.fling.orbit, pulled in, to TRIAD.orbit)
+const picCam = new THREE.PerspectiveCamera(24, 1, 10, 1000), picV = new THREE.Vector3(), picCol = new THREE.Color(), picSize = new THREE.Vector2(), PIC_TAN = Math.tan(12 * Math.PI / 180); picCam.layers.set(PIC);
+// One model to picture: root (which leans it), g (what the game would move) and, for the Triad, its three guards.
+function cxModel(id) {
+  const root = new THREE.Group(), type = id === 'elite' ? 'mite' : id, g = buildEnemy(type, BOSS_TINT[0]), m = { id, type, root, g, ring: null, guards: null, x: 0, y: 0, z: 0 };
+  if (id === 'elite') g.add(m.ring = eliteRing(type, 1));
+  if (type === 'siege') g.userData.core.visible = false;   // its shell is shut
+  root.add(g);
+  if (type === 'triad') m.guards = [0, 1, 2].map(() => { const o = buildEnemy('triadGuard'); o.scale.setScalar(TRIAD.guard); o.userData.spoke.scale.x = CXP.arm / TRIAD.orbit / TRIAD.guard; root.add(o); return o; });
+  root.traverse(o => o.layers.set(PIC));
+  return m;
+}
+// The motion it has in its place in the formation (or as a boss sways), as updateEnemies() gives it, t seconds in.
+function cxPose(m, t, live) {
+  const r = m.g.rotation, u = m.g.userData, sin = Math.sin;
+  m.root.rotation.set(CXP.tip + (live ? sin(t * 0.52) * 0.12 : 0), live ? -sin(t * 0.8 + 1) * CXP.turn : -0.3, 0);
+  if (m.type === 'mite') { r.y = sin(t * 2.6) * 0.45; r.x = sin(t * 1.7) * 0.18; }
+  else if (m.type === 'wasp') r.y = sin(t * 3) * 0.5;
+  else if (m.type === 'weaver') { r.x = t * 1.7; r.y = t * 2.3; }
+  else if (m.type === 'latcher') r.y = sin(t * 2.4) * 0.5;
+  else if (m.type === 'splitter') { r.z = t * 2.5; r.y = sin(t * 2) * 0.6; }
+  else if (m.type === 'triplet') { r.z = t * 1.6; r.y = sin(t * 1.4) * 0.4; }
+  else if (m.type === 'beetle') r.y = sin(t * 1.5) * 0.35;
+  else if (m.type === 'lancer') r.y = sin(t * 1.3) * 0.25;
+  else if (m.type === 'cube') { r.z = t * 0.5; r.y = sin(t * 1.3) * 0.4; }
+  else if (m.type === 'warden') { u.body.rotation.y = sin(t * 1.1) * 0.35; u.ring.rotation.z = t * 0.7; u.ring.rotation.x = sin(t * 0.7) * 0.35; }
+  else if (m.type === 'siege') u.body.rotation.y = sin(t * 1.3) * 0.25;
+  else if (m.type === 'final') { u.body.rotation.y = sin(t * 1.2) * 0.22; u.body.rotation.x = sin(t * 0.9) * 0.1; u.plates.rotation.z = t * 0.9; }
+  else if (m.type === 'boss') { u.core.rotation.y = t * 0.6; u.core.rotation.x = t * 0.25; u.ring.rotation.z = -t * 0.9; u.ring.rotation.x = sin(t * 0.8) * 0.5; }
+  else if (m.type === 'triad') {
+    u.spin.rotation.z = t * 0.8; u.spin.rotation.y = sin(t * 1.2) * 0.3;
+    for (let k = 0; k < 3; k++) { const a = Math.PI / 2 - t * TRIAD.spin + k * TAU / 3, o = m.guards[k]; o.position.set(Math.cos(a) * CXP.arm, sin(a) * CXP.arm, 0); o.rotation.z = a; o.userData.spin.rotation.z = t * 2.2; }
+  }
+  if (m.ring) ringFace(m.ring, m.g, t);
+}
+// Where the camera must stand for the whole of it to fill its picture: found from the model's own corners, over `n` moments of
+// its motion from t0 on, so a model that changes needs no number changed here.
+function cxFit(m, t0, n, live, fill) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, back = 0; const k = PIC_TAN * fill;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      cxPose(m, t0 + i * 0.83, live); m.root.updateMatrixWorld(true);
+      m.root.traverseVisible(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position, step = n > 1 ? 7 : 1;   // a step of 7 takes corners of every triangle in turn
+        for (let j = 0; j < a.count; j += step) { picV.fromBufferAttribute(a, j).applyMatrix4(o.matrixWorld);
+          if (pass) back = Math.max(back, picV.z + Math.max(Math.abs(picV.x - m.x), Math.abs(picV.y - m.y)) / k);
+          else { x0 = Math.min(x0, picV.x); x1 = Math.max(x1, picV.x); y0 = Math.min(y0, picV.y); y1 = Math.max(y1, picV.y); } } });
+    }
+    m.x = (x0 + x1) / 2; m.y = (y0 + y1) / 2;
+  }
+  m.z = back; return m;
+}
+// Draws a model into a 2D canvas, over the whole of it, on nothing (see-through). over: how many times the size it is drawn at, then shrunk. It must run just before draw(), which paints over
+// the corner it used. With the effects on it is drawn as the game's frame is, into a high-range buffer (with smoothed edges), and
+// one small pass tone-maps it; with them off, straight to the canvas, twice the size, and shrunk. Everything it sets is put back.
+function cxShoot(m, cv, over) {
+  const px = cv.width, most = Math.min(canvas.width, canvas.height), pr = renderer.getPixelRatio(), hi = GFX.q > 0, d = Math.min(most, hi ? px : px * 2);
+  renderer.getClearColor(picCol); const alpha = renderer.getClearAlpha(); renderer.getSize(picSize);
+  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0);
+  try {
+    if (hi) {
+      if (!CXP.rt) { const gl = renderer.getContext(); CXP.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;   // not every chip smooths the edges of a high-range buffer: there it is drawn larger instead
+        CXP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: CXP.aa ? 4 : 0 });
+        CXP.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: CXP.rt.texture } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+          fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main() { vec4 c = texture2D(t, vUv); float a = c.a; gl_FragColor = vec4(a > 0.0 ? c.rgb / a : c.rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor = vec4(gl_FragColor.rgb * a, a); }' }); }
+      const k = Math.round(d * (CXP.aa ? over : Math.max(over, 1.5))); CXP.rt.setSize(k, k); renderer.setRenderTarget(CXP.rt); renderer.render(scene, picCam); renderer.setRenderTarget(null);
+      renderer.setViewport(0, 0, d / pr, d / pr); bakeSheet.material = CXP.mat; renderer.render(bakeScene, camera);
+    } else { renderer.setRenderTarget(null); renderer.setViewport(0, 0, d / pr, d / pr); renderer.render(scene, picCam); }
+    const g = cv.getContext('2d'); g.clearRect(0, 0, px, px); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, canvas.height - d, d, d, 0, 0, px, px);
+  } finally { scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
+  CXP.shots++;
+}
+const cxPx = el => Math.round(el.clientWidth * Math.min(3, Math.max(2, dpr())));
+// Fills the list's empty places from what is kept, and queues the rest; or sets up an open entry's model.
+function cxPicList() {
+  const key = GFX.q + ' ' + dpr(); if (key !== CXP.key) { CXP.key = key; CXP.got = {}; }
+  CXP.want.length = 0; CXP.live = null;
+  for (const el of $('cxBody').querySelectorAll('.pic')) { const id = el.parentNode.dataset.id.slice(2); if (CXP.got[id]) el.append(CXP.got[id]); else CXP.want.push({ id, el }); }
+}
+function cxPicOpen(id) {
+  const box = $('cxPic'), cv = box.firstChild; CXP.want.length = 0; CXP.live = null; cv.width = cv.height = 1;   // an entry with no model (a pickup, an upgrade) has none, and leaves nothing of the last one behind
+  box.hidden = !id; if (!id) return;
+  CXP.t = CXP.still[id] || 0; CXP.live = cxFit(cxModel(id), CXP.t, reduceMotion ? 1 : 24, !reduceMotion, CXP.liveFill); CXP.dirty = true;
+}
+function cxRedo() { CXP.got = {}; CXP.dirty = true; if (screenUp === 'scrConsole' && !CX.open) cxPicList(); }   // the graphics chip lost everything: draw them again
+// From frame(), just before the room behind the Console is drawn. dt: the real time since the last time.
+function cxPics(dt) {
+  if (renderer.getContext().isContextLost()) return;
+  const L = CXP.live;
+  if (L) {
+    const cv = $('cxPic').firstChild, px = cxPx(cv); if (!px) return;
+    if (cv.width !== px) { cv.width = cv.height = px; CXP.dirty = true; }
+    if (reduceMotion && !CXP.dirty) return;
+    if (!reduceMotion) CXP.t += dt * CXP.pace;
+    CXP.dirty = false; cxPose(L, CXP.t, !reduceMotion); cxShoot(L, cv, 1); return;
+  }
+  if (!CXP.want.length) { if (CXP.rt && CXP.rt.width > 4) CXP.rt.setSize(4, 4); return; }   // done: give the buffer's memory back
+  const t0 = performance.now();
+  do {
+    const w = CXP.want.shift(), boss = !!(ET[w.id] && ET[w.id].boss), cv = document.createElement('canvas'), px = cxPx(w.el); if (!px) continue;
+    cv.width = cv.height = px;
+    try { const t = CXP.still[w.id] || 0, m = cxFit(cxModel(w.id), t, 1, false, boss ? CXP.bossFill : CXP.fill); cxShoot(m, cv, 2); CXP.got[w.id] = cv; w.el.append(cv); }
+    catch (e) { console.warn('picture', e); w.el.innerHTML = '<i class="dot"></i>'; }
+  } while (CXP.want.length && performance.now() - t0 < 5);
+}
 function drawConsole() {
   const open = CX.open, lists = !open && cxLists(CX.tab);
   $('cxTabs').hidden = !!open; $('cxNote').hidden = !!open;
@@ -6799,14 +6927,16 @@ function drawConsole() {
   if (open) {
     const d = cxDetail(open);
     $('cxEyebrow').textContent = d.eyebrow; $('cxTitle').textContent = d.name; $('cxBody').innerHTML = '<div class="cxd">' + d.html + '</div>';
+    const id = open.slice(2); cxPicOpen(open[0] === 'e' && (id === 'elite' || ET[id]) ? id : '');
   } else {
     let seen = 0, all = 0;
     $('cxBody').innerHTML = lists.map(([head, list]) => {
       const got = list.filter(x => x.seen).length; seen += got; all += list.length;
       return '<h3 class="grp">' + head + ' <span>' + got + ' of ' + list.length + '</span></h3>' + list.map(x => x.seen
-        ? '<button class="cx" type="button" data-id="' + x.key + '"><i class="dot' + (x.sq ? ' sq' : '') + '" style="--c:' + x.col + '"></i><span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
+        ? '<button class="cx" type="button" data-id="' + x.key + '">' + (x.pic ? '<span class="pic" aria-hidden="true"></span>' : '<i class="dot' + (x.sq ? ' sq' : '') + '" style="--c:' + x.col + '"></i>') + '<span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
         : '<div class="cx locked"><i class="dot">?</i><span class="nm">???</span><span class="tg"></span></div>').join('');
     }).join('');
+    cxPicOpen(''); $('cxBody').classList.toggle('cxp', CX.tab === 'e'); cxPicList();
     $('cxEyebrow').textContent = "Ship's console"; $('cxTitle').textContent = 'Console';
     $('cxNote').textContent = (CX.tab === 'e' ? 'Logged ' + seen + ' of ' + all + '. Each one is logged the first time you meet it.' : 'Logged ' + seen + ' of ' + all + '. A booster is logged once a shuttle offers it, a module once the station fits it.') + ' Tap one to read it.';
   }
@@ -6816,7 +6946,7 @@ function openConsole() { CX.open = ''; CX.tab = 'e'; drawConsole(); show('scrCon
 function cxGo(key) {
   const scr = $('scrConsole'), was = CX.open;
   if (key) CX.top = scr.scrollTop;
-  CX.open = key; drawConsole();
+  CX.open = key; drawConsole(); BEHIND.at = -1e9;   // its picture is drawn on the very next frame
   scr.scrollTop = key ? 0 : CX.top; fitScreens();
   const b = key ? $('cxBack') : $('cxBody').querySelector('[data-id="' + was + '"]');
   if (b) b.focus({ preventScroll: true });
@@ -7585,6 +7715,7 @@ function frame(now) {
     if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
     realDt = BEHIND.real;
   }
+  if (screenUp === 'scrConsole') cxPics(BEHIND.real);   // before the frame, which paints over what it leaves on the canvas
   syncScene(paused ? 0 : BEHIND.dt);
   draw(BEHIND.dt); BEHIND.id = screenUp; BEHIND.at = now; BEHIND.dt = BEHIND.real = 0; BEHIND.draws++;
   if (G.state === 'play') gfxWatch(ms);
@@ -7658,7 +7789,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>

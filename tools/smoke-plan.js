@@ -49,7 +49,7 @@ const RULES = [
   [/\bBUILD\b|\bVER\b|newRun|latestBuild|newerBuild|askRefresh|refreshTo|scrNew|buildtag/, ['version']],
   [/meta\.stats|STAT_KEYS|freshStats|addStats|bayStats|G\.run\.(kills|kinds|shots|hits|got)/, ['stats']],
   [/\bBAYS?\b|[bB]ay[A-Z]|bayLayout|\.bay|#bay|\bPWA\b|pwa/, ['bay']],
-  [/\bCODEX\b|\bCX\b|cx[A-Z]|openConsole|drawConsole|scrConsole|btnConsole|seenUp/, ['console']],
+  [/\bCODEX\b|\bCXP?\b|cx[A-Z]|openConsole|drawConsole|scrConsole|btnConsole|seenUp/, ['console']],
   [/\bPADS?\b|pad[A-Z]|padfocus|\.padonly|[gG]amepad/, ['pad']],
   [/\bRUM\b|[rR]umble|vibrate/, ['rumble']],
   [/fieldRect|\bFIELD\b|maskT|maskB|unitsPerPx|visH|camBase|--fw|--fh|--ftop|--colw/, ['field']],
