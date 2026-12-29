@@ -1017,11 +1017,11 @@ const GROUPS = {
     { const q = (await open(STEPQ, PHONE, STEP)).page;
       const sk = await q.evaluate(() => {
         const s = window.__swarmfall, G = s.G, P = s.P; __step(5); s.startRun(true); for (let i = 0; i < 2000 && G.state !== 'play'; i++) __step(1);
-        const out = { most: 0, wait: s.SEEKER.wait, gaps: [], pods: [] };
+        const out = { most: 0, dmg: 0, wait: s.SEEKER.wait, gaps: [], pods: [] };
         for (const lv of [1, 2, 3]) {
           G.wave = 7; s.nextWave(); G.up = { missile: lv }; s.recalc(); let end = null, was = false, t = 0; const gaps = [], seen = new Set();
           for (let i = 0; i < 60 * 15 && G.state === 'play'; i++) {
-            P.inv = 9; P.fireT = 9; __step(1); t += 1 / 60; const live = G.pb.filter(b => b.kind === 1 && !b.dead); out.most = Math.max(out.most, live.length); for (const b of live) seen.add(b);
+            P.inv = 9; P.fireT = 9; __step(1); t += 1 / 60; const live = G.pb.filter(b => b.kind === 1 && !b.dead); out.most = Math.max(out.most, live.length); for (const b of live) { seen.add(b); out.dmg = +(b.dmg / s.S.dmg).toFixed(2); }
             if (live.length && !was && end !== null) gaps.push(t - end); if (!live.length && was) end = t; was = live.length > 0;
           }
           out.gaps.push(gaps.length ? +Math.min(...gaps).toFixed(2) : -1); out.pods.push(seen.size);
@@ -1031,7 +1031,7 @@ const GROUPS = {
         const e = s.spawnEnemy('mite', { x: 180, y: 300 }); e.state = 'form'; G.pb.push({ x: 60, y: 300, vx: 0, vy: 0.001, dmg: 1, pierce: 0, rico: 0, crit: false, kind: 1, hit: null, life: 0, dead: false, scored: false, fly: s.SEEKER.fuse }); const b = G.pb[0]; __step(2); out.fuse = b.dead;
         // the station's rack and the booster: three levels between them
         const u = s.UP.find(x => x.id === 'missile'); s.meta.up.missile = 1; if (s.meta.mods && !s.meta.mods.includes('missile')) s.meta.mods.push('missile'); G.test = false; G.up = { missile: 2 }; s.recalc(); out.cap = [s.S.missile, u.ok()]; G.up = { missile: 1 }; s.recalc(); out.less = [s.S.missile, u.ok()]; return out; });
-      check(sk.most === 1 && sk.pods.every(n => n > 3), 'Seeker Pod: never more than one missile in the air, at any level', JSON.stringify(sk));
+      check(sk.most === 1 && sk.dmg === 2 && sk.pods.every(n => n > 3), 'Seeker Pod: never more than one missile in the air, at any level, each for twice a shot\'s damage', JSON.stringify(sk));
       check(sk.gaps.every((g, i) => g > sk.wait[i] - 0.05 && g < sk.wait[i] + 0.25), 'Seeker Pod: the wait for the next (1.5, 1, 0.5 s) starts when the last has gone off', JSON.stringify(sk.gaps));
       check(sk.fuse && sk.cap[0] === 3 && !sk.cap[1] && sk.less[0] === 2 && sk.less[1], 'Seeker Pod: one left circling goes off by itself; the rack and the booster make three levels between them', JSON.stringify([sk.fuse, sk.cap, sk.less])); await q.close(); }
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
