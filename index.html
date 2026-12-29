@@ -7235,9 +7235,12 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 // which stops that before it starts. Only that one: a first touch is left alone, because a phone lets sound start
 // only from an ordinary tap, and refusing every touch (the first version of this) may be what left the owner without
 // sound. Buttons, links, text boxes and the scrolling screens always keep theirs. Steering uses pointer events, which
-// this does not affect. The listener has to be non-passive to be allowed to refuse.
+// this does not affect. The listener has to be non-passive to be allowed to refuse. The gap between the two taps is
+// taken from the touches' own times, not from when this code got to run: on a busy frame the second one is heard late,
+// looked like a tap of its own, and let the magnifier through.
+const TAP_GAP = 650;   // ms from a finger lifting to the next one landing that still counts as a double tap (iOS itself waits about 350)
 let touchEnded = -1e9;
-addEventListener('touchend', () => { touchEnded = performance.now(); audioInit(); }, { passive: true });
+addEventListener('touchend', e => { touchEnded = e.timeStamp; audioInit(); }, { passive: true });
 // An iPhone lets sound start only from the end of a tap (touchend, click), not from its start (pointerdown, where
 // audioInit also runs). Without these, the title theme waited for a button that starts sound itself: the owner heard
 // none on the title screen until they had opened the test bench.
@@ -7246,7 +7249,7 @@ addEventListener('click', () => audioInit(), true);
 // it, so the owner still heard no title music until they tapped the logo (which has its own click) to open the test
 // bench. A click handler on each screen and on the playfield makes any tap there a click, and so a start for sound.
 for (const el of [...document.querySelectorAll('.screen'), canvas]) el.addEventListener('click', () => {});
-addEventListener('touchstart', e => { const t = e.target; if (e.cancelable && performance.now() - touchEnded < 450 && !(t && t.closest && t.closest('button, a, input, textarea, select, label, .screen, #fb'))) e.preventDefault(); }, { passive: false });
+addEventListener('touchstart', e => { const t = e.target; if (e.cancelable && e.timeStamp - touchEnded < TAP_GAP && !(t && t.closest && t.closest('button, a, input, textarea, select, label, .screen, #fb'))) e.preventDefault(); }, { passive: false });
 addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, audioInit, { capture: true, passive: true });   // releases count as gestures on phones; presses do not
 // A page in the background draws no frames, so the music's own fade-out never runs and it played on. The owner: "When the game

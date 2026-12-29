@@ -104,8 +104,8 @@ const GROUPS = {
     // the second tap of a double tap on the playfield refuses the phone's own gesture (its text magnifier, a zoom); a first tap is left alone, since sound may only start from an ordinary tap; a button always keeps its tap
     const tch = await page.evaluate(() => new Promise(done => { const fire = (el, type = 'touchstart') => { const ev = new TouchEvent(type, { bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev.defaultPrevented; }, stage = document.getElementById('stage'), out = {};
       setTimeout(() => { out.first = fire(stage); fire(stage, 'touchend'); out.second = fire(stage); out.button = fire(document.getElementById('btnPause')); fire(stage, 'touchend');
-        setTimeout(() => { out.later = fire(stage); done(out); }, 600); }, 600); }));
-    check(tch.first === false && tch.second === true && tch.button === false && tch.later === false, 'only the second tap of a double tap on the playfield refuses the phone\'s own gesture; a first tap, a later tap and a button keep theirs', JSON.stringify(tch));
+        setTimeout(() => { out.later = fire(stage); fire(stage, 'touchend'); const ev = new TouchEvent('touchstart', { bubbles: true, cancelable: true }), t = performance.now(); while (performance.now() - t < 900); stage.dispatchEvent(ev); out.busy = ev.defaultPrevented; done(out); }, 800); }, 800); }));   // busy: a second tap at once, but heard 0.9 s late by a page busy drawing
+    check(tch.first === false && tch.second === true && tch.button === false && tch.later === false && tch.busy === true, 'only the second tap of a double tap on the playfield refuses the phone\'s own gesture, even when a busy page hears it late; a first tap, a later tap and a button keep theirs', JSON.stringify(tch));
     s = await playTo(x => x.state === 'clear' && x.wave === 1);
     check((await page.textContent('#toast')).includes('Booster shuttle inbound'), 'the shuttle is announced after wave 1');
     // the quiet after a wave lasts 3 seconds (CLEAR.wave) before the next wave, or the shuttle
