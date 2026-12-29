@@ -1556,6 +1556,7 @@ for (let i = 0; i < 4; i++) {
         float lit = clamp(dot(m, l) + ((tx.y - tl.y) * 1.3 + (tx.x - tl.x) * 1.6), 0.0, 1.0) * smoothstep(-0.12, 0.2, dot(m, l));
         vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * (lit * lit * 0.8 + lit * 0.45 + 0.07) * vec3(1.10, 1.0, 0.95);
         c += tint * vec3(0.25, 0.42, 0.75) * pow(1.0 - max(m.z, 0.0), 3.0) * max(0.0, dot(m.xy, vec2(0.7, -0.5))) * 0.4 + vec3(0.0022, 0.0027, 0.0085);   // a breath of the sky's own light on the other edge, and distance laid over it all
+        c = mix(c, vec3(0.0030, 0.0036, 0.0115), 0.62);   // far off: most of a rock is lost in the haze, so it can never be taken for something to dodge
         c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY));
         #ifdef TONE_MAPPING
           gl_FragColor = vec4(toScreen(c), 1.0);
@@ -2086,7 +2087,7 @@ const bay = new THREE.Group(), bayIn = new THREE.Group(), bayOut = new THREE.Gro
     ['turned1', DK, 6, 3.6, 6, 33, 12.4, 3, 0, 0, 0, 'metal'], ['box', 0x8d97c8, 5, 30, 5, 33, 30, 3, 0, 0, 0, 'paint'], ['oct', DK, 4.6, 4.6, 4.6, 33, 45, 3, 0, 0, 0, 'metal'], ['box', 0x8d97c8, 28, 4, 5, 20.4, 44.4, 3.4, 0.05, 0, 0, 'paint'], ['oct', DK, 3.8, 3.8, 3.8, 7.4, 43.6, 3.4, 0, 0, 0, 'metal'], ['box', MID, 3, 8, 3, 7.4, 38.4, 3.4, 0, 0, 0, 'metal'], ['slab', DK, 1.2, 5, 1.2, 5.4, 33, 3.4, 0.35, 0, 0, 'metal'], ['slab', DK, 1.2, 5, 1.2, 9.4, 33, 3.4, -0.35, 0, 0, 'metal']);
   shopGlow.push(['oct', LT, 1.3, 1.3, 1.3, 7.4, 34, 5.4], ['slab', LT, 3.4, 1.2, 0.5, -15, 19.4, 11]);
   // the ring outside: a hoop of pressure hull with cabins round it, their windows lit, on four trussed spokes
-  const ring = [['band', 0x6d7494, 58, 58, 58, 0, 0, 0, 0, 0, 0, 'dark'], ['turned1', 0x8088a8, 9, 12, 9, 0, 0, -6, 0, R, 0, 'metal'], ['turned1', 0x4a5070, 6, 4, 6, 0, 0, 6, 0, R, 0, 'dark']], ringGlow = [];
+  const ring = [['torusT', 0x6d7494, 58, 58, 58, 0, 0, 0, 0, 0, 0, 'dark'], ['turned1', 0x8088a8, 9, 12, 9, 0, 0, -6, 0, R, 0, 'metal'], ['turned1', 0x4a5070, 6, 4, 6, 0, 0, 6, 0, R, 0, 'dark']], ringGlow = [];
   for (let i = 0; i < 36; i++) { const a = i * TAU / 36, c = Math.cos(a), s = Math.sin(a), k = i % 9, big = k === 0, w = big ? 15 : k % 3 === 0 ? 11 : 9.2, h = big ? 12 : 10.2;
     ring.push([big || k % 3 === 0 ? 'box' : 'slab', big ? 0xa9afc6 : [0x7c829c, 0x565c7a, 0x6a708e][k % 3], w, h, big ? 13 : k % 3 === 0 ? 11 : 8.6, c * 62, s * 62, 0, a, 0, 0, k % 2 ? 'dark' : 'matte']);
     if (big) ring.push(['slab', 0x3a4060, 6, 17, 4, c * 71, s * 71, 0, a, 0, 0, 'dark']);   // a radiator fin on every ninth
@@ -5048,7 +5049,7 @@ function cloudTimer(kind, lv, left, dt) {
 const emps = [], empA = { x: 0, y: 0 }, empB = { x: 0, y: 0 }, empPts = [empA, empB]; let empSerial = 0;
 for (let i = 0; i < 2; i++) {
   // the bomb; the bright rim of its blast; and the dim lit disc inside the rim, which fills too much of the screen to have a halo
-  const mesh = kitMesh('emp-bomb', [['ico', 0x2b3a78, 0.62, 0.62, 0.62, 0, 0, 0, 0, 0, 0, 'metal'], ['band', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 0, 0, 'lit'], ['band', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 1.5708, 0, 'lit'], ['oct', 0xeaf8ff, 0.3, 1, 0.3, 0, 0, 0, 0, 0, 0, 'lit']], M.foe), ring = part(geo.plane, waveMat(0x6fc0ff, 0), 1, 1, 1), fill = part(geo.plane, waveMat(0x3a78ff, 1), 1, 1, 1);
+  const mesh = kitMesh('emp-bomb', [['ico', 0x2b3a78, 0.62, 0.62, 0.62, 0, 0, 0, 0, 0, 0, 'metal'], ['torusT', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 0, 0, 'lit'], ['torusT', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 1.5708, 0, 'lit'], ['oct', 0xeaf8ff, 0.3, 1, 0.3, 0, 0, 0, 0, 0, 0, 'lit']], M.foe), ring = part(geo.plane, waveMat(0x6fc0ff, 0), 1, 1, 1), fill = part(geo.plane, waveMat(0x3a78ff, 1), 1, 1, 1);
   mesh.visible = ring.visible = fill.visible = false; scene.add(mesh, ring, fill);
   emps.push({ on: false, burst: false, lv: 1, id: 0, x: 0, y: 0, tx: 0, ty: 0, t: 0, r: 0, crT: 0, mesh, ring, fill });
 }
@@ -5175,7 +5176,7 @@ function updateToots(dt) {
 // ship is not (that one has to be shaken off). CLUS counts what it does, for the tests and for tuning.
 const clusters = [], lets = [], letOrder = [0, 0, 0, 0, 0, 0], CLUS = { bombs: 0, kills: 0, shardHits: 0 };
 // a dark casing with hot orange studs that show where it will split
-const CLUSTER_KIT = [['ico', 0x4a4358, 0.86, 0.86, 0.86, 0, 0, 0, 0, 0, 0, 'metal'], ['band', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 0, 0, 'lit'], ['band', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 1.5708, 0, 'lit'], ...[[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => ['oct', 0xffd9a8, 0.26, 0.26, 0.26, v[0] * 0.86, v[1] * 0.86, v[2] * 0.86, 0, 0, 0, 'lit'])];
+const CLUSTER_KIT = [['ico', 0x4a4358, 0.86, 0.86, 0.86, 0, 0, 0, 0, 0, 0, 'metal'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 0, 0, 'lit'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 1.5708, 0, 'lit'], ...[[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => ['oct', 0xffd9a8, 0.26, 0.26, 0.26, v[0] * 0.86, v[1] * 0.86, v[2] * 0.86, 0, 0, 0, 'lit'])];
 for (let i = 0; i < 2; i++) { const mesh = kitMesh('cluster-bomb', CLUSTER_KIT, M.foe); mesh.visible = false; scene.add(mesh); clusters.push({ on: false, lv: 1, x: 0, y: 0, tx: 0, ty: 0, t: 0, mesh }); }
 for (let i = 0; i < 12; i++) { const mesh = kitMesh('cluster-bomb', CLUSTER_KIT, M.foe); mesh.scale.setScalar(3.6); mesh.visible = false; scene.add(mesh); lets.push({ on: false, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, dur: 0, mesh }); }
 const clusterOk = e => !e.dead && !e.holo && e.state !== 'latch' && e.z > -60;
