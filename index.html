@@ -921,7 +921,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.a45a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.8824';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1152,6 +1152,14 @@ const SFX = {
   latchBlast(big) { deepBoom(big ? 1 : 0.55, big ? 0.42 : 0.3); noise(0.4, 0.42, 1600, 0.004); tone('sine', 140, 40, 0.45, 0.32); },   // a latcher going off on the ship: a short heavy thump, bigger than the ordinary boom (and longer when it is the killer blow)
   cluster() { noise(0.34, 0.34, 1300, 0.006); tone('sine', 150, 42, 0.36, 0.34); tone('square', 92, 40, 0.18, 0.07); },
   pop(k = 1) { noise(0.13, 0.2, 1900 * k, 0.003); tone('triangle', 300 * k, 80, 0.13, 0.15); },
+  // The Minefield: the pod winding up (a soft climbing whirr), a mine let go, a mine going live (a tick), and its blast, a low
+  // thump with a dry crack, at most one every 60 ms.
+  podSpin() { tone('triangle', 130, 620, 0.62, 0.075); tone('sine', 260, 1240, 0.62, 0.03, 0.04); },
+  mineOut(k) { tone('triangle', 520 + 40 * k, 300 + 24 * k, 0.08, 0.075); },
+  mineArm() { if (limited('mk', 60)) tone('sine', 1850, 1850, 0.028, 0.05); },
+  mineBlast() { if (limited('mb', 60)) { noise(0.26, 0.27, 1050, 0.004); tone('sine', 165, 36, 0.32, 0.32); tone('square', 420, 90, 0.05, 0.06); } },
+  // The Fire Hound's breath: one low, soft rush as a breath starts, nothing while it goes on, so it cannot wear on the ear.
+  flame() { if (limited('fl', 900)) { noise(0.95, 0.085, 520, 0.16); tone('sine', 92, 58, 0.5, 0.05, 0.03); } },
   toot() { for (let i = 0; i < 6; i++) tone('sawtooth', 104 - i * 7, 62 - i * 3, 0.05, 0.17, i * 0.042); noise(0.3, 0.06, 500, 0.04); },   // the Toxic Toot: six quick low buzzes, falling, a third of a second in all. Uncle Bob's
   emp() { tone('sine', 190, 42, 0.7, 0.3); noise(0.5, 0.18, 2600, 0.008); tone('square', 1500, 160, 0.4, 0.06, 0.02); },   // the EMP Bomb going off: a low thump and a falling fizz
   dash(fwd) { noise(0.16, 0.14, 1100, 0.008); tone('sine', fwd ? 300 : 620, fwd ? 620 : 300, 0.14, 0.1); },   // Burst Thrusters: a short soft rush, rising for forward and falling for back
@@ -2472,6 +2480,12 @@ const LASER_KIT = [['pod', 0xc7b0ff, 2.6, 5, 2.6, 0, -1.6, 0, 0, 0, 0, 'shell'],
 const laserDrone = new THREE.Group(); laserDrone.name = 'laserDrone'; laserDrone.add(kitMesh('laserDrone', LASER_KIT, M.craft, 0));
 const laserBeam = part(geo.plane, M.laserOn, 1, 1, 1);
 laserDrone.visible = laserBeam.visible = false; scene.add(laserDrone, laserBeam);
+// The Fire Hound: a squat little beast of a drone seen from above. A copper body, a broad head with a black muzzle, two pointed ears that stand out, amber eyes,
+// a haunch each side and a tail that wags (a mesh of its own). It points along +y.
+const HOUND_KIT = [['pod', 0xc8652a, 3.1, 5.4, 3.2, 0, -2.4, 0, 0, 0, 0, 'shell'], ['collar', 0x3a3348, 3, 1.5, 3, 0, 1.3, 0, 0, 0, 0, 'dark'], ['drop', 0xd9772f, 3.5, 3.6, 3, 0, 3.6, 0.8, 0, 0, 0, 'shell'], ['bell', 0x2e2a3c, 1.9, 3.8, 2, 0, 7.4, 0.6, 0, 0, 0, 'metal'],
+  ...both(['fang', 0x5a2412, 2.6, 2.7, 1.2, 3.7, 2, 2.4, 0.5, 0, 0, 'paint'], ['drop', 0xa84e20, 1.7, 3.1, 1.8, 3, -5, -0.4, -0.3, 0, 0, 'shell'], ['oct', 0xffe9b0, 0.75, 0.75, 0.75, 1.5, 4.8, 3, 0, 0, 0, 'lit'])];
+const HOUND_TAIL = [['drop', 0x8a3a1a, 0.95, 3.4, 0.95, 0, -3, 0, 0, 0, 0, 'shell'], ['oct', 0xffa04a, 0.8, 1, 0.8, 0, -6.2, 0, 0, 0, 0, 'lit']];
+const houndMesh = new THREE.Group(); houndMesh.name = 'hound'; houndMesh.add(kitMesh('hound', HOUND_KIT, M.craft, 0)); const houndTail = kitMesh('hound-tail', HOUND_TAIL, M.craft, 0); houndTail.position.y = -7.2; houndMesh.children[0].add(houndTail); houndMesh.visible = false; scene.add(houndMesh);
 // The sentry satellite (the Sentry Satellite booster's): a six-sided white body under a glass dome, a blue solar wing in a frame on each side, two barrels
 // (they point along +y: it is turned to where it last fired). A list of one: the station once sold a heavier second one.
 const SAT_KIT = [['hex', 0xdfe4ff, 5.6, 5.6, 4.6, 0, 0, 0, 0, 0, 0, 'paint'], ['dome', 0x2a56d8, 3.6, 2.6, 3.6, 0, 0, 2, 0, Math.PI / 2, 0, 'glass'], ['box', 0x4a5490, 8, 2.4, 3, 0, 4.6, 0, 0, 0, 0, 'metal'],
@@ -3171,6 +3185,27 @@ const EMP = { every: [9, 8, 7], r: [100, 120, 140], stun: [3, 4, 5], speed: 110,
 // stagger: the small bombs go off one after another, in no order, this many seconds apart (the owner: "staggered VERY slightly").
 const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg: [3.5, 4.25, 5], lets: [4, 5, 6], throw: 70, fly: 0.55, stagger: 0.07,
   letR: 30, letDmg: [1.5, 1.8, 2.2], shards: [6, 7, 8], shardDmg: 0.75, shardSpeed: 260, shardLife: 0.45 };
+// The Minefield, by level. The owner: "Pod shoots out, stops starts spinning and deploys mines? They are powerful but they also
+// very slowly drift down the screen so they could get you too!" Each list is by level. every: seconds between pods; there are
+// never more than `fields` fields out (a field is a pod and what is left of its mines). n: mines in a field. dmg: a mine's blast, × a shot's damage, to
+// everything within r of it (measured to a body's edge). near: how close to a mine's middle an enemy's edge must come to set it off.
+// The pod: it climbs straight up from the ship in `climb` seconds, stops `below` units under the formation's lowest row (never
+// higher than y[0] nor lower than y[1]), spins up for `spin` seconds (to `turn` radians a second), then lets a mine go every `gap` seconds as it turns. rx, ry: how far
+// out the mines settle, sideways and up and down, so a field is wider than it is tall and always leaves the ship room beside it.
+// glide: seconds a mine takes to its place; arm: seconds more until it is live. drift: how fast they all sink. size: a mine's own radius.
+// warn: a mine turns red, and only then can hurt, this far above the highest place the ship can touch one (mineLine).
+const MINES = { every: [14, 12, 10], fields: 2, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, below: 105, y: [290, 340], spin: 0.55, turn: 13, gap: 0.13,
+  rx: 78, ry: 50, glide: 0.55, arm: 0.2, drift: 19, size: 8, warn: 34, fizz: 0.4 };
+// The Fire Hound. The owner: "a drone that breaths fire on ships that get close. Does ok damage with direct flame but then they are
+// on fire. Need to balance that so it is not just killing everything that gets close instantly". reach: how far its flame goes, from its
+// muzzle, by level. dps: what the flame itself does a second, × a shot's damage. burn: what being on fire does a second, by level, for `last` seconds
+// after the flame has left it (touched again, the clock starts again; it never stacks). boss: the share of both a boss takes. breath, rest:
+// seconds it can breathe before it must rest, and for how long, by level (a shorter breath, a shorter rest). turn: how fast it turns its
+// head, radians a second. side, back: its berth, out from the ship and behind it; it trots round to the other side near a wall.
+// cone: half the angle its flame opens to, radians, by level: everything inside it is set alight, not only what it faces. The flame is
+// tested as four discs along its middle, at these shares of the reach (at), each as wide as the cone is there. puffs: tongues of fire a second, and
+// thin: how solid they are, by level (only how it looks: the wider flame is thinner, so that an enemy inside it is still plain to see).
+const HOUND = { reach: [100, 108, 116], dps: 0.6, burn: [0.9, 1.35, 1.8], last: [3, 3.25, 3.5], boss: 0.5, breath: 2, rest: [2, 1.6, 1.2], turn: 9, side: 27, back: 13, cone: [0.34, 0.5, 0.68], puffs: [95, 112, 130], thin: [0.72, 0.52, 0.38], at: [0.2, 0.33, 0.53, 0.8] };
 // The Toxic Toot, by level. The owner: "It is a gas cloud that comes out the back of your ship and then drifts down
 // causing toxic damage. Like something your Uncle Bob would do." It floats down off the bottom of the screen, comes
 // back in at the top and floats down the whole field: the first version only hung behind the ship, and the owner said
@@ -3251,7 +3286,7 @@ const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 1
 // are two flying around taking things out. The timer for the next firing should not start until the first pod explodes. Make it
 // 1.5 sec, 1 sec, .5 sec". fuse: one still circling after this many seconds goes off where it is, so it cannot hold up the next.
 // dmg: times a shot's damage to what it hits, half of that close by (the owner: "Make it 2x damage instead of 2.5").
-const SEEKER = { wait: [1.5, 1, 0.5], dmg: 2, fuse: 4 };
+const SEEKER = { wait: [1.5, 1, 0.5], dmg: 2, fuse: 4, r: 38 };
 const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
 // A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
@@ -3296,6 +3331,8 @@ const UP = [
   { id: 'eagle', c: 'w', n: 'Eagle Strike', r: 2, max: 3, d: 'A fighter streaks across the swarm and drops a line of bombs through it. More levels: more bombs, more often.' },
   { id: 'rail', c: 'w', n: 'Rail Cannon', r: 2, max: 3, d: 'Charges for a few seconds, then fires one huge bolt up through everything straight ahead of you. More levels: harder, sooner.' },
   { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.' },
+  { id: 'mine', c: 'w', n: 'Minefield', r: 2, max: 3, d: 'A pod spins out a ring of powerful mines. They drift down slowly, and the ones that turn red can hurt you too. More levels: more mines, a bigger bang, more often.' },
+  { id: 'hound', c: 's', n: 'Fire Hound', r: 1, max: 3, d: 'A drone at your side breathes fire on enemies that come close. They keep burning after. More levels: a wider flame, a hotter burn, less rest.' },
   { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.' },
   { id: 'emp', c: 's', n: 'EMP Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. Its blast ring knocks out every enemy it reaches: they cannot fire or steer, and drift the way they were going.' },
   { id: 'chain', c: 's', n: 'Arc Coil', r: 2, max: 3, d: 'Hits have a 20% chance to arc lightning to 2 nearby enemies.' },
@@ -3314,7 +3351,7 @@ const GROUPS = [
 ];
 // The station starts with START_MODS in its shop. Each boss destroyed earns the next one of UNLOCK_ORDER, in that order.
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
-const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
+const UNLOCK_ORDER = ['scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll', 'head', 'revive', 'bay', 'charges', 'mix', 'amp'];   // amp (Booster Amp) last: the owner, "probably the last one you unlock and it costly"
 const SHOP = [
   { g: 'weapons', id: 'dmg', n: 'Tuned Cannons', d: '+10% damage.', cost: [20, 50, 125, 310, 780] },
   { g: 'weapons', id: 'rate', n: 'Feed Mechanism', d: '+6% fire rate.', cost: [20, 50, 125, 310, 780] },
@@ -3323,6 +3360,10 @@ const SHOP = [
   // training simulation's bare ship feels it (recalc); it is in the shop from a new save and still has to be bought.
   { g: 'weapons', id: 'simrate', n: 'Training Rig', d: ['+10% fire rate in the training simulation.', '+15% fire rate in the training simulation.', '+20% fire rate in the training simulation.'], cost: [100, 300, 500] },
   { g: 'weapons', id: 'twin', n: 'Split Barrel', d: ['Start each run with Split Barrel level 1: every 3rd volley fires 1 extra shot.', 'Start each run with Split Barrel level 2: every 2nd volley fires 1 extra shot.', 'Start each run with Split Barrel level 3: every volley fires 1 extra shot (two solid barrels).'], cost: [200, 450, 800] },
+  // Blast Charges, Incendiary Mix and Ordnance Bay (below, with the specials): the owner said yes to all three. What a level does is in FITTED;
+  // each line says the total at that level, as Fast Recharge's do. Prices: 2.5 times more a level, as the owner's own; not yet the owner's.
+  { g: 'weapons', id: 'charges', n: 'Blast Charges', d: ['Your explosions reach 10% wider than the base.', 'Your explosions reach 20% wider than the base.', 'Your explosions reach 30% wider than the base.'], cost: [80, 200, 500] },
+  { g: 'weapons', id: 'mix', n: 'Incendiary Mix', d: ['Anything you set on fire burns 20% longer than the base.', 'Anything you set on fire burns 40% longer than the base.', 'Anything you set on fire burns 60% longer than the base.'], cost: [60, 150, 375] },
   { g: 'armor', id: 'hull', n: 'Reinforced Hull', d: 'Start each run able to take 1 more hit.', cost: [150] },
   { g: 'armor', id: 'revive', n: 'Emergency Reboot', d: 'Once per run, survive a killing blow.', cost: [300] },
   { g: 'shields', id: 'shield', n: 'Aegis Generator', d: 'Start each run with a shield that absorbs one hit, then recharges in 15 seconds.', cost: [300] },
@@ -3332,6 +3373,7 @@ const SHOP = [
   { g: 'specials', id: 'lanes', n: 'Lane Jets', d: 'Flick up to fly a little higher, clear of your thumb. Flick down to come back.', cost: [300] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', cost: [300] },
+  { g: 'specials', id: 'bay', n: 'Ordnance Bay', d: ['Bombs, clouds and mines recharge 10% faster than the base.', 'Bombs, clouds and mines recharge 20% faster than the base.', 'Bombs, clouds and mines recharge 30% faster than the base.'], cost: [100, 250, 625] },
   { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], cost: [40, 90, 170] },
   { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.', cost: [30, 70, 130] },
@@ -3452,6 +3494,8 @@ const CODEX = {
     scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
     missile: 'One missile in the air at a time. Once it has gone off, the next follows 1.5 seconds later, then 1, then half a second. Each does 2× your shot damage to its target and half of that to enemies close by.',
     arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
+    mine: 'The ship sends up a pod every 14 seconds, straight up from where you are. It stops in the open space under the formation, spins up and flings out 5 mines in a ring. An enemy in flight that comes close to a live mine sets it off, and so does a boss: the blast reaches 46 units and does 4 shots of damage. Your own shots pass through them, and one mine never sets off another. They sink very slowly down the screen, and turn red where they can reach you: touching a red one costs you a hit, or your shield. A warp takes you through. They fizzle out when the swarm is cleared. Two fields at the most. Level 2: every 12 seconds, 6 mines, 51 units, 4.5 shots. Level 3: every 10 seconds, 7 mines, 56 units, 5 shots.',
+    hound: 'A small drone that keeps to your side. When an enemy in flight comes within about 100 units of it, it turns and breathes fire: up to 2 seconds at a time, then up to 2 seconds of rest. The flame opens into a cone and does 0.6 shots of damage a second. Everything inside it is set on fire, and loses 0.9 shots a second for 3 seconds more, wherever it goes. That can finish it off, but not at once: a mite may still ram you. It does not add up, but it burns alongside a Flame Cloud or a Laser Drone. A boss takes half. It leaves missiles alone, and a latcher that has clamped on has to be shaken off. Level 2: 108 units, half as wide again, 1.35 shots a second for 3.25 seconds, a shorter rest. Level 3: 116 units, twice as wide, 1.8 shots a second for 3.5 seconds, a shorter rest still.',
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
     cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
     orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
@@ -3479,6 +3523,9 @@ const CODEX = {
     'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
     'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
+    'm:charges': 'Blasts reach 10%, 20% and 30% further at levels 1, 2 and 3; their damage stays the same. It covers the Cluster Bomb and its small bombs, mines, Volatile Payload, Seeker Pod\'s missiles and the EMP Bomb\'s ring. Nothing that can hurt you grows: a red mine is no easier to touch.',
+    'm:mix': 'Fires last 20%, 40% and 60% longer at levels 1, 2 and 3. It covers the Fire Hound, the Flame Cloud and the Laser Drone. The Flame Cloud still never finishes an enemy off.',
+    'm:bay': 'The wait for the next one is 9%, 17% and 23% shorter at levels 1, 2 and 3 (10%, 20% and 30% faster). It covers the EMP Bomb, Cluster Bomb, Minefield, Ball Lightning, Flame Cloud, Confusion Gas, Toxic Toot and Sentry Satellite. Not your guns, drones, Seeker Pod or thrusters.',
     'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
   },
 };
@@ -3491,8 +3538,12 @@ const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [],
   form: { cols: 6, rows: 3, top: 96, shape: null, size: 1 }, flights: 0, repairs: 0, waveT: 0, diveT: 0, shootT: 0, clearT: 0, dieT: 0, rerolls: 0, rolls: 0, revive: 0, alarmT: 0, boss: null, bossMax: 1, bossDown: false, speed: 1, test: false, god: false, cards: [], cut: null, draftKind: 'wave', newMod: null, newMods: [] };
 const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height, and the station's when the ship sits on it
 const P = { x: W / 2, y: shipY(), dy: 0, lane: 0, ly: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
-  shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, target: null, alive: true };
+  shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, mineT: 3, tootT: 1.5, target: null, alive: true };
 const S = {};   // derived player stats
+// What a level of three station modules adds. bay (Ordnance Bay): how much faster everything lobbed, thrown or called in recharges: its wait is
+// multiplied by S.ordK. charges (Blast Charges): how much wider the ship's explosions reach: their radius is multiplied by S.blastK, and nothing
+// that can hurt the ship is. mix (Incendiary Mix): how much longer what the ship set on fire burns: its seconds are multiplied by S.fireK.
+const FITTED = { bay: 0.1, charges: 0.1, mix: 0.2 };
 const ulv = id => G.up[id] || 0, boostLevel = ulv;
 function recalc() {
   // In the simulation only the bare ship fires: its stats are worked out as if no booster and no module were fitted.
@@ -3506,8 +3557,9 @@ function recalc() {
   S.maxHp = Math.max(1, 1 + Math.min(HULL_UPGRADES, mlv('hull') + ulv('plate')) - od);   // a new ship has 1 hull: one hit ends the run until hull is added
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
   S.crit = 0.15 * ulv('crit'); S.shield = mlv('shield') + ulv('shield'); S.shieldCD = Math.max(4, (15 - 3.5 * (S.shield - 1)) / (1 + [0, 0.15, 0.3, 0.45][mlv('charge')]));
-  S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = Math.min(SEEKER.wait.length, mlv('missile') + ulv('missile')); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
+  S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = Math.min(SEEKER.wait.length, mlv('missile') + ulv('missile')); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.mine = ulv('mine'); S.hound = ulv('hound'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
   S.eagle = ulv('eagle'); S.rail = ulv('rail'); S.relay = ulv('relay');
+  S.ordK = 1 / (1 + FITTED.bay * mlv('bay')); S.blastK = 1 + FITTED.charges * mlv('charges'); S.fireK = 1 + FITTED.mix * mlv('mix');   // 1 without the module, and in the simulation
   S.ebMul = 1 - 0.2 * ulv('slow');
   S.scrapMul = (1 + [0, 0.2, 0.3, 0.4][mlv('scrap')]) * (1 + 0.5 * ulv('scav'));
   S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
@@ -4360,7 +4412,7 @@ function latchOn(e) {
   let side = e.x < P.x ? -1 : 1;
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
-  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.hold = 0; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0;   // and any fire the Laser Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
+  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.hold = 0; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0; e.sear = 0;   // and any fire the Laser Drone or the Fire Hound had set on it, or poison, goes out: once it is on the ship it has to be shaken off
   if (sting('latch')) tone('sawtooth', 880, 620, 0.12, 0.16, 0.1); else SFX.latch();   // the recorded clamp, then the synth's falling warning note
   rumble('latch'); toast('SHAKE IT OFF', PADS.used ? 'Flick the stick left and right, or hit the edge' : finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
@@ -5583,7 +5635,7 @@ function novaWipe(rad) {
   for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && bodyD2(e, NV.x, NV.y) < (rad + e.rad) ** 2) {
     e.nv = NV.n; damageEnemy(e, e.def.boss || e.def.guard ? NV.d : 1e6, false, true);   // ships a boss has just let loose too
   }
-  novaClear(G.eb, rad); novaClear(G.em, rad);
+  novaClear(G.eb, rad); novaClear(G.em, rad); novaMines(rad);
 }
 function novaClear(a, rad) { for (const b of a) if (!b.dead && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, NOVA_RGB, 2, 80, 0.3); } }   // what the wave has wiped out sparks in the wave's colour: red is only what can still hit
 function nova(d, lv = 1) {
@@ -5705,10 +5757,11 @@ function updatePlayer(dt) {
   }
   if (S.missile > 0) { if (podOut()) P.missT = SEEKER.wait[S.missile - 1]; else if ((P.missT -= dt) <= 0 && nearest(P.x, P.y, null, 900)) shot(P.x, P.y - 10, rand(-0.6, 0.6), 1, SEEKER.dmg); }
   P.gasT = cloudTimer(0, S.gas, P.gasT, dt); P.flameT = cloudTimer(1, S.flame, P.flameT, dt);
-  if (S.emp > 0 && (P.empT -= dt) <= 0) P.empT = empAim(S.emp) && launchEmp(BOMB_AT.x, BOMB_AT.y, S.emp) ? EMP.every[Math.min(3, S.emp) - 1] : 0.3;   // nothing to use it on, or both bombs out: try again shortly
-  if (S.cluster > 0 && (P.clusterT -= dt) <= 0) P.clusterT = G.state === 'play' && thickest(CLUSTER.r + CLUSTER.throw * 0.5, clusterOk, CLUSTER.clear) && launchCluster(BOMB_AT.x, BOMB_AT.y, S.cluster) ? CLUSTER.every[Math.min(3, S.cluster) - 1] : 0.3;
-  if (S.toot > 0 && !tootOut() && (P.tootT -= dt) <= 0) P.tootT = G.state === 'play' && launchToot(S.toot) ? TOOT.rest : 0.3;   // one at a time: the wait starts once the last has gone. It goes whether or not there is anything to catch: that is Uncle Bob for you
-  if (S.orb > 0 && (P.orbT -= dt) <= 0) P.orbT = G.state === 'play' && (G.enemies.length || G.em.length) && launchOrb(S.orb) ? ORB.every[Math.min(3, S.orb) - 1] : 0.3;   // nothing to use it on, or every ball out: try again shortly
+  if (S.emp > 0 && (P.empT -= dt) <= 0) P.empT = empAim(S.emp) && launchEmp(BOMB_AT.x, BOMB_AT.y, S.emp) ? EMP.every[Math.min(3, S.emp) - 1] * S.ordK : 0.3;   // nothing to use it on, or both bombs out: try again shortly
+  if (S.cluster > 0 && (P.clusterT -= dt) <= 0) P.clusterT = G.state === 'play' && thickest(CLUSTER.r * S.blastK + CLUSTER.throw * 0.5, clusterOk, CLUSTER.clear) && launchCluster(BOMB_AT.x, BOMB_AT.y, S.cluster) ? CLUSTER.every[Math.min(3, S.cluster) - 1] * S.ordK : 0.3;
+  if (S.mine > 0 && (P.mineT -= dt) <= 0) P.mineT = G.state === 'play' && launchMines(S.mine) ? MINES.every[Math.min(3, S.mine) - 1] * S.ordK : 0.3;   // two fields out, or nothing to lay them for: try again shortly
+  if (S.toot > 0 && !tootOut() && (P.tootT -= dt) <= 0) P.tootT = G.state === 'play' && launchToot(S.toot) ? TOOT.rest * S.ordK : 0.3;   // one at a time: the wait starts once the last has gone. It goes whether or not there is anything to catch: that is Uncle Bob for you
+  if (S.orb > 0 && (P.orbT -= dt) <= 0) P.orbT = G.state === 'play' && (G.enemies.length || G.em.length) && launchOrb(S.orb) ? ORB.every[Math.min(3, S.orb) - 1] * S.ordK : 0.3;   // nothing to use it on, or every ball out: try again shortly
   updateLaser(dt); updateArc(dt);
 }
 // ---- Eagle Strike, Rail Cannon, Shield Relay (numbers in EAGLE, RAIL, RELAY) ----
@@ -5773,7 +5826,7 @@ function updateEagle(dt) {
     g.wait -= dt;
     if (g.wait <= 0) {
       const n = Q.bombs[lv - 1], any = eagleAim(n);
-      if (any && (EAG_LINE.w >= Q.enough || g.seek > Q.few)) { launchEagle(lv); g.wait = Q.every[lv - 1]; g.seek = 0; } else { g.wait = 0.25; g.seek += 0.25; }   // nobody there, or hardly anybody: it looks again shortly
+      if (any && (EAG_LINE.w >= Q.enough || g.seek > Q.few)) { launchEagle(lv); g.wait = Q.every[lv - 1] * S.ordK; g.seek = 0; } else { g.wait = 0.25; g.seek += 0.25; }   // nobody there, or hardly anybody: it looks again shortly
     }
   }
   if (g.on) {
@@ -5787,14 +5840,14 @@ function updateEagle(dt) {
   } else if (g.fade > 0) g.fade = Math.max(0, g.fade - dt / 0.45);
   for (const b of eagBombs) {
     if (!b.on) continue; b.t += dt; if (b.t < Q.fall) continue;
-    b.on = false; const d = S.dmg * Q.dmg[g.lv - 1];
+    b.on = false; const d = S.dmg * Q.dmg[g.lv - 1], R = Q.r * S.blastK;
     for (const e of G.enemies) {
-      if (!stratAt(e) || stratD2(e, b.x, b.y) >= (Q.r + e.rad) ** 2) continue;
+      if (!stratAt(e) || stratD2(e, b.x, b.y) >= (R + e.rad) ** 2) continue;
       if (e.eagId !== g.id) { e.eagId = g.id; e.eagN = 0; } if (e.eagN >= Q.most) continue;
       const h = e.hp; e.eagN++; damageEnemy(e, d); if (e.hp < h) { EAGLES.hits++; EAGLES.dmg += Math.min(h, h - e.hp); } if (e.dead) EAGLES.kills++;
     }
-    for (const m of G.em) if (!m.dead && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < Q.r * Q.r) popMissile(m, true);
-    boomFx(b.x, b.y, Q.r * 0.95, SEEKER_RGB, 0.46, 1.1); ringFx(b.x, b.y, 5, Q.r, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 12, 190, 0.38); flash(b.x, b.y, 130000); shake(2); SFX.bomb(rand(0.8, 1.25));
+    for (const m of G.em) if (!m.dead && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < R * R) popMissile(m, true);
+    boomFx(b.x, b.y, R * 0.95, SEEKER_RGB, 0.46, 1.1); ringFx(b.x, b.y, 5, R, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 12, 190, 0.38); flash(b.x, b.y, 130000); shake(2); SFX.bomb(rand(0.8, 1.25));
   }
 }
 
@@ -5952,7 +6005,7 @@ function stratFx(n) {
 }
 // ---- sentry satellites ----
 function satGone(o, destroyed) {
-  o.on = false; o.mesh.visible = false; o.cool = SENTRY.rest;
+  o.on = false; o.mesh.visible = false; o.cool = SENTRY.rest * S.ordK;
   burst(o.x, o.y, HIT_RGB, destroyed ? 22 : 8, destroyed ? 170 : 60, 0.45); if (destroyed) { ringFx(o.x, o.y, 6, 40, 0x9ff3ff, 0.3); SFX.boom(); }
 }
 function satHit(o, n) { o.hp -= n; o.hitT = 0.15; if (o.hp <= 0) satGone(o, true); else SFX.hit(); }
@@ -6048,7 +6101,7 @@ function updateLaser(dt) {
     P.las = t;
     SFX.lase();
   }
-  if (t.def) t.lit = LASER.burn;
+  if (t.def) t.lit = LASER.burn * S.fireK;
   else {   // a missile: it cooks in the beam, then bursts
     t.heat = (t.heat || 0) + dt; if (Math.random() < 0.8) burst(t.x + rand(-3, 3), t.y, FLAME_RGB, 2, 48, 0.4);
     if (t.heat >= LASER.missile[lv - 1]) popMissile(t, true);
@@ -6089,7 +6142,7 @@ function cloudTimer(kind, lv, left, dt) {
   if (left > 0) return left;
   if (!G.enemies.length) return 0.3;   // nothing on the field: try again shortly
   const C = CLOUD;
-  return launchCloud(kind, clamp(P.x + rand(-C.side, C.side), 40, W - 40), P.y - rand(C.near, C.far), lv) ? C.every[Math.min(lv, 3) - 1] : 0.3;   // all four clouds in use: try again shortly
+  return launchCloud(kind, clamp(P.x + rand(-C.side, C.side), 40, W - 40), P.y - rand(C.near, C.far), lv) ? C.every[Math.min(lv, 3) - 1] * S.ordK : 0.3;   // all four clouds in use: try again shortly
 }
 // ---- the EMP Bomb (numbers in EMP) ----
 // A bomb leaves the ship and travels, at Ball Lightning's pace, to where the enemy is thickest. It bursts when it gets
@@ -6132,7 +6185,7 @@ function thickest(reach, ok, clear) {
   }
   return best > 0;
 }
-const empAim = lv => thickest(EMP.r[Math.min(3, lv) - 1] * 0.85, empOk, EMP.clear);
+const empAim = lv => thickest(EMP.r[Math.min(3, lv) - 1] * S.blastK * 0.85, empOk, EMP.clear);
 // bombGo(c, dt, speed, fuse, ok): a slow bomb's flight. It moves toward (c.tx, c.ty) and says true when it should burst:
 // it has arrived, an enemy in flight that `ok` passes has come within `fuse` of it, or it has run into a boss `ok` passes.
 function bombGo(c, dt, speed, fuse, ok) {
@@ -6159,11 +6212,11 @@ function updateEmps(dt) {
       const p = 1 + 0.25 * Math.sin(c.t * 14); c.mesh.scale.set(8 * p, 11 * p, 8 * p); c.mesh.position.set(TX(c.x), TY(c.y), 2); c.mesh.rotation.z += 7 * dt; c.mesh.rotation.y += 4 * dt;
       if (dt > 0 && Math.random() < 0.7) burst(c.x + rand(-4, 4), c.y + rand(2, 9), HIT_RGB, 1, 45, 0.3);
       if (go) { c.burst = true; c.t = 0; c.mesh.visible = false; c.ring.visible = c.fill.visible = true; c.ring.scale.set(0.01, 0.01, 1); c.fill.scale.set(0.01, 0.01, 1);
-        ringFx(c.x, c.y, 4, EMP.r[c.lv - 1] * 0.35, 0xffffff, 0.3); flash(c.x, c.y, 320000); burst(c.x, c.y, HIT_RGB, 30, 240, 0.5); shake(4); SFX.emp(); }
+        ringFx(c.x, c.y, 4, EMP.r[c.lv - 1] * S.blastK * 0.35, 0xffffff, 0.3); flash(c.x, c.y, 320000); burst(c.x, c.y, HIT_RGB, 30, 240, 0.5); shake(4); SFX.emp(); }
       continue;
     }
     // the ring spreads at a steady pace, and what is drawn is how far it has really reached: whatever is inside it is knocked out
-    const R = EMP.r[c.lv - 1], k = Math.min(1, c.t / EMP.wave), fade = k < 0.75 ? 1 : (1 - k) / 0.25; c.r = R * k;
+    const R = EMP.r[c.lv - 1] * S.blastK, k = Math.min(1, c.t / EMP.wave), fade = k < 0.75 ? 1 : (1 - k) / 0.25; c.r = R * k;
     const r2 = c.r * c.r, secs = EMP.stun[c.lv - 1], d = Math.max(1, c.r * 2), ru = c.ring.material.uniforms;
     c.ring.scale.set(d, d, 1); c.ring.position.set(TX(c.x), TY(c.y), 1); ru.opacity.value = fade;   // bright until it has nearly stopped
     c.fill.scale.set(d, d, 1); c.fill.position.set(TX(c.x), TY(c.y), 0.5); c.fill.material.uniforms.opacity.value = 0.6 * fade;
@@ -6245,15 +6298,15 @@ function blastAt(x, y, r, d) {   // a blast: every enemy and boss it reaches is 
 }
 function updateClusters(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): everything hangs still
-  const C = CLUSTER;
+  const C = CLUSTER, R = C.r * S.blastK, letR = C.letR * S.blastK;
   for (const c of clusters) {
     if (!c.on) continue;
     c.t += dt; const go = bombGo(c, dt, C.speed, C.fuse, clusterOk);
     const p = 1 + 0.2 * Math.sin(c.t * 12); c.mesh.scale.set(8 * p, 8 * p, 8 * p); c.mesh.position.set(TX(c.x), TY(c.y), 2); c.mesh.rotation.z += 5 * dt; c.mesh.rotation.x += 3 * dt;
     if (Math.random() < 0.7) burst(c.x + rand(-4, 4), c.y + rand(2, 9), SEEKER_RGB, 1, 45, 0.3);
     if (!go) continue;
-    c.on = false; c.mesh.visible = false; blastAt(c.x, c.y, C.r, S.dmg * C.dmg[c.lv - 1]);
-    ringFx(c.x, c.y, 6, C.r, 0xff9a4d, 0.4); ringFx(c.x, c.y, 4, C.r * 0.5, 0xffffff, 0.25); burst(c.x, c.y, SEEKER_RGB, 30, 230, 0.5); boomFx(c.x, c.y, C.r * 0.95, SEEKER_RGB, 0.6, 1.6); flash(c.x, c.y, 300000); shake(4); SFX.cluster();
+    c.on = false; c.mesh.visible = false; blastAt(c.x, c.y, R, S.dmg * C.dmg[c.lv - 1]);
+    ringFx(c.x, c.y, 6, R, 0xff9a4d, 0.4); ringFx(c.x, c.y, 4, R * 0.5, 0xffffff, 0.25); burst(c.x, c.y, SEEKER_RGB, 30, 230, 0.5); boomFx(c.x, c.y, R * 0.95, SEEKER_RGB, 0.6, 1.6); flash(c.x, c.y, 300000); shake(4); SFX.cluster();
     const n = C.lets[c.lv - 1], a0 = rand(TAU); let k = 0;   // the small bombs, thrown out evenly all round; they go off one after another, in an order drawn afresh each time
     for (let i = 0; i < n; i++) letOrder[i] = i;
     for (let i = n - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0, t = letOrder[i]; letOrder[i] = letOrder[j]; letOrder[j] = t; }
@@ -6267,12 +6320,146 @@ function updateClusters(dt) {
     b.x = lerp(b.x0, b.tx, e); b.y = lerp(b.y0, b.ty, e); b.mesh.position.set(TX(b.x), TY(b.y), 2); b.mesh.rotation.z += 14 * dt;
     if (Math.random() < 0.5) burst(b.x, b.y, SEEKER_RGB, 1, 25, 0.2);
     if (u < 1) continue;
-    b.on = false; b.mesh.visible = false; blastAt(b.x, b.y, C.letR, S.dmg * C.letDmg[b.lv - 1]);
-    ringFx(b.x, b.y, 4, C.letR, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 10, 150, 0.35); boomFx(b.x, b.y, C.letR * 0.9, SEEKER_RGB, 0.4); flash(b.x, b.y, 90000); shake(1.5); SFX.pop(rand(0.75, 1.3));
+    b.on = false; b.mesh.visible = false; blastAt(b.x, b.y, letR, S.dmg * C.letDmg[b.lv - 1]);
+    ringFx(b.x, b.y, 4, letR, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 10, 150, 0.35); boomFx(b.x, b.y, letR * 0.9, SEEKER_RGB, 0.4); flash(b.x, b.y, 90000); shake(1.5); SFX.pop(rand(0.75, 1.3));
     const n = C.shards[b.lv - 1], a0 = rand(TAU);   // its shrapnel
     for (let k = 0; k < n && G.pb.length < PB_MAX; k++) { const a = a0 + k * TAU / n;
       G.pb.push({ x: b.x, y: b.y, vx: Math.cos(a) * C.shardSpeed, vy: Math.sin(a) * C.shardSpeed, dmg: S.dmg * C.shardDmg, pierce: 0, rico: 0, crit: false, kind: 4, hit: null, life: C.shardLife, dead: false, scored: false }); }
   }
+}
+// How far the point (x, y) is from an enemy's body: 0 at its edge, less inside. The one place the Minefield and the Fire
+// Hound ask it, so an enemy whose body is not a circle needs its shape told here only.
+const bodyGap = (e, x, y) => Math.sqrt(bodyD2(e, x, y)) - e.rad;
+// What a mine goes off for and the hound breathes on: something in flight, or a boss, that a weapon can hurt at this moment (not
+// one sitting in its place or still flying in, a latcher clamped on, a hologram, a ship a boss has only just let loose, or a boss's guard).
+const preyOk = e => clusterOk(e) && (e.def.boss || inFlight(e)) && !(e.born > 0) && !(e.popT > 0) && !releaseSafe(e) && !cubeGuard(e);
+// ---- the Minefield (numbers in MINES) ----
+// A pod climbs from the ship into the open space under the formation, stops, spins up and flings mines out in a ring as it
+// turns; they settle, go live with a blink, and sink slowly down the screen. A live mine goes off when prey comes near it
+// and damages everything in its blast (missiles too). Nothing else sets one off: not the ship's shots, nor another mine's blast, so
+// a field never goes up all at once. Low down, where the ship can touch it, a mine is red and blinks quickly: touching it is
+// a hit like any other (a shield takes it, and a ship that cannot be hurt comes to no harm), and the mine is spent. Only the touch hurts the ship,
+// never a blast. They fizzle out when a swarm is cleared, a boss dies or the ship is lost. MINED counts what they do, for the tests and for tuning.
+const MINED = { pods: 0, laid: 0, foe: 0, boss: 0, ship: 0, hurt: 0, gone: 0, fizz: 0, kills: 0, dmg: 0 };
+// The Minefield: the pod, a six-sided launcher with a tube on each corner, and the mine, a dark steel ball of studs. A mine's lamp is a second mesh, so that each can change from white-orange to red.
+const MINE_RGB = [1, 0.8, 0.5], POD_RGB = [0.45, 0.5, 0.62];
+const POD_KIT = [['hex', 0x6a7896, 7.2, 7.2, 6, 0, 0, 0, 0, 0, 0, 'metal'], ['hex', 0x2b3146, 5.2, 5.2, 8, 0, 0, 0, 0, 0, 0, 'dark'], ['torusT', 0xaeb9d6, 6.4, 6.4, 6.4, 0, 0, 3.4, 0, 0, 0, 'metal'],
+  ...round(3, ['cyl', 0xa3afcc, 2.5, 9, 2.5, 10, 0, 0, -Math.PI / 2, 0, 0, 'metal']), ...round(3, ['cyl', 0x20253a, 3.1, 3, 3.1, 14.4, 0, 0, -Math.PI / 2, 0, 0, 'dark']), ...round(3, ['slab', 0x55607c, 7, 3.2, 2, 6.6, 0, 0, 0, 0, 0, 'metal'], TAU / 6)];
+const POD_GLOW = [['oct', 0xfff0d8, 2.4, 2.4, 2.4, 0, 0, 6], ...round(3, ['oct', 0xffb469, 1.6, 1.6, 1.6, 15.6, 0, 0.8])];
+// horned, like the old sea mines, so it reads as a mine by its outline alone
+const MINE_KIT = [['ico', 0x8791ab, 6.6, 6.6, 6.6, 0, 0, 0, 0.3, 0.2, 0, 'metal'], ['torusT', 0x39415a, 6.7, 6.7, 6.7, 0, 0, 0, 0, 0, 0, 'dark'], ...round(8, ['cone', 0xb6c0da, 1.7, 4.4, 1.7, 8.2, 0, 0, -Math.PI / 2, 0, 0, 'metal']), ['collar', 0x39415a, 3.9, 2, 3.9, 0, 0, 5.6, 0, Math.PI / 2, 0, 'dark']];
+const MINE_ALL = MINES.fields * MINES.n[2], mineMesh = lit('mine', MINE_KIT, MINE_ALL), mineLamp = lit('mine-lamp', [['dome', 0xffffff, 3.1, 2.2, 3.1, 0, 0, 6.2, 0, Math.PI / 2, 0, 'lit']], MINE_ALL);
+const LAMP_LIN = [1, 0.62, 0.3];   // the lamp up the screen, in working colours
+const fields = [];
+for (let i = 0; i < MINES.fields; i++) {
+  const mesh = kitMesh('mine-pod', POD_KIT, M.craft); mesh.add(kitMesh('mine-pod-glow', POD_GLOW, M.foeGlow)); mesh.visible = false; mesh.name = 'minePod'; scene.add(mesh);
+  const list = []; for (let k = 0; k < MINES.n[2]; k++) list.push({ on: false, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, a: 0, live: false, hot: false, out: 0, rad: MINES.size });
+  fields.push({ on: false, lv: 1, x: 0, y: 0, y0: 0, ty: 0, t: 0, let: 0, a: 0, a0: 0, spin: 0, mesh, mines: list });
+}
+const fieldBusy = f => { if (f.on) return true; for (const m of f.mines) if (m.on && !m.out) return true; return false; };
+// Below this a mine is red and can hurt: the highest the ship can fly with what it has fitted, its shield, the mine itself, and a margin that gives a moment's warning.
+const mineLine = () => shipY() - (mlv('lanes') ? LANE.up : 0) - (S.burst ? BURST.fwd : 0) - SHIELD_R - MINES.size - MINES.warn;
+function launchMines(lv) {
+  if (!G.enemies.length && !G.queue.length) return false;
+  let f = null; for (const o of fields) if (!fieldBusy(o)) { f = o; break; }
+  if (!f) return false;
+  for (const m of f.mines) { m.on = false; m.out = 0; }
+  const C = MINES; f.on = true; f.lv = Math.min(3, lv); f.x = clamp(P.x, C.rx + 12, W - C.rx - 12); f.sx = P.x; f.y0 = f.y = P.y - 18; f.ty = clamp(G.form.top + ((G.form.rows || 1) - 1) * FORM_DY + C.below, C.y[0], C.y[1]);
+  f.t = 0; f.let = 0; f.spin = 0; f.a = f.a0 = rand(TAU); f.mesh.visible = true; MINED.pods++; SFX.puff();
+  return true;
+}
+function clearMines() { for (const f of fields) { f.on = false; f.mesh.visible = false; for (const m of f.mines) { m.on = false; m.out = 0; } } }
+function mineFizz(m) { m.out = MINES.fizz * rand(0.6, 1.4); m.live = m.hot = false; MINED.fizz++; }
+function novaMines(rad) { for (const f of fields) for (const m of f.mines) if (m.on && m.hot && (m.x - NV.x) ** 2 + (m.y - NV.y) ** 2 < rad * rad) { m.on = false; burst(m.x, m.y, NOVA_RGB, 5, 90, 0.35); } }   // the red ones only: they are what can still hurt
+function mineBoom(m, lv) {
+  const C = MINES, r = C.r[lv - 1] * S.blastK, d = S.dmg * C.dmg[lv - 1]; m.on = m.live = m.hot = false;
+  for (const e of G.enemies) if (clusterOk(e) && bodyGap(e, m.x, m.y) < r) { const was = e.hp; damageEnemy(e, d); MINED.dmg += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) MINED.kills++; }
+  for (const q of G.em) if (!q.dead && (q.x - m.x) ** 2 + (q.y - m.y) ** 2 < r * r) popMissile(q, true);
+  ringFx(m.x, m.y, 5, r, 0xffb469, 0.36); burst(m.x, m.y, MINE_RGB, 18, 220, 0.42); boomFx(m.x, m.y, r * 0.92, SEEKER_RGB, 0.55, 1.4); flash(m.x, m.y, 240000); shake(3); SFX.mineBlast();
+}
+function updateMines(dt) {
+  if (!(dt > 0)) return;   // the game is held (an introduction): everything hangs still
+  const C = MINES, live = G.state === 'play' && P.alive && !FIN.on && !G.bossDown, line = mineLine();
+  for (const f of fields) {
+    if (f.on) {
+      f.t += dt; const up = Math.min(1, f.t / C.climb), e = 1 - (1 - up) * (1 - up) * (1 - up), t = f.t - C.climb, n = C.n[f.lv - 1];
+      f.y = lerp(f.y0, f.ty, e) + C.drift * Math.max(0, t); const x = lerp(f.sx, f.x, e);
+      const k = clamp(t / C.spin, 0, 1);
+      if (t > 0 && !(t - dt > 0)) SFX.podSpin();
+      f.spin = C.turn * k * k; f.a += f.spin * dt;
+      if (up < 1 && Math.random() < 0.8) burst(x, f.y + 14, SEEKER_RGB, 1, 40, 0.3);
+      if (k > 0.2 && Math.random() < 0.35 + 0.5 * k) { const a = f.a + ((Math.random() * 3) | 0) * TAU / 3; burst(x + Math.cos(a) * 17, f.y + Math.sin(a) * 17, MINE_RGB, 1, 60, 0.26); }   // its tips throw sparks as it winds up
+      while (t >= C.spin + f.let * C.gap && f.let < n && live) {
+        const m = f.mines[f.let], a = f.a0 + f.let * TAU / n; f.let++;
+        m.on = true; m.lv = f.lv; m.live = m.hot = false; m.out = 0; m.t = 0; m.a = rand(TAU); m.x = m.x0 = x + Math.cos(a) * 9; m.y = m.y0 = f.y + Math.sin(a) * 9; m.tx = clamp(x + Math.cos(a) * C.rx, 12, W - 12); m.ty = f.y + Math.sin(a) * C.ry;
+        MINED.laid++; SFX.mineOut(f.let); burst(m.x, m.y, MINE_RGB, 4, 90, 0.22);
+      }
+      if (!live || f.let >= n && t > C.spin + n * C.gap + 0.3) { f.on = false; f.mesh.visible = false; burst(x, f.y, SMOKE_RGB, 6, 60, 0.4); shards(x, f.y, POD_RGB, 5, 90, 3, 0.5); }
+      f.px = x;
+    }
+    for (const m of f.mines) {
+      if (!m.on) continue;
+      if (m.out > 0) { m.y += C.drift * dt; m.out -= dt; if (m.out <= 0) { m.on = false; m.out = 0; burst(m.x, m.y, SMOKE_RGB, 3, 30, 0.4); } continue; }
+      if (!live) { mineFizz(m); continue; }
+      m.t += dt; const u = Math.min(1, m.t / C.glide), e = 1 - (1 - u) * (1 - u) * (1 - u); m.x = lerp(m.x0, m.tx, e); m.y = lerp(m.y0, m.ty, e) + C.drift * m.t; m.a += (0.5 + 9 * (1 - e)) * dt;
+      if (!m.live && m.t >= C.glide + C.arm) { m.live = true; SFX.mineArm(); ringFx(m.x, m.y, 3, 15, 0xffd9a0, 0.25); }
+      if (!m.live) continue;
+      if (!m.hot && m.y > line) { if (PRO.on) { mineFizz(m); continue; } m.hot = true; ringFx(m.x, m.y, 4, 18, ENEMY_RED, 0.3); }   // never in the first launch's tease: there only the Swarm Queen may bring the ship down
+      if (m.y > H + 16) { m.on = false; MINED.gone++; continue; }
+      if (m.hot && shipHit(m.x, m.y, C.size)) { const hp = P.hp, sh = P.shieldUp; MINED.ship++; mineBoom(m, m.lv); hitPlayer(); if (P.hp < hp || sh && !P.shieldUp) MINED.hurt++; if (!P.alive) break; continue; }
+      for (const e of G.enemies) if (preyOk(e) && bodyGap(e, m.x, m.y) < C.near) { if (e.def.boss) MINED.boss++; else MINED.foe++; mineBoom(m, m.lv); break; }
+    }
+  }
+}
+// ---- the Fire Hound (numbers in HOUND) ----
+// A drone that keeps to the ship's side. When prey comes within its reach it turns to face it and breathes a short tongue of
+// fire at it, a breath at a time with a rest between. The flame does a little; what it touches is then on fire (e.sear, seconds left) and goes
+// on burning after it has left. This is its own fire: not the Flame Cloud's (e.burn, a share of health that never kills)
+// nor the Laser Drone's (e.lit); an enemy may have all three, and each does its own damage. It leaves missiles alone, and a latcher
+// that clamps on is put out: only shaking gets that off. HOUNDS counts what it does, for the tests and for tuning.
+const HOUNDS = { breaths: 0, lit: 0, kills: 0, direct: 0, burn: 0 }, HD = { x: 0, y: 0, vx: 0, vy: 0, side: -1, a: -Math.PI / 2, on: false, used: 0, rest: 0.5, lost: 0, blow: 0, em: 0, t: null, set: false };
+const FL_MAX = 60, tongues = []; for (let i = 0; i < FL_MAX; i++) tongues.push({ t: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, sd: 0 });
+let flN = 0;
+function clearHound() { HD.on = false; HD.t = null; HD.blow = 0; HD.used = 0; HD.rest = 0.5; HD.a = -Math.PI / 2; HD.set = false; for (const f of tongues) f.t = 0; }
+// Keeps it at its berth: it follows on a spring, so it trails a quick move a little, and near a wall it trots round behind the ship to the other side.
+function houndFollow(dt) {
+  const C = HOUND; if (HD.side < 0 ? P.x < C.side + 10 : P.x > W - C.side - 10) HD.side = -HD.side; else if (HD.side > 0 && P.x > C.side + 60 && P.x < W * 0.75 && Math.abs(P.vx) < 30 && !HD.on) HD.side = -1;
+  const tx = P.x + HD.side * C.side; if (!HD.set) { HD.set = true; HD.x = tx; HD.y = P.y + C.back; return; }
+  const off = (HD.x - P.x) / C.side, ty = P.y + C.back + 20 * Math.max(0, 1 - off * off), k = Math.min(1, 14 * dt);
+  HD.x += (tx - HD.x) * k; HD.y += (ty - HD.y) * k;
+}
+const muzzle = { x: 0, y: 0 }, houndMouth = () => { muzzle.x = HD.x + Math.cos(HD.a) * 11; muzzle.y = HD.y + Math.sin(HD.a) * 11; return muzzle; };
+function houndPrey(reach) { let best = null, bd = reach; for (const e of G.enemies) { if (!preyOk(e)) continue; const d = bodyGap(e, HD.x, HD.y); if (d < bd) { bd = d; best = e; } } return best; }
+function inFlame(e) { const C = HOUND, lv = Math.min(3, S.hound) - 1, q = houndMouth(), ca = Math.cos(HD.a), sa = Math.sin(HD.a), w = Math.sin(C.cone[lv]); for (let i = 0; i < C.at.length; i++) { const d = C.reach[lv] * C.at[i]; if (C.at[i] <= HD.blow && bodyGap(e, q.x + ca * d, q.y + sa * d) < d * w) return true; } return false; }
+function updateHound(dt) {
+  if (!(dt > 0)) return;
+  const C = HOUND, lv = Math.min(3, S.hound);
+  for (const e of G.enemies) {   // whatever is on fire burns, wherever it has got to
+    if (e.dead || !(e.sear > 0)) continue;
+    e.sear -= dt; const was = e.hp, k = Math.min(1, 10 * dt); e.svx = lerp(e.svx, (e.x - e.sx) / dt, k); e.svy = lerp(e.svy, (e.y - e.sy) / dt, k); e.sx = e.x; e.sy = e.y;   // which way it is going, for its flames
+    if (Math.random() < 14 * dt) burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.5, 0.5) * e.rad, FLAME_RGB, 1, 44, 0.7);
+    damageEnemy(e, S.dmg * C.burn[e.searLv - 1] * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.burn += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
+  }
+  if (!lv) return;
+  const reach = C.reach[lv - 1];
+  houndFollow(dt);
+  if (G.state !== 'play' || !P.alive || FIN.on) { HD.on = false; HD.t = null; }
+  else {
+    if (HD.t && (HD.t.dead || !preyOk(HD.t) || bodyGap(HD.t, HD.x, HD.y) > reach + 10)) HD.t = null;
+    if (!HD.t) HD.t = houndPrey(reach);
+    const want = HD.t ? Math.atan2(HD.t.y - HD.y, HD.t.x - HD.x) : -Math.PI / 2;
+    HD.a = turnToward(HD.a, want, (HD.t ? C.turn : 4) * dt);
+    if (!HD.on) { HD.rest -= dt; if (HD.rest <= 0 && HD.t && Math.abs(wrapAngle(want - HD.a)) < 0.5) { HD.on = true; HD.used = 0; HD.lost = 0; HOUNDS.breaths++; SFX.flame(); } }
+    else { HD.used += dt; HD.lost = HD.t ? 0 : HD.lost + dt; if (HD.used >= C.breath || HD.lost > 0.3) { HD.on = false; HD.rest = C.rest[lv - 1] * Math.max(0.3, HD.used / C.breath); } }
+  }
+  HD.blow = clamp(HD.blow + (HD.on ? dt / 0.16 : -dt / 0.1), 0, 1);
+  if (!HD.on) return;
+  for (const e of G.enemies) if (preyOk(e) && inFlame(e)) {
+    if (!(e.sear > 0)) { HOUNDS.lit++; e.sx = e.x; e.sy = e.y; e.svx = 0; e.svy = 60; }
+    e.sear = C.last[lv - 1] * S.fireK; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
+  }
+  const q = houndMouth(); HD.em += C.puffs[lv - 1] * dt;
+  while (HD.em >= 1) { HD.em -= 1; const f = tongues[flN = (flN + 1) % FL_MAX], a = HD.a + rand(-0.8, 0.8) * C.cone[lv - 1], v = reach * rand(2.1, 2.6); f.t = f.max = rand(0.38, 0.46); f.x = q.x; f.y = q.y; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; f.sd = fxr(); }
 }
 // ---- Ball Lightning (numbers in ORB) ----
 // A ball leaves the ship and climbs straight up the field at its own slow pace. Every moment or so it arcs to the
@@ -6338,7 +6525,7 @@ function updateClouds(dt) {
       if (e.dead || e.z < -60) continue;
       const rr = c.r + e.rad * 0.5;
       if (bodyD2(e, c.x, c.y) > rr * rr) continue;
-      if (c.kind === 1) { e.burn = C.burn; e.burnLv = c.lv; }
+      if (c.kind === 1) { e.burn = C.burn * S.fireK; e.burnLv = c.lv; }
       else if (!e.def.boss && !e.laser && e.conf <= 0 && e.confRest <= 0) confuse(e);
     }
   }
@@ -6388,12 +6575,13 @@ function updateRam(e, dt) {
     ringFx(e.x, e.y, 6, 44, 0xb4ff4d, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : t.type === 'ray' ? CHASE.ram : C.ramShare)); killEnemy(e);
   }
 }
+function seekerBlast(b, e) { const k = S.blastK; b.dead = true; areaDamage(b.x, b.y, SEEKER.r * k, b.dmg * 0.5, e); boomFx(b.x, b.y, 30 * k, SEEKER_RGB, 0.4); ringFx(b.x, b.y, 6, 40 * k, 0xff9a4d, 0.25); }   // a missile goes off: half its damage to whatever is round the enemy it hit (e, if it hit one)
 function onHit(b, e) {
   if (!b.scored && b.kind !== 4 && !e.holo && !G.sim) { b.scored = true; G.run.hits++; }   // the stats panel's accuracy: a shot counts once, however many it hits (shrapnel is a bomb's, not a shot)
   if (b.kind === 2) DRONES.hits++;
   damageEnemy(e, b.dmg); if (b.kind === 4) { CLUS.shardHits++; if (e.dead) CLUS.kills++; }
   burst(b.x, b.y, b.crit ? CRIT_RGB : HIT_RGB, b.crit ? 6 : 2, 110, 0.25);
-  if (b.kind === 1) { areaDamage(b.x, b.y, 38, b.dmg * 0.5, e); boomFx(b.x, b.y, 30, SEEKER_RGB, 0.4); ringFx(b.x, b.y, 6, 40, 0xff9a4d, 0.25); b.dead = true; return; }
+  if (b.kind === 1) { seekerBlast(b, e); return; }
   if (S.chain > 0 && Math.random() < 0.2 * S.chain) {
     const pts = [e]; let from = e;
     for (let i = 0; i < 2; i++) { const t = nearest(from.x, from.y, pts, 120); if (!t) break; pts.push(t); from = t; }
@@ -6476,7 +6664,7 @@ function updateShots(dt) {
       const t = nearest(b.x, b.y, null, 900);
       if (t) { const a = turnToward(Math.atan2(b.vy, b.vx), Math.atan2(t.y - b.y, t.x - b.x), 7 * dt), sp = Math.min(520, Math.hypot(b.vx, b.vy) + 500 * dt); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }
       if (Math.random() < 0.5) burst(b.x, b.y, SEEKER_RGB, 1, 20, 0.25);
-      if ((b.fly = (b.fly || 0) + dt) > SEEKER.fuse) { b.dead = true; areaDamage(b.x, b.y, 38, b.dmg * 0.5); boomFx(b.x, b.y, 30, SEEKER_RGB, 0.4); ringFx(b.x, b.y, 6, 40, 0xff9a4d, 0.25); continue; }
+      if ((b.fly = (b.fly || 0) + dt) > SEEKER.fuse) { seekerBlast(b); continue; }
     }
     const x0 = b.x, y0 = b.y, sw = b.kind === 2;   // a Wing Drone shot is fast: it is tested along the whole step, so it cannot pass through a small enemy
     b.x += b.vx * dt; b.y += b.vy * dt;
@@ -6495,7 +6683,7 @@ function updateShots(dt) {
   sweepDead(G.pb);
   // only the blasts queued by this frame's kills go off: whatever a blast destroys queues one too, and those are dropped
   for (let i = 0, n = Math.min(40, G.blastQ.length), lv = Math.min(S.blast, BLAST.r.length) - 1; i < n; i++) {
-    const q = G.blastQ[i], r = BLAST.r[lv];
+    const q = G.blastQ[i], r = BLAST.r[lv] * S.blastK;
     boomFx(q.x, q.y, r * 0.85, SEEKER_RGB, 0.42, 0); ringFx(q.x, q.y, 6, r, 0xff9a4d, 0.3); areaDamage(q.x, q.y, r, S.dmg * BLAST.dmg[lv]);
   }
   G.blastQ.length = 0;
@@ -6700,7 +6888,7 @@ function updateGame(dt) {
   if (G.state === 'dying') dt *= 0.45;
   G.waveT += dt;
   updateStrats(dt);   // before the shots move: the Shield Relay stops one before it can reach the ship
-  updatePlayer(dt); updateClouds(dt); updateEmps(dt); updateOrbs(dt); updateClusters(dt); updateToots(dt); updateSats(dt); updateEnemies(dt); updateShots(dt); updatePicks(dt); introScan(dt);
+  updatePlayer(dt); updateClouds(dt); updateEmps(dt); updateOrbs(dt); updateClusters(dt); updateToots(dt); updateMines(dt); updateHound(dt); updateSats(dt); updateEnemies(dt); updateShots(dt); updatePicks(dt); introScan(dt);
   sweepDead(G.enemies);
   if (G.boss) { const f = Math.round(clamp(bossLeft() / G.bossMax, 0, 1) * 400) / 400; if (f !== bossFrac) { bossFrac = f; $('bossbar').firstElementChild.style.transform = 'scaleX(' + f + ')'; } }
   if (G.state === 'play') reinforce(dt);
@@ -6732,7 +6920,7 @@ const WARP = { k: 0, was: -1 };   // how wavy the screen is, from 0 to 1. The sc
 function dockedBelow() { ST.on = true; ST.y = H * 0.4; P.x = W / 2; P.y = ST.y + DOCK_BOTTOM; P.vx = 0; }   // where the docking scene leaves the ship: at the station's lower port
 function dockPose() { ST.on = true; ST.y = dockY(); P.x = W / 2; P.y = ST.y - DOCK_TOP; P.vx = 0; }   // docked on top, ready to leave
 function startCut(kind, done) {
-  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
+  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
   clearStrats();
   G.state = 'cut'; G.cut = { kind, t: 0, dur: CUTS[kind].dur, done, x0: P.x, y0: P.y, fx: false }; P.target = null; drag = null; show(null);
   P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0;   // a scene takes the ship from wherever a burst had it
@@ -6818,7 +7006,7 @@ function startSim() {
   Object.assign(SIMS, { on: true, wait: true, waitT: 0, lines: 0, hits: 0, total: stage.length * SIM.n, ended: false, shield: P.shieldUp, reward: 0, perfect: false, owed: 0, leaving: false,
     t: 0, step: 0, shown: -1, readyT: 0, outT: 0, lifted: false, liftT: 0 });   // the result card's count starts from nothing every round
   simCardReset();
-  P.shieldUp = false; P.inv = 0; P.fireT = 1.2; P.las = null; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); G.pb.length = 0;
+  P.shieldUp = false; P.inv = 0; P.fireT = 1.2; P.las = null; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); clearSats(); G.pb.length = 0;
   clearStrats();
   ST.on = false; P.x = W / 2; P.y = shipY(); P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0; P.vx = 0; P.target = null; WARP.k = 1; simScene(true);
   ship.traverse(m => { if (m.isMesh && m !== shieldMesh && m !== flame) { m.userData.real = m.material; m.userData.wasGlow = m.layers.isEnabled(GLOW); m.material = M.holoShip; m.layers.enable(GLOW); } });
@@ -6939,10 +7127,12 @@ function arriveStation() {
   G.newMod = null; G.newMods = [];
   if (!G.test) {   // a test run fits no module and banks no scrap
     const n = bossNo(G.wave);
-    if (n > (meta.bossBeaten | 0)) meta.bossBeaten = n;   // the deepest boss, kept for the record
+    const fresh = n > (meta.bossBeaten | 0); if (fresh) meta.bossBeaten = n;   // the deepest boss, kept for the record
     // Modules go by what is owned, not by the deepest boss: killing boss n fits modules until n * BOSS_MODS of UNLOCK_ORDER are fitted,
     // so a repeat of an early boss fits nothing once its share is owned, and a save that is short of modules for the bosses it has beaten catches up
-    for (let k = UNLOCK_ORDER.filter(id => meta.mods.includes(id)).length; k < n * BOSS_MODS; k++) { const id = nextMod(); if (!id) break; meta.mods.push(id); G.newMods.push(id); }
+    // A save that had the whole list (it owns the last of it) before the list grew may own more than the bosses it has beaten: each new boss still fits it one.
+    const own = UNLOCK_ORDER.filter(id => meta.mods.includes(id)).length, most = Math.max(n * BOSS_MODS, fresh && meta.mods.includes(UNLOCK_ORDER[UNLOCK_ORDER.length - 1]) ? own + BOSS_MODS : 0);
+    for (let k = own; k < most; k++) { const id = nextMod(); if (!id) break; meta.mods.push(id); G.newMods.push(id); }
     G.newMod = G.newMods[0] || null;
     const add = unbanked(); if (add > 0) { meta.scrap += add; G.run.banked += add; }
     save();
@@ -6986,6 +7176,7 @@ function skyStep(dt, sp, room) {
   c.setRGB(lerp(c.r, w[0], f), lerp(c.g, w[1], f), lerp(c.b, w[2], f));
 }
 nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
+const mineLit = m => !m.live ? 1 : m.hot ? (G.time * 4) % 1 < 0.55 ? 1 : 0 : Math.max(0, 1 - ((G.time * 0.9 + m.tx * 0.013) % 1) * 3.2);   // how bright a mine's lamp is: a slow pulse, one after another, and a quick hard blink once it is red
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -7027,6 +7218,26 @@ function syncScene(dt) {
       laserBeam.scale.set(w, len, 1); laserBeam.position.set((lx + tx) / 2, (ly + ty) / 2, 0); laserBeam.rotation.z = a;
     }
   }
+  // the Fire Hound
+  houndMesh.visible = P.alive && S.hound > 0 && !room;
+  if (houndMesh.visible) {
+    if (!inPlay() && G.state !== 'dying') houndFollow(dt);
+    const b = HD.blow, kick = b * (0.7 + 0.3 * Math.sin(G.time * 47)); houndMesh.position.set(TX(HD.x - Math.cos(HD.a) * 1.6 * kick), TY(HD.y - Math.sin(HD.a) * 1.6 * kick) + Math.sin(G.time * 3.4) * 1, 4); houndMesh.rotation.set(0, Math.sin(G.time * 2.1) * 0.25, -HD.a - Math.PI / 2);
+    houndMesh.children[0].scale.set(1.3 * (1 + 0.12 * b), 1.3 * (1 - 0.06 * b), 1.3 * (1 + 0.12 * b));   // it swells a little as it breathes
+    houndTail.rotation.z = Math.sin(G.time * (HD.t ? 26 : 9)) * (HD.t ? 0.75 : 0.4);   // and wags its tail, harder when it has something to chase
+  }
+  // the Minefield
+  let mn = 0;
+  for (const f of fields) {
+    if (f.on) { const s = Math.min(1, 0.5 + f.t * 2); f.mesh.position.set(TX(f.px === undefined ? f.sx : f.px), TY(f.y), 4); f.mesh.rotation.z = -f.a; f.mesh.scale.setScalar(s * 1.15); }
+    for (const m of f.mines) {
+      if (!m.on) continue;
+      const s = m.out > 0 ? clamp(m.out / 0.3, 0, 1) : Math.min(1, 0.5 + m.t * 3), on = mineLit(m);
+      dummy.position.set(TX(m.x), TY(m.y), 2); dummy.rotation.set(0, 0, m.a); dummy.scale.set(s, s, s); dummy.updateMatrix(); mineMesh.setMatrixAt(mn, dummy.matrix); mineMesh.setColorAt(mn, tmpC.setRGB(1, 1, 1)); mineLamp.setMatrixAt(mn, dummy.matrix);
+      const l = m.out > 0 ? 0.08 : 0.25 + 0.75 * on; mineLamp.setColorAt(mn++, m.hot ? tmpC.setRGB(RED_LIN.r * l, RED_LIN.g * l, RED_LIN.b * l) : tmpC.setRGB(LAMP_LIN[0] * l, LAMP_LIN[1] * l, LAMP_LIN[2] * l));
+    }
+  }
+  commitInst(mineMesh, mn); commitInst(mineLamp, mn);
   // station and shuttle
   station.visible = ST.on;
   if (ST.on) { station.position.set(0, TY(ST.y), -20); stRing.rotation.z += 0.45 * dt; const blink = Math.floor(G.time * 2) % 2 === 0; stLights[0].visible = stLights[1].visible = blink; stLights[2].visible = stLights[3].visible = !blink; }
@@ -7113,6 +7324,23 @@ function syncScene(dt) {
   for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1);
   for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
   for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
+  for (const f of fields) for (const m of f.mines) if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); }
+  // the Fire Hound: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
+  const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
+  for (const f of tongues) {
+    if (f.t <= 0) continue;
+    f.t -= dt; if (f.t <= 0) continue;
+    const dr = 1 - 1.1 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= dr; f.vy *= dr;
+    const age = 1 - f.t / f.max, h = 4.5 + 22 * age; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(f.x), TY(f.y), -14, 0, 1, h, h, f.sd, 0.02 + 0.5 * age, 0.1, 0.2, thin * Math.min(1, (1 - age) * 3), 1, 0.25 + 0.2 * (1 - age), 0.03, 0.25);   // small and pale at the muzzle, wide and orange at its reach. Behind the enemies, so what flies through it stays in sight, and thinner the wider it opens
+  }
+  if (houndMesh.visible && n + 1 < FX_MAX) {
+    const ca = Math.cos(HD.a), sa = -Math.sin(HD.a), q = houndMouth(), hl = HD.blow > 0 ? 5 + 6 * HD.blow + Math.sin(G.time * 61) : 3.4 + Math.sin(G.time * 23) * 0.6, mx = TX(q.x), my = TY(q.y);
+    setQuad(fx, n++, FXK.jet, mx + ca * (hl - 2), my + sa * (hl - 2), 6, -ca, -sa, hl, HD.blow > 0 ? 4 + 1.5 * HD.blow : 2.6, G.time * 3 % 7, 0, 0, 0.35, 1, 1, 0.5, 0.12);
+  }
+  for (const e of G.enemies) if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
+    const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
+    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
+  }
   for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
   n = stratFx(n);
   for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
@@ -7476,7 +7704,7 @@ function toggleMute() {
 
 function resetField() {
   MOUSE.off = 0;   // a warp's distance from the mouse belongs to the run it was made in
-  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); introEnd(); simOver(); WARP.k = 0;
+  FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); clearSats(); introEnd(); simOver(); WARP.k = 0;
   stratReset();
   for (const e of G.enemies) scene.remove(e.g);
   for (const p of G.picks) scene.remove(p.mesh);
@@ -7505,7 +7733,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
   G.start = { i: 0, n: ZONES.every ? 0 : ZONES.picks[G.zone - 1] | 0 };   // the starting picks: i made of n
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = test ? DBG.wave - 1 : ZONES.start[G.zone - 1] - 1; G.runStart = G.wave; G.rerolls = mlv('reroll'); G.revive = mlv('revive'); G.time = G.time % 1000;
   recalc();
-  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, fl: 0, sideCd: 0, vertCd: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
+  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, fl: 0, sideCd: 0, vertCd: 0, shieldUp: false, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, mineT: 3, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose();   // every run begins docked at the station
@@ -7548,7 +7776,7 @@ function startPrologue(preview) {   // preview: from the test bench: it ends at 
   G.start = { i: 0, n: 0 };
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = PROLOGUE.wave - 1; G.runStart = G.wave; G.rerolls = 0; G.revive = 0; G.time = G.time % 1000;
   recalc();
-  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, fl: 0, sideCd: 0, vertCd: 0, shieldUp: !!S.shield, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
+  Object.assign(P, { x: W / 2, vx: 0, hp: S.maxHp, inv: 1, fireT: 0.4, volley: 0, dy: 0, lane: 0, ly: 0, bPhase: 0, fl: 0, sideCd: 0, vertCd: 0, shieldUp: !!S.shield, shieldT: 0, droneT: 0, missT: 1, gasT: 2, flameT: 3, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, mineT: 3, tootT: 1.5, lasT: 1, las: null, target: null, alive: true });
   ship.visible = true; $('hud').hidden = false; drawHud();
   Object.assign(SHK, { x: P.x, dir: 0, run: 0, v: 0, n: 0, any: false, off: false, edge: false });
   dockPose(); startCut('launch', nextWave); G.cut.t = G.cut.dur * 0.7;
@@ -7572,7 +7800,7 @@ function proPlay(dt) {
 }
 // The death scene is over: the counter runs back down over the field, then the first real swarm.
 function proRewind() {
-  clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0; testMods = null; LK.on = false;
+  clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); simOver(); WARP.k = 0; testMods = null; LK.on = false;
   resetField(); G.wave = 0; G.up = {}; recalc(); P.alive = false; ship.visible = false; $('hud').hidden = true; G.state = 'dead'; show(null);
   PRO.phase = 'rewind'; PRO.rt = 0; PRO.said = -1; $('proRewind').hidden = false; proDraw(); PRO.sung = {};   // the tape winds back at each step the counter falls (proStep)
 }
@@ -7692,7 +7920,7 @@ function endRun() {
   const kindsHtml = STAT_KINDS.filter(([k]) => G.run.kinds[k] > 0).map(([k, name]) => chip(name, G.run.kinds[k])).join('') + (G.run.bosses ? chip(G.run.bosses > 1 ? 'Bosses' : 'Boss', G.run.bosses) : '');
   const modsHtml = SHOP.filter(m => mlv(m.id) > 0).map(m => chip(m.n, mlv(m.id), 'm:' + m.id)).join('');
   testMods = null; LK.on = false;   // the screens after a run show the real station again
-  clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
+  clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
   clearStrats();
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
@@ -8145,16 +8373,18 @@ const INTRO_TEXT = {
   scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
   missile: ['A homing missile. It turns to follow you.', 'Shoot it down, or slip past it.'],
+  mine: ['Your own mines turn red as they drift down to you. A red one costs you a hit.', 'Steer round them. Enemies can still set them off.'],
   lanes: ['Your ship has two lanes. Flick up and it flies a little higher, so your thumb is out of the way.', 'Flick down to come back to the low lane.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
-const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip' };   // the small heading, where 'New enemy' would be wrong
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes', mine: 'Red Mines' };   // bosses take theirs from BOSSES
+const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip', mine: 'Watch out' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
 const introPick = key => key === 'scrap' || key === 'heart';
 const laneSpot = { x: 0, y: 0, rad: 22 };   // what the lanes card's ring is about: the ship
-const introFind = key => key === 'lanes' ? (laneSpot.x = P.x, laneSpot.y = P.y, laneSpot) : introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.elite && e.tier === 3 : e.type === key));
-const introGone = (key, e) => key === 'lanes' ? !P.alive : !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
+const redMine = () => { for (const f of fields) for (const m of f.mines) if (m.on && m.hot && !m.out) return m; return null; };
+const introFind = key => key === 'mine' ? redMine() : key === 'lanes' ? (laneSpot.x = P.x, laneSpot.y = P.y, laneSpot) : introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.elite && e.tier === 3 : e.type === key));
+const introGone = (key, e) => key === 'lanes' ? !P.alive : key === 'mine' ? !e || !e.on || !e.hot : !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
 const introOff = new URLSearchParams(location.search).get('intro') === 'off';   // the tests switch them off with ?intro=off
 const IN = { on: false, phase: '', t: 0, key: '', e: null, cool: 0 }, introV = new THREE.Vector3();
 const introSeen = () => G.test ? G.seen : meta.seen;   // a test run keeps its own list and leaves the save alone
@@ -8173,6 +8403,7 @@ function introScan(dt) {
   if (IN.laneT && (seen.lanes || !mlv('lanes') || !seen.mite || G.wave < 2 || !P.alive || P.lane !== 0 || G.sim || G.boss)) IN.laneT = 0;   // the tip waits a second of clear play (the owner: it came too close to the booster award)
   // the lanes tip: once the first enemy has been introduced (so it never crowds that card), on swarm 2 or later, with the ship free to move
   if (!seen.lanes && mlv('lanes') && seen.mite && G.wave >= 2 && P.alive && P.lane === 0 && !G.sim && !G.boss && (IN.laneT = (IN.laneT || 0) + dt) >= 1) { IN.laneT = 0; IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'lanes'; IN.e = introFind('lanes'); return; }
+  if (!seen.mine && S.mine) { const m = redMine(); if (m) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'mine'; IN.e = m; return; } }   // the first of the ship's own mines to turn red
   // then the first missile, once it is clear of whatever launched it, and the first scrap ring and repair cross, once they have stopped rising
   if (!seen.missile) for (const m of G.em) if (!m.dead && m.t > 0.3 && m.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = 'missile'; IN.e = m; return; }
   if (!seen.scrap || !seen.heart) for (const p of G.picks) if (!seen[p.kind] && p.vy >= 0 && p.y < P.y - 120) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = p.kind; IN.e = p; return; }
