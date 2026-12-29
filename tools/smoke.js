@@ -2854,6 +2854,12 @@ const GROUPS = {
     check(pic.q === 2 && pic.lit > 200 && pic.bright > 3 && pic.lit < pic.of * 0.9, 'all effects on: level 2, and a picture reaches the screen', JSON.stringify(pic));
     if (OUT) await fx.screenshot({ path: path.join(OUT, '10-effects-on.png') });
 
+    // booster pictures: every booster and every station module has one, and each is drawn without an error and is not blank
+    const pics = await fx.evaluate(() => { const s = window.__swarmfall, ids = [...s.UP.map(u => u.id), ...s.SHOP.map(m => 'm:' + m.id)], none = ids.filter(id => !s.UPSHOT[id]), bad = [];
+      for (const id of ids) if (s.UPSHOT[id]) { const cv = document.createElement('canvas'); cv.width = cv.height = 48; try { s.upxShoot(id, cv); const d = cv.getContext('2d').getImageData(0, 0, 48, 48).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo < 120) bad.push(id + ' is blank'); } catch (e) { bad.push(id + ': ' + e.message); } }
+      return { n: ids.length, none, bad, low: !s.upxOn(ids[0])}; });
+    check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and station module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
+
     // Behind a nearly solid screen the field is drawn less often; its time goes by as before, and it is live again the moment the screen goes.
     // (Software rendering may not reach the real rate, so the count is taken at 4 a second, without the effects.)
     const drawn = id => fx.evaluate(id => new Promise(res => { const s = window.__swarmfall, B = s.BEHIND, d0 = B.draws, g0 = s.G.time, t0 = performance.now(); let n = 0, last = t0, long = 0;
@@ -2868,12 +2874,6 @@ const GROUPS = {
     check(rate >= 15 && rate <= 30 && seen.every(x => /Console|Upgrade|death/.test(x.id) ? few(x) && clock(x) : full(x)), 'behind the Console, the Upgrade bay and the death screen the field is drawn less often and its time runs as ever; the title and play are drawn every frame', JSON.stringify({ rate, seen }));
     const jump = await fx.evaluate(() => new Promise(res => { const s = window.__swarmfall, B = s.BEHIND; B.rate = 0.2; setTimeout(() => { const d0 = B.draws; window.dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(() => res(B.draws - d0))); }, 300); }));
     check(jump >= 1, 'a change of window behind a screen is drawn at once (it clears the canvas)', String(jump));
-
-    // booster pictures: every booster and every station module has one, and each is drawn without an error and is not blank
-    const pics = await fx.evaluate(() => { const s = window.__swarmfall, ids = [...s.UP.map(u => u.id), ...s.SHOP.map(m => 'm:' + m.id)], none = ids.filter(id => !s.UPSHOT[id]), bad = [];
-      for (const id of ids) if (s.UPSHOT[id]) { const cv = document.createElement('canvas'); cv.width = cv.height = 48; try { s.upxShoot(id, cv); const d = cv.getContext('2d').getImageData(0, 0, 48, 48).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo < 120) bad.push(id + ' is blank'); } catch (e) { bad.push(id + ': ' + e.message); } }
-      return { n: ids.length, none, bad, low: !s.upxOn(ids[0]) }; });
-    check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and station module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
 
     // auto: a device that cannot keep up (software rendering here) must step the effects down by itself
     await fx.goto('file://' + GAME + '?intro=off&sim=off&prologue=off'); await fx.waitForTimeout(600);
