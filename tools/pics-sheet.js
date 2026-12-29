@@ -5,6 +5,7 @@
 //                         and tile-N.png, the same sheet cut into pieces large enough to judge;
 //        groups: groups.png, the pictures most likely to be taken for each other, side by side at 56 and 20 px;
 //        blind [seed]: blind.png, numbered and unnamed in a shuffled order, and blind-key.txt;
+//        tiny [seed]: tiny.png, the 20 px pictures alone, shuffled and numbered (enlarge it to judge), and tiny-key.txt;
 //        b: b.png, every picture as concept B colours it (white lines, rarity-coloured solids);
 //        only id,id,...: only.png, those pictures large.
 const { chromium } = require('playwright');
@@ -52,6 +53,11 @@ if (MODE === 'sheet') {
   const o = ALL.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
   window.KEY = o.map((u, i) => (i + 1) + ' ' + u.id + ' ' + u.n).join('\\n');
   h = '<div class="grid" style="--cols:8">' + o.map((u, i) => '<div class="row"><b style="width:18px">' + (i + 1) + '</b>' + al(u.id, 56, 0) + al(u.id, 20, 0) + '</div>').join('') + '</div>';
+} else if (MODE === 'tiny') {
+  let s = +ARG || 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const o = ALL.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  window.KEY = o.map((u, i) => (i + 1) + ' ' + u.id + ' ' + u.n).join('\\n');
+  h = '<div class="grid" style="--cols:12;gap:10px 14px">' + o.map((u, i) => '<div class="row"><b style="width:14px;font-size:9px">' + (i + 1) + '</b>' + al(u.id, 20, u.mod ? 0 : u.r) + '</div>').join('') + '</div>';
 } else if (MODE === 'b') {
   h = '<div class="grid" style="--cols:8">' + ALL.map(u => '<div class="tb r' + u.r + '" style="--rc:' + ['#e2e7ff', '#5fe8ff', '#ffc857'][u.r] + '"><span class="slab">' + picSvg(u.id) + '</span></div>').join('') + '</div>';
 } else if (MODE === 'only') {
@@ -61,7 +67,7 @@ document.getElementById('root').innerHTML = h;
 </script>`;
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: mode === 'sheet' ? 3 : 2 });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: mode === 'sheet' || mode === 'tiny' ? 3 : 2 });
   page.on('pageerror', e => { console.error('page error: ' + e.message); process.exitCode = 1; });
   await page.setContent(body);
   const box = await page.evaluate(() => { const r = document.body.getBoundingClientRect(); return { w: Math.ceil(r.width), h: Math.ceil(r.height) }; });
@@ -75,7 +81,7 @@ document.getElementById('root').innerHTML = h;
       await page.screenshot({ path: path.join(out, 'tile-' + (i / 2 + 1) + '.png'), fullPage: true, clip: { x: 0, y: y0, width: box.w, height: y1 - y0 } });
     }
   }
-  if (mode === 'blind') fs.writeFileSync(path.join(out, 'blind-key.txt'), await page.evaluate(() => window.KEY) + '\n');
+  if (mode === 'blind' || mode === 'tiny') fs.writeFileSync(path.join(out, mode + '-key.txt'), await page.evaluate(() => window.KEY) + '\n');
   await browser.close();
   console.log('wrote ' + path.join(out, name + '.png') + ' (' + box.w + ' x ' + box.h + ' css px)');
 })();
