@@ -468,26 +468,29 @@ div.card{cursor:default}
    all transform and opacity. A layer's plain style is the finished logo, so with no animation the logo is simply there. */
 #scrTitle #logo{align-self:center;position:relative;font-size:clamp(1.1rem,calc(var(--colw) * .076),2.6rem);height:calc(.95em + 8px);width:min(calc(var(--colw) * .692),calc(var(--colw) - 2 * var(--gut-r) - 92px),330px)}   /* the width: clear of the feedback button on both sides */
 #scrTitle.fits{overflow:visible}   /* nothing to scroll: so the bug, which dives in from the top of the phone, is not cut off at the status bar's lower edge */
-#logo *{pointer-events:none}
-#logo i{display:block;position:absolute;inset:0}
-#logo svg{display:block;position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-#logo .lgp{inset:auto 0;top:50%;height:auto;aspect-ratio:278/34;transform:translateY(-50%);background:linear-gradient(180deg,#6a76c4,#2f3880);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
-#logo .lgp::before{content:"";position:absolute;inset:1.5px;background:linear-gradient(180deg,#0d1548,#04061a);clip-path:inherit}
-#logo .lgz{inset:auto 2.9%;top:50%;aspect-ratio:1140.3/216;transform:translateY(-50%)}
-#logo .lgw{overflow:hidden;right:41.23%}#logo .lgw.r{left:58.77%;right:0}   /* each word's window ends behind the middle of the cell, so the word comes out from behind it */
-#logo .lgw svg{width:170.16%}#logo .lgw.r svg{width:242.54%;left:-142.54%}
-#logo :is(.lgq,.lgc,.lgf,.lgb,.lgt){transform-origin:58.77% 50%}   /* the middle of the cell */
-#logo :is(.lgq,.lgf,.lgs,.lgt){opacity:0}
-.lg{display:block;width:min(88vw,400px);aspect-ratio:1140.3/216;height:auto;pointer-events:none;overflow:visible}   /* the start screen's */
-#logo .lgg{animation:lgBreath 5.2s ease-in-out 1.6s infinite}
-#logo.enter .lgo{animation:lgShake .34s linear .16s backwards}
-#logo.enter .lgc{animation:lgStamp .72s linear backwards}
-#logo.enter .lgq{animation:lgRing .44s cubic-bezier(.1,.7,.4,1) .16s}
-#logo.enter .lgb{animation:lgDive .46s linear .25s backwards}
-#logo.enter .lgt{animation:lgTrail .34s linear .25s}
-#logo.enter .lgf{animation:lgFlash .42s ease-out .48s}
-#logo.enter .lgw svg{animation:lgOutL .42s cubic-bezier(.14,.85,.25,1) .49s backwards}#logo.enter .lgw.r svg{animation-name:lgOutR}
-#logo.enter .lgs{animation:lgGlintL .5s ease-in .6s}#logo.enter .r .lgs{animation-name:lgGlintR}
+.lga{--lgk:1.4}   /* the pace of the whole entrance: 1 is 1.1 s (the owner found that a bit too fast), 1.4 is 1.5 s */
+.lga *{pointer-events:none}
+.lga i{display:block;position:absolute;inset:0}
+.lga svg{display:block;position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.lga .lgp{inset:auto 0;top:50%;height:auto;aspect-ratio:278/34;transform:translateY(-50%);background:linear-gradient(180deg,#6a76c4,#2f3880);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
+.lga .lgp::before{content:"";position:absolute;inset:1.5px;background:linear-gradient(180deg,#0d1548,#04061a);clip-path:inherit}
+.lga .lgz{inset:auto 2.9%;top:50%;aspect-ratio:1140.3/216;transform:translateY(-50%)}
+.lga .lgw{overflow:hidden;right:41.23%}.lga .lgw.r{left:58.77%;right:0}   /* each word's window ends behind the middle of the cell, so the word comes out from behind it */
+.lga .lgw svg{width:170.16%}.lga .lgw.r svg{width:242.54%;left:-142.54%}
+.lga :is(.lgq,.lgc,.lgf,.lgb,.lgt){transform-origin:58.77% 50%}   /* the middle of the cell */
+.lga :is(.lgq,.lgf,.lgs,.lgt){opacity:0}
+#gate>.lga{display:block;position:relative;width:min(88vw,400px);aspect-ratio:1140.3/216}#gate .lgz{inset:0;transform:none}   /* the start screen's: the same logo without the plate */
+#gate>.lga.wait .lgz{animation:lgHold 4s step-end backwards}   /* until the game is ready to draw (gateFrames) the doors are bare; should that never come, the logo is there after 4 s */
+@keyframes lgHold{from{opacity:0}}
+.lga .lgg{animation:lgBreath 5.2s ease-in-out 2.3s infinite}
+.lga.enter .lgo{animation:lgShake calc(.34s*var(--lgk)) linear calc(.16s*var(--lgk)) backwards}
+.lga.enter .lgc{animation:lgStamp calc(.72s*var(--lgk)) linear backwards}
+.lga.enter .lgq{animation:lgRing calc(.44s*var(--lgk)) cubic-bezier(.1,.7,.4,1) calc(.16s*var(--lgk))}
+.lga.enter .lgb{animation:lgDive calc(.46s*var(--lgk)) linear calc(.25s*var(--lgk)) backwards}
+.lga.enter .lgt{animation:lgTrail calc(.34s*var(--lgk)) linear calc(.25s*var(--lgk))}
+.lga.enter .lgf{animation:lgFlash calc(.42s*var(--lgk)) ease-out calc(.48s*var(--lgk))}
+.lga.enter .lgw svg{animation:lgOutL calc(.42s*var(--lgk)) cubic-bezier(.14,.85,.25,1) calc(.49s*var(--lgk)) backwards}.lga.enter .lgw.r svg{animation-name:lgOutR}
+.lga.enter .lgs{animation:lgGlintL calc(.5s*var(--lgk)) ease-in calc(.6s*var(--lgk))}.lga.enter .r .lgs{animation-name:lgGlintR}
 @keyframes lgStamp{0%{transform:scale(1.9);opacity:0;animation-timing-function:cubic-bezier(.6,0,.9,.5)}9%{opacity:1}22%{transform:scale(.88);opacity:1}33%{transform:scale(1.05)}44%,69%{transform:none}76%{transform:translateY(7%) scale(1.05,.95)}88%{transform:translateY(-2%)}100%{transform:none}}
 @keyframes lgShake{0%{transform:none}8%{transform:translateY(3.5px)}26%{transform:translate(-2.5px,-2px) rotate(-.5deg)}46%{transform:translate(2px,1.5px) rotate(.35deg)}66%{transform:translate(-1px,-.5px)}84%{transform:translateX(.6px)}100%{transform:none}}
 @keyframes lgRing{0%{transform:none;opacity:1}100%{transform:scale(2.1);opacity:0}}
@@ -499,8 +502,8 @@ div.card{cursor:default}
 @keyframes lgGlintL{0%{transform:none;opacity:1}100%{transform:translateX(-700px);opacity:1}}
 @keyframes lgGlintR{0%{transform:none;opacity:1}100%{transform:translateX(560px);opacity:1}}
 @keyframes lgBreath{50%{opacity:.25}}
-#gate:not([hidden])~#ui #logo *{animation:none}   /* behind the start screen it waits, and starts in the frame that screen goes */
-@media (prefers-reduced-motion:reduce){#logo *{animation:none!important}}
+#gate:not([hidden])~#ui #logo *{animation:none}   /* behind the start screen, which plays it too, the title's waits, and starts in the frame that screen goes */
+@media (prefers-reduced-motion:reduce){.lga *{animation:none!important}}
 #scrTitle{--baygap:clamp(10px,calc(var(--sh) * .015),12px)}   /* the space between the window band, the stations and the stats panel (the owner: "add some space here") */
 #bayWin{flex:0 0 auto;margin-bottom:calc(var(--baygap) - 8px + var(--sill, 0px));height:calc(clamp(64px,calc(var(--sh) * .24 - 20px),210px) - var(--sill, 0px))}   /* the sill's share comes off the windows, so the stations and the panel keep their heights; a low band of windows (the owner: "much smaller, like 1/3 of that size"); the stations below take the rest */
 #scrTitle .fine{text-align:center;text-shadow:0 1px 2px #04061a,0 0 8px #04061a}
@@ -663,7 +666,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <g id="lgCell"><use href="#lg_h" fill="url(#lg_k)"/><path d="M656.1 -46L739.3 2L739.3 98L656.1 146L573 98L573 2ZM584.3 8.5L584.3 91.5L656.1 133L728 91.5L728 8.5L656.1 -33Z" fill="url(#lg_r)"/><path d="M656.1 -25L721.1 12.5L721.1 87.5L656.1 125L591.2 87.5L591.2 12.5ZM593.8 14L593.8 86L656.1 122L718.5 86L718.5 14L656.1 -22Z" fill="#8ea6da" fill-opacity=".4"/></g>
 <g id="lgGlow"><g fill="none" stroke="#ff4f8b" stroke-linejoin="round"><use href="#lg_b" stroke-opacity=".1" stroke-width="12"/><use href="#lg_b" stroke-opacity=".16" stroke-width="6"/></g></g>
 <g id="lgBug"><use href="#lg_b" fill="url(#lg_g)"/></g></svg>
-<button id="gate" type="button" aria-label="Swarmfall: tap to start"><b><svg class="lg" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgSwarm"/><use href="#lgFall"/><use href="#lgCell"/><use href="#lgGlow"/><use href="#lgBug"/></svg></b><span>Tap to start</span><small id="gateHelp" hidden></small></button>
+<button id="gate" type="button" aria-label="Swarmfall: tap to start"><b class="lga wait"><i class="lgo"><i class="lgz"><i class="lgw l"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgSwarm"/><g clip-path="url(#lg_cS)"><g transform="skewX(-22)"><rect class="lgs" x="560" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><i class="lgw r"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgFall"/><g clip-path="url(#lg_cF)"><g transform="skewX(-22)"><rect class="lgs" x="640" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><svg class="lgq" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="none" stroke="#eef6ff" stroke-width="7"/></svg><svg class="lgc" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgCell"/></svg><svg class="lgf" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="url(#lg_f)"/></svg><i class="lgb"><svg class="lgt" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><path d="M646 40L656.1 -190L666 40ZM604 10L611 -150L620 24ZM708.2 10L701.2 -150L692.2 24Z" fill="url(#lg_t)"/></svg><svg class="lgg" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgGlow"/></svg><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgBug"/></svg></i></i></i></b><span>Tap to start</span><small id="gateHelp" hidden></small></button>
 <div id="ui">
   <div id="intro" hidden>
     <div id="introRing"></div>
@@ -712,7 +715,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 
     <section id="scrTitle" class="screen">
       <div class="inner">
-        <h1 id="logo" aria-label="Swarmfall"><i class="lgo"><i class="lgp"></i><i class="lgz"><i class="lgw l"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgSwarm"/><g clip-path="url(#lg_cS)"><g transform="skewX(-22)"><rect class="lgs" x="560" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><i class="lgw r"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgFall"/><g clip-path="url(#lg_cF)"><g transform="skewX(-22)"><rect class="lgs" x="640" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><svg class="lgq" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="none" stroke="#eef6ff" stroke-width="7"/></svg><svg class="lgc" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgCell"/></svg><svg class="lgf" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="url(#lg_f)"/></svg><i class="lgb"><svg class="lgt" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><path d="M646 40L656.1 -190L666 40ZM604 10L611 -150L620 24ZM708.2 10L701.2 -150L692.2 24Z" fill="url(#lg_t)"/></svg><svg class="lgg" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgGlow"/></svg><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgBug"/></svg></i></i></i></h1>
+        <h1 id="logo" class="lga" aria-label="Swarmfall"><i class="lgo"><i class="lgp"></i><i class="lgz"><i class="lgw l"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgSwarm"/><g clip-path="url(#lg_cS)"><g transform="skewX(-22)"><rect class="lgs" x="560" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><i class="lgw r"><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgFall"/><g clip-path="url(#lg_cF)"><g transform="skewX(-22)"><rect class="lgs" x="640" y="-10" width="150" height="120" fill="url(#lg_s)"/></g></g></svg></i><svg class="lgq" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="none" stroke="#eef6ff" stroke-width="7"/></svg><svg class="lgc" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgCell"/></svg><svg class="lgf" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lg_h" fill="url(#lg_f)"/></svg><i class="lgb"><svg class="lgt" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><path d="M646 40L656.1 -190L666 40ZM604 10L611 -150L620 24ZM708.2 10L701.2 -150L692.2 24Z" fill="url(#lg_t)"/></svg><svg class="lgg" viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgGlow"/></svg><svg viewBox="-14 -58 1140.3 216" aria-hidden="true" focusable="false"><use href="#lgBug"/></svg></i></i></i></h1>
         <div id="bayWin"></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -921,7 +924,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.cbfd';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.d9cd';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -9102,7 +9105,10 @@ function frame(now) {
   else if (!frozen) { P.y = shipY() - P.ly + P.dy; updateEnemies(dt); sweepDead(G.enemies); }
   // Behind the start screen the room is drawn only now and then (after a warm-up so the shaders still compile there):
   // a busy phone struggled to register the tap to start, and nobody is looking at the room through a full-screen button.
-  if (gateOn && !$('gate').hidden && ++gateFrames > 30 && gateFrames % 10) return;
+  if (gateOn && !$('gate').hidden) {
+    if (++gateFrames === 6) $('gate').firstElementChild.className = 'lga enter';   // the shaders are built and the picture is up: now the logo comes in, on a phone with nothing else to do
+    if (gateFrames > 40 && gateFrames % 10) return;
+  }
   // Every other screen but the title lies over the field at 88% and hides nearly all of it: drawing the field sixty times a
   // second there only warmed the phone. It is drawn BEHIND.rate times a second instead, with the time that has gone by, so
   // it moves at its own pace; at once when a screen has just come or gone; and a paused frame is drawn once, as ever.
