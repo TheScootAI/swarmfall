@@ -3149,7 +3149,7 @@ const GROUPS = {
       const inPlay = await page.evaluate(() => ({ bay: window.__swarmfall.BAYS.group.visible, st: window.__swarmfall.ST.on }));
       await page.evaluate(() => { const s = window.__swarmfall; s.P.inv = 0; s.P.hp = 1; s.P.shieldUp = false; s.G.revive = 0; s.G.eb.push({ x: s.P.x, y: s.P.y - 3, vx: 0, vy: 5, r: 6, kind: 0, dead: false }); });
       s = await waitFor(x => x.state === 'dead', 30000); const deadBay = await page.evaluate(() => window.__swarmfall.BAYS.group.visible);
-      await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000); const back1 = await page.evaluate(() => window.__swarmfall.BAYS.group.visible);
+      await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000); const back1 = await page.waitForFunction(() => window.__swarmfall.BAYS.group.visible, null, { timeout: 1000 }).then(() => true, () => false);   // it is shown by the next frame drawn, not by the tap itself
       await page.tap('#btnStationBack'); s = await waitFor(x => x.state === 'title', 3000); const back2 = await page.evaluate(() => ({ bay: window.__swarmfall.BAYS.group.visible, n: window.__swarmfall.G.enemies.length }));
       check(s.state === 'title' && !inPlay.bay && !deadBay && back1 && back2.bay && back2.n === 0, 'the bay is hidden in play and on the death screen, and back after Return to station and Back', JSON.stringify({ inPlay, deadBay, back1, back2 }));
       await page.context().close();
