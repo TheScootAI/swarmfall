@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.22e3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.9604';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2963,9 +2963,10 @@ const CHASE = {
   // further aside than `cone` (radians off straight down), nor from a young one. r, speed: the barb's size for hits, and its pace against usual fire. One that has lost `sore` of its health answers `soon`, once.
   // curl: how far the tail hooks round; back: seconds in which it swings to rest.
   sting: { first: 5, every: [2, 3], most: 2, rest: 6, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
-  // Its mites: how many go with each ray in turn, their places tucked in behind its wings, and when they peel off and dive at the ship (seconds after they have risen; within `near` of it).
-  // pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
-  mite: { with: [1, 1, 0, 2, 0, 1], x: [-27, 27], y: 25, pull: 3.4, peel: [1, 6], near: 22, pace: 1.25, passes: 2 },
+  // Its mites (the owner: "more mites escorting"): how many go with each ray in turn, and their places round it, on its flanks and behind (`roam`: how far each strays from its own).
+  // stay: the share that never leaves a living ray, and swims off with it. The others peel off and dive at the ship `peel` seconds after they have risen, within `near` of it, and so does one whose
+  // ray is dead; but no more than `most` are ever on their way down at once, `gap` seconds apart. pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
+  mite: { with: [3, 2, 3, 4, 2, 3], at: [[-30, 27], [59, 15], [33, 30], [-60, 12], [-46, 47], [21, 60], [48, 45], [-19, 63]], roam: 7, stay: 0.4, most: 2, gap: 1.1, pull: 3.4, peel: [1.5, 8], near: 22, pace: 1.25, passes: 1 },
   // The rest of the herd, below the plane of play: scenery, in layers, the farthest first (the owner: "Put more rays in the back ground! I love the layering").
   // n: how many; z: how deep; size; speed: how fast they swim, so that near layers slide past far ones; flock: how many swim together, and how loosely; haze: 0 clear, 1 almost lost in the dark.
   far: [{ n: 54, z: [-2200, -2500], size: [0.62, 0.95], speed: [15, 19], flock: 9, loose: 250, haze: [0.86, 1] }, { n: 30, z: [-1350, -1750], size: [0.8, 1.1], speed: [24, 30], flock: 5, loose: 230, haze: [0.55, 0.72] },
@@ -2978,8 +2979,9 @@ const CHASE = {
   // They are sad and then disperse when a ray dies. It is a beautiful emotional experience". Not enemies: nothing hits them or aims at them. per: how many to a ray (low: at gfx=low).
   // The owner: "The lights around the rays should also just be floating behind them and beside them, not just on them": `loose` is the share that swims free of it, in a stream trailing `behind` it (`wide` to a
   // side at its end), `beside` its wing tips, or (`alone` of those) well out in open water; each falls back and catches up in its own time (`drift` units), and at a move may go from wing to water or back.
-  // hop: seconds between two moves of one. mourn: seconds they circle where it was, within `ring` of it. part: seconds in which one drifts away and fades.
-  glim: { pool: 170, per: [9, 13], low: [6, 8], loose: 0.6, behind: [34, 150], wide: 34, beside: [60, 84], alone: 0.12, drift: 26, hop: [1.6, 6], mourn: [2, 3.2], ring: [18, 44], part: 2.6 },
+  // hop: seconds between two moves of one. When its ray dies each leaves from wherever it is, at once, slowly and its own way (the owner: "fly off in different directions slowly when a ray dies. I don't like how they bunch up first"):
+  // part: seconds until its light is gone; away: how fast it ends up going; ease: how gently it gets there (a second's share).
+  glim: { pool: 170, per: [9, 13], low: [6, 8], loose: 0.6, behind: [34, 150], wide: 34, beside: [60, 84], alone: 0.12, drift: 26, hop: [1.6, 6], part: [4, 5.6], away: [20, 34], ease: 1.1 },
   ram: 0.25, worth: [2, 1], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. worth: its one scrap ring, from one at least `great` in size, and from a smaller one
 };
 const chaseWave = n => CHASE.on.includes(n) && !isBossWave(n);
@@ -3495,8 +3497,8 @@ const CODEX = {
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
-    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they circle the place for a while, then drift apart.', scrap: 'One ring every time, worth 2 or 1',
-      threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. They never leave the herd, but now and then one curls its tail, the barb at its end glows red, and it lashes a stinger at where you are. Hurt one and it stings back sooner. The young ones never do. The mites that shelter under its wings peel off and dive.',
+    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they drift away, each by itself, until their light is gone.', scrap: 'One ring every time, worth 2 or 1',
+      threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. They never leave the herd, but now and then one curls its tail, the barb at its end glows red, and it lashes a stinger at where you are. Hurt one and it stings back sooner. The young ones never do. Its escort of mites peels off, one or two at a time, and dives.',
       beat: 'Its tail does not count: shoot the body and the wings. A stinger flies straight, so once it is on its way a small step aside is enough. The swarm ends when the herd has gone by, whether you shoot them or not.' },
     beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One ring worth 2, half the time',
       threat: 'Armoured and slow. It stops partway down the screen and launches one homing missile. Then it slides to one side, clear of its missile, and dives fast on a diagonal back across the field. More often than not it brings three mites, which hold a wall in front of it while it launches. You hear a beeping alarm while a missile is homing in.',
@@ -5458,7 +5460,7 @@ const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
-  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.gone = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
+  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
@@ -5476,7 +5478,7 @@ function buildWave(n) {
 // Nothing here has a place in the formation (e.c is null): a ray and its mites are in the state `cruise` from the moment they come into view, and
 // everything that asks whether an enemy is in flight (Laser Drone, a bomb's fuse) is told yes. e.cr holds what each is doing: a ray's mode is 'curve' (in from a side)
 // or 'swim' (with the herd, which it never leaves). cr.deep: how far under the plane of play it still is, 1 to 0. cr.st: seconds into its sting, 0 when it is not at it.
-const CHASES = { n: 0, up: 0, nextT: 0, callT: 0, stingT: 0, stings: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, stings: barbs let fly, gone: how many swam away
+const CHASES = { n: 0, up: 0, nextT: 0, callT: 0, stingT: 0, stings: 0, diving: 0, dives: 0, gapT: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, stings: barbs let fly, gone: how many swam away
 const calmNow = () => G.state === 'play' && P.alive;
 const deepAt = y => { const R = CHASE.rise; return 1 - smooth(clamp((R.from * H - y) / ((R.from - R.to) * H), 0, 1)); };
 const rayClock = e => G.time * (e.cr ? e.cr.rate : 1) + e.ph;   // each beats its wings at its own pace, a small one faster
@@ -5493,16 +5495,17 @@ function herdRay(up) {
   const e = rayJoin(x, y, kid ? rand(...Y.mum) : rand(...C.size)), c = e.cr;
   if (side0) { c.mode = 'curve'; c.low = 1; c.x0 = e.x = side0 < 0 ? -70 : W + 70; c.y0 = e.y = rand(...L.y) * H; c.dir = -side0; c.wide = Math.abs(x - c.x0); c.tall = c.wide * L.up; e.head = Math.PI + side0 * Math.PI / 2; }
   if (kid) { const s = x < W / 2 ? 1 : -1, b = rayJoin(x + s * Y.x, y + Y.y, rand(...Y.size)); b.cr.mum = e; b.cr.at = s; c.kid = 1; }
-  const side = Math.random() < 0.5 ? 0 : 1;
+  const first = Math.floor(rand(8));
   for (let j = 0; j < k; j++) {
-    const q = (j + side) % 2, mx = M.x[q] * e.sz, my = M.y * e.sz + rand(-3, 5), m = spawnEnemy('mite', null, null, { x: e.x + (side0 ? 0 : mx), y: e.y + my });
-    m.state = 'cruise'; m.head = Math.PI; m.z = -100; m.cr = { mode: 'swim', ray: e, deep: 1, low: c.low, x: mx, y: my, go: rand(...M.peel), passes: M.passes };
+    const q = M.at[(first + j) % 8], mx = q[0] * e.sz + rand(-4, 4), my = q[1] * e.sz + rand(-4, 4), m = spawnEnemy('mite', null, null, { x: e.x + (side0 ? 0 : mx), y: e.y + my });
+    m.state = 'cruise'; m.head = Math.PI; m.z = -100; m.cr = { mode: 'swim', ray: e, deep: 1, low: c.low, x: mx, y: my, go: rand(...M.peel), stay: Math.random() < M.stay, passes: M.passes };
   }
 }
 // Called every frame of a chase, in place of reinforce(): sends the rays, and says which of them stings next.
 function chaseStep(dt) {
   const C = CHASE; const Q = C.sting; let rays = 0, up = 0, at = 0, next = null, best = -1;
-  for (const e of G.enemies) { if (e.dead || e.type !== 'ray') continue; rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
+  CHASES.diving = 0; if (CHASES.gapT > 0) CHASES.gapT -= dt;
+  for (const e of G.enemies) { if (e.dead) continue; if (e.type !== 'ray') { if (e.state === 'dive') CHASES.diving++; continue; } rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
     if (c.st > 0) at++; else if (canSting(e)) { const q = c.sore === 1 ? 9 : 1 - ((e.ph * 7.3 + CHASES.stings * 0.618) % 1); if (q > best) { best = q; next = e; } } }   // (whose turn it is goes round, one that is hurt first)
   CHASES.up = up;
   if (G.flights) { if (CHASES.sent >= C.lead.length && G.waveT > C.secs) G.flights = 0; else if ((CHASES.nextT -= dt) <= 0 && rays < C.most + 4) { herdRay(0); CHASES.nextT = rand(...C.every); } }
@@ -5562,8 +5565,11 @@ function herdShy(e) { const S = CHASE.shy; for (const o of G.enemies) { if (o ==
 function cruiseMite(e, dt) {
   const c = e.cr, M = CHASE.mite, ray = c.ray;
   if (e.emp > 0) { e.x = clamp(e.x + e.vx * dt, 14, W - 14); e.vx *= 1 - Math.min(1, dt); return; }
-  if (c.deep < 0.02 && calmNow() && ((c.go -= dt) <= 0 || ray.dead || e.y < 60)) { if (c.go > 0.6) c.go = rand(0.1, 0.6); if (c.go <= 0) { SFX.dive(); diveToLane(e, clamp(P.x + rand(-M.near, M.near), 20, W - 20), -30, true); e.pace = M.pace * rand(0.95, 1.1); return; } }   // it peels off when its time comes, or soon after its ray has gone
-  const t = G.time + e.ph, k = Math.min(1, M.pull * dt), on = !ray.dead, tx = clamp((on ? ray.x + c.x : e.x) + 4 * Math.sin(t * 0.9), on && ray.cr.mode === 'curve' ? -90 : 14, on && ray.cr.mode === 'curve' ? W + 90 : W - 14), ty = on ? ray.y + c.y + 3 * Math.sin(t * 1.1) : e.y - 45 * dt / (k || 1);
+  if (c.deep < 0.02 && calmNow()) {   // it peels off when its time comes, or soon after its ray has gone, if there is room for one more on the way down
+    if (c.go > 0) c.go -= dt; if (ray.dead || (e.y < 60 && !c.stay)) c.go = Math.min(c.go, 0.4);
+    if (c.go <= 0 && (!c.stay || ray.dead) && CHASES.diving < M.most && CHASES.gapT <= 0) { CHASES.diving++; CHASES.dives++; CHASES.gapT = M.gap * rand(0.8, 1.3); SFX.dive(); c.go = -99; diveToLane(e, clamp(P.x + rand(-M.near, M.near), 20, W - 20), -30, true); e.pace = M.pace * rand(0.95, 1.1); return; }
+  }
+  const t = G.time + e.ph, k = Math.min(1, M.pull * dt), on = !ray.dead, tx = clamp((on ? ray.x + c.x : e.x) + M.roam * Math.sin(t * 0.8), on && ray.cr.mode === 'curve' ? -90 : 14, on && ray.cr.mode === 'curve' ? W + 90 : W - 14), ty = on ? ray.y + c.y + M.roam * Math.sin(t * 0.63 + 1) : e.y - 45 * dt / (k || 1);
   if (on) c.low = ray.cr.low; else { c.low = Math.max(0, c.low - dt / CHASE.side.rise); if (e.y < -50) { despawn(e); return; } }   // its ray is gone: it comes up into the plane of play by itself, or, off the top already, goes with the herd (held under for good, it would hold the swarm up for ever)
   const vx = (tx - e.x) * M.pull; e.vx += (vx - e.vx) * Math.min(1, 6 * dt); e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
   if (c.deep < 0.1 && Math.random() < 9 * dt) burst(e.x + rand(-2, 2), e.y + 9, WAKE_RGB, 1, 26, 0.3);
@@ -5588,8 +5594,8 @@ function rayFallStep(dt) {
   }
 }
 // ---- the glimmers (numbers in CHASE.glim) ----
-// Kept in one fixed list and drawn in one go. m: 0 free, 1 living on its ray, 2 mourning it, 3 drifting away. (sx, sy): its place on the ray, in the model's own units; for a loose one (q.go) its place in the water behind or beside it.
-const GLIM = { list: Array.from({ length: CHASE.glim.pool }, () => ({ m: 0, e: null, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, go: 0, far: 0, bt: 0, hop: 0, up: 0, ph: 0, sd: 0, light: 0, deep: 0, t: 0, cx: 0, cy: 0, r: 0, w: 0, dx: 0, dy: 1, big: 1 })), on: 0,
+// Kept in one fixed list and drawn in one go. m: 0 free, 1 living on its ray, 2 leaving, its ray dead or gone (at (gx, gy) a second, t seconds of its light left). (sx, sy): its place on the ray, in the model's own units; for a loose one (q.go) its place in the water behind or beside it.
+const GLIM = { list: Array.from({ length: CHASE.glim.pool }, () => ({ m: 0, e: null, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, go: 0, far: 0, bt: 0, hop: 0, up: 0, ph: 0, sd: 0, light: 0, deep: 0, t: 0, t0: 1, gx: 0, gy: 0, dx: 0, dy: 1, big: 1 })), on: 0,
   col: [[1, 0.86, 0.95], [0.87, 0.78, 1], [1, 0.80, 0.88]], mesh: null };
 GLIM.mesh = quads(CHASE.glim.pool, FX_ORDER.fx, `
       vec2 P = vQ * vS / vB.y; float ax = abs(P.x), op = 0.5 + 0.5 * vA.y, L = vA.z; g = vA.w;   // op: how far its fins are open
@@ -5617,7 +5623,13 @@ function glimJoin(e) {
   const T = CHASE.glim; let k = Math.round(rand(...(GFX.q ? T.per : T.low)) * (e.sz < 0.7 ? 0.35 : 1));   // (a young one has fewer)
   for (const q of GLIM.list) { if (!k) break; if (q.m) continue; k--; q.m = 1; q.e = e; glimMove(q, T.loose); q.x = e.x + (q.go ? q.sx : rand(-40, 40)); q.y = e.y + (q.go ? q.sy : rand(0, 40)); q.vx = q.vy = 0; q.hop = rand(...T.hop); q.up = 0; q.ph = rand(TAU); q.sd = rand(1); q.light = 1; q.deep = e.cr.deep; q.big = rand(1.05, 1.5); q.dx = 0; q.dy = 1; }
 }
-function glimMourn(e) { const T = CHASE.glim; for (const q of GLIM.list) if (q.m === 1 && q.e === e) { const a = Math.atan2(q.y - e.y, q.x - e.x) + rand(-0.4, 0.4), v = reduceMotion ? 20 : rand(60, 110); q.m = 2; q.go = 0; q.e = null; q.t = rand(...T.mourn); q.cx = e.x; q.cy = e.y; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.r = rand(...T.ring); q.w = rand(0.75, 1.1); q.up = 0; } }
+function glimOff(q, a, v) { const T = CHASE.glim; q.m = 2; q.e = null; q.go = 0; q.up = 0; q.t = q.t0 = rand(...T.part); q.gx = Math.cos(a) * v; q.gy = Math.sin(a) * v; }
+// Its ray is dead: they scatter, each outward from where the ray was, the ways they take spread all round in the order they already lie in, so that none crosses another's or the middle; the further out, the quicker, so they only ever draw apart.
+function glimPart(e) {
+  const T = CHASE.glim, L = GLIM.list.filter(q => q.m === 1 && q.e === e), n = L.length; if (!n) return; for (const q of L) { q.a = Math.atan2(q.y - e.y, q.x - e.x); q.r = Math.hypot(q.x - e.x, q.y - e.y); }
+  L.sort((p, q) => p.a - q.a); let off = 0, far = 1; L.forEach((q, i) => { off += (q.a - i * TAU / n) / n; far = Math.max(far, q.r); });
+  L.forEach((q, i) => { q.vx = e.vx; q.vy = e.cr.vy; glimOff(q, lerp(q.a, off + i * TAU / n, 0.6), lerp(...T.away, q.r / far)); });   // (they start with the way the ray had on it, all alike)
+}
 function glimStep(dt) {
   const L = GLIM.list, T = CHASE.glim; let n = 0;
   if (G.state === 'title' || G.state === 'browse' || SIMS.on) { if (GLIM.on) for (const q of L) { q.m = 0; q.e = null; } GLIM.on = 0; commitInst(GLIM.mesh, 0); return; }
@@ -5625,7 +5637,7 @@ function glimStep(dt) {
     const q = L[i]; if (!q.m) continue;
     let beat = 7, droop = 0, fade = 1, tx, ty, k, d; q.ph += dt * (reduceMotion ? 0.5 : 1);
     if (q.m === 1) {
-      const e = q.e; if (e.dead) { q.e = null; if (q.y < -14) q.m = 0; else { q.m = 3; q.t = T.part; } continue; }   // its ray has swum away: those still in sight swim after it until their light is gone
+      const e = q.e; if (e.dead) { q.e = null; if (q.y < -14) { q.m = 0; q.e = null; } else glimOff(q, -Math.PI / 2 + rand(-0.5, 0.5), 34); continue; }   // its ray has swum away: those still in sight swim after it until their light is gone
       const c = e.cr, wild = clamp((1 - e.hp / e.maxHp - 0.45) * 3, 0, 1), wing = Math.cos(c.bank) * (0.95 - 0.06 * Math.sin(rayClock(e) * RAY.rate)) * e.sz, cs = Math.cos(e.head), sn = Math.sin(e.head), calm = reduceMotion ? 0.3 : 1;
       if ((q.hop -= dt * (1 + 3 * wild)) <= 0) {   // it moves: along the wing, off into the water or back; now and then to another ray that is near. A neighbour or two lift off with it
         q.hop = rand(...T.hop); q.up = 1; if (q.go) for (const o of G.enemies) if (o !== e && o.type === 'ray' && !o.dead && Math.abs(o.cr.deep - c.deep) < 0.1 && (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < (e.x - q.x) ** 2 + (e.y - q.y) ** 2) { q.e = o; break; }
@@ -5640,18 +5652,13 @@ function glimStep(dt) {
       const rx = q.go ? q.vx : q.vx - bx, ry = q.go ? q.vy : q.vy - by, sp = Math.hypot(rx, ry), m = Math.min(1, (q.go ? 3 : 6) * dt), hx = sp > 14 ? rx / sp : sn, hy = sp > 14 ? -ry / sp : -cs; q.dx += (hx - q.dx) * m; q.dy += (hy - q.dy) * m;
       beat = wild > 0.2 || (q.up > 0.05 && !q.go) ? 15 : q.go ? 5.5 + 3 * Math.sin(q.ph * 0.9 + q.sd * 11) : 4.5;
       q.light += ((q.up > 0.05 || wild > 0.2 ? 1 : q.go ? 0.72 : 0.5) + 0.12 * Math.sin(q.ph * 1.7 + q.sd * 20) - 0.25 * wild * Math.abs(Math.sin(q.ph * 9)) - q.light) * Math.min(1, 5 * dt); fade = (1 - 0.5 * q.deep) * (1 - 0.3 * Math.max(0, q.far)) * (1 - 0.6 * smooth(clamp((q.y / H - 0.64) / 0.14, 0, 1)) * (1 - q.deep));   // dim where the ship flies
-    } else if (q.m === 2) {   // thrown out by the blast, then back to circle slowly where it was, its light low
-      q.t -= dt; const a = Math.atan2(q.y - q.cy, q.x - q.cx) + q.w * 0.6; q.cy += 5 * dt; tx = q.cx + Math.cos(a) * q.r; ty = q.cy + Math.sin(a) * q.r * 0.7; k = 3.2; d = 2.6;
-      q.vx += ((tx - q.x) * k - q.vx * d) * dt; q.vy += ((ty - q.y) * k - q.vy * d) * dt; beat = 2.6; droop = 1; q.light += (0.46 - q.light) * Math.min(1, 2.2 * dt); q.deep = 0;
-      const sp = Math.hypot(q.vx, q.vy) || 1, m = Math.min(1, 3 * dt); q.dx += (q.vx / sp * 0.6 - q.dx) * m; q.dy += (-0.75 - q.dy) * m;   // hanging its head
-      if (q.t <= 0) { q.m = 3; q.t = T.part; q.vx = q.vx * 0.4 + (q.x < q.cx ? -1 : 1) * rand(8, 26); q.vy = q.vy * 0.3; }
-    } else {   // it lets go, and drifts apart from the rest, up and outward, until its light is gone
-      q.t -= dt; if (q.t <= 0) { q.m = 0; continue; }
-      q.vy += (-34 - q.vy) * Math.min(1, 0.9 * dt); q.vx += Math.sin(q.ph * 1.3 + q.sd * 9) * 14 * dt; beat = 3.6; fade = smooth(Math.min(1, q.t / T.part * 1.3)); q.light += (0.5 - q.light) * Math.min(1, 1.5 * dt);
-      const sp = Math.hypot(q.vx, q.vy) || 1, m = Math.min(1, 1.6 * dt); q.dx += (q.vx / sp - q.dx) * m; q.dy += (-q.vy / sp - q.dy) * m;
+    } else {   // it leaves, slowly, its own way, until its light is gone
+      if ((q.t -= dt) <= 0) { q.m = 0; continue; }
+      const u = 1 - q.t / q.t0, m = Math.min(1, T.ease * dt); q.vx += (q.gx - q.vx) * m; q.vy += (q.gy - q.vy) * m; beat = 2.8; droop = 0.6 * smooth(Math.min(1, u * 3)); q.light += (0.55 - q.light) * m; fade = 1 - smooth(clamp((u - 0.35) / 0.65, 0, 1)); q.deep += (0 - q.deep) * m;
+      const sp = Math.hypot(q.vx, q.vy) || 1, k2 = Math.min(1, 1.6 * dt); q.dx += (q.vx / sp - q.dx) * k2; q.dy += (-q.vy / sp - q.dy) * k2;
     }
     q.x += q.vx * dt; q.y += q.vy * dt; q.bt = (q.bt || 0) + beat * dt;
-    const z = -CHASE.rise.z * q.deep + 22 - 170 * q.far, kz = bayK(z), l = Math.hypot(q.dx, q.dy) || 1, c = GLIM.col[i % 3], h = 8.6 * q.big; setQuad(GLIM.mesh, n++, 0, TX(q.x) * kz, TY(q.y) * kz, z, q.dx / l, q.dy / l, h, h, q.sd, Math.sin(q.bt + q.sd * 6) * (droop ? 0.5 : 1) - droop * 0.4, q.light, 0.16 * q.light * q.light * fade, fade, c[0], c[1], c[2], q.big);
+    const z = -CHASE.rise.z * q.deep + 22 - 170 * q.far, kz = bayK(z), l = Math.hypot(q.dx, q.dy) || 1, c = GLIM.col[i % 3], h = 8.6 * q.big; setQuad(GLIM.mesh, n++, 0, TX(q.x) * kz, TY(q.y) * kz, z, q.dx / l, q.dy / l, h, h, q.sd, Math.sin(q.bt + q.sd * 6) * (1 - droop * 0.5) - droop * 0.4, q.light, 0.16 * q.light * q.light * fade, fade, c[0], c[1], c[2], q.big);
   }
   GLIM.on = n; commitInst(GLIM.mesh, n);
 }
@@ -5772,7 +5779,7 @@ function killEnemy(e) {
   G.run.kills++;
   const boss = !!e.def.boss;
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
-  if (e.type === 'ray') { rayFx(e); if (e.cr) { herdShy(e); glimMourn(e); } }
+  if (e.type === 'ray') { rayFx(e); if (e.cr) { herdShy(e); glimPart(e); } }
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, pale(e.def.col), boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
   if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
@@ -6788,7 +6795,7 @@ function updateRam(e, dt) {
     if (e.c != null) {   // it flies home from where it is (startReturn would bring it in from the top of the screen)
       const sl = slotPos(e), hx = sl.x, hy = sl.y;
       e.p0 = { x: e.x, y: e.y }; e.p1 = { x: e.x, y: e.y - 70 }; e.p2 = { x: hx, y: hy + 60 }; e.state = 'enter'; e.u = 0; e.dur = 1.5 / enterPace(); e.z0 = 0;
-    } else if (e.cr && !e.cr.ray.dead && e.cr.go > 0) e.state = 'cruise';   // a Void Ray's mite: back to its side
+    } else if (e.cr && !e.cr.ray.dead && e.cr.go > -9) e.state = 'cruise';   // a Void Ray's mite: back to its side
     else if (e.pack) { e.state = 'dive'; e.t = 0; e.asideLeft = 0; e.lane = clamp(e.x, 16, W - 16); }   // a Siege Beetle's beetle flies on down from here, keeping what missiles it has left (kidFly applies `late`)
     else startDive(e);
     return;
