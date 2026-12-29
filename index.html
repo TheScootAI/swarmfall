@@ -878,7 +878,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.bf9e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.b6f4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6739,7 +6739,7 @@ const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'sc
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
 function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 14; } }
 function fitScreens() {
-  for (const id of screens) { const el = $(id); if (el.hidden) continue; const h = el.querySelector('.shead'), d = el.querySelector('.deck'); el.classList.remove('scrolls', 'snug'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); if (h && d && !d.hidden && d.offsetTop - h.offsetTop - h.offsetHeight < 44) el.classList.add('snug'); }   // measured as a plain row, so the answer cannot flip back and forth
+  for (const id of screens) { const el = $(id); if (el.hidden) continue; const h = el.querySelector('.shead'), d = el.querySelector('.deck'); el.classList.remove('scrolls', 'snug'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); if (h && d && !d.hidden && d.offsetTop - h.offsetTop - h.offsetHeight < 64) el.classList.add('snug'); }   // measured as a plain row, so the answer cannot flip back and forth
   moreHint(); bayLayout();
 }
 let screenUp = null;   // the screen on show, if any
