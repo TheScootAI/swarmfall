@@ -227,6 +227,20 @@ const GROUPS = {
       s.beetleFire(100, 100); out.count = G.run.bm; out.left = s.beetleMissiles();
       const c = s.spawnEnemy('beetle', 0, 0, { x: 110, y: 140 }); s.launchDive(c); out.none = c.shots; out.diag = c.diag; G.run.bm = 0; for (const e of [a, b, c]) e.dead = true; G.em.length = 0; return out; });
     check(bud.budget === 99 && bud.fresh === 1 && bud.last === 1 && bud.count === 99 && bud.left === 0 && bud.none === 0 && bud.diag !== 0, 'beetles have 99 missiles a run: counted as they launch, and with none left a beetle leaves with none and goes straight into its diagonal dive', JSON.stringify(bud));
+    // Its wings (BEETLE), for looks only: shut while it sits, open and beating while it flies, easing from one to the other. A hit, an EMP and its end never bring a hidden part back or lose a shown one
+    const wg = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, out = { jump: 0 };
+      G.state = 'play'; G.wave = s.UNLOCK.beetle; for (const e of G.enemies) s.despawn(e); G.queue.length = 0; G.pb.length = 0;
+      const e = s.spawnEnemy('beetle', 0, 0, { x: 70, y: 140 }), u = e.g.userData, look = () => ['shut', 'open', 'caseR', 'caseL', 'wings'].map(k => +u[k].visible).join(''), rad = e.rad, t0 = performance.now(); let step = 0, t = 0, was = 0;
+      (function f() { P.inv = 99; P.fireT = 9; P.x = P.target = 300; G.diveT = G.shootT = 99; G.queue.length = 0; G.pb.length = 0; e.hp = e.maxHp; const since = G.time - t;
+        if (step === 0 && e.wing >= 0) { out.sit = look(); s.launchDive(e); step = 1; t = G.time; }
+        else if (step === 1 && e.wing >= 0) { out.jump = Math.max(out.jump, e.wing - was); was = e.wing; if (e.wing > 0.2 && e.wing < 0.9) out.mid = (out.mid || 0) + 1;
+          if (since > 0.6) { out.fly = look(); out.full = e.wing; s.damageEnemy(e, 1); out.hit = look(); out.sheer = u.wings.material === s.M.film; out.blink = u.caseR.material !== s.M.foe; s.empHit(e, 0.4); step = 2; t = G.time; } }
+        else if (step === 2 && since > 0.2 && !out.emp) { out.emp = look(); out.dark = e.meshes.some(m => m.userData.base.userData.glow && !m.visible); }
+        else if (step === 2 && since > 0.6) { out.after = look(); out.lit = e.meshes.every(m => !m.userData.base.userData.glow || m.visible); out.mats = e.meshes.every(m => m.material === m.userData.base); e.state = 'form'; step = 3; t = G.time; }
+        else if (step === 3 && since > 0.6) { out.back = look(); out.rad = e.rad === rad; s.despawn(e); return done(out); }
+        if (performance.now() - t0 > 40000) { out.late = step; return done(out); } requestAnimationFrame(f); })(); }));
+    check(wg.sit === '10000' && wg.fly === '01111' && wg.full === 1 && wg.back === '10000' && wg.jump < 0.5 && wg.rad, 'a beetle is shut in its place, opens its wings as it leaves, easing, and shuts them when it is back', JSON.stringify(wg));
+    check(wg.hit === '01111' && wg.sheer && wg.blink && wg.emp === '01111' && wg.dark && wg.after === '01111' && wg.lit && wg.mats, 'a flying beetle\'s hit blink, an EMP and its end leave its wings as they were', JSON.stringify(wg));
     // Escorts (ESCORT): mites that leave the formation with a stronger enemy fly side by side just ahead of it. A beetle's three
     // make a wall in front of it while it stops to launch its missiles. With the beetle gone they carry on as ordinary divers.
     const es = await page.evaluate(() => new Promise(done => { const s = window.__swarmfall, { G, P } = s, E = s.ESCORT, out = { table: E.beetle.n + ' ' + E.beetle.chance + ' ' + E.wasp.n + ' ' + E.wasp.chance + ' from ' + E.from + ' ' + !!E.mite + !!E.triplet + !!E.lancer }, t0 = performance.now();
