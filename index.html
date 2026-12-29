@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.df21';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.22e3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1108,8 +1108,12 @@ const SFX = {
   lase() { tone('sine', 900, 620, 0.5, 0.07); tone('triangle', 300, 260, 0.6, 0.05); },   // the Laser Drone's beam: a soft falling hum
   puff() { if (limited('c', 200)) noise(0.4, 0.14, 700, 0.06); },   // a cloud leaving the ship: a soft breath
   dive() { if (limited('d', 170)) tone('sine', 860, 520, 0.16, 0.1); },
-  lament() { tone('sine', 140, 62, 1.3, 0.09); [784, 659, 523].forEach((f, i) => tone('sine', f, f * 0.985, 1.1, 0.03, 0.35 + i * 0.38)); },   // a ray dies: a long low fall, and three soft notes going down
-  whale(near) { if (!limited('whale', 1500)) return; const v = near ? 0.09 : 0.045, f = 150 + Math.random() * 40; tone('sine', f, f * 1.7, 0.7, v); tone('sine', f * 1.7, f * 1.15, 0.9, v * 0.8, 0.5); if (near) tone('sine', f * 2, f * 3.1, 0.6, v * 0.35, 0.1); },   // a Void Ray's call, far off; near: one that has been hurt
+  lament() { if (!limited('lament', 900)) return; if (sting('whalesad', 0.15, 1, 0.86 + Math.random() * 0.2)) return; tone('sine', 140, 62, 1.3, 0.09); [784, 659, 523].forEach((f, i) => tone('sine', f, f * 0.985, 1.1, 0.03, 0.35 + i * 0.38)); },   // a ray dies: one long, sad, falling call (or the synth's: a long low fall, and three soft notes going down)
+  // The herd calls to itself, low, as whales do (the owner: "how about some low whale like sounds?"): recorded calls, no two at quite the same pitch, and from far off another answers. The synth's notes are for a page that has no recordings.
+  whale(near) {
+    if (!limited('whale', 2500)) return; const k = Math.random() < 0.5 ? 'whale1' : 'whale2', r = 0.8 + Math.random() * 0.24;
+    if (sting(k, 0, near ? 1 : 0.8, r)) { if (Math.random() < 0.65) sting(k === 'whale1' ? 'whale2' : 'whale1', 2.6 + Math.random() * 1.2, 0.3, 0.92 + Math.random() * 0.2); return; }
+    const v = near ? 0.09 : 0.06, f = 150 + Math.random() * 40; tone('sine', f, f * 1.7, 0.7, v); tone('sine', f * 1.7, f * 1.15, 0.9, v * 0.8, 0.5); if (near) tone('sine', f * 2, f * 3.1, 0.6, v * 0.35, 0.1); },   // near: one that has been hurt
   split() { if (limited('d', 170)) { tone('triangle', 520, 980, 0.09, 0.1); tone('triangle', 660, 1240, 0.1, 0.08, 0.06); } },
   heal() { tone('sine', 520, 1040, 0.2, 0.3); },
   card() { tone('triangle', 520, 520, 0.1, 0.3); tone('triangle', 660, 660, 0.1, 0.3, 0.08); tone('triangle', 880, 880, 0.18, 0.3, 0.16); },
@@ -1204,7 +1208,7 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.15, whale2: 0.18, whalesad: 0.2 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
 const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {}, pro: false };   // pro: the prologue's files are wanted
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
@@ -1226,7 +1230,7 @@ function proMusic(on) {
   if (on) { musicQ.unshift(...PRO_FILES); musicNext(); }   // next in line, behind whatever is on its way
 }
 if (!musicOff) {
-  musicQ.push('title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training'); musicNext();   // the title theme is on its way before anything can go ahead of it
+  musicQ.push('title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training', 'whale1', 'whale2', 'whalesad'); musicNext();   // the title theme is on its way before anything can go ahead of it
   if (proAllowed()) proMusic(true);
 }
 function musicLoad() {
@@ -1237,9 +1241,9 @@ function musicLoad() {
   }
 }
 // A one-shot cue. Returns false when its file is not there, so the caller can play the synth sound instead.
-function sting(k, d = 0) {   // d: seconds to wait before it plays
+function sting(k, d = 0, vol = 1, rate = 1) {   // d: seconds to wait before it plays; vol: a share of its usual loudness; rate: faster and higher, or slower and lower
   if (!AC || meta.mute || !MU.buf[k]) return false;
-  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = MU.buf[k]; g.gain.value = MUSIC.vol[k]; s.connect(g); g.connect(AC.destination); s.start(AC.currentTime + d); } catch (e) { return false; }
+  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = MU.buf[k]; s.playbackRate.value = rate; g.gain.value = MUSIC.vol[k] * vol; s.connect(g); g.connect(AC.destination); s.start(AC.currentTime + d); } catch (e) { return false; }
   return true;
 }
 // Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
@@ -2951,6 +2955,7 @@ const CHASE = {
   young: { with: [1, 6], mum: [1.05, 1.15], size: [0.5, 0.56], x: 66, y: 26 },   // the rays (first is 0) that have a young one close beside them, and where it swims
   // While it is under the ship a ray is `z` behind the plane of play, dim and out of reach of everything. It rises over this stretch of the field (shares of its height), which ends above both lanes.
   rise: { from: 0.86, to: 0.66, z: 520 },
+  call: [6, 9.5],   // seconds between two of the herd's calls
   shy: { reach: 230, push: 70 },   // how far away, and how hard, others start aside when one is destroyed
   // Its stinger, the herd's only fire (the owner: "the rays maybe shoot out some type of stingers, but they stay in their herd formation"). A ray in the plane of play gathers its tail into a hook for
   // `wind` seconds while the barb at its end grows and glows red, which is the warning, then lashes it straight (`lash` seconds) and the barb flies off at where the ship is. It swims on all the while.
@@ -5453,7 +5458,7 @@ const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
-  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.gone = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 2.5; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
+  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.gone = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
   // extra rows of mites screen the stronger enemies behind them
   const Z = SWARM, cols = Z.cols[n] || Math.min(Z.maxCols, Z.cols0 + Math.ceil(n * Z.colsPer)), rows = n === 1 ? Z.rows1 : Math.min(Z.maxRows, Z.rows0 + Math.floor(n * Z.rowsPer)), mid = (cols - 1) / 2;
   const shapes = [() => true];
@@ -5503,7 +5508,7 @@ function chaseStep(dt) {
   if (G.flights) { if (CHASES.sent >= C.lead.length && G.waveT > C.secs) G.flights = 0; else if ((CHASES.nextT -= dt) <= 0 && rays < C.most + 4) { herdRay(0); CHASES.nextT = rand(...C.every); } }
   if (next && next.cr.sore === 1) CHASES.stingT = Math.min(CHASES.stingT, Q.soon);
   if ((CHASES.stingT -= dt) <= 0 && next && at < Q.most) { rayStart(next); CHASES.stingT = rand(...Q.every); }
-  if (rays && (CHASES.callT -= dt) <= 0) { SFX.whale(); CHASES.callT = rand(8, 13); }
+  if (rays && (CHASES.callT -= dt) <= 0) { SFX.whale(); CHASES.callT = rand(...C.call); }
 }
 const MOTE_RGB = [0.16, 0.26, 0.36];   // the dust a ray comes apart into
 // ---- a ray's stinger (numbers in CHASE.sting) ----
