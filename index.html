@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.2ee7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.29c0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2913,12 +2913,12 @@ const EAGLE = { every: [14, 12, 10], bombs: [4, 5, 6], gap: 46, r: 34, dmg: [2, 
 const RAIL = { charge: [6, 5, 4], dmg: [6, 8, 10], keep: 0.7, least: 0.3, half: 14, aim: 0.4, life: 0.5, kick: 7 };
 // Shield Relay, by level. "Drops a bubble that blocks enemy fire for a few seconds, and you can duck under it." life: seconds the
 // dome stands. every: seconds from its closing to the next one, which then waits for something to stop: a shot that
-// will come through where the dome would stand, no sooner and no later than soon (seconds). r: its size.
+// will come through where the dome would stand, no sooner and no later than soon (seconds). r: its size, by level.
 // ahead: how far ahead of the ship its beacon lands (the ship then sits inside the dome's lower half). lead: it is thrown to
 // where the ship will be in this many seconds. shift: how far to the side of that it may go, nearest first, to keep clear of
 // a beam or a charge that marks the lane (by: how much room it leaves). fly, open, close: seconds for the beacon's throw, the
 // dome's opening and its going out.
-const RELAY = { life: [4, 5, 6], every: [16, 14, 12], r: 55, ahead: 30, soon: [0.35, 1.5], lead: 0.35, shift: [0, -44, 44, -88, 88], by: 30, fly: 0.28, open: 0.22, close: 0.3 };
+const RELAY = { life: [4, 5, 6], every: [12, 10, 8], r: [54, 59, 64], ahead: 30, soon: [0.35, 1.5], lead: 0.35, shift: [0, -44, 44, -88, 88], by: 30, fly: 0.28, open: 0.22, close: 0.3 };
 // Laser Drone, by level: every is the seconds between beams, on how long a beam lasts, dps its damage a second
 // (× your shot damage) to everything in its lane. half: half the beam's width. side: how far out from the ship it flies.
 // relock: the drone's rest between one target and the next (0.35 at first; the owner asked for "a little longer cooldown between shots", then for another second)
@@ -3151,7 +3151,7 @@ const CODEX = {
     orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
     eagle: 'About every 14 seconds a fighter crosses the screen from one side and lays 4 bombs in a line through the band with the most enemies in it, sitting or flying; against a boss, across the boss. The bombs go off one after another behind it. Each reaches 34 units and does twice your shot damage, and no enemy is caught by more than two of them. They destroy missiles too. With hardly anybody to bomb it waits a few seconds for more, and it never bombs close to your ship. Nothing can hit the fighter. Level 2: every 12 seconds, 5 bombs, 2.2×. Level 3: every 10 seconds, 6 bombs, 2.5×.',
     rail: 'A light gathers at your ship\'s nose for 6 seconds. When it burns steadily the cannon is ready, and it fires by itself the moment something is straight ahead of you: one bolt, about as wide as the ship, up through everything to the top. The first enemy it meets takes 6 times your shot damage, and each one after takes 70% of what the last one took, never less than 30% of the first. A boss takes the whole of it, once. Missiles in its way are destroyed. Level 2: 5 seconds, 8×. Level 3: 4 seconds, 10×. A shield, a shell or a Triad\'s guard that stops your shots stops this too.',
-    relay: 'When enemy fire is on its way to you, a beacon drops just ahead of your ship and opens a dome 55 units in reach over it, for 4 seconds. Enemy shots, darts and missiles stop at its skin; your own shots pass out. It stays where it was dropped, so steer back under it. It does not stop beams, or an enemy that flies into you, or a latcher, and it lands to one side of a lane that a beam or a charge has marked. The next is ready 16 seconds after it closes. Level 2: 5 seconds, every 14. Level 3: 6 seconds, every 12. It closes when the swarm is cleared.',
+    relay: 'When enemy fire is on its way to you, a beacon drops just ahead of your ship and opens a dome over it, 54 units in reach, for 4 seconds. Enemy shots, darts and missiles stop at its skin; your own shots pass out. It stays where it was dropped, so steer back under it. It does not stop beams, or an enemy that flies into you, or a latcher, and it lands to one side of a lane that a beam or a charge has marked. The next is ready 12 seconds after it closes. Level 2: 59 units, 5 seconds, ready again after 10. Level 3: 64 units, 6 seconds, ready again after 8. It closes when the swarm is cleared.',
     emp: 'Every 9 seconds the ship sends a bomb out, slowly, toward wherever its ring would catch the most enemies. It bursts when it gets there, or sooner if an enemy in flight comes within 40 units of it. A ring then spreads 100 units from it over about a second. Every enemy the ring reaches, or that flies into it while it spreads, is knocked out for 3 seconds: it cannot fire or steer and drifts the way it was going, and one sitting in the formation cannot fire or leave to dive. Missiles it reaches fly straight on. Level 2: every 8 seconds, 120 units, 4 seconds. Level 3: every 7 seconds, 140 units, 5 seconds. A knocked-out enemy still hurts if it drifts into you. Bosses are not affected.',
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
@@ -5160,9 +5160,9 @@ function eagleAim(n) {
     if (!stratOk(a) || a.y > low || a.y < 8) continue;
     for (let s = -1; s < 2; s += 2) {
       const m = s * Q.lean, y0 = a.y - m * a.x; if (y0 + m * W / 2 > low) continue;
-      for (const f of G.enemies) {   // the row of bombs starting under this one, or ending there
+      for (const f of G.enemies) for (let mid = 0; mid < 2; mid++) {   // the row of bombs starting under this one, or with its middle there
         if (!stratOk(f) || Math.abs(f.y - y0 - m * f.x) > reach + f.rad) continue;
-        const x = clamp(f.x, 16, W - 16 - len); let w = 0;
+        const x = clamp(f.x - mid * len / 2, 16, W - 16 - len); let w = mid * 0.01;
         for (const e of G.enemies) if (stratOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(e.y - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1;
         if (w > L.w) { L.w = w; L.y = y0; L.m = m; L.x = x; }
       }
@@ -5279,12 +5279,12 @@ function relayShut(x) {
   return false;
 }
 function relayDue() {   // is a shot or a missile on its way through the place over the ship?
-  const Q = RELAY, x = P.x, y = shipY() - P.ly - Q.ahead, a = Q.soon[0], b = Q.soon[1], rr = Q.r * Q.r;
+  const Q = RELAY, x = P.x, y = shipY() - P.ly - Q.ahead, a = Q.soon[0], b = Q.soon[1], r = Q.r[Math.min(3, S.relay) - 1], rr = r * r;
   for (let k = 0; k < 2; k++) for (const s of k ? G.em : G.eb) if (!s.dead && !(s.wide > 0) && segNear(s.x + s.vx * a, s.y + s.vy * a, s.x + s.vx * b, s.y + s.vy * b, x, y) < rr) return true;
   return false;
 }
 function launchRelay(lv) {
-  const Q = RELAY, c = RLY, half = Q.r * 0.6, to = P.target != null ? clamp(P.target, P.x - S.move * Q.lead, P.x + S.move * Q.lead) : P.x + P.vx * Q.lead;
+  const Q = RELAY, c = RLY, half = Q.r[Math.min(3, lv) - 1] * 0.6, to = P.target != null ? clamp(P.target, P.x - S.move * Q.lead, P.x + S.move * Q.lead) : P.x + P.vx * Q.lead;
   for (const s of Q.shift) {
     const x = clamp(to + s, half, W - half); if (relayShut(x)) continue;
     c.on = true; c.lv = Math.min(3, lv); c.t = -Q.fly; c.r = 0; c.shut = 0; c.x = x; c.y = shipY() - P.ly - Q.ahead; c.x0 = P.x; c.y0 = P.y - 12;
@@ -5309,7 +5309,7 @@ function updateRelay(dt) {
   if (c.t >= life || G.state !== 'play' || !P.alive) { relayOff(); return; }
   if (c.t < 0) return;   // the beacon is still on its way
   if (c.r === 0) SFX.relay();
-  const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r * (1 - (1 - u) * (1 - u)));
+  const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r[c.lv - 1] * (1 - (1 - u) * (1 - u)));
   RELAYS.up += dt; if ((P.x - c.x) ** 2 + (P.y - c.y) ** 2 < (c.r - 6) ** 2) RELAYS.inside += dt;
   for (const b of G.eb) {   // tested along the whole of its next step, so a fast one cannot cross the skin and hit in the same frame
     if (b.dead) continue; const rr = c.r + b.r; if (segNear(b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt, c.x, c.y) >= rr * rr) continue;
@@ -5325,7 +5325,7 @@ function clearStrats() {   // for a scene, the simulation, the end of a run: not
   RLC.fade = RLC.kick = 0; railMesh.visible = false;
   if (RLY.on) RLY.wait = RELAY.every[Math.max(1, RLY.lv) - 1]; RLY.on = false; RLY.shut = 0; relayBox.visible = relayDome.visible = false;
 }
-function stratReset() { clearStrats(); EAG.wait = 6; EAG.seek = 0; RLC.t = 4; RLY.wait = 5; }
+function stratReset() { clearStrats(); EAG.wait = 6; EAG.seek = 0; RLC.t = 4; RLY.wait = 3; }
 // Once a frame, from syncScene(): their models put where they are, and their small lights added to the effects' batch from place n on.
 function stratFx(n) {
   const g = EAG, z = EAGLE.z, k = bayK(z), c = RLC, y = RLY;
