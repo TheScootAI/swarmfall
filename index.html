@@ -2701,11 +2701,11 @@ const BOSSKIT = (() => {
   // Halves and quarters are the same model scaled down, so it is made to read small too: big blocks, broad bands
   const cube = [], cg = [], CB = 0x3a2420, CL = 0xfff1c0;
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = x < 0 ? 0xff7a3c : 0xffd23c, c2 = x < 0 ? 0xff9a5c : 0xffe066;
-    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['block', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['block', c2, 14, 14, 2.4, x * 13.6, y * 13.6, z * 21.4, 0, 0, 0, 'gem'], ['block', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['block', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
-  cube.push(['box', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the crystal's faces
+    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['slab', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['slab', c2, 14, 14, 2.4, x * 13.6, y * 13.6, z * 21.4, 0, 0, 0, 'gem'], ['slab', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['slab', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
+  cube.push(['slab', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the crystal's faces
     ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],                                   // the light in the cracks
     ...[-1, 1].flatMap(z => [['hex', CB, 8.6, 8.6, 3.4, 0, 0, z * 21.6, 0, 0, 0, 'metal'], ['hoopB', 0x7a5a48, 5.6, 8, 5.6, 0, 0, z * 23.4, 0, H, 0, 'metal'], ...round(6, ['oct', 0xffe0c8, 1, 1, 1, 7, 0, z * 23.2, 0, 0, 0, 'lit'], 0.52),
-      ...round(4, ['box', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
+      ...round(4, ['slab', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
   for (const z of [-1, 1]) cg.push(['ico', CL, 3.6, 3.6, 2.2, 0, 0, z * 23.6]);
   out.cube = { body: cube, glow: cg };
   // The Beam Warden: the lancer's crystal between its tines, with armour on them, fins, clamps and a yoke that carries two drums; and the ring it rides in, set with six nodes
