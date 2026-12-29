@@ -41,6 +41,7 @@ const RULES = [
   [/\bCLOUD\b|[cC]loud|confuse|updateRam|afflicted|\bDART\b/, ['clouds']],
   [/looseFlight|\.loose\b/, ['released']],
   [/\bSENTRY\b|\bsats\b|updateSats|PLATFORM_PAID|\bLASER\b|updateLaser|\bDRONES?\b|[dD]rone|\bSEEKER\b|podOut/, ['sentry']],
+  [/\bMINE[DS]?\b|\bMINE_|\bmine[A-Z]|[a-z]Mines?\b|\bPOD_|\bfields\b|\bHOUNDS?\b|\bHD\b|[hH]ound|\btongues\b|\.sear|preyOk|bodyGap/, ['ordnance']],
   [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|UPAGAIN|drawDraft/, ['stress']],
   [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['boss-triad']],
   [/\bGFX\b|gfxWatch|MIX_SHADER|glowMat|glowing|bloom|\bdraw\(\)/, ['gfx']],
