@@ -3347,7 +3347,7 @@ function hiveKit(tint) {
     ...round(4, ['box', 0x2a2f66, 5, 8, 5, 46, 0, 0, 0, 0, 0, 'dark'], TAU / 8), ...round(4, ['oct', L, 1.6, 1.6, 1.6, 46, 0, 3, 0, 0, 0, 'lit'], TAU / 8));
   return hives[tint] = { body, ring, eye: [['hoopB', 0x1a1d3a, 10.6, 12, 10.6, 0, 0, 0, 0, H, 0, 'metal'], ...round(3, ['fang', 0x1a1d3a, 2.4, 2.6, 2.4, 0, -12.6, 0, 0, 0, 0, 'dark'], Math.PI)] };
 }
-// An elite's ring faces the player whatever its enemy's body does (tumbling with a weaver it turned edge on, and read as a red slash through the
+// An elite's ring faces the player whatever its enemy's body does (tumbling with the weaver that was, it turned edge on, and read as a red slash through the
 // enemy): the body's turn is undone, then the ring leans a little, at most about 25 degrees, round and round.
 const RING_Q = new THREE.Group().quaternion, RING_E = new THREE.Group().rotation;   // (a spare quaternion and angles: neither class is in the bundle by name)
 function ringFace(h, g, t) { RING_Q.copy(g.quaternion).invert(); h.quaternion.setFromEuler(RING_E.set(Math.sin(t * 1.7) * 0.3, Math.cos(t * 1.7) * 0.3, 0)).premultiply(RING_Q); }
@@ -3369,11 +3369,12 @@ function partsBuild(g, key, parts) {
 // is added straight to its place and is in no speed the game keeps. Its head turns along its path, each pair of rings chases the heading of the one ahead, and
 // a wave runs down it, so it curls through its turns and swims in place while it sits. Then it is set about its own middle and, if any of it would reach past
 // its hit circle, the whole coil is made that much smaller. Chance is not used. t: its own clock (where its wave starts), dt: the frame.
-function wyrmLook(g, x, y, t, dt) {
+// free: past the title's windows it may fly any way, up the screen too, and its head turns right round to face that way; in play it only ever leans from straight down.
+function wyrmLook(g, x, y, t, dt, free) {
   const u = g.userData, Y = WYRM, ok = dt > 1e-4 && u.lx != null, sx = ok ? clamp((x - u.lx) / dt, -420, 420) : 0, sy = ok ? clamp((y - u.ly) / dt, -420, 420) : 0, k = Math.min(1, 9 * dt);
   if (dt > 1e-4 && u.lx == null) u.wp = t; u.lx = x; u.ly = y;
-  u.bank += (sx / 330 - u.bank) * k; u.spd += (Math.min(1, Math.hypot(sx, sy) / 300) - u.spd) * k; u.yaw += (Math.atan2(sx, Math.abs(sy) + 90) - u.yaw) * k; u.wp += dt * (Y.swim[0] + Y.swim[1] * u.spd);
-  const a = u.a, q = Math.min(1, Y.follow * dt), S = u.segs, X = Y.xy, D = Y.pad; a[0] = u.yaw * 1.1; for (let i = 1; i < 5; i++) a[i] += (a[i - 1] - a[i]) * q;
+  u.bank += (sx / 330 - u.bank) * k; u.spd += (Math.min(1, Math.hypot(sx, sy) / 300) - u.spd) * k; u.yaw += (free ? wrapAngle(Math.atan2(sx, sy) - u.yaw) : Math.atan2(sx, Math.abs(sy) + 90) - u.yaw) * k; u.wp += dt * (Y.swim[0] + Y.swim[1] * u.spd);
+  const a = u.a, q = Math.min(1, Y.follow * dt), S = u.segs, X = Y.xy, D = Y.pad; a[0] = u.yaw * (free ? 1 : 1.1); for (let i = 1; i < 5; i++) a[i] += (a[i - 1] - a[i]) * q;
   const h0 = a[0] + Math.sin(u.wp) * Y.nod; u.head.rotation.z = h0; u.head.position.set(0, 0, 0); g.rotation.set(0, clamp(u.bank * 0.3, -0.3, 0.3), 0);
   X[0] = Math.sin(h0) * Y.nose; X[1] = -Math.cos(h0) * Y.nose; X[2] = Math.sin(h0) * Y.skull; X[3] = -Math.cos(h0) * Y.skull;
   let px = 0, py = 0, n = 4, dx = 0, dy = 1;
@@ -6416,7 +6417,7 @@ function bayStep(dt) {
     if (f.kind === 'follow') { const l = f.lead; f.x = l.x + f.ox; f.y = l.y + f.oy; f.vx = l.vx; f.vy = l.vy; f.t += dt; }
     const k = bayK(f.z), g = f.g, t = f.t + f.ph;
     g.position.set(f.x * k, f.y * k, f.z);
-    if (f.type === 'weaver') wyrmLook(g, f.x, -f.y, t, dt);
+    if (f.type === 'weaver') wyrmLook(g, f.x, -f.y, t, dt, true);
     else if (f.type === 'splitter') coonLook(g, t, 0, 0);
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
     if (f.type === 'beetle') beetlePose(g, 1, t);

@@ -6,7 +6,7 @@ const GAME = path.join(__dirname, '..', 'index.html');
 const OUT = process.argv[2] || path.join(__dirname, '..', 'artifacts', 'enemy-guide', 'img');
 // name, model scale for the picture, spawn options
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const SHOTS = [['mite', 3.8, {}], ['wasp', 3.6, {}], ['weaver', 4, {}], ['splitter', 3.6, {}], ['beetle', 3, {}], ['elite', 3, { elite: true }],
+const SHOTS = [['mite', 3.8, {}], ['wasp', 3.6, {}], ['weaver', 5.4, {}], ['splitter', 3.6, {}], ['beetle', 3, {}], ['elite', 3, { elite: true }],
   ['triplet', 3.4, {}], ['lancer', 3, {}], ['latcher', 3.6, {}], ['boss', 1.4, { tint: 0xff4f8b }], ['cube', 1.5, {}], ['warden', 1.6, {}], ['siege', 1.7, {}], ['triad', 1.25, {}], ['final', 1.25, {}]];
 
 (async () => {
@@ -30,7 +30,7 @@ const SHOTS = [['mite', 3.8, {}], ['wasp', 3.6, {}], ['weaver', 4, {}], ['splitt
     await page.waitForTimeout(120);
     await page.evaluate(sc => { const s = window.__swarmfall, e = window.__e; s.G.state = 'pause'; e.g.position.set(0, 0, 0); e.g.scale.setScalar(sc * (e.elite ? 1.25 : 1));
       if (window.__trio) { const T = s.TRIAD; e.g.rotation.set(0, 0, 0); window.__trio.forEach((o, k) => { const a = Math.PI / 2 + k * Math.PI * 2 / 3; o.g.position.set(Math.cos(a) * T.orbit * sc, Math.sin(a) * T.orbit * sc, 0); o.g.scale.setScalar(sc * T.guard); o.g.rotation.set(0, 0, a); if (o.g.userData.spoke) o.g.userData.spoke.scale.x = 1 / T.guard; }); return; }
-      if (e.type === 'boss' || e.type === 'warden' || e.type === 'siege' || e.type === 'final') e.g.rotation.set(0, 0, 0); else if (e.type === 'cube') e.g.rotation.set(0.2, 0.3, 0.35); else e.g.rotation.set(0.25, e.type === 'weaver' ? 0.6 : e.type === 'mite' ? 0.2 : 0.35, 0); }, scale);   // the mite barely turned: its two wings have to read as a pair
+      if (e.type === 'boss' || e.type === 'warden' || e.type === 'siege' || e.type === 'final') e.g.rotation.set(0, 0, 0); else if (e.type === 'cube') e.g.rotation.set(0.2, 0.3, 0.35); else e.g.rotation.set(0.25, e.type === 'weaver' ? 0.15 : e.type === 'mite' ? 0.2 : 0.35, 0); }, scale);   // the mite barely turned: its two wings have to read as a pair; the wyrm too, so its curl is seen flat
     await page.waitForTimeout(250);
     const box = ['boss', 'cube', 'warden', 'siege', 'triad', 'final'].includes(name) ? 260 : 170;
     // where the middle of the model is on the screen: the camera is not square on to the field's middle
