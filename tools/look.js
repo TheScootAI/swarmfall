@@ -92,14 +92,14 @@ const VIEWS = {
     s.G.picks.length = 0; } },
   // a latcher clamped on the ship (as it sits there in play: turned a quarter), large
   clamp: { f: () => { __zoo(['latcher'], 1, 6); const s = window.__swarmfall, e = s.G.enemies.find(e => !e.dead); s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; e.g.position.set(60, -10, 30); e.g.rotation.set(0, 0, -Math.PI / 2); } },
-  // the concept looks (pass the switch: --q "gfx=high&weaver=moth"). ibig: a weaver, a splitter and the Fracture Cube, large, as they move; ihalf: the cube's
+  // the wyrm, the cubecoon and the great cubecoon. ibig: a weaver, a splitter and the Fracture Cube, large, as they move; ihalf: the cube's
   // half and quarter; itrue: a small formation at its true size, then (itrue2..) the weavers and a splitter in their dives; idive: six frames of that dive
   ibig: { f: () => { __zoo(['weaver', 'splitter', 'cube'], 1, 7.5); const s = window.__swarmfall, E = s.G.enemies.filter(e => !e.dead), [w, sp, c] = E; s.P.y = 2000;
       w.g.position.set(0, 275, 0); sp.g.position.set(0, 20, 0); c.g.position.set(0, -215, 0); c.g.scale.setScalar(2.15); c.g.rotation.set(0.25, 0.4, 0.2); sp.g.scale.setScalar(7);
-      if (s.LOOK.weaver) { let x = 0, y = 0; for (let i = 0; i < 50; i++) s.weaverLook(w.g, x += 2.4, y += 1.6, 2.2 + i / 60, 1 / 60); w.g.rotation.x += 0.2; }
-      if (s.LOOK.splitter) { s.coonLook(sp.g, 0.6, 0, 0); sp.g.rotation.set(0.2, 0.42, 0.08); } } },
+      { let x = 0, y = 0; for (let i = 0; i < 50; i++) s.wyrmLook(w.g, x += 2.4, y += 1.6, 2.2 + i / 60, 1 / 60); w.g.rotation.x += 0.2; }
+      s.coonLook(sp.g, 0.6, 0, 0); sp.g.rotation.set(0.2, 0.42, 0.08); } },
   ihalf: { f: () => { __zoo(['splitter', 'splitter', 'cube', 'cube'], 2, 7); const s = window.__swarmfall, E = s.G.enemies.filter(e => !e.dead); s.P.y = 2000;
-      if (s.LOOK.splitter) { s.coonLook(E[0].g, 0.6, 0, 0); E[0].g.rotation.set(0, 0, 0); s.coonLook(E[1].g, 3.1, 0, 0.9); E[1].g.rotation.set(0.5, -0.9, 0.3); } else { E[0].g.rotation.set(0, 0, 0); E[1].g.rotation.set(0.5, -0.9, 0.3); }
+      s.coonLook(E[0].g, 0.6, 0, 0); E[0].g.rotation.set(0, 0, 0); s.coonLook(E[1].g, 3.1, 0, 0.9); E[1].g.rotation.set(0.5, -0.9, 0.3);
       E[2].g.scale.setScalar(2.2); E[2].g.rotation.set(0, 0, 0); E[3].g.scale.setScalar(2.2); E[3].g.rotation.set(0.5, 0.9, 0.5); } },
   itrue: { f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, row = ['wasp', 'weaver', 'splitter', 'weaver', 'splitter', 'weaver', 'beetle'], row2 = ['mite', 'mite', 'triplet', 'mite', 'mite', 'lancer', 'mite'];
       window.__e = row.map((t, i) => s.spawnEnemy(t, i + 1, 1, i === 3 || i === 2 ? { elite: true } : {})); row2.forEach((t, i) => s.spawnEnemy(t, i + 1, 2)); window.__x = 330; __step(150); window.__pos = () => console.log('POS ' + JSON.stringify(window.__e.map(e => [e.type, Math.round(e.x), Math.round(e.y), e.state]))); __pos(); },
@@ -107,6 +107,19 @@ const VIEWS = {
   iweave: { f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = [2, 4, 6, 3].map((c, i) => s.spawnEnemy('weaver', c, 1, i === 1 ? { elite: true } : {})); window.__x = 20; __step(120);
       E.forEach((e, i) => { __step(16); s.launchDive(e); e.lead = null; }); __step(30); s.G.eb.length = 0; document.getElementById('ui').style.visibility = 'hidden'; console.log('POS ' + JSON.stringify(E.map(e => [Math.round(e.x), Math.round(e.y), e.state]))); } },
   idive: { strip: 6, gap: 9, top: 150, f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = ['weaver', 'weaver', 'splitter', 'weaver'].map((t, i) => s.spawnEnemy(t, 2 + i * 2, 1, i === 3 ? { elite: true } : {})); window.__x = 200; __step(120); for (const e of E) { s.launchDive(e); e.lead = null; } __step(26); } },
+  // six frames 1/60 s apart of weavers and a splitter in their dives (ifly), at their true size; the same enemies in every state that changes how they are
+  // drawn (istates: top row plain, the three elite rings; second row hit, knocked out by an EMP, confused, in a hit flash); as holograms (iholo); past the
+  // title's windows (ibay); a splitter destroyed (ikill, six frames); the Fracture Cube whole, its halves, its quarters and its last stand (icube..icube5)
+  ifly: { strip: 6, skip: 0, top: 150, f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = ['weaver', 'weaver', 'splitter', 'weaver'].map((t, i) => s.spawnEnemy(t, 2 + i * 2, 1, i === 3 ? { elite: true } : {})); window.__x = 30; __step(170); for (const e of E) { s.launchDive(e); e.lead = null; } __step(50); s.G.eb.length = 0; document.getElementById('ui').style.visibility = 'hidden'; console.log('POS ' + JSON.stringify(E.map(e => [Math.round(e.x), Math.round(e.y), e.state]))); } },
+  istates: { f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, T = ['weaver', 'splitter'], E = []; [0, 1, 2, 3].forEach(el => T.forEach((t, i) => E.push(s.spawnEnemy(t, 1 + el * 2 + i, 1, el ? { elite: el } : {}))));
+      const F = []; [0, 1, 2, 3].forEach(k => T.forEach((t, i) => F.push(s.spawnEnemy(t, 1 + k * 2 + i, 3, {})))); window.__x = 20; __step(140); s.G.pb.length = 0;
+      F[2].hp = F[3].hp = 1e6; s.empHit(F[2], 9); s.empHit(F[3], 9); s.confuse(F[4]); s.confuse(F[5]); F[0].hp = F[0].maxHp * 0.15; F[1].hp = F[1].maxHp * 0.15; __step(20); F[6].hp = F[7].hp = 1e6; F[6].flash = F[7].flash = 0; s.damageEnemy(F[6], 1); s.damageEnemy(F[7], 1); } },
+  iholo: { f: () => { const s = window.__swarmfall, G = s.G; __go(3, {}, 1); __clear(); G.wave = s.bossAt(1); s.startSim(); s.SIMS.waitT = 9; s.simBegin(); G.queue.length = 0; for (let i = 0; i < 4; i++) s.spawnHolo(i % 2 ? 'splitter' : 'weaver', Array.from({ length: 400 }, (_, k) => k % 2 ? 0.3 + 0.1 * Math.sin(k / 9 + i) : 0.2 + i * 0.2 + 0.08 * Math.sin(k / 14)), 0, 0); __step(100); } },
+  ibay: { f: () => { const s = window.__swarmfall; for (const k in s.BAY.types) s.meta.seen[k] = true; s.bayRefresh(); __step(10); s.bayClear(); s.BAYS.next = 99; s.bayFlight('group', 'weaver'); __step(200); s.bayFlight('group', 'splitter'); s.bayFlight('pass', 'weaver'); __step(150); }, more: [['ibay2', 50], ['ibay3', 50]] },
+  ikill: { strip: 6, gap: 4, top: 60, f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = [3, 5].map((c, i) => s.spawnEnemy('splitter', c, 2, i ? { elite: true } : {})); window.__x = 20; __step(140); s.G.pb.length = 0; for (const e of E) s.damageEnemy(e, 1e9); __step(2); } },
+  icube: { f: () => { const s = window.__swarmfall; __go(s.bossAt(2), {}, 9); window.__x = 40; window.__b = () => s.G.enemies.filter(e => !e.dead && e.def.boss); window.__eb = () => { }; },
+    more: [['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) s.damageEnemy(e, 1e9); }], ['icube2', 150], ['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) { e.born = 0; s.damageEnemy(e, 1e9); } }], ['icube3', 150],
+      ['x', 0, () => { const s = window.__swarmfall, B = __b(); B.slice(1).forEach(e => { e.born = 0; s.damageEnemy(e, 1e9); }); }], ['icube4', 50], ['icube5', 190]] },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';

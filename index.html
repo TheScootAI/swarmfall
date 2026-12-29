@@ -1740,6 +1740,15 @@ function shards(x, y, c, n, sp, size, ttl) {
     q.s = size * (0.6 + 0.8 * fxr()); q.t = q.max = ttl * (0.7 + 0.5 * fxr()); q.r = lin(c[0]); q.g = lin(c[1]); q.bl = lin(c[2]);
   }
 }
+// A cubecoon comes apart (a splitter destroyed): its two halves are thrown out to the sides, the way its two mites go, with wisps of its silk. For looks only;
+// it draws on the effects' own chance (fxr), never the game's. k: how big it was (an elite's is bigger)
+const COON_RGB = [[1, 0.48, 0.24], [1, 0.82, 0.24], [1, 0.95, 0.86]].map(c => c.map(lin));
+function coonFx(x, y, k) {
+  for (const s of [-1, 1]) { const c = COON_RGB[s < 0 ? 0 : 1], q = idleOrOldest(shardList);
+    q.x = x + s * 5 * k; q.y = y; q.z = 4; q.vx = s * (120 + 40 * fxr()); q.vy = -30 - 40 * fxr(); q.vz = 20; q.a = fxr() * TAU; q.b = fxr() * TAU; q.va = s * 7; q.vb = (fxr() - 0.5) * 8; q.s = 7.5 * k; q.t = q.max = 0.6; q.r = c[0]; q.g = c[1]; q.bl = c[2];
+    for (let i = 0; i < 3; i++) { const w = idleOrOldest(shardList), a = fxr() * TAU, v = 50 + 90 * fxr(), l = COON_RGB[2];
+      w.x = x + s * 4 * k; w.y = y; w.z = 6; w.vx = Math.cos(a) * v + s * 60; w.vy = Math.sin(a) * v; w.vz = 30 * fxr(); w.a = fxr() * TAU; w.b = fxr() * TAU; w.va = (fxr() - 0.5) * 20; w.vb = (fxr() - 0.5) * 20; w.s = 1.6 * k; w.t = w.max = 0.5 + 0.3 * fxr(); w.r = l[0]; w.g = l[1]; w.bl = l[2]; } }
+}
 // What an enemy bursts into: its own colour made pale, so it can be told from the enemies still there, and pink and red ones
 // from enemy fire (a spark goes redder as it dies out, so the mites' starts well over toward magenta).
 const paled = new Map(), HUE = { spark: 0, fire: 1 }, pale = (c, k = HUE.spark) => { let p = paled.get(c); if (!p) { const red = c[0] > 0.8 && c[1] < 0.4; paled.set(c, p = red ? [[1, 0.6, 0.92], [1, 0.4, 0.8]] : [c.map(v => lerp(v, 1, 0.36)), c.map(v => lerp(v, 1, 0.14))]); } return p[k]; };   // worked out once for each colour; its fireball keeps more of it than its sparks do
@@ -3154,12 +3163,16 @@ const turnToward = (cur, want, maxStep) => cur + clamp(wrapAngle(want - cur), -m
 function sweepDead(a) { let j = 0; for (const x of a) if (!x.dead) a[j++] = x; a.length = j; }
 const FORM_DX = 38, FORM_DY = 34;   // formation spacing between columns and rows
 const WARDEN_EYE = 26;              // how far below the Beam Warden's centre its beams start
-// Concept looks, for the owner to choose from: ?weaver=moth|ray|wyrm, ?splitter=coon|amber, ?cube=coon in the address swap a model (and how it moves)
-// and nothing else. With none, every model is today's. A look's fixed parts are FOE['weaver:moth'] and so on; its moving parts are kits of their own (`parts`).
-const LOOK = (() => { const q = new URLSearchParams(location.search), ok = { weaver: ['moth', 'ray', 'wyrm'], splitter: ['coon', 'amber'], cube: ['coon'] }, o = {}; for (const k in ok) { const v = q.get(k); o[k] = ok[k].includes(v) ? v : ''; } return o; })();
+const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Fracture Cube's faces)
 // a kit's parts made k times the size, turned by `rot` about z and moved to (x, y, z): a small copy of a model inside another
 const mini = (parts, k, x, y, z, rot = 0, flat = 1) => parts.map(p => { const q = p.slice(), c = Math.cos(rot), n = Math.sin(rot), px = (p[5] || 0) * k, py = (p[6] || 0) * k; for (let i = 5; i < 11; i++) q[i] = p[i] || 0; q[11] = p[11];
   q[2] = p[2] * k; q[3] = p[3] * k; q[4] = p[4] * k * flat; q[5] = px * c - py * n + x; q[6] = px * n + py * c + y; q[7] = (p[7] || 0) * k * flat + z; q[8] += rot; return q; });
+// The wyrm (the weaver). r: how big each of its eight rings is, head end first; lap: how closely they sit; follow: how fast each pair's heading chases the one
+// ahead; swim: how fast the wave runs down it, sitting and at full speed; wave: how far each pair swings with it, and how much more toward the tail; nod: the
+// head's swing; lim: how far from its middle any of it may reach (a weaver's hit circle is 11). len, at: each pair's length and where its rings sit along it
+const WYRM = { r: [2.25, 2.15, 2.0, 1.85, 1.7, 1.5, 1.25, 1.0], lap: 0.62, follow: 11, swim: [2.4, 4], wave: 1.05, more: 0.06, phase: 1.5, nod: 0.3, lim: 10.1, nose: 5.2, skull: 2.4, len: [], at: [], xy: new Float32Array(22), pad: [] };
+for (let i = 0; i < 4; i++) { const a = WYRM.r[i * 2], b = WYRM.r[i * 2 + 1], k = WYRM.lap; WYRM.at.push(k * a, k * (2 * a + b)); WYRM.len.push(k * 2 * (a + b)); }
+WYRM.pad = [1.1, 3.8, ...WYRM.r.map(r => r + 0.2), 0.6];
 const FOE = (() => {
   const P = Math.PI, H = P / 2;
   // the outlines these models are cut from (the right-hand one of a pair: its mirror image is made with it)
@@ -3174,6 +3187,18 @@ const FOE = (() => {
   shape('yoke', [[-8.6, 8], [-6, 6], [6, 6], [8.6, 8], [5, 12.6], [-5, 12.6]], 0.25, 0.1);
   shape('claw1', [[5.4, -1.5], [7.6, -6.5], [10.6, -9.5], [11.4, -4.5], [8.6, 0.5]], 0.25, 0.2);
   shape('claw2', [[10.9, -8.2], [7.8, -7.6], [6.2, -11.8], [3.6, -13.6], [8.2, -14.6]], 0.25, 0.2);
+  const VD = 0x3a1f78;
+  // a mite folded up, seen from above: its body, its wings laid back along it, its dark head and its two pale eyes (c: its body, w: its wings, d: its head)
+  const pup = (c, w, d, eye) => [['drop', c, 1.5, 2.8, 1.1, 0, 0.6, 0, 0, 0, 0, 'paint'], ['oct', d, 1.5, 1.4, 0.9, 0, -2.3, 0.1, 0, 0, 0, 'dark'], ...both(['oct', eye, 0.5, 0.5, 0.5, 0.6, -2.6, 0.8, 0, 0, 0, 'lit'], ['leaf', w, 1.6, 4.8, 0.6, 1.7, 1, 0.1, 0.22, 0, 0, 'shell'])];
+  geo.ccHalf = cutBox(7.8, 16, 13, 1.15);   // half a cube, its edges cut broad
+  // a strand of silk on a half's face, from one place on it to another (s: which half, w: how thick), and the run of it that goes on round the half's outer side
+  const strand = (s, x1, y1, x2, y2, w) => ['slab', SILK, Math.hypot(x2 - x1, y2 - y1), w, 0.34, s * (x1 + x2) / 2, (y1 + y2) / 2, 6.62, s * Math.atan2(y2 - y1, x2 - x1), 0, 0, 'matte'];
+  const coon = (c, s) => [['ccHalf', c, 1, 1, 1, s * 4.05, 0, 0, 0, 0, 0, 'paint'], ['slab', PIT, 4.3, 5.6, 1, s * 4.1, 0, 6.12, 0, 0, 0, 'dark'],
+    ['slab', PIT, 1.4, 14.6, 11.4, s * 0.7, 0, 0, 0, 0, 0, 'dark'], ['slab', 0xfff1c0, 0.24, 13.4, 11.9, s * 0.13, 0, 0, 0, 0, 0, 'lit'],
+    ...mini(pup(0xff62a0, 0xffb4cd, 0x6a1638, 0xffe6ee), 1, s * 4.15, 0, 7, s * 0.45),
+    ...[[1, 5.2, 0.3], [1, 3.9, 0.22], [1, 2.1, 0.3], [1, 0.4, 0.22], [1, -1.6, 0.26], [-1, -4.9, 0.3], [-1, -3.3, 0.22], [-1, -1.9, 0.3], [-1, 0.1, 0.22], [-1, 1.9, 0.26]].flatMap(([k, y, w], i) => [strand(s, 0.5, k * 6.4, 7.0, y, w), ['slab', SILK, 0.34, w, 10.6, s * 7.92, y, 0, 0, (i % 2 ? 0.16 : -0.1) * k, 0, 'matte']]),
+    ...[1, -1].flatMap(k => [strand(s, 0.5, k * 6.2, 5.4, k * -6.2, 0.22), strand(s, 0.5, k * 6.3, 3.2, k * -6.3, 0.2)]),
+    ['sph', SILK, 1.15, 0.9, 0.7, s * 0.8, 6.5, 6.5, 0, 0, 0, 'matte'], ['sph', SILK, 1.15, 0.9, 0.7, s * 0.8, -6.5, 6.5, 0, 0, 0, 'matte']];
   return {
     // The pawn: a moth of a bug, an arrowhead flying point first. A dark wedge of a head with one pale eye and two fangs, a lacquered teardrop of a body, and one pair of pale wings swept back from dark shoulders
     mite: { body: [['drop', 0xff62a0, 3.7, 7.4, 3.6, 0, 3.4, 0, 0, 0, 0, 'paint'], ['miteHead', 0x6a1638, 1, 1, 5.6, 0, 0, 0.4, 0, 0, 0, 'std'],
@@ -3184,16 +3209,16 @@ const FOE = (() => {
         ['pod', 0xd98a12, 3.5, 3.1, 3.7, 0, 7, 0.6, 0, 0, 0, 'shell'], ['oct', 0x5a2c00, 2.8, 2, 2.6, 0, 10.4, 1, 0, 0, 0, 'dark'],
         ...both(['leaf', 0xfff1c0, 3.6, 14, 0.9, 8.8, 9.4, 0.8, H + 0.4, 0, 0, 'glass'], ['leaf', 0xe9d28a, 2.7, 10, 0.8, 7.2, 4.2, 0.3, H - 0.12, 0, 0, 'glass'])],
       glow: both(['oct', 0xfff6d8, 1, 1, 1, 1.7, 8.2, 4.2]) },
-    // A gyroscope: a broad cut ring held by four dark clamps, a paler ring inside it at a slant on two pivots, and a glass heart with a light in it. It tumbles
-    weaver: { ao: 2, body: [['hoopW', 0xb98cff, 9.5, 9, 9.5, 0, 0, 0, 0, H, 0, 'shell'], ['hoopW', 0xe2d0ff, 5.9, 5.6, 5.9, 0, 0, 0, 0, H + 1.05, 0.3, 'metal'],
-        ...round(4, ['box', 0x3a1f78, 4.4, 3.4, 4.2, 9.5, 0, 0, 0, 0, 0, 'dark']), ...round(4, ['oct', 0xe2d0ff, 0.9, 0.9, 2.5, 9.5, 0, 0, 0, 0, 0, 'lit']), ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, 6.6, 0, 0, 0, 0, 'dark'], ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, -6.6, 0, 0, 0, 0, 'dark'],
-        ['sph', 0x7a4ad8, 3.1, 3.1, 3.1, 0, 0, 0, 0, 0, 0, 'glass']],
-      glow: [['ico', 0xf0e4ff, 2, 2, 2]] },
-    // Two crystal blocks locked corner into corner, of the Fracture Cube's make: each bevelled, with a paler facet let into its faces and a dark band round it where it will come apart, and a hot seam between
-    splitter: { ao: 0, body: [...[[0xff7a3c, 0xff9a5c, -1], [0xffd23c, 0xffe066, 1]].flatMap(([c, c2, k]) => [['block', c, 10.4, 10.4, 10.4, k * 4.3, k * -2.3, 0, 0, 0, 0, 'shell'], ['block', c2, 6.4, 6.4, 11.6, k * 4.5, k * -2.5, 0, 0, 0, 0, 'gem'],
-          ['slab', 0x4a1c0a, 10.9, 1.5, 10.9, k * 4.3, k * -2.3, 0, 0, 0, 0, 'dark']]),
-        ['slab', 0x4a1c0a, 2.2, 6.6, 9, 0, 0, 0, 0, 0, 0, 'dark']],
-      glow: [['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, 4.6], ['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, -4.6]] },
+    // A wyrm (the owner chose it over the ring it was: "If you have another idea other than a circle looking thing i am all ears"): a pale horned head, and a
+    // body of eight rings that grow smaller to a forked tail. The head is the fixed part; the rings are four kits of two (WYRM), which follow it: wyrmLook()
+    weaver: { ao: 0, body: mini([['pod', 0xdccaff, 3.4, 3.3, 2.8, 0, 0, 0, 0, 0, 0, 'shell'], ['leaf', 0xf6eeff, 1.3, 4.2, 0.9, 0, 0.6, 2.4, 0, 0, 0, 'lit'], ...both(['fang', VD, 1.7, 1.4, 1.4, 1.5, -3.3, 0, -0.3, 0, 0, 'dark'], ['oct', VD, 1.25, 1.25, 0.9, 1.9, -1.5, 1.7, 0, 0, 0, 'dark'], ['oct', 0xf6eeff, 0.8, 0.8, 0.8, 1.9, -1.6, 2.2, 0, 0, 0, 'lit'],
+          ['fang', VD, 1.4, 2.3, 1.1, 3.5, 1.5, 0, P - 0.95, 0, 0, 'dark'])], 0.83, 0, -2.4, 0),
+      parts: Object.fromEntries([0, 1, 2, 3].map(i => ['seg' + (i + 1), [0, 1].flatMap(j => { const n = i * 2 + j, r = WYRM.r[n], y = WYRM.at[n]; return [['pod', n % 2 ? 0xb490ff : 0x8a5ce8, r, r * 1.05, r * 0.86, 0, y, 0, 0, 0, 0, 'shell'], ['collar', VD, r * 0.84, 0.45, r * 0.72, 0, y - r * 0.8, 0, 0, 0, 0, 'dark'],
+        ['hex', 0xe2d0ff, r * 0.4, r * 0.4, 0.6, 0, y + r * 0.1, r * 0.78, 0, 0, 0, 'lit'], ...(n === 7 ? both(['fang', 0xe2d0ff, 1, 1.5, 0.7, 0.6, y + r + 0.5, 0, P - 0.35, 0, 0, 'lit']) : [])]; })])) },
+    // A cubecoon (the owner: "could a cacoon be a cube? A cubecoon?"): a cube in two halves, orange and yellow, with a dark seam down the middle where it will split.
+    // Silk is spun over it from a tuft at each end of the seam, fanning out and round each half; each half has a window in its face, and in it a mite, folded up.
+    // The left half is the fixed part and the right a kit of its own, so that they can part: coonLook()
+    splitter: { ao: 0, body: coon(0xff7a3c, -1), parts: { halfR: coon(0xffd23c, 1) } },
     // A throwing star: three swept blades round a dark hub, pale at their tips, a fin between each pair, and a bright core
     triplet: { body: [...round(3, ['blade3', 0x5c92ff, 1, 1, 3.6, 0, 0, 0, 0, 0, 0, 'shell']), ...round(3, ['oct', 0xa9c6ff, 1.3, 1.3, 1.3, 3.3, 12.2, 0.4, 0, 0, 0, 'lit']),
         ...round(3, ['fang', 0x16307a, 2.2, 2.6, 2.6, 0, -5.4, 0, 0, 0, 0, 'dark']), ['hex', 0x16307a, 5, 5, 3.4, 0, 0, 0.4, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 3.4, 2.6, 3.4, 0, 0, 1.6, 0, H, 0, 'glass']],
@@ -3215,67 +3240,6 @@ const FOE = (() => {
         ...both(['claw1', 0x5a6494, 1, 1, 3.6, 0, 0, 0, 0, 0, 0, 'std'], ['claw2', 0x8a94c4, 1, 1, 3, 0, 0, 0, 0, 0, 0, 'metal'], ['fang', 0x353b5c, 1.5, 2.4, 1.6, 5.6, 7.4, 0, P - 0.5, 0, 0, 'dark']),
         ...round(6, ['oct', 0xb9c3ea, 0.9, 0.9, 0.9, 6.3, 0, 2.6, 0, 0, 0, 'lit'], 0.52).map(q => (q[6] += 1, q))] },
   };
-})();
-// ---- concept looks (see LOOK) ----
-(() => {
-  if (!LOOK.weaver && !LOOK.splitter && !LOOK.cube) return;   // nothing is built for a look that is not asked for
-  const P = Math.PI, H = P / 2, V = 0xb98cff, VD = 0x3a1f78, VM = 0x6a3fd0, VP = 0xe2d0ff, VW = 0xf0e4ff;
-  // The moth: two broad wings to a side (a forewing swept forward, a round hindwing with an eye spot), a furred body, feathered antennae. Its wings beat (wingR, wingL)
-  shape('moFore', [[0.8, -3], [5.8, -7.8], [10.4, -3.6], [8.6, -0.4], [0.8, 1.7]], 0.12, 0.2);
-  shape('moHind', [[0.8, 1.1], [6.4, 1.3], [7.6, 4.4], [5.2, 7.8], [2.4, 6.6], [0.8, 4.4]], 0.14, 0.2);
-  shape('moBand', [[4.6, -6.3], [6.6, -6.6], [6.4, -0.4], [4.6, 0.1]], 0.2, 0);
-  shape('moEdge', [[8.3, -5.3], [10.2, -3.6], [8.6, -0.6], [7.3, -0.5]], 0.2, 0);
-  const moWing = [['moFore', V, 1, 1, 0.8, 0, 0, 0.4, 0, 0, 0, 'shell'], ['moHind', 0x8a5fe6, 1, 1, 0.7, 0, 0, 0, 0, 0, 0, 'shell'], ['moBand', 0x5a34b8, 1, 1, 0.5, 0, 0, 0.72, 0, 0, 0, 'std'], ['moEdge', VP, 1, 1, 0.5, 0, 0, 0.72, 0, 0, 0, 'lit'],
-    ['hex', VP, 1.5, 1.5, 0.5, 4.6, 4.3, 0.42, 0, 0, 0, 'lit'], ['hex', VD, 0.75, 0.75, 0.5, 4.6, 4.3, 0.7, 0, 0, 0, 'dark']];
-  FOE['weaver:moth'] = { body: [['pod', VM, 2.3, 2.9, 2.3, 0, -1, 1, 0, 0, 0, 'matte'], ['drop', VP, 1.7, 3.9, 1.6, 0, 4.6, 0.8, 0, 0, 0, 'paint'], ['collar', VD, 1.75, 0.7, 1.65, 0, 3.4, 0.8, 0, 0, 0, 'dark'], ['collar', VD, 1.45, 0.7, 1.4, 0, 5.6, 0.8, 0, 0, 0, 'dark'],
-      ['oct', VD, 1.6, 1.5, 1.5, 0, -4.6, 0.9, 0, 0, 0, 'dark'], ...both(['leaf', VP, 1.5, 5.2, 0.6, 2.5, -7.4, 0.8, 0.5, 0, 0, 'lit'], ['slab', VD, 0.5, 4.6, 0.5, 2.3, -7, 1.1, 0.5, 0, 0, 'dark'])],
-    glow: both(['oct', VW, 0.8, 0.8, 0.8, 1.2, -4.9, 1.7]), parts: { wingR: moWing, wingL: moWing.map(mir) } };
-  // The ray: a flat kite of a body with two horns, a broad wing to a side that rolls as it beats, and a whip of a tail in two lengths that follows it round its turns
-  shape('ryWing', [[1.1, -7.8], [5, -6.2], [10.6, -0.6], [10.3, 1.3], [6.2, 0.4], [1.1, 2.8]], 0.12, 0.3);
-  shape('ryMark', [[2.4, -5.4], [4.8, -4.6], [8.6, -0.6], [5.6, -1.4], [2.4, 0.4]], 0.2, 0);
-  const ryWing = [['ryWing', V, 1, 1, 1.2, 0, 0, 0, 0, 0, 0, 'shell'], ['ryMark', VM, 1, 1, 0.8, 0, 0, 0.75, 0, 0, 0, 'std'], ['slab', VP, 4.4, 0.55, 0.6, 8, 0.5, 0.6, 0.2, 0, 0, 'lit'], ['oct', VP, 0.7, 0.7, 0.5, 5.6, -3, 1.2, 0, 0, 0, 'lit'], ['oct', VP, 0.6, 0.6, 0.5, 7.4, -1.4, 1.1, 0, 0, 0, 'lit']];
-  FOE['weaver:ray'] = { body: [['drop', 0x9a6cf0, 2.5, 6.3, 1.9, 0, -3.5, 0.5, 0, 0, 0, 'shell'], ['leaf', VP, 1.3, 7.6, 0.8, 0, -2.6, 2, 0, 0, 0, 'lit'], ['hex', VD, 1.5, 1.7, 0.9, 0, -5.6, 2, 0, 0, 0, 'dark'],
-      ...both(['fang', VD, 1.5, 2.1, 1.5, 2, -8.6, 0.3, 0.2, 0, 0, 'dark'], ['oct', VW, 0.75, 0.75, 0.75, 2.2, -6.9, 1.5, 0, 0, 0, 'lit'], ['slab', VD, 1.6, 0.4, 0.5, 2.3, -2.6, 1.5, 0.3, 0, 0, 'dark'], ['slab', VD, 1.6, 0.4, 0.5, 2.2, -1.4, 1.5, 0.3, 0, 0, 'dark'])],
-    parts: { wingR: ryWing, wingL: ryWing.map(mir), tail1: [['cyl', VM, 0.75, 4.4, 0.75, 0, 2.1, 0, 0, 0, 0, 'std'], ['oct', VD, 1.1, 0.9, 1, 0, 0.2, 0, 0, 0, 0, 'dark']],
-      tail2: [['cyl', V, 0.55, 3, 0.55, 0, 1.5, 0, 0, 0, 0, 'std'], ['fang', VP, 2, 1.6, 0.9, 0, 3.7, 0, P, 0, 0, 'lit']] } };
-  // The wyrm: a horned head and four body rings, each smaller than the last, each with a pair of fins. The rings follow the head along the path it has flown
-  const wySeg = [['pod', 0x9a6cf0, 3, 2.2, 2.5, 0, 0, 0, 0, 0, 0, 'shell'], ['collar', VD, 2.5, 0.9, 2.1, 0, -1.7, 0, 0, 0, 0, 'dark'], ['hex', VP, 1.3, 1.1, 0.8, 0, 0.2, 2.1, 0, 0, 0, 'lit'],
-    ...both(['fang', VP, 1.5, 2, 0.8, 3.7, 0.5, 0, H + 0.5, 0, 0, 'shell'])];
-  FOE['weaver:wyrm'] = { body: [['pod', 0xcdb0ff, 3.4, 3.3, 2.8, 0, 0, 0, 0, 0, 0, 'shell'], ['leaf', VP, 1.5, 4.2, 0.9, 0, 0.5, 2.4, 0, 0, 0, 'lit'], ...both(['fang', VD, 1.6, 1.7, 1.4, 1.9, -3.2, 0, -0.35, 0, 0, 'dark'], ['oct', VW, 0.95, 0.95, 0.85, 2, -1.6, 1.9, 0, 0, 0, 'lit'],
-      ['fang', VD, 1.3, 2.2, 1, 3.6, 1.6, 0, P - 1, 0, 0, 'dark'])],
-    parts: { seg1: wySeg, seg2: wySeg, seg3: wySeg, seg4: [...wySeg.slice(0, 3), ...both(['fang', VP, 1.6, 2, 0.8, 1.5, 3, 0, P - 0.4, 0, 0, 'shell'])] } };
-  // The cubecoon: a cube wound in silk, in two halves, orange and yellow, with a seam down the middle where it will split. Each half has a window in its face, and
-  // behind it a mite, folded up. Each half and each mite is a kit of its own: the halves part as it is hurt, the mites stir
-  const SILK = 0xfff2dc, PIT = 0x33130a;
-  // a mite folded up, seen from above: its body, its wings laid back along it, its dark head and its pale eye (c: its body, w: its wings, d: its head)
-  const pup = (c, w, d, eye) => [['drop', c, 1.5, 2.8, 1.1, 0, 0.6, 0, 0, 0, 0, 'paint'], ['oct', d, 1.5, 1.4, 0.9, 0, -2.3, 0.1, 0, 0, 0, 'dark'], ['oct', eye, 0.8, 0.8, 0.6, 0, -2.5, 0.8, 0, 0, 0, 'lit'],
-    ...both(['leaf', w, 1.6, 4.8, 0.6, 1.7, 1, 0.1, 0.22, 0, 0, 'shell'])];
-  geo.ccHalf = cutBox(7.8, 16, 13, 1.15);   // half a cube, its edges cut broad
-  const wind = (s, x, w, tilt, a) => ['slab', SILK, w, 16.2, 13.2, s * x, 0, 0, s * (a ? H + tilt : tilt), 0, 0, 'matte'];   // a strand of silk wound right round a half: up and down it, or (a) across it
-  const coon = (c, s) => [['ccHalf', c, 1, 1, 1, s * 4.05, 0, 0, 0, 0, 0, 'paint'], ['slab', PIT, 4.5, 6, 1, s * 4.1, 0, 6.12, 0, 0, 0, 'dark'], ['slab', PIT, 4.5, 6, 1, s * 4.1, 0, -6.12, 0, 0, 0, 'dark'],
-    ['slab', PIT, 1.4, 14.6, 11.4, s * 0.7, 0, 0, 0, 0, 0, 'dark'], ['slab', 0xfff1c0, 0.24, 13.4, 11.9, s * 0.13, 0, 0, 0, 0, 0, 'lit'],
-    ...[[3.7, 0.55, 0.06], [5.5, 0.5, -0.1], [-3.6, 0.5, -0.08], [-5.6, 0.55, 0.09]].map(([y, h, a]) => ['slab', SILK, 8, h, 13.2, s * 4.05, y, 0, s * a, 0, 0, 'matte']),
-    wind(s, 6.9, 0.5, 0.03),
-    ...[1, -1].flatMap(z => [['slab', SILK, 6.2, 0.3, 0.4, s * 4.1, 0.5, z * 6.75, s * z * 0.7, 0, 0, 'matte'], ['slab', SILK, 7.4, 0.3, 0.4, s * 4.05, 4.7, z * 6.62, s * z * -0.42, 0, 0, 'matte'], ['slab', SILK, 7.4, 0.3, 0.4, s * 4.05, -4.6, z * 6.62, s * z * 0.4, 0, 0, 'matte']])];
-  FOE['splitter:coon'] = { body: coon(0xff7a3c, -1), parts: { halfR: coon(0xffd23c, 1), miteL: mini(pup(0xff62a0, 0xffb4cd, 0x6a1638, 0xffe6ee), 1, 0, 0, 0, -0.45), miteR: mini(pup(0xff62a0, 0xffb4cd, 0x6a1638, 0xffe6ee), 1, 0, 0, 0, 0.45) } };
-  // The same, more of the Fracture Cube's make: two blocks of crystal with a paler facet let into each, a dark clamp at each end, and in each facet a mite, set in it like a fly in amber
-  const AMB = 0x7a2c0a, amber = (c, c2, s) => [['block', c, 8, 16.4, 13, s * 4.2, 0, 0, 0, 0, 0, 'shell'], ['block', c2, 6, 11.4, 13.8, s * 4.3, 0, 0, 0, 0, 0, 'gem'], ['slab', 0x4a1c0a, 8.5, 1.5, 13.5, s * 4.2, 6.7, 0, 0, 0, 0, 'dark'], ['slab', 0x4a1c0a, 8.5, 1.5, 13.5, s * 4.2, -6.7, 0, 0, 0, 0, 'dark'],
-    ['slab', 0xfff1c0, 0.3, 12.6, 9.6, s * 0.18, 0, 0, 0, 0, 0, 'lit']];
-  FOE['splitter:amber'] = { body: amber(0xff7a3c, 0xffa86c, -1), parts: { halfR: amber(0xffd23c, 0xffe680, 1), miteL: mini(pup(AMB, 0xa8481a, 0x4a1c0a, 0xfff1c0), 1, 0.15, 0, 0.1, -0.45, 0.6), miteR: mini(pup(AMB, 0xa8481a, 0x4a1c0a, 0xfff1c0), 1, -0.15, 0, 0.1, 0.45, 0.6) } };
-  // The Fracture Cube as the great cubecoon the little ones come from: the same eight blocks in the same cage, but each block's face is a window on a small
-  // cubecoon waiting inside, and silk is wound round it beside every bar of the cage
-  const cube = [], CB = 0x3a2420, CL = 0xfff1c0, small = (x, y, z) => { const o = [], t = z * 21.9; for (const s of [-1, 1]) o.push(['box', s < 0 ? 0xff7a3c : 0xffd23c, 4.6, 9.6, 2.6, x + s * 2.4, y, t, 0, 0, 0, 'shell'], ['slab', PIT, 2.6, 3.6, 0.8, x + s * 2.4, y, t + z * 1.2, 0, 0, 0, 'dark'],
-      ['oct', 0xff62a0, 0.9, 1.3, 0.5, x + s * 2.4, y, t + z * 1.6, s * 0.6, 0, 0, 'paint'], ['slab', SILK, 4.9, 0.9, 2.9, x + s * 2.4, y + 3.1, t, 0, 0, 0, 'matte'], ['slab', SILK, 4.9, 0.9, 2.9, x + s * 2.4, y - 3.1, t, 0, 0, 0, 'matte']); return o; };
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = x < 0 ? 0xff7a3c : 0xffd23c, c2 = x < 0 ? 0xff9a5c : 0xffe066;
-    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['slab', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['slab', PIT, 14.4, 14.4, 2.4, x * 13.6, y * 13.6, z * 20.9, 0, 0, 0, 'dark'], ...small(x * 13.6, y * 13.6, z),
-      ['slab', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['slab', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
-  cube.push(['slab', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],
-    ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],
-    ...[-1, 1].flatMap(k => [['slab', SILK, 1.3, 47.4, 41.5, k * 4.6, 0, 0, 0, 0, 0, 'matte'], ['slab', SILK, 47.4, 1.3, 41.5, 0, k * 4.6, 0, 0, 0, 0, 'matte'], ['slab', SILK, 1, 47.4, 41.5, k * 22.4, 0, 0, 0, 0, 0, 'matte'], ['slab', SILK, 47.4, 1, 41.5, 0, k * 22.4, 0, 0, 0, 0, 'matte'],
-      ['slab', SILK, 47.4, 47.4, 1.1, 0, 0, k * 3.6, 0, 0, 0, 'matte']]),
-    ...[-1, 1].flatMap(z => [['hex', CB, 8.6, 8.6, 3.4, 0, 0, z * 21.6, 0, 0, 0, 'metal'], ['hoopB', 0x7a5a48, 5.6, 8, 5.6, 0, 0, z * 23.4, 0, H, 0, 'metal'], ...round(6, ['oct', 0xffe0c8, 1, 1, 1, 7, 0, z * 23.2, 0, 0, 0, 'lit'], 0.52),
-      ...round(4, ['slab', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
-  FOE['cube:coon'] = { body: cube };
 })();
 // A colour made darker (k below 0) or paler (k above 0): for the Hive Core, whose colour is not fixed.
 const shade = (c, k) => { const t = k < 0 ? 0 : 255, a = Math.abs(k), f = v => Math.round(v + (t - v) * a); return f(c >> 16 & 255) << 16 | f(c >> 8 & 255) << 8 | f(c & 255); };
@@ -3321,14 +3285,25 @@ const BOSSKIT = (() => {
       ...round(3, ['fang', 0x2a7480, 4.4, 3.4, 5, 0, -20.4, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.5, 1.5, 1.5, 0, -17.2, 3.4, 0, 0, 0, 'lit'], P),
       ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], 0.262), ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], -0.262)],
     glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 10]] };
-  // The Fracture Cube: one great block of crystal, cracked. Eight bevelled blocks, orange on one side and yellow on the other, each with a paler facet let
-  // into its faces, held in a dark metal cage that runs along the three planes it will break on; light shows in the cracks, and a caged core on each face.
-  // Halves and quarters are the same model scaled down, so it is made to read small too: big blocks, broad bands
+  // The Fracture Cube is the great cubecoon the little ones come from (the owner, asked whether it should be: "C1"): eight blocks, orange and yellow, in a dark
+  // metal cage that runs along the three planes it will break on, with light in the cracks and a caged core on each face. Each block's face is a window on a
+  // small cubecoon waiting inside, and silk is spun over it from a tuft at the end of each bar of the cage. Halves and quarters are the same model scaled down,
+  // so it is made to read small too: big blocks, broad bands, few strands
   const cube = [], cg = [], CB = 0x3a2420, CL = 0xfff1c0;
+  const web = (x1, y1, x2, y2, w) => ['slab', SILK, Math.hypot(x2 - x1, y2 - y1), w, 0.7, (x1 + x2) / 2, (y1 + y2) / 2, 22.5, Math.atan2(y2 - y1, x2 - x1), 0, 0, 'matte'];   // a strand of silk on its front face, from one place to another
+  const small = (x, y, z) => { const o = [['slab', PIT, 0.8, 9.2, 2.2, x, y, z * 21.9, 0, 0, 0, 'dark'], ['sph', SILK, 0.9, 0.75, 0.5, x, y + 4.5, z * 23.1, 0, 0, 0, 'matte'], ['sph', SILK, 0.9, 0.75, 0.5, x, y - 4.5, z * 23.1, 0, 0, 0, 'matte']];   // a cubecoon in little: its two halves, seam, mites, tufts and a few strands
+    for (const s of [-1, 1]) o.push(['ccHalf', s < 0 ? 0xff7a3c : 0xffd23c, 0.62, 0.62, 0.2, x + s * 2.6, y, z * 21.9, 0, 0, 0, 'paint'], ['slab', PIT, 2.6, 3.4, 0.5, x + s * 2.6, y, z * 23, 0, 0, 0, 'dark'],
+      ['drop', 0xff62a0, 0.95, 1.6, 0.6, x + s * 2.6, y + 0.2, z * 23.3, s * z * 0.45, 0, 0, 'paint'], ['oct', 0x6a1638, 0.8, 0.7, 0.5, x + s * 3.25, y - 1.25, z * 23.3, 0, 0, 0, 'dark'],
+      ...[1, -1].flatMap(k => [['slab', SILK, 5.4, 0.3, 0.3, x + s * 2.7, y + k * 3.4, z * 23.25, s * k * z * -0.42, 0, 0, 'matte'], ['slab', SILK, 5, 0.26, 0.3, x + s * 2.6, y + k * 2.2, z * 23.25, s * k * z * -0.85, 0, 0, 'matte']])); return o; };
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = x < 0 ? 0xff7a3c : 0xffd23c, c2 = x < 0 ? 0xff9a5c : 0xffe066;
-    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['slab', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['slab', c2, 14, 14, 2.4, x * 13.6, y * 13.6, z * 21.4, 0, 0, 0, 'gem'], ['slab', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['slab', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
-  cube.push(['slab', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the crystal's faces
-    ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],                                   // the light in the cracks
+    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['slab', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['slab', PIT, 13.6, 13.6, 2.4, x * 13.6, y * 13.6, z * 20.9, 0, 0, 0, 'dark'], ...small(x * 13.6, y * 13.6, z),
+      ['slab', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['slab', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
+  cube.push(['slab', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the blocks' faces
+    ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],                                  // light in the cracks
+    ...round(4, ['sph', SILK, 2.8, 2.2, 1.3, 0, 19.6, 22.7, 0, 0, 0, 'matte']),   // a tuft of silk on each bar of the cage, on its face
+    ...[-1, 1].flatMap(x => [-1, 1].flatMap(y => { const u = x * 13.6, v = y * 13.6, far = v + y * 4.5, near = v - y * 4.5;   // from the tufts to each little one's ends, and from those to the corners of its window: it hangs in its silk
+      return [web(x * 1.4, y * 19.8, u, far, 0.75), web(x * 19.8, y * 1.4, u, near, 0.75), web(u, far, u - x * 6.3, v + y * 6.5, 0.45), web(u, far, u + x * 6.5, v + y * 6.5, 0.45), web(u, near, u - x * 6.3, v - y * 6.3, 0.45), web(u, near, u + x * 6.5, v - y * 6.3, 0.45)]; })),
+    ...[-1, 1].flatMap(k => [0.74, -0.74].flatMap((a, i) => [['slab', SILK, 0.7, 46, i ? 0.55 : 0.8, k * 24.75, 0, 0, 0, a, 0, 'matte'], ['slab', SILK, 46, 0.7, i ? 0.55 : 0.8, 0, k * 24.75, 0, 0, 0, a, 'matte']])),   // and crossed on its sides
     ...[-1, 1].flatMap(z => [['hex', CB, 8.6, 8.6, 3.4, 0, 0, z * 21.6, 0, 0, 0, 'metal'], ['hoopB', 0x7a5a48, 5.6, 8, 5.6, 0, 0, z * 23.4, 0, H, 0, 'metal'], ...round(6, ['oct', 0xffe0c8, 1, 1, 1, 7, 0, z * 23.2, 0, 0, 0, 'lit'], 0.52),
       ...round(4, ['slab', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
   for (const z of [-1, 1]) cg.push(['ico', CL, 3.6, 3.6, 2.2, 0, 0, z * 23.6]);
@@ -3383,45 +3358,37 @@ geo.iris = new THREE.TorusGeometry(1, 0.13, 4, 16); geo.facet = new THREE.TorusG
 function eyeParts(ball, core) {
   if (core) { ball.add(part(geo.facet, EYE_M.facet, 0.74, 0.74, 0.74, 0, 0, 0.7), part(geo.facet, EYE_M.facet, 0.4, 0.4, 0.4, 0, 0, 0.95, Math.PI / 6), part(geo.sph, EYE_M.hot, 0.3, 0.3, 0.3, 0, 0, 0.8)); return ball; }
   ball.add(part(geo.iris, EYE_M.iris, 0.6, 0.6, 0.6, 0, 0, 0.76), part(geo.sph, EYE_M.hot, 0.42, 0.42, 0.42, 0, 0, 0.7)); return ball; }
-// A concept look's moving parts (LOOK): each a mesh of its own, hung on userData by name, and what its motion keeps from frame to frame (set up here, once,
-// so that nothing is made while it flies). WYRM: how far apart a wyrm's rings are, and their sizes.
-const WYRM = { gap: 3.4, size: [1, 0.92, 0.82, 0.7] };
-function lookBuild(g, key, parts) {
+// A model's moving parts that are kits of their own, hung on userData by name, and what its motion keeps from frame to frame (made here, once, so that nothing
+// is made while it flies). The wyrm's head and rings hang in a group of their own (coil), which wyrmLook() places and, at full stretch, shrinks a little.
+function partsBuild(g, key, parts) {
   const u = g.userData; for (const n in parts) { u[n] = kitMesh(key + '-' + n, parts[n], M.foe); g.add(u[n]); }
-  u.look = key; u.lx = u.ly = null; u.bank = u.yaw = u.spd = 0; u.a = [0, 0, 0, 0, 0];
-  if (u.tail2) { u.tail1.position.set(0, 1.4, 0); u.tail1.add(u.tail2); u.tail2.position.set(0, 4.3, 0); }
-  if (u.seg1) { u.head = g.children[0]; u.segs = [u.seg1, u.seg2, u.seg3, u.seg4]; u.segs.forEach((m, i) => m.scale.setScalar(WYRM.size[i])); }
-  if (u.miteL) { g.children[0].add(u.miteL); u.halfR.add(u.miteR); u.halfL = g.children[0]; u.miteL.position.set(-4.15, 0, 7); u.miteR.position.set(4.15, 0, 7); }
+  if (u.seg1) { u.coil = new THREE.Group(); u.head = g.children[0]; u.segs = [u.seg1, u.seg2, u.seg3, u.seg4]; u.coil.add(u.head, ...u.segs); g.add(u.coil); u.lx = u.ly = null; u.bank = u.yaw = u.spd = 0; u.wp = 0.9; u.a = [0, 0, 0, 0, 0]; wyrmLook(g, 0, 0, 0, 0); }
+  if (u.halfR) { u.halfL = g.children[0]; coonLook(g, 0, 0, 0); }
 }
-// How a weaver's concept look moves. It is given where the model is (x across, y down the screen), and works out its own speed from the last place it was:
-// a weaver's weave is added straight to its place and is in no speed the game keeps. It turns its nose along its path, rolls into the turn, and its wings,
-// tail or body rings follow. Chance is not used. t: its own clock, dt: the frame.
-function weaverLook(g, x, y, t, dt) {
-  const u = g.userData, ok = dt > 1e-4 && u.lx != null, sx = ok ? clamp((x - u.lx) / dt, -420, 420) : 0, sy = ok ? clamp((y - u.ly) / dt, -420, 420) : 0, k = Math.min(1, 9 * dt); u.lx = x; u.ly = y;
-  u.bank += (sx / 330 - u.bank) * k; u.spd += (Math.min(1, Math.hypot(sx, sy) / 300) - u.spd) * k; u.yaw += (Math.atan2(sx, Math.abs(sy) + 90) - u.yaw) * k;
-  const b = u.bank, yaw = u.yaw, sp = u.spd;
-  if (u.look === 'weaver:moth') {   // a quick beat, held high; the wing on the inside of a turn beats smaller
-    const f = Math.sin(t * (11 + 7 * sp)), up = 0.2 + 0.3 * f;
-    g.rotation.set(Math.sin(t * 1.9) * 0.1, clamp(b * 0.55, -0.6, 0.6), yaw * 0.7); u.wingR.rotation.y = -(up - b * 0.25); u.wingL.rotation.y = up + b * 0.25;
-  } else if (u.look === 'weaver:ray') {   // a slow beat that runs out to the wing tips; the tail's two lengths each chase the one ahead
-    const f = Math.sin(t * (3.4 + 2.5 * sp)), up = 0.1 + 0.3 * f, q = Math.min(1, 8 * dt);
-    g.rotation.set(0.12 + Math.sin(t * 1.3) * 0.06, clamp(b * 0.85, -0.75, 0.75), yaw * 0.9); u.wingR.rotation.y = -(up - b * 0.2); u.wingL.rotation.y = up + b * 0.2;
-    u.a[0] += (yaw * 0.9 - u.a[0]) * q; u.a[1] += (u.a[0] - u.a[1]) * q;
-    u.tail1.rotation.z = clamp(u.a[0] - yaw * 0.9, -1.1, 1.1) + Math.sin(t * 3.4 - 1) * 0.12; u.tail2.rotation.z = clamp(u.a[1] - u.a[0], -1.1, 1.1) + Math.sin(t * 3.4 - 2.2) * 0.2;
-  } else {   // the wyrm: each ring's heading chases the one ahead, with a wave running down it, and the whole is set about its own middle so that it stays in its hit circle
-    const a = u.a, q = Math.min(1, 11 * dt), S = u.segs, d = WYRM.gap; a[0] = yaw * 1.1; for (let i = 1; i < 5; i++) a[i] += (a[i - 1] - a[i]) * q;
-    let px = 0, py = 0, mx = 0, my = 0; g.rotation.set(0, clamp(b * 0.3, -0.3, 0.3), 0);
-    const h0 = a[0] + Math.sin(t * 3.2) * 0.3; u.head.rotation.z = h0;
-    for (let i = 0; i < 4; i++) { const h = a[i + 1] + Math.sin(t * 3.2 - (i + 1) * 1.25) * (0.62 + 0.1 * i), l = d * (i ? (WYRM.size[i - 1] + WYRM.size[i]) / 2 : 1); px -= Math.sin(h) * l; py += Math.cos(h) * l; S[i].position.set(px, py, 0); S[i].rotation.z = h; mx += px; my += py; }
-    mx /= 5; my /= 5; u.head.position.set(-mx, -my, 0); for (let i = 0; i < 4; i++) { S[i].position.x -= mx; S[i].position.y -= my; }
-  }
+// How the wyrm moves. It is given where the model is (x across, y down the screen), and works out its own speed from the last place it was: a weaver's weave
+// is added straight to its place and is in no speed the game keeps. Its head turns along its path, each pair of rings chases the heading of the one ahead, and
+// a wave runs down it, so it curls through its turns and swims in place while it sits. Then it is set about its own middle and, if any of it would reach past
+// its hit circle, the whole coil is made that much smaller. Chance is not used. t: its own clock (where its wave starts), dt: the frame.
+function wyrmLook(g, x, y, t, dt) {
+  const u = g.userData, Y = WYRM, ok = dt > 1e-4 && u.lx != null, sx = ok ? clamp((x - u.lx) / dt, -420, 420) : 0, sy = ok ? clamp((y - u.ly) / dt, -420, 420) : 0, k = Math.min(1, 9 * dt);
+  if (dt > 1e-4 && u.lx == null) u.wp = t; u.lx = x; u.ly = y;
+  u.bank += (sx / 330 - u.bank) * k; u.spd += (Math.min(1, Math.hypot(sx, sy) / 300) - u.spd) * k; u.yaw += (Math.atan2(sx, Math.abs(sy) + 90) - u.yaw) * k; u.wp += dt * (Y.swim[0] + Y.swim[1] * u.spd);
+  const a = u.a, q = Math.min(1, Y.follow * dt), S = u.segs, X = Y.xy, D = Y.pad; a[0] = u.yaw * 1.1; for (let i = 1; i < 5; i++) a[i] += (a[i - 1] - a[i]) * q;
+  const h0 = a[0] + Math.sin(u.wp) * Y.nod; u.head.rotation.z = h0; u.head.position.set(0, 0, 0); g.rotation.set(0, clamp(u.bank * 0.3, -0.3, 0.3), 0);
+  X[0] = Math.sin(h0) * Y.nose; X[1] = -Math.cos(h0) * Y.nose; X[2] = Math.sin(h0) * Y.skull; X[3] = -Math.cos(h0) * Y.skull;
+  let px = 0, py = 0, n = 4, dx = 0, dy = 1;
+  for (let i = 0; i < 4; i++) { const h = a[i + 1] + Math.sin(u.wp - (i + 1) * Y.phase) * (Y.wave + Y.more * i); dx = -Math.sin(h); dy = Math.cos(h); S[i].position.set(px, py, 0); S[i].rotation.z = h;
+    X[n++] = px + dx * Y.at[i * 2]; X[n++] = py + dy * Y.at[i * 2]; X[n++] = px + dx * Y.at[i * 2 + 1]; X[n++] = py + dy * Y.at[i * 2 + 1]; px += dx * Y.len[i]; py += dy * Y.len[i]; }
+  X[n++] = px + dx * 1.4; X[n++] = py + dy * 1.4;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < 22; i += 2) { x0 = Math.min(x0, X[i] - D[i >> 1]); x1 = Math.max(x1, X[i] + D[i >> 1]); y0 = Math.min(y0, X[i + 1] - D[i >> 1]); y1 = Math.max(y1, X[i + 1] + D[i >> 1]); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let far = 0; for (let i = 0; i < 22; i += 2) far = Math.max(far, Math.hypot(X[i] - cx, X[i + 1] - cy) + D[i >> 1]);
+  const sc = Math.min(1, Y.lim / far); u.coil.scale.setScalar(sc); u.coil.position.set(-cx * sc, -cy * sc, 0);
 }
-// How a cubecoon moves: it does not spin. It rocks, its halves part along the seam as it is hurt (hurt: 0 to 1), and the mites inside stir now and then.
+// How a cubecoon moves: it does not spin. It rocks, its halves part along the seam as it is hurt (hurt: 0 to 1), and now and then they twitch apart: the mites inside, stirring.
 function coonLook(g, t, tilt, hurt) {
-  const u = g.userData, kick = Math.pow(Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 5.3 + 1)), 4), kick2 = Math.pow(Math.max(0, Math.sin(t * 1.9 + 2) * Math.sin(t * 4.7)), 4), gap = 0.12 + hurt * 1.5 + (kick + kick2) * 0.3;
+  const u = g.userData, kick = Math.pow(Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 5.3 + 1)), 4), kick2 = Math.pow(Math.max(0, Math.sin(t * 1.9 + 2) * Math.sin(t * 4.7)), 4), gap = 0.12 + hurt * 1.2;
   g.rotation.set(Math.sin(t * 1.1) * 0.14, Math.sin(t * 1.6) * 0.42, tilt * 0.6 + Math.sin(t * 0.9) * 0.14);
-  u.halfL.position.x = -gap; u.halfR.position.x = gap; u.halfL.rotation.z = hurt * 0.07; u.halfR.rotation.z = -hurt * 0.07;
-  u.miteL.rotation.z = kick * 0.7; u.miteR.rotation.z = -kick2 * 0.7; u.miteL.position.y = kick * 0.5; u.miteR.position.y = kick2 * 0.5;
+  u.halfL.position.x = -gap - kick * 0.3; u.halfR.position.x = gap + kick2 * 0.3; u.halfL.rotation.z = hurt * 0.07 + kick * 0.05; u.halfR.rotation.z = -hurt * 0.07 - kick2 * 0.05;
 }
 // The beetle in flight (the owner: "Should the beetles have wings while flying? They look a bit strange flying now that they look more real"). Sitting, it is
 // the one closed model in FOE. Flying, that is hidden and four parts stand in for it: the body without its cases (the ridged back they covered), the two
@@ -3464,8 +3431,8 @@ function beetlePose(g, open, t) {
 }
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
-  if (FOE[type]) { const key = LOOK[type] ? type + ':' + LOOK[type] : type, f = FOE[key], body = kitMesh(key, f.body, M.foe, f.ao); g.add(body); if (f.glow) g.add(kitMesh(key + '-glow', f.glow, M.foeGlow));
-    if (f.parts) lookBuild(g, key, f.parts);
+  if (FOE[type]) { const f = FOE[type], body = kitMesh(type, f.body, M.foe, f.ao); g.add(body); if (f.glow) g.add(kitMesh(type + '-glow', f.glow, M.foeGlow));
+    if (f.parts) partsBuild(g, type, f.parts);
     if (type === 'lancer') g.userData.eye = eyeParts(add(geo.sph, EYE_M.red, 3, 3, 3, 0, -13, 4)); else if (type === 'latcher') g.userData.fuse = add(geo.sph, M.fuse, 2.6, 2.6, 2.6, 0, 1, 7);
     else if (type === 'beetle') {   // its parts for flight, out of sight until beetlePose() shows them
       const B = BEETLE, open = kitMesh('beetle-open', B.body, M.foe, B.depth), caseR = kitMesh('beetle-case', B.shell, M.foe, B.depth), caseL = kitMesh('beetle-case~', B.shell.map(mir), M.foe, B.depth), wings = new THREE.Mesh(geo.hindWings, M.film);
@@ -3485,8 +3452,7 @@ function buildEnemy(type, tint) {
     g.add(spin); g.userData.spin = spin;
   }
   else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
-    if (LOOK.cube) g.add(kitMesh('cube:coon', FOE['cube:coon'].body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
-    else g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
+    g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
   } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
     const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
     const core = eyeParts(part(geo.sph, M.finalCore, 8, 8, 6, 0, 3, 12), true); core.visible = false; body.add(core);
@@ -4912,6 +4878,7 @@ function killEnemy(e) {
     else if (G.repairs < ELITE.repairs && Math.random() < ELITE.repair) { G.repairs++; spawnPick('heart', e.x, e.y); }
   }
   if (S.blast > 0 && Math.random() < BLAST.chance) G.blastQ.push({ x: e.x, y: e.y });
+  if (e.type === 'splitter') coonFx(e.x, e.y, e.g.scale.x);
   if (e.type === 'splitter' && !G.bossDown) for (const s of [-1, 1]) { const m = spawnEnemy('mite', null, null, { x: e.x + s * 8, y: e.y, elite: e.tier }); startDive(m); m.lane = clamp(e.x + s * SPLIT_OUT.dx, 22, W - 22); m.vx = s * 200; m.vy = RELEASE.vy; m.relT = SPLIT_OUT.wide + RELEASE.after; m.splitOut = true; }   // out to a wide place, unhurt, then on as ordinary divers (the owner: they were destroyed the moment they split). An elite splitter's mites keep its ring; none once the boss is down, when everything left on the field goes with it
 }
 function nearest(x, y, skip, maxD) {
@@ -5741,14 +5708,14 @@ function updateEnemies(dt) {
     }
     else if (e.type === 'mite') { g.rotation.y = Math.sin(t * 2.6 + e.ph) * 0.55; g.rotation.x = Math.sin(t * 1.7 + e.ph) * 0.18; g.rotation.z = tilt; }   // it rocks and never turns its back: its eye is a light, and a light shows through whatever covers it
     else if (e.type === 'wasp') { g.rotation.y = Math.sin(t * 3) * 0.5; g.rotation.z = tilt; }
-    else if (e.type === 'weaver') { if (LOOK.weaver) weaverLook(g, e.x, e.y, t, dt); else { g.rotation.x = t * 1.7; g.rotation.y = t * 2.3; } }
+    else if (e.type === 'weaver') wyrmLook(g, e.x, e.y, t, e.emp > 0 ? 0 : dt);   // knocked out by an EMP, it stops swimming
     else if (e.type === 'latcher') {
       const on = e.state === 'latch';   // clamped on: claws turned in toward the ship, and the fuse light blinking faster as the time runs out
       g.rotation.set(0, on ? 0 : Math.sin(t * 2.4) * 0.5, on ? -e.side * Math.PI / 2 : tilt);
       const el = LATCH.fuse - e.fuse, lit = on && Math.sin(el * el * 9 + el * 8) > -0.2, prog = on ? clamp(el / LATCH.fuse, 0, 1) : 0, fs = on ? (lit ? 8 + 4 * prog : 2.4 + 1.2 * prog) : 2.6;   // its light: small and steady until it clamps on, then big and blinking, brighter (bigger) as the fuse runs down (the owner: "a bit brighter when it is latched and brighter as it counts down"; was 6 and 2)
       g.userData.fuse.scale.set(fs, fs, fs);
     }
-    else if (e.type === 'splitter') { if (LOOK.splitter) coonLook(g, t, tilt, 1 - e.hp / e.maxHp); else { g.rotation.z = t * 2.5; g.rotation.y = Math.sin(t * 2) * 0.6; } }
+    else if (e.type === 'splitter') coonLook(g, t, tilt, 1 - e.hp / e.maxHp);
     else if (e.type === 'triplet') { g.rotation.z = t * 1.6; g.rotation.y = Math.sin(t * 1.4) * 0.4; }
     else if (e.type === 'beetle') { g.rotation.y = Math.sin(t * 1.5) * 0.35; g.rotation.z = tilt * 0.5; }
     else if (e.type === 'triadGuard') {   // the spoke points back at the core, and shortens as the guards pull in to fling
@@ -6449,9 +6416,8 @@ function bayStep(dt) {
     if (f.kind === 'follow') { const l = f.lead; f.x = l.x + f.ox; f.y = l.y + f.oy; f.vx = l.vx; f.vy = l.vy; f.t += dt; }
     const k = bayK(f.z), g = f.g, t = f.t + f.ph;
     g.position.set(f.x * k, f.y * k, f.z);
-    if (f.type === 'weaver' && LOOK.weaver) weaverLook(g, f.x, -f.y, t, dt);
-    else if (f.type === 'splitter' && LOOK.splitter) coonLook(g, t, 0, 0);
-    else if (f.type === 'weaver') { g.rotation.x = t * 1.7; g.rotation.y = t * 2.3; }
+    if (f.type === 'weaver') wyrmLook(g, f.x, -f.y, t, dt);
+    else if (f.type === 'splitter') coonLook(g, t, 0, 0);
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
     if (f.type === 'beetle') beetlePose(g, 1, t);
     const h = g.userData.halo; if (h) ringFace(h, g, t);   // an elite's ring wobbles as in play
@@ -7820,7 +7786,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { BEETLE, beetlePose, LOOK, weaverLook, coonLook, slotPos, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 requestAnimationFrame(frame);
 })();
 </script>
