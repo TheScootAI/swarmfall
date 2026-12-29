@@ -1306,7 +1306,7 @@ let skySeed = 0x2f6e2b1;
 const skyRnd = (a = 1, b) => { skySeed = (skySeed + 0x6D2B79F5) | 0; let t = Math.imul(skySeed ^ (skySeed >>> 15), 1 | skySeed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return b === undefined ? t * a : a + (b - a) * t; };
 // SKY.rate: how far the sheet moves, in sheet heights a second; near: the thin gas in front of it. planet, rock: units a second at their own depth.
 const SKY = { key: '', bakes: 0, scroll: 0, rate: 0.0062, near: 0.0086, planet: 21, rock: 34, mood: 0, moods: [[1, 1, 1], [1.12, 0.86, 1.06], [0.72, 1.1, 1.02], [0.86, 0.9, 1.22]],
-  a: 1, next: 0, passes: 0, sp: 0.35, u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, stretch: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
+  a: 1, next: 0, passes: 0, sp: 0.35, u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, hush: { value: 0 }, stretch: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
 // Shared by everything of the sky's: the tone mapping takes the smallest of red, green and blue away from a dark colour,
 // which turns a painted dusk into black with one pure colour in it. inky() puts back what it will take, so a dark colour
 // shows as it was painted. grit(): half a step of noise where the picture goes straight to the screen (level 0).
@@ -1387,13 +1387,13 @@ const skyMat = bakeMat(`
 const nebula = (() => {
   const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), tex = rt.texture;
   const mat = new THREE.MeshBasicMaterial({ map: tex, fog: false, depthWrite: false, depthTest: false });
-  // the sheet is drawn with its near gas laid over it at its own pace, and calmed toward the bottom of the window, where the ship flies
+  // the sheet is drawn with its near gas laid over it at its own pace, and calmed toward the bottom of the window, where the ship flies, and (hush) at the top, where the swarm sits
   // (at level 0, where this material draws straight to the screen and TONE_MAPPING is set, without the gas and with no
   // conversions: its tile holds screen colours already). Its first and last rows settle to one colour, the page's own beyond them (EDGE).
-  mat.onBeforeCompile = sh => { sh.uniforms.near = SKY.u.near;
+  mat.onBeforeCompile = sh => { sh.uniforms.near = SKY.u.near; sh.uniforms.hush = SKY.u.hush;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvS = uv; vE = gl_Position.y / gl_Position.w;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE; uniform vec2 near;' + INKY)
-      .replace('#include <map_fragment>', `vec4 s = texture2D(map, vMapUv); float calm = mix(0.46, 1.0, smoothstep(0.12, 0.62, vS.y)), rim = smoothstep(0.93, 1.0, abs(vE));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE; uniform vec2 near; uniform float hush;' + INKY)
+      .replace('#include <map_fragment>', `vec4 s = texture2D(map, vMapUv); float calm = mix(0.46, 1.0, smoothstep(0.12, 0.45, vS.y)) * (1.0 - hush * smoothstep(0.52, 0.74, vS.y)), rim = smoothstep(0.93, 1.0, abs(vE));
         #ifdef TONE_MAPPING
           vec3 c = mix(s.rgb, vec3(0.044, 0.044, 0.122), rim); diffuseColor.rgb = c * sqrt(diffuseColor.rgb * calm);
         #else
@@ -5897,7 +5897,7 @@ function arriveStation() {
 // space. The root is tiled down its own height with the bottom colour in each tile's top half and the top colour in its
 // lower half: the canvas covers the root's own tile, so above the page the strip is the top colour and below it the
 // bottom one. theme-color (the status bar's tint where a browser uses it) takes the top colour. Written only on change.
-const EDGE = { room: ['#060a1e', '#03061b'], space: ['#090a20', '#060514'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
+const EDGE = { room: ['#060a1e', '#03061b'], space: ['#060718', '#060514'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
 const GATE = $('gate') || {};
 function edgeTone(k) {
   if (k === EDGE.k) return; EDGE.k = k; const [t, b] = EDGE[k], st = document.documentElement.style;
@@ -5917,7 +5917,8 @@ function skyStep(dt, sp, room) {
     if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
   }
   planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
-  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.36, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
+  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
+  u.hush.value = room ? 0 : 0.42;   // the sky is held back where the swarm sits, so its darker ships stand out
   for (const h of hulks) { h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals
   const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = nebula.mat.color, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1;
