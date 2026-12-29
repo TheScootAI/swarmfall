@@ -1225,6 +1225,7 @@ const SKY = { key: '', bakes: 0, scroll: 0, rate: 0.0062, near: 0.0086, planet: 
 // shows as it was painted. grit(): half a step of noise where the picture goes straight to the screen (level 0).
 const INKY = `
   vec3 inky(vec3 c) { float m = min(c.r, min(c.g, c.b)); return c + (m < 0.04 ? 0.4 * sqrt(max(m, 0.0)) - m : 0.04); }
+  vec3 toScreen(vec3 c) { c = min(max(c, 0.0), 1.0); vec3 a = sqrt(c), b = sqrt(a); return max(0.662002687 * a + 0.684122060 * b - 0.323583601 * sqrt(b) - 0.0225411470 * c, min(c, 0.0031308) * 12.92); }   // a close fit of the sRGB curve without its costly power, for level 0
   float grit() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`;
 // Noise that repeats: whole-number hashes, so every phone's chip paints the same picture. per: the tile's size in cells.
 const NOISE = `
@@ -1241,7 +1242,7 @@ const NOISE = `
 const bakeMat = (frag, uniforms = {}) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }', fragmentShader: 'precision highp int;\nvarying vec2 vUv;\n' + NOISE + frag });
 const bakeSheet = new THREE.Mesh(geo.plane), bakeScene = new THREE.Scene(); bakeSheet.frustumCulled = false; bakeScene.add(bakeSheet);
 // Paints a texture in one draw, leaving the renderer as it was.
-function bake(rt, mat) { bakeSheet.material = mat; const t = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(bakeScene, camera); renderer.setRenderTarget(null); renderer.toneMapping = t; }
+function bake(rt, mat) { SKY.baking = true; bakeSheet.material = mat; const t = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(bakeScene, camera); renderer.setRenderTarget(null); renderer.toneMapping = t; SKY.baking = false; }
 // The noise tile (512 by 512, repeats): r soft clouds, g folds, b craters (0.5 is level ground), a scuffs and scratches. For the planet and the docking bay's walls.
 const grainRT = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: 1008 });   // 1008: LinearMipmapLinearFilter
 const grainMat = bakeMat(`
@@ -1260,7 +1261,7 @@ const grainMat = bakeMat(`
 // river. per.x is how many phone widths the tile holds (more on a wide window, so nothing repeats across it).
 // The colours are linear light; the target stores them as screen colour, which keeps the darks smooth. a: the thin near gas.
 const skyMat = bakeMat(`
-  uniform vec2 per, texel;
+  uniform float plain; uniform vec2 per, texel;
   ivec2 P(int f) { return ivec2(per) * f; }
   vec2 body(vec2 p, vec2 q, vec2 r) {   // clouds with folds in them. x: all of it, y: without the finest layers, for its slope
     vec2 b = p + (q * 0.55 + r * 0.22) * 0.33, a = vec2(0.0), u = b * 3.0, v = b * 4.0; ivec2 pu = P(3), pv = P(4); float k = 0.62, m = 0.375;
@@ -1294,20 +1295,26 @@ const skyMat = bakeMat(`
     c += vec3(0.030, 0.034, 0.070) * nest * 0.35;
     vec3 n = h3(ivec2(gl_FragCoord.xy), ivec2(4096), 7) - 0.5; c += n * 0.0011 * sqrt(max(c, 0.0) * 8.0 + 0.04);   // a little noise, or eight bits would show as steps
     float near = pow(smoothstep(0.50, 0.98, ridge(p * vec2(4.0, 3.0) + 0.5 * r + 0.8 * q + 3.7, ivec2(per) * ivec2(4, 3), 5, 241)), 1.5) * smoothstep(-0.12, 0.5, fbm(p * 2.0 + 9.1, P(2), 3, 261));
-    gl_FragColor = vec4(max(c, 0.0), near);
-  }`, { per: { value: new THREE.Vector2(1, 2) }, texel: { value: new THREE.Vector2(1, 1) } });
+    c = max(c, 0.0); gl_FragColor = vec4(plain > 0.5 ? mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)) : c, near);
+  }`, { per: { value: new THREE.Vector2(1, 2) }, texel: { value: new THREE.Vector2(1, 1) }, plain: { value: 0 } });
 const nebula = (() => {
   const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), tex = rt.texture;
   const mat = new THREE.MeshBasicMaterial({ map: tex, fog: false, depthWrite: false, depthTest: false });
   // the sheet is drawn with its near gas laid over it at its own pace, and calmed toward the bottom of the window, where the ship flies
+  // (at level 0, where this material draws straight to the screen and TONE_MAPPING is set, without the gas and with no
+  // conversions: its tile holds screen colours already). Its first and last rows settle to one colour, the page's own beyond them (EDGE).
   mat.onBeforeCompile = sh => { sh.uniforms.near = SKY.u.near;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvS = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; uniform vec2 near;' + INKY)
-      .replace('#include <map_fragment>', `vec4 s = texture2D(map, vMapUv); float g = texture2D(map, vMapUv + near).a;
-        vec3 c = s.rgb * (1.0 - 0.3 * g) + mix(vec3(0.008, 0.018, 0.045), vec3(0.022, 0.012, 0.045), vS.x) * g;
-        diffuseColor.rgb *= c * mix(0.46, 1.0, smoothstep(0.12, 0.62, vS.y));`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.rgb = inky(gl_FragColor.rgb);')
-      .replace('#include <dithering_fragment>', '#ifdef TONE_MAPPING\n\tgl_FragColor.rgb += grit();\n#endif'); };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvS = uv; vE = gl_Position.y / gl_Position.w;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; varying float vE; uniform vec2 near;' + INKY)
+      .replace('#include <map_fragment>', `vec4 s = texture2D(map, vMapUv); float calm = mix(0.46, 1.0, smoothstep(0.12, 0.62, vS.y)), rim = smoothstep(0.93, 1.0, abs(vE));
+        #ifdef TONE_MAPPING
+          vec3 c = mix(s.rgb, vec3(0.044, 0.044, 0.122), rim); diffuseColor.rgb = c * sqrt(diffuseColor.rgb * calm);
+        #else
+          float g = texture2D(map, vMapUv + near).a;
+          vec3 c = s.rgb * (1.0 - 0.3 * g) + mix(vec3(0.008, 0.018, 0.045), vec3(0.022, 0.012, 0.045), vS.x) * g;
+          diffuseColor.rgb = inky(diffuseColor.rgb * mix(c, vec3(0.0034, 0.0034, 0.0137), rim) * calm);
+        #endif`)
+      .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '#ifdef TONE_MAPPING\n\tgl_FragColor.rgb += grit();\n#else\n\t#include <colorspace_fragment>\n#endif'); };
   const m = new THREE.Mesh(geo.plane, mat); m.name = 'sky';
   m.position.z = -1700; m.renderOrder = -10; m.frustumCulled = false; scene.add(m);
   return { m, tex, mat, rt };
@@ -1315,11 +1322,12 @@ const nebula = (() => {
 // Paints the sky for the canvas as it is now (resize()): `asp` is the window's shape. Painted again only when the
 // tile's size changes, or when the phone has thrown the graphics chip's memory away (webglcontextrestored).
 function skyBake(asp, px) {
-  const a = Math.min(6, Math.max(1, Math.ceil(asp * 2 - 0.3))), h = GFX.q === 0 ? 1024 : a === 1 ? 2048 : px > 1100 ? 1536 : 1024, key = a + ' ' + h;
+  const a = Math.min(6, Math.max(1, Math.ceil(asp * 2 - 0.3))), h = GFX.q === 0 ? 1024 : a === 1 ? 2048 : px > 1100 ? 1536 : 1024, plain = GFX.q === 0, key = a + ' ' + h + (plain ? ' plain' : '');
   SKY.a = a; nebula.tex.repeat.set(Math.max(1, asp * 2) / a, 1);
   if (key === SKY.key) return; SKY.key = key; SKY.bakes++;
   const w = h / 2 * a; nebula.rt.setSize(w, h); skyMat.uniforms.per.value.set(a, 2); skyMat.uniforms.texel.value.set(a / w, 2 / h);
-  try { bake(grainRT, grainMat); bake(nebula.rt, skyMat); } catch (e) { console.warn('sky', e); }
+  skyMat.uniforms.plain.value = plain ? 1 : 0; nebula.tex.colorSpace = plain ? '' : THREE.SRGBColorSpace; nebula.rt.dispose();   // level 0: the tile holds the screen's own colours, so the sheet is one plain read a pixel there
+  planet.stale = true; try { bake(grainRT, grainMat); bake(nebula.rt, skyMat); } catch (e) { console.warn('sky', e); }
 }
 canvas.addEventListener('webglcontextrestored', () => { SKY.key = ''; setTimeout(resize); });
 // The simulation's backdrop: a hall made of light, drawn on the nebula's own sheet (so it fills the view at any shape of
@@ -1365,11 +1373,16 @@ const PLANETS = [
   { kind: 1, r: [150, 240], a: [0.020, 0.055, 0.075], b: [0.075, 0.140, 0.175], air: [0.06, 0.18, 0.26] }];
 const planet = (() => {
   const u = { grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
-  const m = new THREE.Mesh(geo.plane, new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, fog: false, blending: 5, blendSrc: 201, blendDst: 205,   // 5, 201, 205: CustomBlending, OneFactor, OneMinusSrcAlphaFactor: it hides the sheet behind it and adds its air
+  const over = { depthTest: false, depthWrite: false, fog: false, blending: 5, blendSrc: 201, blendDst: 205 };   // 5, 201, 205: CustomBlending, OneFactor, OneMinusSrcAlphaFactor: it hides the sheet behind it and adds its air
+  const live = new THREE.ShaderMaterial({ ...over, uniforms: u,
     vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
     fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform float time, kind, turn, off, power; uniform vec3 a, b, air; varying vec2 vQ; varying float vY;
       void main() {
-        float r = length(vQ), w = fwidth(r), ball = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, r); vec3 l = normalize(L), c = vec3(0.0);
+        float r = length(vQ);
+        #ifdef STILL
+          if (r > 1.34) { gl_FragColor = vec4(0.0); return; }   // painted clear: the still is cleared to a solid colour first
+        #endif
+        if (r > 1.34) discard; float w = fwidth(r), ball = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, r); vec3 l = normalize(L), c = vec3(0.0);
         float toward = dot(vQ / max(r, 0.001), l.xy);
         vec3 halo = air * smoothstep(-0.25, 0.9, toward) * (exp(-max(r - 1.0, 0.0) * 42.0) * 0.55 + exp(-max(r - 1.0, 0.0) * 12.0) * 0.09) * smoothstep(1.34, 1.15, r);
         if (ball > 0.0) {
@@ -1384,13 +1397,18 @@ const planet = (() => {
             k = texture2D(grain, s).r; face = mix(a, b, smoothstep(0.35, 0.65, k)) * (0.75 + 0.5 * h); lit += ((h - h2) * 1.5 + (f - f2) * 0.6) * smoothstep(-0.25, 0.25, lit);
           } else {   // sea, and cloud over it that throws a little shadow
             float wob = texture2D(grain, s * 1.3).r - 0.5; vec2 t = s * vec2(1.4, 2.1) + vec2(time * 0.0008, 0.0) + wob * 0.22;
-            float cl = texture2D(grain, t).g * 0.56 + texture2D(grain, t * 2.7 + 0.3).g * 0.28 + texture2D(grain, t * 7.0 + 0.7).g * 0.16, sh = texture2D(grain, t + vec2(-0.012, 0.012)).g; cl = smoothstep(0.54, 0.86, cl);
+            float cl = texture2D(grain, t).g, sh = cl;
+            cl = cl * 0.56 + texture2D(grain, t * 2.7 + 0.3).g * 0.28 + texture2D(grain, t * 7.0 + 0.7).g * 0.16; sh = texture2D(grain, t + vec2(-0.012, 0.012)).g;
+            cl = smoothstep(0.54, 0.86, cl);
             face = mix(a * (1.0 - 0.35 * smoothstep(0.4, 0.7, sh)), b, cl); lit += (cl - 0.5) * 0.05;
           }
           float day = smoothstep(-0.10, 1.05, lit); day *= day; float rim = pow(1.0 - n.z, 3.0);
           c = face * day * 1.3 + face * 0.010 + vec3(0.0010, 0.0011, 0.0036);
           c += air * (rim * 0.55 + 0.05) * smoothstep(-0.12, 0.6, lit);   // air: thicker toward the edge, only where the star reaches it
         }
+        #ifdef STILL
+          gl_FragColor = vec4(toScreen(mix(halo, c, ball)) + grit() * ball, ball); return;
+        #endif
         c = mix(halo, c, ball) * power * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY)) + vec3(0.0016, 0.0016, 0.0062) * ball;   // the last part: starlight on the night side, so it is the sky's own deep blue and never a black hole
         gl_FragColor = vec4(mix(c, inky(c), ball), ball);
         #include <tonemapping_fragment>
@@ -1398,12 +1416,18 @@ const planet = (() => {
         #ifdef TONE_MAPPING
           gl_FragColor.rgb += grit() * ball;
         #endif
-      }` }));
-  m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u };
+      }` });
+  // Level 0 draws a still of it: painted once by the same shader each time a planet is set (skyStep), then one read a pixel.
+  const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false });
+  const paint = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, defines: { STILL: 1 }, fragmentShader: live.fragmentShader, vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; vY = 1.0; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }' });
+  const still = new THREE.ShaderMaterial({ ...over, uniforms: { map: { value: rt.texture }, power: u.power }, vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
+    fragmentShader: 'uniform sampler2D map; uniform float power; varying vec2 vUv; varying float vY; void main() { vec4 t = texture2D(map, vUv); if (t.r + t.g + t.b + t.a < 0.004) discard; gl_FragColor = vec4(sqrt(t.rgb * t.rgb * (power * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY))) + vec3(0.0004, 0.0004, 0.0056) * t.a), t.a); }' });
+  const m = new THREE.Mesh(geo.plane, live);
+  m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
 function planetSet(i, r, x, y) {
   const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
-  u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd();
+  u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
 }
 // Far rocks, drifting behind the field: split by flat breaks, pitted by craters, with a few splinters keeping them
 // company. Big, dim and blue with distance, so they are never taken for something in play.
@@ -1437,13 +1461,21 @@ for (let i = 0; i < 4; i++) {
         // the noise tile laid on from three sides, so it never smears: x how pale, y the pits
         vec3 l = normalize(L + vec3(0.0, 0.0, 0.30)), m = normalize(vN), w = pow(abs(vO), vec3(4.0)); w /= w.x + w.y + w.z;
         vec2 tx = texture2D(grain, vP.yz * 0.8).rb * w.x + texture2D(grain, vP.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, vP.xy * 0.8 + 0.6).rb * w.z;
-        vec3 at = vP + vec3(-0.02, 0.02, 0.01); vec2 tl = texture2D(grain, at.yz * 0.8).rb * w.x + texture2D(grain, at.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, at.xy * 0.8 + 0.6).rb * w.z;
+        #ifdef TONE_MAPPING
+          vec2 tl = vec2(0.5);   // level 0: no slope of its own from the grain
+        #else
+          vec3 at = vP + vec3(-0.02, 0.02, 0.01); vec2 tl = texture2D(grain, at.yz * 0.8).rb * w.x + texture2D(grain, at.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, at.xy * 0.8 + 0.6).rb * w.z;
+        #endif
         float lit = clamp(dot(m, l) + ((tx.y - tl.y) * 1.3 + (tx.x - tl.x) * 1.6), 0.0, 1.0) * smoothstep(-0.12, 0.2, dot(m, l));
         vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * (lit * lit * 0.8 + lit * 0.45 + 0.07) * vec3(1.10, 1.0, 0.95);
         c += tint * vec3(0.25, 0.42, 0.75) * pow(1.0 - max(m.z, 0.0), 3.0) * max(0.0, dot(m.xy, vec2(0.7, -0.5))) * 0.4 + vec3(0.0022, 0.0027, 0.0085);   // a breath of the sky's own light on the other edge, and distance laid over it all
-        gl_FragColor = vec4(inky(c * mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY))), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY));
+        #ifdef TONE_MAPPING
+          gl_FragColor = vec4(toScreen(c), 1.0);
+        #else
+          gl_FragColor = vec4(inky(c), 1.0);
+          #include <colorspace_fragment>
+        #endif
       }` }));
   m.name = 'rock'; const sc = [96, 74, 60, 84][i]; m.scale.setScalar(sc); m.position.set([-330, 360, -60, 210][i], [420, -300, -900, 1150][i], [-1120, -1300, -1480, -1420][i]); m.rotation.set(skyRnd(TAU), skyRnd(TAU), skyRnd(TAU)); scene.add(m); hulks.push(m);
 }
@@ -1467,7 +1499,7 @@ const stars = (() => {
         vec3 p = vec3(position.x + corner.x * info.x, y + corner.y * (info.x + len), position.z);
         vC = vec2(corner.x, corner.y * (info.x + len) / info.x); vL = vec2(len / info.x, corner.y); vT = tint / (1.0 + 0.12 * len / info.x * (1.0 - info.w)) * (1.0 + stretch * info.w);
         vec3 cam = cameraPosition; vec2 onBall = cam.xy + (p.xy - cam.xy) * (cam.z + 1650.0) / (cam.z - p.z);   // where it falls on the planet, seen from here
-        vT *= mix(1.0, smoothstep(0.98, 1.04, distance(onBall, ball.xy) / ball.z), 1.0 - info.w);
+        vT *= mix(1.0, smoothstep(0.98, 1.04, distance(onBall, ball.xy) / ball.z), 1.0 - info.w) * (1.0 - 0.5 * stretch * (1.0 - info.w));   // and drawn out at launch it is fainter, so it is never taken for a shot
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `varying vec2 vC; varying vec2 vL; varying vec3 vT;
@@ -1720,21 +1752,36 @@ M.bay.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, { grain: { value: grainRT.texture }, lampAt: BAYL.at, lampCol: BAYL.col, lampR: BAYL.reach });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf; varying vec3 vW; varying vec3 vNo;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf; vW = (modelMatrix * vec4(position, 1.0)).xyz - vec3(cameraPosition.x, 0.0, 0.0); vNo = normalMatrix * normal;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vW; varying vec3 vNo; uniform sampler2D grain; uniform vec3 lampAt[8]; uniform vec3 lampCol[8]; uniform float lampR[8];' + INKY)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vW; varying vec3 vNo; uniform sampler2D grain; uniform vec3 lampAt[8]; uniform vec3 lampCol[8]; uniform float lampR[8];' + INKY + `
+    vec3 n, V, lit, hot; float rough, shine;
+    void lamp(vec3 at, vec3 c, float r) { vec3 d = at - vW; float l2 = dot(d, d), k2 = l2 / (r * r); if (k2 > 12.0) return;   // past here a lamp gives nothing, and costs nothing
+      float a = 1.0 / (1.0 + k2) - 0.077; a *= a * 1.12; d *= inversesqrt(l2); lit += c * (a * max(0.0, dot(n, d) * 0.85 + 0.15));
+      #ifndef TONE_MAPPING
+        hot += c * (a * pow(max(0.0, dot(n, normalize(d + V))), shine) * (1.0 - rough * 0.8));
+      #endif
+    }`)
     .replace('#include <opaque_fragment>', `
-      vec3 n = normalize(vNo), V = normalize(vec3(0.0, cameraPosition.yz) - vW), base = diffuseColor.rgb;
-      vec4 g = texture2D(grain, vW.xy * 0.0071), f = texture2D(grain, vW.xy * 0.031 + 0.37); float runs = texture2D(grain, vW.yx * vec2(0.004, 0.012)).a;
+      n = normalize(vNo); V = normalize(vec3(0.0, cameraPosition.yz) - vW); vec3 base = diffuseColor.rgb;
+      vec4 g = texture2D(grain, vW.xy * 0.0071), f = texture2D(grain, vW.xy * 0.031 + 0.37); 
+      #ifdef TONE_MAPPING
+        float runs = 0.5;   // level 0 goes without the runs of dirt and the lamps' glints
+      #else
+        float runs = texture2D(grain, vW.yx * vec2(0.004, 0.012)).a;
+      #endif
+
       float cut = smoothstep(0.75, 0.97, 1.0 - max(abs(n.z), max(abs(n.x), abs(n.y))) + 0.68), worn = cut * smoothstep(0.35, 0.7, f.r + (g.r - 0.5) * 0.7) * (1.0 - vSurf.w);
       base *= (0.62 + 0.76 * mix(g.r, f.r, 0.4)) * (1.0 - 0.28 * runs * (1.0 - vSurf.x)); base = mix(base, vec3(dot(base, vec3(0.33))) * 1.6 + 0.05, worn * 0.55);
-      float rough = clamp(vSurf.y + (f.r - 0.5) * 0.5 - worn * 0.2, 0.12, 1.0), shine = mix(90.0, 7.0, sqrt(rough));
-      vec3 lit = vec3(0.10, 0.115, 0.19) * (0.65 + 0.35 * n.y), hot = vec3(0.0);
-      for (int i = 0; i < 8; i++) { vec3 d = lampAt[i] - vW; float l = length(d), k = l / lampR[i], a = 1.0 / (1.0 + k * k); a *= a; d /= l;
-        lit += lampCol[i] * a * max(0.0, dot(n, d) * 0.85 + 0.15); hot += lampCol[i] * a * pow(max(0.0, dot(n, normalize(d + V))), shine) * (1.0 - rough * 0.8); }
+      rough = clamp(vSurf.y + (f.r - 0.5) * 0.5 - worn * 0.2, 0.12, 1.0); shine = mix(90.0, 7.0, sqrt(rough));
+      lit = vec3(0.10, 0.115, 0.19) * (0.65 + 0.35 * n.y); hot = vec3(0.0);
+${Array.from({ length: 8 }, (_, i) => `lamp(lampAt[${i}], lampCol[${i}], lampR[${i}]);`).join(' ')}
       float sky = smoothstep(0.1, 1.0, dot(n, vec3(-0.35, 0.80, 0.49)));   // metal mirrors the lit ceiling
       outgoingLight = base * lit * (1.0 - 0.45 * vSurf.x) + mix(vec3(0.06), base, vSurf.x) * (hot * 2.2 + lit * sky * vSurf.x * 1.6) + diffuseColor.rgb * vSurf.z;
-      outgoingLight = inky(outgoingLight);
-      #include <opaque_fragment>`)
-    .replace('#include <dithering_fragment>', '#ifdef TONE_MAPPING\n\tgl_FragColor.rgb += grit();\n#endif'); };
+      #ifdef TONE_MAPPING
+        gl_FragColor = vec4(toScreen(outgoingLight) + grit(), 1.0);
+      #else
+        gl_FragColor = vec4(inky(outgoingLight), 1.0);
+      #endif`)
+    .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '#ifndef TONE_MAPPING\n\t#include <colorspace_fragment>\n#endif'); };
 // The room stays inside the page's column (#col, where the stations and the panel are), not the whole window. The owner,
 // of a wide computer window: "The window goes full width. Everything should stay within the playable area I think."
 // Two planes through the camera, standing on the column's edges on screen (bayClipAt, every frame in the room), cut the
@@ -1861,9 +1908,10 @@ bayGlass.onBeforeCompile = sh => { sh.uniforms.grain = { value: grainRT.texture 
 const bayBeamGeo = new THREE.PlaneGeometry(1, 1); bayBeamGeo.translate(0, -0.5, 0);
 const bayBeam = (c, k, narrow) => new THREE.Mesh(bayBeamGeo, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c).multiplyScalar(k) }, narrow: { value: narrow } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   vertexShader: 'uniform float narrow; varying vec2 vQ; void main() { vQ = vec2(position.x * 2.0, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * mix(narrow, 1.0, vQ.y), position.yz, 1.0); }',
-  fragmentShader: `uniform vec3 c; varying vec2 vQ; void main() { float x = 1.0 - vQ.x * vQ.x; gl_FragColor = vec4(c * x * x * pow(1.0 - vQ.y, 1.6), 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+  fragmentShader: INKY + `uniform vec3 c; varying vec2 vQ; void main() { float x = 1.0 - vQ.x * vQ.x; float y = 1.0 - vQ.y; gl_FragColor = vec4(c * x * x * y * sqrt(y), 1.0);
+      #ifdef TONE_MAPPING
+        gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
+      #endif
     }` }));
 // the beams in each station, in its alcove's 100 by 100 box: from x, y, how wide at the foot, how long, colour, strength, how narrow at the lamp
 const BAY_BEAMS = { con: [[-9, 37, 60, 60, 0x4fb8ff, 0.05, 0.75]], gate: [[-24, 42, 26, 86, 0x9fdcff, 0.13, 0.3], [-8, 42, 26, 90, 0x9fdcff, 0.15, 0.3], [8, 42, 26, 90, 0x9fdcff, 0.15, 0.3], [24, 42, 26, 86, 0x9fdcff, 0.13, 0.3]], shop: [[-8, 40, 66, 84, 0xffc78a, 0.20, 0.25]] };
@@ -5567,7 +5615,7 @@ function arriveStation() {
 // space. The root is tiled down its own height with the bottom colour in each tile's top half and the top colour in its
 // lower half: the canvas covers the root's own tile, so above the page the strip is the top colour and below it the
 // bottom one. theme-color (the status bar's tint where a browser uses it) takes the top colour. Written only on change.
-const EDGE = { room: ['#060a1e', '#03061b'], space: ['#0a0b22', '#080617'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
+const EDGE = { room: ['#060a1e', '#03061b'], space: ['#090a20', '#060514'], gate: ['#080b1f', '#080b1f'], k: '', meta: document.querySelector('meta[name="theme-color"]') };
 const GATE = $('gate') || {};
 function edgeTone(k) {
   if (k === EDGE.k) return; EDGE.k = k; const [t, b] = EDGE[k], st = document.documentElement.style;
@@ -5586,6 +5634,7 @@ function skyStep(dt, sp, room) {
     if (m.y < -1200 - planet.m.scale.y / 2 && m.y > -8000) { m.y = -9000; SKY.next = skyRnd(25, 60); }
     if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
   }
+  planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
   u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.36, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
   for (const h of hulks) { h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals

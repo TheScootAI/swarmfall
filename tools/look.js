@@ -15,7 +15,7 @@ const OUT = path.resolve(A[0] || path.join(__dirname, 'out', 'look')), ONLY = A[
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
 const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let cb = null, t = 1000, skip = false; window.requestAnimationFrame = f => { cb = f; return 1; };
-  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...x) { if (skip) return; const I = window.__info; I.calls++; I.tris += (k[4] === 'E' ? x[1] : x[2]) / 3 * (/Inst/.test(k) ? x[x.length - 1] : 1); return o.apply(this, x); }; }
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...x) { const w = window.__swarmfall, b = w && w.backdrop && w.backdrop.userData.SKY; if (skip && !(b && b.baking)) return; const I = window.__info; I.calls++; I.tris += (k[4] === 'E' ? x[1] : x[2]) / 3 * (/Inst/.test(k) ? x[x.length - 1] : 1); return o.apply(this, x); }; }
   const one = () => { t += 1000 / 60; const f = cb; cb = null; if (f) f(t); };
   // n frames, nothing drawn. each: run before every frame. safe: the ship cannot be lost (default)
   window.__step = (n, each) => { skip = true; const s = window.__swarmfall; for (let i = 0; i < n; i++) { if (s && window.__safe !== false) { s.P.hp = s.S.maxHp; s.G.revive = 9; } if (window.__x != null) s.P.target = window.__x; if (each && each(s, i)) return i; one(); } return n; };
@@ -47,6 +47,7 @@ const VIEWS = {
   // the sky alone: nothing in play, no words. sky: where it starts; sky2..: further on; moods, a planet of each kind; then a wide window
   sky: { f: () => { __sky(3); }, more: [['sky2', 0, () => __skyGo(26)], ['sky2', 0], ['sky3', 0, () => __skyGo(27)], ['sky3', 0], ['sky4', 0, () => __skyGo(27)], ['sky4', 0]] },
   sky812: { dev: { viewport: { width: 402, height: 812 }, deviceScaleFactor: 2 }, f: () => { __sky(3); }, more: [['sky812b', 0, () => __skyGo(40)], ['sky812b', 0], ['sky812c', 0, () => __skyGo(40)], ['sky812c', 0]] },   // the owner's window: no bars above and below the field, for the page's edge colours (EDGE)
+  skymood: { dev: { viewport: { width: 402, height: 812 }, deviceScaleFactor: 2 }, f: () => { __sky(3); }, more: [['skymood1', 0, () => { __sky(9); __skyGo(20); }], ['skymood1', 0], ['skymood2', 0, () => { __sky(15); __skyGo(20); }], ['skymood2', 0], ['skymood3', 0, () => { __sky(21); __skyGo(20); }], ['skymood3', 0]] },   // the sky's light as the bosses go by (SKY.moods)
   skymoon: { f: () => { __sky(9, 1, 240, 60, 300); } },
   skygiant: { f: () => { __sky(15, 2, 560, 330, 250); } },
   skysea: { f: () => { __sky(21, 0, 500, 300, 100); } },
