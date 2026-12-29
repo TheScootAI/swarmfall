@@ -368,7 +368,7 @@ const GROUPS = {
       for (let w = 1; w <= 37; w++) for (let k = 0; k < 30; k++) {
         for (const e of s.G.enemies) e.dead = true; s.G.enemies = []; s.G.wave = w - 1; s.nextWave(); for (const q of s.G.queue) q.fn(); s.G.queue.length = 0;
         for (const e of s.G.enemies) for (const t of [e.type, e.elite && 'elite']) if (t && !(t in first)) first[t] = w;
-        if (k === 0) (first.flight || (first.flight = {}))[w] = +(s.G.enemies.find(e => e.type === 'mite') || { dur: 0 }).dur.toFixed(3);   // seconds a mite takes to fly into its place
+        if (k === 0) (first.flight || (first.flight = {}))[w] = +((s.G.enemies.find(e => e.type === 'mite') || { dur: 0 }).dur || 0).toFixed(3);   // seconds a mite takes to fly into its place
       }
       return first; });
     // the game's UNLOCK table says when each enemy arrives; check the waves it builds agree
@@ -3376,8 +3376,8 @@ const GROUPS = {
     { const sus0 = await page.evaluate(() => window.__sus); for (const id of ['#cxTabU', '#cxTabE', '#cxTabU', '#cxTabE']) { await page.tap(id); await page.waitForTimeout(120); }
       const sus = await page.evaluate(() => window.__sus) - sus0; check(sus === 0, 'taps in the Console do not suspend and resume the audio (no gap in the music)', 'suspends: ' + sus); }
     const hidE = leaks(c.html, names.foe);
-    check(c.locked === 18 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 18/.test(c.note), 'fresh save: all 18 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
-    { const k = await inked(page); check(k.rows.length === 18 && k.rows.every(r => r.ink < 0 && !r.hid && r.dot) && k.big < 0, 'fresh save: no slot holds a picture, or an empty place for one', JSON.stringify(k.rows.filter(r => r.ink >= 0 || r.hid))); }
+    check(c.locked === 19 && c.entries.length === 0 && !hidE.length && !/data-id/.test(c.html) && /Logged 0 of 19/.test(c.note), 'fresh save: all 19 enemy, boss and pickup slots are "???", with no name, data attribute or count leaking', c.locked + ' locked · leaks: ' + hidE.join(', '));
+    { const k = await inked(page); check(k.rows.length === 19 && k.rows.every(r => r.ink < 0 && !r.hid && r.dot) && k.big < 0, 'fresh save: no slot holds a picture, or an empty place for one', JSON.stringify(k.rows.filter(r => r.ink >= 0 || r.hid))); }
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
@@ -3391,9 +3391,9 @@ const GROUPS = {
     // ---- seen: an enemy and a boss show their words; the rest stay hidden ----
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.cube = true; s.save(); s.CX.tab = 'e'; s.drawConsole(); });
     c = await cx();
-    check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 16 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
+    check(c.entries.join() === 'e:wasp,e:cube' && c.locked === 17 && !leaks(c.html, names.foe.filter(n => n !== 'Wasp' && n !== 'Fracture Cube')).length, 'a save that has met the wasp and the Fracture Cube lists those two and keeps the rest "???"', c.entries.join() + ' · ' + c.locked + ' locked');
     await drawn(page); await page.waitForTimeout(200); let pics = await inked(page); const met = pics.rows.filter(r => r.id), un = pics.rows.filter(r => !r.id);
-    check(met.length === 2 && met.every(r => r.ink > 0.08 && r.hid && !r.dot) && un.length === 16 && un.every(r => r.ink < 0 && !r.hid), 'the wasp\'s and the Fracture Cube\'s rows hold a picture of the model (hidden from a screen reader); a slot not met holds none', JSON.stringify(met) + ' · unmet with a picture: ' + un.filter(r => r.ink >= 0).length);
+    check(met.length === 2 && met.every(r => r.ink > 0.08 && r.hid && !r.dot) && un.length === 17 && un.every(r => r.ink < 0 && !r.hid), 'the wasp\'s and the Fracture Cube\'s rows hold a picture of the model (hidden from a screen reader); a slot not met holds none', JSON.stringify(met) + ' · unmet with a picture: ' + un.filter(r => r.ink >= 0).length);
     const before = await left(page);
     await page.evaluate(() => { window.__swarmfall.CXP.shots = 0; });
     await page.tap('#cxBody [data-id="e:wasp"]'); await page.waitForTimeout(150); c = await cx();
@@ -3425,8 +3425,8 @@ const GROUPS = {
         s.CXP.pace = 0; out.shut = await at(F.from / 2); out.open = await at(F.from + F.secs / 2); out.again = await at(F.every + F.from / 2); s.CXP.pace = pace; s.CX.open = ''; return out; });
       check(w.shut.join() === 'false,true' && w.open.join() === 'true,false' && w.again.join() === 'false,true', 'the large beetle opens its wings now and then, and is closed in between', JSON.stringify(w)); }
     await page.evaluate(() => { const s = window.__swarmfall; s.CX.tab = 'e'; s.drawConsole(); }); await drawn(page); await page.waitForTimeout(200); const pa = await inked(page);
-    check(pa.rows.length === 18 && pa.rows.every(r => r.ink > 0.08 && !r.dot), 'with everything met, all nine enemies, six bosses, the two pickups and the missile have a picture, and no dot is left', JSON.stringify(pa.rows.map(r => r.id + ' ' + r.ink)));
-    check(all.shown.join() === '18,47' && all.locked === 0 && !all.bad.length, 'with everything met, all 18 and 47 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
+    check(pa.rows.length === 19 && pa.rows.every(r => r.ink > 0.08 && !r.dot), 'with everything met, all ten enemies, six bosses, the two pickups and the missile have a picture, and no dot is left', JSON.stringify(pa.rows.map(r => r.id + ' ' + r.ink)));
+    check(all.shown.join() === '19,47' && all.locked === 0 && !all.bad.length, 'with everything met, all 19 and 47 entries open (every enemy in ET and every boss listed), and none says "wave" (or shows a missing number)', JSON.stringify(all));
     await shot('console-03-everything');
     // ---- reload keeps what was logged; an old save with no booster log loads empty ----
     await page.evaluate(() => { const m = window.__swarmfall.meta; localStorage.setItem('swarmfall.v1', JSON.stringify({ scrap: 40, best: 3, runs: 2, mute: false, up: {}, mods: ['dmg', 'hull', 'shield'], seen: { mite: true }, rumble: true })); });

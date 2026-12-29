@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.636a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.1b71';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -816,6 +816,7 @@ const HITSND = {
   wasp: { w: 'sine', f: 1050, drop: 0.62, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3800 },
   weaver: { w: 'triangle', f: 960, drop: 0.6, dur: 0.05, vol: 0.10, tap: 0.025, lp: 3400 },
   splitter: { w: 'sine', f: 880, drop: 0.6, dur: 0.055, vol: 0.105, tap: 0.025, lp: 3400 },
+  ray: { w: 'sine', f: 420, drop: 0.6, dur: 0.065, vol: 0.12, tap: 0.03, lp: 2000 },
   triplet: { w: 'sine', f: 740, drop: 0.65, dur: 0.058, vol: 0.115, tap: 0.02, lp: 2800 },
   beetle: { w: 'triangle', f: 540, drop: 0.55, dur: 0.065, vol: 0.125, tap: 0.04, lp: 2600 },
   lancer: { w: 'triangle', f: 640, drop: 0.55, dur: 0.06, vol: 0.12, tap: 0.04, lp: 3000 },
@@ -4999,12 +5000,12 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
   if (e.type === 'siege') { if (e.open < 0.5) d *= SIEGE.armour; else weak = !quiet; }   // the Siege Beetle's shell is shut, or its core is open to the hit
   e.hp -= d;
   if (e.type === 'final') finalCut(e);   // its health stops at the next phase's line, however big the hit
-  // a boss is under constant fire, so it only blinks now and then instead of staying white
+  // a boss (and a Void Ray, as big) is under constant fire, so it only blinks now and then instead of staying white
   if (!quiet) {
     if (weak) siegeWeak(e);   /* a hit on the Siege Beetle's open core: the core flares instead of the whole body blinking white, so the weak spot stays in sight */
     else {
       if (e.type === 'siege') { if (G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.2, 0.6) * e.rad, GLINT_RGB, 2, 50, 0.14); } }   /* its shut shell: barely a glint, no blink (the owner: "the flash should be very light") */
-      else if (e.flash <= 0 && (!e.def.boss || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) if (!m.userData.sheer) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
+      else if (e.flash <= 0 && (!(e.def.boss || e.type === 'ray') || G.time - (e.blinkAt || 0) > 0.22)) { for (const m of e.meshes) if (!m.userData.sheer) m.material = m.geometry.attributes.surf ? M.flashKit : M.flash; e.flash = 0.06; e.blinkAt = G.time; }
       SFX.hit(e.holo ? undefined : e.type);
     }
   }
