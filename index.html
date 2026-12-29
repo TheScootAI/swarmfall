@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.e5ae';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.4447';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3502,7 +3502,8 @@ function buildEnemy(type, tint) {
 function spawnEnemy(type, c, r, o = {}) {
   const def = ET[type], n = G.wave;
   const hpMul = o.boss ? 1 : enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness);   // ordinary enemies grow with the swarm only in hard mode (MODES); a boss scales by its tier in spawnBoss
-  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null, wing: -1 };   // wing: how far a beetle has opened its wings, for looks only (-1: not drawn yet)
+  const e = { type, def, c, r, x: o.x || 0, y: o.y || 0, z: 0, vx: 0, vy: 0, state: 'form', t: 0, u: 0, flash: 0, elite: !!o.elite, tier: o.elite === true ? 1 : o.elite | 0, lead: null, off: 0, ahead: null, pin: null, pinI: 0, pinAt: 0, lit: 0, holo: false, path: null, side: 0, fuse: 0, tick: 0, flank: 1, hookT: 0, asideLeft: 0, asideDir: 0, diag: 0, leap: rand(LATCH.wait[0], LATCH.wait[1]), rad: def.r, ph: rand(TAU), dead: false, shots: 0, shootT: 0, emp: 0, empTag: 0, orbTag: 0, tox: 0, toxLv: 1, burn: 0, burnT: 0, burnLv: 1, conf: 0, confRest: 0, ramAt: null, wing: -1, head: 0 };   // head: the way it faces, for one that turns right round (0 is down the screen, as every model is built; Math.PI flies away)
+  // wing: how far a beetle has opened its wings, for looks only (-1: not drawn yet)
   e.hp = e.maxHp = def.hp * hpMul * (e.elite ? ELITE.hp * (e.tier === 3 ? ELITE.t3.hp : e.tier === 2 ? ELITE.t2.hp : 1) : 1) * (o.hpMul || 1);
   e.g = buildEnemy(type, o.tint);
   if (e.elite) {
@@ -4825,6 +4826,37 @@ function reinforce() {
   if (queueFlight(G.wave, G.waveT, Math.round(G.form.size * SWARM.refill))) { G.queue.sort((a, b) => a.t - b.t); toast('INCOMING', 'Reinforcements'); }   // one long word would not fit a narrow phone
 }
 
+// ---- where an enemy's body is ----
+// Every enemy is a circle of e.rad but one far wider than it is tall (the Void Ray), whose ET entry has a `hull`: tapered bars
+// [x, y, half-thickness, x, y, half-thickness] in the model's own measure (y up, head down), one side only (the other is its mirror),
+// turned with the way it heads (e.head). bodyD2() is the squared distance from (x, y) to an enemy's middle; for one with a hull it is
+// what that would be if the nearest part of it were a circle of e.rad, so every test reads `bodyD2(e, x, y) < (r + e.rad) ** 2` for
+// both. The point of the body it was measured from is left in BODY. Anything that asks whether something touches an enemy uses this.
+const BODY = { x: 0, y: 0 };
+function bodyD2(e, x, y) {
+  const h = e.def.hull; if (!h) { BODY.x = e.x; BODY.y = e.y; return (e.x - x) ** 2 + (e.y - y) ** 2; }
+  const c = Math.cos(e.head), s = Math.sin(e.head), dx = x - e.x, dy = e.y - y, sx = dx * c + dy * s, lx = Math.abs(sx), ly = dy * c - dx * s; let best = 1e9, bx = 0, by = 0;
+  for (let i = 0; i < h.length; i++) {
+    const q = h[i], ex = q[3] - q[0], ey = q[4] - q[1], t = clamp(((lx - q[0]) * ex + (ly - q[1]) * ey) / (ex * ex + ey * ey), 0, 1), px = q[0] + ex * t, py = q[1] + ey * t, d = Math.hypot(lx - px, ly - py) - lerp(q[2], q[5], t);
+    if (d < best) { best = d; bx = px; by = py; }
+  }
+  if (sx < 0) bx = -bx;
+  BODY.x = e.x + bx * c - by * s; BODY.y = e.y - bx * s - by * c;
+  return Math.max(0, best + e.rad) ** 2;
+}
+// The same along a shot's whole step, from (x0, y0) to (x1, y1): the nearest point of the step is left in SEG.
+function sweptD2(e, x0, y0, x1, y1) {
+  if (!e.def.hull) return segNear(x0, y0, x1, y1, e.x, e.y);
+  let best = Infinity, bx = x1, by = y1; for (let i = 0; i <= 4; i++) { const x = lerp(x0, x1, i / 4), y = lerp(y0, y1, i / 4), d = bodyD2(e, x, y); if (d < best) { best = d; bx = x; by = y; } }
+  SEG.x = bx; SEG.y = by; return best;
+}
+// Does an enemy's body touch the ship (shipHit's outline; `slack` units of its edge do not count)?
+function bodyHitsShip(e, slack) {
+  const r = e.rad - slack; if (!e.def.hull) return shipHit(e.x, e.y, r);
+  if (P.shieldUp) return bodyD2(e, P.x, P.y) < (r + SHIELD_R) ** 2;
+  const q = (r + 4) ** 2; return bodyD2(e, P.x, P.y - 13) < q || bodyD2(e, P.x, P.y) < q || bodyD2(e, P.x, P.y + 11) < q || bodyD2(e, P.x - 12, P.y + 5) < q || bodyD2(e, P.x + 12, P.y + 5) < q;
+}
+
 function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
@@ -4914,12 +4946,12 @@ function nearest(x, y, skip, maxD) {
   let best = null, bd = maxD * maxD;
   for (const e of G.enemies) {
     if (e.dead || e.z < -60 || e.state === 'latch' || (skip && skip.includes(e))) continue;   // skip: enemies already hit. Never a latcher clamped onto the ship: that one has to be shaken off
-    const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; }
+    const d = bodyD2(e, x, y); if (d < bd) { bd = d; best = e; }
   }
   return best;
 }
 function areaDamage(x, y, r, d, skip) {
-  for (const e of G.enemies) if (!e.dead && e !== skip && e.z > -60 && (e.x - x) ** 2 + (e.y - y) ** 2 < (r + e.rad) ** 2) damageEnemy(e, d);
+  for (const e of G.enemies) if (!e.dead && e !== skip && e.z > -60 && bodyD2(e, x, y) < (r + e.rad) ** 2) damageEnemy(e, d);
 }
 
 // ---------- player ----------
@@ -4951,7 +4983,7 @@ const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
 const NOVA = { r: [225, 285], boss: 45, slow: 0.1, easeIn: 0.08, dur: 1.6, out: 0.5 };   // the owner: "you can do more slow down for it" (it was 0.2 for 1 s)
 const NOVA_RGB = [0.78, 0.6, 1], NV = { on: false, t: 0, x: 0, y: 0, r: 0, d: 0, n: 0, rad: 0 };
 function novaWipe(rad) {
-  for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && (e.x - NV.x) ** 2 + (e.y - NV.y) ** 2 < (rad + e.rad) ** 2) {
+  for (const e of G.enemies) if (!e.dead && e.z > -60 && e.nv !== NV.n && bodyD2(e, NV.x, NV.y) < (rad + e.rad) ** 2) {
     e.nv = NV.n; damageEnemy(e, e.def.boss || e.def.guard ? NV.d : 1e6, false, true);   // ships a boss has just let loose too
   }
   novaClear(G.eb, rad); novaClear(G.em, rad);
@@ -5112,7 +5144,7 @@ function updateSats(dt) {
       else o.fireT = 0.2;
     }
     // it can be destroyed: an enemy that flies into it, or a missile (enemy shots are checked where they move)
-    for (const e of G.enemies) if (!e.dead && e.state !== 'latch' && e.z > -25 && (e.x - o.x) ** 2 + (e.y - o.y) ** 2 < (e.rad + SENTRY.r) ** 2) { if (!e.def.boss) damageEnemy(e, 40); satGone(o, true); break; }
+    for (const e of G.enemies) if (!e.dead && e.state !== 'latch' && e.z > -25 && bodyD2(e, o.x, o.y) < (e.rad + SENTRY.r) ** 2) { if (!e.def.boss) damageEnemy(e, 40); satGone(o, true); break; }
     if (!o.on) continue;
     for (const m of G.em) if (!m.dead && !(m.wide > 0) && (m.x - o.x) ** 2 + (m.y - o.y) ** 2 < (SENTRY.r + 5) ** 2) { popMissile(m, true); satHit(o, 2); break; }
     if (!o.on) continue;
@@ -5142,7 +5174,7 @@ function arcNearest(x, y, skip, maxD) {
   let best = null, bd = maxD * maxD;
   for (const e of G.enemies) {
     if (e.dead || e.z < -60 || e.state === 'latch' || e.holo || skip.includes(e)) continue;
-    const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; }
+    const d = bodyD2(e, x, y); if (d < bd) { bd = d; best = e; }
   }
   return best;
 }
@@ -5171,10 +5203,10 @@ function updateLaser(dt) {
     damageEnemy(e, d, true);
   }
   let t = P.las;
-  if (t && (t.dead || !inFlight(t) || t.z < -60 || (t.x - dx) ** 2 + (t.y - dy) ** 2 > LASER.range * LASER.range)) { t = P.las = null; P.lasT = LASER.relock; }   // destroyed, back in its place, or gone: a moment, then the next
+  if (t && (t.dead || !inFlight(t) || t.z < -60 || (t.def ? bodyD2(t, dx, dy) : (t.x - dx) ** 2 + (t.y - dy) ** 2) > LASER.range * LASER.range)) { t = P.las = null; P.lasT = LASER.relock; }   // destroyed, back in its place, or gone: a moment, then the next
   if (!t) {
     P.lasT -= dt; if (P.lasT > 0) return;
-    let bd = LASER.range * LASER.range; for (const e of G.enemies) { if (e.dead || e.z < -60 || !inFlight(e)) continue; const q = (e.x - P.x) ** 2 + (e.y - P.y) ** 2; if (q < bd) { bd = q; t = e; } }
+    let bd = LASER.range * LASER.range; for (const e of G.enemies) { if (e.dead || e.z < -60 || !inFlight(e)) continue; const q = bodyD2(e, P.x, P.y); if (q < bd) { bd = q; t = e; } }
     for (const m of G.em) { if (m.dead || m.wide > 0) continue; const q = (m.x - P.x) ** 2 + (m.y - P.y) ** 2; if (q < bd) { bd = q; t = m; } }   // or a missile, if one is nearer
     if (!t) { P.lasT = 0.15; return; }   // nothing in flight: look again shortly
     P.las = t;
@@ -5272,7 +5304,7 @@ function bombGo(c, dt, speed, fuse, ok) {
   const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy), step = speed * dt;
   if (d <= step) { c.x = c.tx; c.y = c.ty; return true; }
   c.x += dx / d * step; c.y += dy / d * step;
-  for (const e of G.enemies) if (ok(e) && (e.def.boss ? (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < e.rad * e.rad : empFly(e) && (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < fuse * fuse)) return true;
+  for (const e of G.enemies) if (ok(e) && (e.def.boss ? (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < e.rad * e.rad : empFly(e) && bodyD2(e, c.x, c.y) < fuse * fuse)) return true;
   return false;
 }
 function clearEmps() { for (const c of emps) { c.on = false; c.mesh.visible = c.ring.visible = c.fill.visible = false; } }
@@ -5303,7 +5335,7 @@ function updateEmps(dt) {
       for (let i = 0; i < 2; i++) { const a = rand(TAU); burst(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r, HIT_RGB, 1, 60, 0.3); }
       c.crT -= dt; if (c.crT <= 0) { c.crT = 0.05; const a = rand(TAU), b = a + rand(0.25, 0.5); empA.x = c.x + Math.cos(a) * c.r; empA.y = c.y + Math.sin(a) * c.r; empB.x = c.x + Math.cos(b) * c.r; empB.y = c.y + Math.sin(b) * c.r; zapFx(empPts, 0.1); }
     }
-    for (const e of G.enemies) if (!e.dead && e.empTag !== c.id && !e.def.boss && !e.holo && e.state !== 'latch' && e.z > -60 && (e.x - c.x) ** 2 + (e.y - c.y) ** 2 <= r2) { e.empTag = c.id; empHit(e, secs); }
+    for (const e of G.enemies) if (!e.dead && e.empTag !== c.id && !e.def.boss && !e.holo && e.state !== 'latch' && e.z > -60 && bodyD2(e, c.x, c.y) <= r2) { e.empTag = c.id; empHit(e, secs); }
     for (const m of G.em) if (!m.dead && m.empTag !== c.id && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 <= r2) { m.empTag = c.id; m.emp = secs; burst(m.x, m.y, HIT_RGB, 5, 90, 0.3); }
     if (c.t >= EMP.wave) { c.on = false; c.ring.visible = c.fill.visible = false; }
   }
@@ -5340,8 +5372,8 @@ function updateToots(dt) {
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 1, 14, 0.7); }
     for (const e of G.enemies) {
       if (e.dead || e.z < -60 || e.state === 'latch' || e.holo) continue;
-      const dx = e.x - c.x, dy = e.y - c.y, rr = c.r + e.rad * 0.5;
-      if (dx * dx + dy * dy <= rr * rr) { e.tox = TOOT.linger; e.toxLv = c.lv; }
+      const rr = c.r + e.rad * 0.5;
+      if (bodyD2(e, c.x, c.y) <= rr * rr) { e.tox = TOOT.linger; e.toxLv = c.lv; }
     }
   }
   for (const e of G.enemies) {   // whatever is poisoned sickens
@@ -5372,7 +5404,7 @@ function launchCluster(tx, ty, lv) {
 }
 function clearClusters() { for (const c of clusters) { c.on = false; c.mesh.visible = false; } for (const b of lets) { b.on = false; b.mesh.visible = false; } }
 function blastAt(x, y, r, d) {   // a blast: every enemy and boss it reaches is damaged, and missiles in it are destroyed
-  for (const e of G.enemies) if (clusterOk(e) && (e.x - x) ** 2 + (e.y - y) ** 2 < (r + e.rad) ** 2) { damageEnemy(e, d); if (e.dead) CLUS.kills++; }
+  for (const e of G.enemies) if (clusterOk(e) && bodyD2(e, x, y) < (r + e.rad) ** 2) { damageEnemy(e, d); if (e.dead) CLUS.kills++; }
   for (const m of G.em) if (!m.dead && (m.x - x) ** 2 + (m.y - y) ** 2 < r * r) popMissile(m, true);
 }
 function updateClusters(dt) {
@@ -5430,7 +5462,7 @@ function orbZap(c) {   // one arc: it strikes the nearest thing in reach, then (
     let best = null, bd = R, missile = false;
     for (const e of G.enemies) {
       if (e.dead || e.orbTag === id || e.z < -60 || e.state === 'latch' || e.holo) continue;
-      const d = Math.hypot(e.x - c.x, e.y - c.y) - (e.def.boss ? e.rad : 0); if (d < bd) { bd = d; best = e; }
+      const d = Math.sqrt(bodyD2(e, c.x, c.y)) - (e.def.boss ? e.rad : 0); if (d < bd) { bd = d; best = e; }
     }
     for (const m of G.em) { if (m.dead || m.wide > 0) continue; const d = Math.hypot(m.x - c.x, m.y - c.y); if (d < bd) { bd = d; best = m; missile = true; } }
     if (!best) break;
@@ -5468,8 +5500,8 @@ function updateClouds(dt) {
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, CLOUD_RGB[c.kind], 1, 16, 0.6); }
     for (const e of G.enemies) {
       if (e.dead || e.z < -60) continue;
-      const dx = e.x - c.x, dy = e.y - c.y, rr = c.r + e.rad * 0.5;
-      if (dx * dx + dy * dy > rr * rr) continue;
+      const rr = c.r + e.rad * 0.5;
+      if (bodyD2(e, c.x, c.y) > rr * rr) continue;
       if (c.kind === 1) { e.burn = C.burn; e.burnLv = c.lv; }
       else if (!e.def.boss && !e.laser && e.conf <= 0 && e.confRest <= 0) confuse(e);
     }
@@ -5514,7 +5546,7 @@ function updateRam(e, dt) {
   }
   const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, 6 * dt);
   e.vx += (dx / d * C.ramSpeed - e.vx) * k; e.vy += (dy / d * C.ramSpeed - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt;
-  if (d < e.rad + t.rad) {   // it rams: the rammer is destroyed, and its target is badly hurt
+  if (bodyD2(t, e.x, e.y) < (e.rad + t.rad) ** 2) {   // it rams: the rammer is destroyed, and its target is badly hurt
     e.conf = 0; e.ramAt = null;
     ringFx(e.x, e.y, 6, 44, 0xb4ff4d, 0.3); damageEnemy(t, t.maxHp * (t.def.boss ? C.ramBoss : C.ramShare)); killEnemy(e);
   }
@@ -5538,7 +5570,7 @@ function onHit(b, e) {
     // It bounces off the enemy like a ball off a wall (no aiming): the velocity is reflected about the line from the enemy's
     // centre to the hit point. A bounce that would send it back down the screen is turned to glance off upward instead, and
     // a head-on hit is nudged to one side, so it flies off at an angle and may or may not meet another enemy.
-    let nx = b.x - e.x, ny = b.y - e.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    bodyD2(e, b.x, b.y); let nx = b.x - BODY.x, ny = b.y - BODY.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
     const sp = Math.hypot(b.vx, b.vy), dot = b.vx * nx + b.vy * ny; let vx = b.vx - 2 * dot * nx, vy = b.vy - 2 * dot * ny;
     if (Math.abs(vx) < RICO.side * sp) vx = (vx < 0 || (vx === 0 && Math.random() < 0.5) ? -1 : 1) * RICO.side * sp;
     if (vy > -RICO.up * sp) vy = -RICO.up * sp;
@@ -5615,9 +5647,8 @@ function updateShots(dt) {
     else for (const e of G.enemies) {
       if (e.dead || e.z < -60 || e.state === 'latch' || (e.holo && e.y < SIM.show) || (b.hit && b.hit.includes(e))) continue;   // a hologram cannot be shot before it has been seen, nor a latcher once it has clamped onto the ship
       const rr = e.rad + 5;
-      if (sw) { const c = segNear(x0, y0, b.x, b.y, e.x, e.y); if (c < rr * rr) { b.x = SEG.x; b.y = SEG.y; onHit(b, e); if (b.dead) break; } continue; }
-      const dx = e.x - b.x, dy = e.y - b.y;
-      if (dx * dx + dy * dy < rr * rr) { onHit(b, e); if (b.dead) break; }
+      if (sw) { const c = sweptD2(e, x0, y0, b.x, b.y); if (c < rr * rr) { b.x = SEG.x; b.y = SEG.y; onHit(b, e); if (b.dead) break; } continue; }
+      if (bodyD2(e, b.x, b.y) < rr * rr) { onHit(b, e); if (b.dead) break; }
     }
     if (!b.dead) for (const m of G.em) {   // enemy missiles can be shot down (not one thrown out wide, until it turns down: the shot flies on past)
       if (m.dead || m.wide > 0 || (sw ? segNear(x0, y0, b.x, b.y, m.x, m.y) : (m.x - b.x) ** 2 + (m.y - b.y) ** 2) > 110) continue;
@@ -5712,7 +5743,7 @@ function updateEnemies(dt) {
     else if (e.state === 'latch') { updateLatch(e, dt); if (e.dead) continue; latched++; }
     else if (e.state === 'sim') { updateHolo(e, dt); if (e.dead) continue; }
     else updateBoss(e, dt);
-    if (P.alive && e.state !== 'latch' && !e.holo && e.z > -25 && !(e.popT > 0) && shipHit(e.x, e.y, e.rad - 2)) {   /* a beetle popping out of the Siege Beetle's back cannot touch the ship yet */
+    if (P.alive && e.state !== 'latch' && !e.holo && e.z > -25 && !(e.popT > 0) && bodyHitsShip(e, 2)) {   /* a beetle popping out of the Siege Beetle's back cannot touch the ship yet */
       if (e.def.latch) { if (!(e.emp > 0)) latchOn(e); }   // a latcher never hurts by touching: it clamps on, or (no room, the ship is blinking, or an EMP has knocked it out) flies on by
       else { hitPlayer(); if (!e.def.boss) damageEnemy(e, 40); }
     }
