@@ -1107,7 +1107,7 @@ const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
 // metallic, how rough, how much it glows in its own colour, how much its colour turns at a glancing angle, set by the
 // SURF name on the part in its kit). On top of the lights, a cool rim picks out the edge away from the star, so a dark
 // model still has an outline against space.
-const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0] };
+const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0], gem: [0.1, 0.14, 0.2, 0.6], gold: [0.85, 0.3, 0.4, 0] };
 const RIM = { value: 1 };
 function foeMat(env = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
@@ -1119,7 +1119,7 @@ function foeMat(env = 1) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.gbr * 0.9 + 0.04, vSurf.w * (1.0 - nv) * 0.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.55)) * 1.15, vSurf.w * (1.0 - nv) * 0.8);
         totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, vec2(0.7, -0.55)) + 0.35);`);
   };
   return m;
@@ -1793,23 +1793,51 @@ function turned(prof, seg = 14) {
       if (p1[0] > 1e-6) { put(p0, n0, a); put(p1, n1, b); put(p1, n1, a); } if (p0[0] > 1e-6) { put(p0, n0, a); put(p0, n0, b); put(p1, n1, b); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); return g;
 }
+// Shapes with a name, for the kits. shape(): an outline, as prism() takes it, in the model's own units (so its part has width and height 1 and
+// its thickness as depth); its mirror image is made with it, under the name with '~' added. lathe(): a profile, as turned() takes it.
+const shape = (name, pts, bevel, ridge) => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); if (a < 0) pts = pts.slice().reverse();   // either way round will do
+  geo[name] = prism(pts, bevel, ridge); geo[name + '~'] = prism(pts.map(p => [-p[0], p[1]]).reverse(), bevel, ridge); };
+const lathe = (name, prof, seg) => { geo[name] = turned(prof, seg); };
+// an outline made from another: k times the size, moved by (dx, dy)
+const grow = (name, from, k, bevel, ridge, dx = 0, dy = 0) => shape(name, from.map(p => [p[0] * k + dx, p[1] * k + dy]), bevel, ridge);
+// A part's mirror image across the model's middle (no negative sizes: the part is moved and turned the other way, and wears its shape's mirror image).
+const mir = p => { const q = [p[0], p[1], p[2], p[3], p[4], -(p[5] || 0), p[6] || 0, p[7] || 0, -(p[8] || 0), p[9] || 0, -(p[10] || 0), p[11]]; if (geo[q[0] + '~']) q[0] += '~'; else if (q[0].endsWith('~')) q[0] = q[0].slice(0, -1); return q; };
+const both = (...ps) => ps.flatMap(p => [p, mir(p)]);
+// n copies of a part set round the model's middle (about z), the first as written
+const round = (n, p, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + i * TAU / n, c = Math.cos(a), s = Math.sin(a), q = p.slice(); for (let k = 5; k < 11; k++) q[k] = p[k] || 0; q[11] = p[11]; q[5] = (p[5] || 0) * c - (p[6] || 0) * s; q[6] = (p[5] || 0) * s + (p[6] || 0) * c; q[8] += a; return q; });
+// Shapes many models share: a dome and a ball with smooth sides, a teardrop, a ring with flat faces, a nozzle, a spike, a long leaf of a blade
+lathe('dome', [[1, 0], [0.96, 0.22], [0.82, 0.55], [0.55, 0.84], [0.22, 0.98], [0, 1]], 14);
+lathe('drop', [[0, -1], [0.5, -0.8], [0.86, -0.42], [1, 0.02], [0.86, 0.5], [0.5, 0.84], [0, 1]], 10);
+lathe('pod', [[0, -1], [0.62, -0.86], [0.94, -0.5], [1, 0], [1, 0], [0.9, 0.55], [0.62, 0.9], [0, 1]], 10);
+lathe('collar', [[0.82, -0.5], [1, -0.5], [1, -0.5], [1, 0.5], [1, 0.5], [0.82, 0.5]], 12);
+lathe('hoopB', [[0.9, -0.07], [1, -0.13], [1, -0.13], [1.1, -0.07], [1.1, -0.07], [1.1, 0.07], [1.1, 0.07], [1, 0.13], [1, 0.13], [0.9, 0.07], [0.9, 0.07], [0.9, -0.07]], 24);   // a ring with a cut cross-section, lying in the x-z plane: turn it about x to face the eye
+lathe('bell', [[0, 0.5], [0.62, 0.5], [0.62, 0.5], [0.74, 0.1], [1, -0.5], [1, -0.5], [0.8, -0.5], [0.8, -0.5], [0.5, 0.1], [0, 0.1]], 10);   // an engine bell, open end down
+lathe('spike', [[0, -1], [0.5, -0.1], [1, 1], [1, 1], [0, 1]], 6);
+shape('leaf', [[0, -0.5], [0.34, -0.28], [0.5, 0.1], [0.3, 0.42], [0, 0.5], [-0.3, 0.42], [-0.5, 0.1], [-0.34, -0.28]], 0.3, 0.2);
+shape('scythe', [[0, 0.1], [0.5, 0.2], [0.86, 0.14], [1, -0.12], [0.62, -0.04], [0, -0.12]], 0.2, 0.3);   // a curved blade, root at the origin, its point hooking down
+geo.block = cutBox(1, 1, 1, 0.09);   // a block with a narrow cut along its edges, for crystal: stretched to size in a kit, as the plain shapes are
+shape('fang', [[0, -1], [0.5, 0.2], [0.34, 1], [-0.34, 1], [-0.5, 0.2]], 0.3, 0.2);
+shape('hex', [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i * TAU / 6), Math.sin(i * TAU / 6)]), 0.3, 0);
+shape('tri', [0, 1, 2].map(i => [Math.cos(Math.PI / 2 + i * TAU / 3), Math.sin(Math.PI / 2 + i * TAU / 3)]), 0.3, 0.15);
 const kits = {}, kitAt = new THREE.Mesh(geo.box), kitCol = new THREE.Color();
-function kit(key, parts) {
+// `ao`: how the model is darkened where light would not reach. 1 (most models): what lies deep, away from the eye. 2: what lies near its middle,
+// for a model that tumbles and so has no back. 0: not at all.
+function kit(key, parts, ao = 1) {
   if (kits[key]) return kits[key];
   let n = 0;
   const gs = parts.map(p => { const cut = p[0] === 'box', src = cut ? cutBox(p[2], p[3], p[4]) : geo[p[0] === 'slab' ? 'box' : p[0]], g = src.index ? src.toNonIndexed() : cut ? src : src.clone();
     if (cut) kitAt.scale.set(1, 1, 1); else kitAt.scale.set(p[2], p[3], p[4]); kitAt.position.set(p[5] || 0, p[6] || 0, p[7] || 0); kitAt.rotation.set(p[9] || 0, p[10] || 0, p[8] || 0); kitAt.updateMatrix();
     g.applyMatrix4(kitAt.matrix); n += g.attributes.position.count; return g; });
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4); let o = 0, lo = 1e9, hi = -1e9;
-  for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; } }
+  let far = 1e-6; for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; far = Math.max(far, Math.hypot(a[k - 2], a[k - 1], a[k])); } }
   gs.forEach((g, i) => { const a = g.attributes.position.array, q = SURF[parts[i][11] || 'std']; pos.set(a, o); nor.set(g.attributes.normal.array, o); kitCol.set(parts[i][1]);
-    for (let k = 0; k < a.length; k += 3) { const v = lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1)));   // what lies deep in the model is darker: light does not reach it
+    for (let k = 0; k < a.length; k += 3) { const v = ao === 2 ? lerp(0.5, 1, smooth(clamp(Math.hypot(a[k], a[k + 1], a[k + 2]) / far * 1.3, 0, 1))) : ao ? lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1))) : 1;   // what lies deep in the model is darker: light does not reach it
       col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); }
     o += a.length; g.dispose(); });
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); out.computeBoundingSphere();
   return kits[key] = out;
 }
-const kitMesh = (key, parts, mat) => { const m = new THREE.Mesh(kit(key, parts), mat); if (mat.userData.glow) m.layers.enable(GLOW); return m; };
+const kitMesh = (key, parts, mat, ao) => { const m = new THREE.Mesh(kit(key, parts, ao), mat); if (mat.userData.glow) m.layers.enable(GLOW); return m; };
 const heading = (vx, vy) => Math.atan2(-vy, vx) - Math.PI / 2;   // rotation that points a model along its velocity
 const PB_MAX = 180, EB_MAX = 240, EM_MAX = 24;
 const PB_COL = [0x5fe4ff, 0xff8a36, 0xab8cff, 0x7dffc8, 0xffa850], CRIT_COL = 0xffd84a;   // shots on your side: cannon, seeker, drone, sentry satellite, shrapnel
@@ -1843,51 +1871,58 @@ const shardMesh = lit('shard', [['shard', 0xffffff, 1.25, 0.8, 0.45, 0, 0, 0, 0.
 emMesh.renderOrder = shardMesh.renderOrder = 0;
 
 // player ship
-// A fighter: a white hull coming to a point, swept wings with blue panels, a gun pod at each wing tip, a dorsal fin
-// and an engine block. It keeps the outline its hit shape was drawn for (shipHit): nose at 17, tail at -13, wings
-// 16 to each side, set back from the middle. The nose is +y.
-const ship = new THREE.Group(), SHIP_KIT = (() => { const H = Math.PI / 2, W0 = 0xe9ecff, W1 = 0xaeb6dc, B = 0x5fe8ff, D = 0x2a3160;
-  return { body: [['cone', W0, 5.4, 27, 5, 0, 3.5, 0], ['box', W1, 3, 11, 2.2, 0, -4, 3.1], ['oct', B, 1.5, 4.2, 1.3, 0, 11.6, 2.3],
-      ['cone', W0, 5.2, 14, 1.5, -8.6, -5.5, 0, H + 0.3], ['cone', W0, 5.2, 14, 1.5, 8.6, -5.5, 0, -H - 0.3],
-      ['box', B, 8.6, 2.5, 1.9, -8.3, -7.7, 0.2, 0.3], ['box', B, 8.6, 2.5, 1.9, 8.3, -7.7, 0.2, -0.3],
-      ['box', B, 2.6, 13, 2.6, -14.6, -4.6, 0], ['box', B, 2.6, 13, 2.6, 14.6, -4.6, 0], ['cone', W0, 1.5, 5, 1.5, -14.6, 4.3, 0], ['cone', W0, 1.5, 5, 1.5, 14.6, 4.3, 0],
-      ['box', D, 8.6, 4.6, 4.4, 0, -11.1, 0], ['box', D, 2.6, 3, 2.6, -2.6, -14.2, 0], ['box', D, 2.6, 3, 2.6, 2.6, -14.2, 0], ['box', B, 1.5, 7.6, 4.6, 0, -8.4, 3.6]],
-    glow: [['oct', 0x9ff3ff, 2.7, 5.2, 2.6, 0, 3.6, 4.3], ['oct', 0x9ff3ff, 1.05, 1.05, 1.05, -14.6, -11.6, 0.8], ['oct', 0x9ff3ff, 1.05, 1.05, 1.05, 14.6, -11.6, 0.8]] }; })();
-ship.add(kitMesh('ship', SHIP_KIT.body, M.craft), kitMesh('ship-glow', SHIP_KIT.glow, M.foeGlow));
+// An interceptor: a slim lacquered hull that comes to a point, swept wings with a blue panel let into each, a gun at each wing tip, dark
+// intakes at the wing roots, a fin and two engine bells. It keeps the outline its hit shape was drawn for (shipHit): nose at 17, tail at -13,
+// wings 16 to each side, set back from the middle. The nose is +y.
+geo.cyl = new THREE.CylinderGeometry(1, 1, 1, 8);
+lathe('hullS', [[0, -1], [0.62, -1], [0.62, -1], [0.92, -0.62], [1, -0.2], [0.84, 0.28], [0.5, 0.7], [0.2, 0.92], [0, 1]], 12);
+shape('shipWing', [[2.2, 3.4], [15.4, -7.2], [16, -11], [9, -9.8], [2.2, -8.6]], 0.14, 0.2); shape('shipPanel', [[4.6, -0.6], [13.4, -7.4], [13.7, -9.4], [5, -7.5]], 0.2, 0);
+shape('shipStrake', [[1.6, 9], [4.4, 1], [4.4, -4], [1.6, -4]], 0.25, 0.2);
+const ship = new THREE.Group(), SHIP_KIT = (() => { const P = Math.PI, W0 = 0xf2f4ff, W1 = 0xaeb6dc, B = 0x38cfff, D = 0x232a55;
+  return { body: [['hullS', W0, 3.5, 14.2, 3.3, 0, 2.6, 0, 0, 0, 0, 'paint'], ['slab', D, 1.5, 9, 1.2, 0, -5.5, 3.1, 0, 0, 0, 'dark'], ['slab', B, 0.9, 8, 3.4, 0, -7.6, 3.4, 0, 0, 0, 'paint'], ['slab', B, 1.4, 3, 0.8, 0, 12.6, 1.5, 0, 0, 0, 'paint'],
+      ...both(['shipWing', W0, 1, 1, 1.7, 0, 0, -0.2, 0, 0, -0.06, 'paint'], ['shipPanel', B, 1, 1, 1, 0, 0, 0.75, 0, 0, -0.06, 'paint'], ['shipStrake', W1, 1, 1, 2.6, 0, 0, 0.2, 0, 0, 0, 'metal'], ['box', D, 2, 4.4, 2.2, 3.6, -5.4, 1, 0, 0, 0, 'dark'],
+        ['cyl', D, 1, 8.6, 1, 14.9, -5.4, 0.5, 0, 0, 0, 'metal'], ['spike', W0, 1, 2.4, 1, 14.9, 1.3, 0.5, P, 0, 0, 'paint'], ['collar', B, 1.25, 1.4, 1.25, 14.9, -4, 0.5, 0, 0, 0, 'paint'],
+        ['bell', D, 2.1, 3.6, 2.1, 2.3, -12.4, 0, 0, 0, 0, 'metal'])],
+    glow: [['drop', 0x9ff3ff, 1.5, 3.8, 1.2, 0, 5.4, 2.6], ...both(['oct', 0x9ff3ff, 0.9, 0.9, 0.9, 14.9, -10.6, 0.6], ['oct', 0xbff6ff, 1.2, 1, 1.2, 2.3, -13.2, 0])] }; })();
+ship.name = 'ship'; ship.add(kitMesh('ship', SHIP_KIT.body, M.craft), kitMesh('ship-glow', SHIP_KIT.glow, M.foeGlow));
 const flame = part(geo.plane, M.flame, 8, 12, 1, 0, -12.5, 0); ship.add(flame);
 const shieldMesh = part(geo.ball, M.shield, 23, 23, 23); ship.add(shieldMesh);
 scene.add(ship);
-// the space station: a hub with a docking port above and below, a slowly turning ring and two solar wings
-const stM = { hull: pbr(0xcfd6ff, 0x1a2050, 0.7, 0.3), dark: pbr(0x4a5490, 0x10143a, 0.7, 0.4), panel: pbr(0x2a56d8, 0x0a1c70, 0.9, 0.2), port: pbr(0xffc857, 0x6a4a00, 0.8, 0.3), light: glowing(basic(0x5fe8ff)) };
-geo.cyl = new THREE.CylinderGeometry(1, 1, 1, 8); geo.band = new THREE.TorusGeometry(1, 0.09, 6, 30);
-// Fixed parts in one kit, the turning ring in another. The ports stay where the docking scenes put the ship (55 up and down).
-const station = new THREE.Group(), stRing = new THREE.Group(), ST_KIT = (() => { const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, body = [], glow = [], ring = [];
-  body.push(['ico', HL, 28, 28, 24], ['hoop', DK, 30.5, 30.5, 30.5, 0, 0, 2], ['ico', MID, 14, 14, 11, 0, 0, 17], ['box', DK, 4, 4, 4, 0, 0, 27.5]);
-  for (let i = 0; i < 6; i++) glow.push(['oct', 0x9ff3ff, 1.5, 1.5, 1.5, Math.cos(i * TAU / 6) * 21, Math.sin(i * TAU / 6) * 21, 14.5]);   // windows round the dome
+// The space station: a domed hub with a glass cupola, a docking arm and a gold port above and below, a slowly turning ring of cabins and two
+// solar wings on trusses. Fixed parts in one kit, the turning ring in another. The ports stay where the docking scenes put the ship (55 up and down).
+const stM = { light: glowing(basic(0x5fe8ff)) };
+lathe('band', [[0.95, -0.5], [1, -1], [1, -1], [1.05, -0.5], [1.05, -0.5], [1.05, 0.5], [1.05, 0.5], [1, 1], [1, 1], [0.95, 0.5], [0.95, 0.5], [0.95, -0.5]], 36);   // a thin ring with a cut cross-section, lying in the x-z plane
+const station = new THREE.Group(), stRing = new THREE.Group(), ST_KIT = (() => { const H = Math.PI / 2, HL = 0xdfe4ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, body = [], glow = [], ring = [];
+  body.push(['collar', DK, 30.5, 7, 30.5, 0, 0, 1, 0, H, 0, 'metal'], ['dome', HL, 27.5, 21, 27.5, 0, 0, 3, 0, H, 0, 'paint'], ['band', DK, 19.5, 1, 19.5, 0, 0, 17.4, 0, H, 0, 'dark'], ['collar', MID, 13, 3, 13, 0, 0, 22.6, 0, H, 0, 'metal'], ['dome', PN, 11.4, 8, 11.4, 0, 0, 23, 0, H, 0, 'glass'],
+    ...round(8, ['slab', MID, 1.4, 7.4, 1.6, 0, 23.6, 11.8, 0, -0.62, 0, 'metal'], TAU / 16));
+  for (let i = 0; i < 6; i++) glow.push(['oct', 0x9ff3ff, 1.5, 1.5, 1.5, Math.cos(i * TAU / 6) * 21.5, Math.sin(i * TAU / 6) * 21.5, 13.6]);   // windows round the dome
   for (const sd of [-1, 1]) {
-    body.push(['cyl', DK, 8, 30, 8, 0, sd * 40], ['cyl', HL, 10.5, 3.4, 10.5, 0, sd * 28], ['cyl', HL, 10.5, 3.4, 10.5, 0, sd * 49.5], ['cyl', MID, 9.2, 2, 9.2, 0, sd * 39], ['box', GOLD, 15, 5, 15, 0, sd * 55]);   // a docking arm, its collars and its gold port
-    body.push(['box', DK, 44, 3.2, 3.2, sd * 51, 0], ['box', MID, 5, 6, 5, sd * 73, 0], ['box', DK, 3, 50, 2.4, sd * 75.5, 0]);   // the truss out to a solar wing and the mast its panels hang on
-    for (const up of [-1, 1]) { for (let c = 0; c < 3; c++) body.push(['box', c % 2 ? PN2 : PN, 13, 19, 1.3, sd * (84 + c * 13.6), up * 13.4]);   // three cells to a panel, in a dark frame
-      body.push(['box', FR, 42, 1.1, 2, sd * 97.6, up * 23.4], ['box', FR, 42, 1.1, 2, sd * 97.6, up * 3.4], ['box', FR, 1.1, 21, 2, sd * 118.4, up * 13.4]); }
+    body.push(['cyl', DK, 7, 28, 7, 0, sd * 40], ['collar', HL, 9.6, 3.4, 9.6, 0, sd * 28.6, 0, 0, 0, 0, 'paint'], ['collar', HL, 9.6, 3.4, 9.6, 0, sd * 49.5, 0, 0, 0, 0, 'paint'], ['collar', MID, 8.2, 2, 8.2, 0, sd * 39, 0, 0, 0, 0, 'metal'],
+      ['box', GOLD, 15, 5, 15, 0, sd * 55, 0, 0, 0, 0, 'gold'], ['slab', FR, 9, 1.2, 9, 0, sd * 57.2, 0, 0, 0, 0, 'dark']);   // a docking arm, its collars and its gold port
+    body.push(['slab', DK, 44, 1.2, 1.6, sd * 51, 2.2], ['slab', DK, 44, 1.2, 1.6, sd * 51, -2.2], ...[0, 1, 2, 3, 4].map(k => ['slab', MID, 1.2, 6.4, 1.4, sd * (33 + k * 9), 0, 0, k % 2 ? 0.5 : -0.5, 0, 0, 'metal']),
+      ['box', MID, 5.6, 7, 5.6, sd * 73, 0, 0, 0, 0, 0, 'metal'], ['box', DK, 3, 50, 2.4, sd * 75.5, 0]);   // the truss out to a solar wing and the mast its panels hang on
+    for (const up of [-1, 1]) { for (let c = 0; c < 3; c++) body.push(['slab', c % 2 ? PN2 : PN, 13, 19, 1.3, sd * (84 + c * 13.6), up * 13.4, 0, 0, 0, sd * 0.12, 'glass']);   // three cells to a panel, in a dark frame
+      body.push(['slab', FR, 42, 1.1, 2, sd * 97.6, up * 23.4], ['slab', FR, 42, 1.1, 2, sd * 97.6, up * 3.4], ['slab', FR, 1.1, 21, 2, sd * 118.4, up * 13.4]); }
   }
-  body.push(['box', MID, 1.4, 16, 1.4, -17, 25, 16], ['oct', HL, 2.6, 2.6, 2.6, -17, 33.6, 16], ['cone', MID, 5.5, 4, 5.5, 18, 22, 17, -0.7]);   // an aerial and a dish
-  ring.push(['band', HL, 62, 62, 62]);
-  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; ring.push(['box', DK, 62, 2.5, 2.5, Math.cos(a) * 31, Math.sin(a) * 31, 0, a]); }
-  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.4; ring.push(['box', i % 2 ? MID : DK, 6.5, 10, 6.5, Math.cos(a) * 62, Math.sin(a) * 62, 0, a]); }   // cabins round the ring
+  body.push(['slab', MID, 1.2, 16, 1.2, -19, 27, 12], ['oct', HL, 2.2, 2.2, 2.2, -19, 35.6, 12], ['dome', MID, 5, 2.6, 5, 20, 24, 15, -0.7, H, 0, 'metal']);   // an aerial and a dish
+  ring.push(['band', HL, 62, 2.2, 62, 0, 0, 0, 0, H, 0, 'paint']);
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; ring.push(['slab', DK, 62, 1.8, 1.8, Math.cos(a) * 31, Math.sin(a) * 31, 0, a]); }
+  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.4; ring.push(['box', i % 2 ? MID : DK, 7, 11, 6.5, Math.cos(a) * 62, Math.sin(a) * 62, 0, a, 0, 0, 'metal'], ['slab', 0x9ff3ff, 1, 5, 1, Math.cos(a) * 65.6, Math.sin(a) * 65.6, 0, a, 0, 0, 'lit']); }   // cabins round the ring, a lit window on each
   return { body, glow, ring }; })();
-station.add(kitMesh('station', ST_KIT.body, M.craft), kitMesh('station-glow', ST_KIT.glow, M.foeGlow)); stRing.add(kitMesh('station-ring', ST_KIT.ring, M.craft));
+station.name = 'station'; station.add(kitMesh('station', ST_KIT.body, M.craft), kitMesh('station-glow', ST_KIT.glow, M.foeGlow)); stRing.add(kitMesh('station-ring', ST_KIT.ring, M.craft, 0));
 stRing.rotation.x = 1.15; station.add(stRing);
 const stLights = [[0, 59, 5], [0, -59, 5], [-118, 0, 2], [118, 0, 2]].map(([x, y, z]) => { const m = part(geo.sph, stM.light, 2.4, 2.4, 2.4, x, y, z); station.add(m); return m; });
 station.visible = false; scene.add(station);
-// The booster shuttle (it comes on the waves in SHUTTLE): a small ship of the station's own make. The group
-// carries its position and heading; shBody inside it banks into the turn.
-const shuttle = new THREE.Group(), shBody = new THREE.Group(), SH_KIT = (() => { const HL = 0xcfd6ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, body = [], glow = [];
-  body.push(['cyl', HL, 5.5, 22, 4.6], ['cone', HL, 5.5, 11, 4.6, 0, 16.5], ['box', PN, 11.6, 3, 9.4, 0, 2.5], ['box', PN, 11.6, 1.2, 9.4, 0, -2],   // fuselage, nose, and two blue bands round the hull
-    ['box', DK, 5.6, 7, 1.6, 0, 9.4, 3.2], ['box', MID, 8.4, 8.6, 2, 0, 3, 5.2], ['box', DK, 2, 10, 7, 0, -8.5, 3.6], ['cyl', DK, 3.6, 5, 3.6, 0, -12.5], ['cyl', MID, 4.2, 1.4, 4.2, 0, -10.4],   // cockpit frame, the cradle the crate rides in, tail fin, engine bell and its collar
-    ['box', MID, 1, 7, 1, 2.6, -7.5, 8.2]);                                                                                                         // an aerial on the fin
-  for (const sd of [-1, 1]) body.push(['box', DK, 18, 6.5, 1.6, sd * 12, -4.5, 0, sd * -0.5], ['box', PN, 10, 2, 1.9, sd * 13.5, -2.6, 0.3, sd * -0.5], ['box', MID, 6, 4.4, 2.6, sd * 6.4, -1.4, 0.4, sd * -0.5],   // swept wing, its stripe, and the fairing at its root
-    ['cyl', HL, 2.5, 11, 2.5, sd * 20, -8.5], ['cone', HL, 2.5, 4.5, 2.5, sd * 20, -0.8], ['cyl', DK, 1.9, 2.5, 1.9, sd * 20, -14.5], ['cyl', PN, 2.8, 1.6, 2.8, sd * 20, -6]);                                  // wingtip engine, its nose, its bell and a blue ring
-  glow.push(['oct', 0x9ff3ff, 2.6, 5, 2.2, 0, 9, 3.8]);   // cockpit, lit like the ship's own
+// The booster shuttle (it comes on the waves in SHUTTLE): a small hauler of the station's own make. A round hull with a cradle on its back for
+// the crate, swept wings with an engine at each tip, a tail fin. The group carries its position and heading; shBody inside it banks into the turn.
+shape('shWing', [[4.4, 2.6], [18.4, -4.6], [19.2, -10.4], [4.8, -8]], 0.16, 0.15); shape('shStripe', [[7, -0.4], [16.6, -5.4], [16.9, -7.6], [7.2, -5]], 0.2, 0);
+const shuttle = new THREE.Group(), shBody = new THREE.Group(), SH_KIT = (() => { const H = Math.PI / 2, HL = 0xdfe4ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, body = [], glow = [];
+  body.push(['pod', HL, 5.6, 15, 4.8, 0, 1.4, 0, 0, 0, 0, 'paint'], ['collar', PN, 5.75, 2.6, 4.95, 0, -3.4, 0, 0, 0, 0, 'paint'], ['collar', PN, 4.5, 1.2, 3.9, 0, 10.6, 0, 0, 0, 0, 'paint'],   // the hull and two blue bands round it
+    ['hoopB', MID, 7.4, 9, 7.4, 0, 3, 5, 0, H, 0, 'metal'], ...round(4, ['box', DK, 2.6, 2.6, 3.4, 7.4, 0, 5.2, 0, 0, 0, 'dark'], TAU / 8).map(q => (q[6] += 3, q)),   // the cradle the crate rides in, and its four clamps
+    ['slab', DK, 1.6, 9.6, 6.4, 0, -8.6, 4, 0, 0, 0, 'metal'], ['bell', DK, 3.6, 5, 3.6, 0, -14.6, 0, 0, 0, 0, 'metal'], ['collar', MID, 4.3, 1.4, 4, 0, -11.6, 0, 0, 0, 0, 'metal']);   // tail fin, engine bell and its collar
+  body.push(...both(['shWing', MID, 1, 1, 1.8, 0, 0, 0, 0, 0, 0, 'metal'], ['shStripe', PN, 1, 1, 1, 0, 0, 1, 0, 0, 0, 'paint'],                                                // swept wing and its stripe
+    ['pod', HL, 2.5, 7, 2.5, 20, -7.4, 0, 0, 0, 0, 'paint'], ['bell', DK, 2, 2.8, 2, 20, -15, 0, 0, 0, 0, 'metal'], ['collar', PN, 2.6, 1.6, 2.6, 20, -6, 0, 0, 0, 0, 'paint']));   // wingtip engine, its bell and a blue ring
+  glow.push(['drop', 0x9ff3ff, 2.2, 3.4, 1.4, 0, 11.6, 3.4]);   // cockpit, lit like the ship's own
   return { body, glow }; })();
 shBody.add(kitMesh('shuttle', SH_KIT.body, M.craft), kitMesh('shuttle-glow', SH_KIT.glow, M.foeGlow));
 const shFlames = [part(geo.plane, M.flame, 6.6, 11, 1, 0, -14, 0)], shLights = [];
@@ -1897,10 +1932,12 @@ for (const sd of [-1, 1]) {
 }
 shLights.push(part(geo.sph, stM.light, 1, 1, 1, 0, -13.5, 7.2));
 shBody.add(...shFlames, ...shLights);
-// what it has come to deliver: a gold crate turning inside a blue halo, the mark of something good
-const boosterPod = () => { const g = new THREE.Group(), crate = new THREE.Group(); crate.add(part(geo.box, stM.port, 6.5, 6.5, 6.5), part(geo.box, stM.dark, 7.2, 1.4, 7.2)); const halo = part(geo.plane, M.halo, 19, 19, 1); g.add(crate, halo); g.userData.crate = crate; g.userData.halo = halo; return g; };
-const shPod = boosterPod(); shPod.position.set(0, 3, 9.5); shBody.add(shPod);
-shuttle.add(shBody); shuttle.scale.setScalar(1.5); shuttle.visible = false; scene.add(shuttle);
+// What it has come to deliver: a gold crate, strapped and bolted, turning inside a blue halo, the mark of something good
+const CRATE_KIT = [['box', 0xffc857, 6.4, 6.4, 6.4, 0, 0, 0, 0, 0, 0, 'gold'], ['slab', 0x3a2c10, 6.9, 1.5, 6.9, 0, 0, 0, 0, 0, 0, 'dark'], ['slab', 0x3a2c10, 1.5, 6.9, 6.9, 0, 0, 0, 0, 0, 0, 'dark'],
+  ...[-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => ['oct', 0xffe9a8, 0.7, 0.7, 0.7, x * 2.2, y * 2.2, z * 3.3, 0, 0, 0, 'lit'])))];
+const boosterPod = () => { const g = new THREE.Group(), crate = new THREE.Group(); crate.add(kitMesh('crate', CRATE_KIT, M.craft, 0)); const halo = part(geo.plane, M.halo, 19, 19, 1); g.add(crate, halo); g.userData.crate = crate; g.userData.halo = halo; return g; };
+const shPod = boosterPod(); shPod.name = 'crate'; shPod.position.set(0, 3, 9.5); shBody.add(shPod);
+shuttle.name = 'shuttle'; shuttle.add(shBody); shuttle.scale.setScalar(1.5); shuttle.visible = false; scene.add(shuttle);
 // the same crate on its way across to the ship once a booster is chosen, and the beam that links the two while they fly side by side
 const shGift = boosterPod(); shGift.scale.setScalar(1.5); shGift.visible = false; scene.add(shGift);
 const shLink = part(geo.plane, glowMat(0x5fe8ff, 0.5), 1, 1, 1); shLink.visible = false; scene.add(shLink);
@@ -2099,15 +2136,24 @@ bayIn.add(bayTop, BAYM.glass, BAYM.floor, bayDeck, ...BAYM.pillars, ...BAYM.mull
 // glowing things alone, so a halo out there would shine through the wall.
 const bayRingG = new THREE.Group(), bayRing = kitMesh('bay-ring', BAY_KIT.ring, bayClip(M.craft)); bayRing.add(kitMesh('bay-ring-glow', BAY_KIT.ringGlow, bayClip(M.foeGlow))); bayRing.children[0].layers.disable(GLOW); bayRingG.add(bayRing); bayRingG.rotation.x = 1.15;
 bay.add(bayIn, bayRingG, bayOut); bay.visible = false; scene.add(bay);
-const droneMeshes = [0, 1, 2].map(() => { const m = part(geo.oct, M.drone, 5, 7, 5); m.visible = false; scene.add(m); return m; });
-// The Laser Drone: a small drone off the ship's wing, with its beam (thin and yellow with a pale core, never red: it is yours).
-const laserDrone = new THREE.Group(); laserDrone.add(part(geo.oct, M.drone, 5, 8, 5), part(geo.box, M.wing, 12, 2.5, 2.5, 0, -3));
+// The Wing Drones: small violet darts with four fins, which circle the ship. They turn as they go, so they are made to look right from every side.
+const DRONE_KIT = [['drop', 0xc7b0ff, 2.2, 6.4, 2.2, 0, 0, 0, 0, 0, 0, 'shell'], ['collar', 0x4a3a8a, 2.3, 1.4, 2.3, 0, -1.6, 0, 0, 0, 0, 'dark'], ['leaf', 0x8f7ae0, 9.6, 4.4, 0.9, 0, -2.6, 0, 0, 0, 0, 'metal'], ['leaf', 0x8f7ae0, 9.6, 4.4, 0.9, 0, -2.6, 0, 0, 0, Math.PI / 2, 'metal'],
+  ['oct', 0xf0e8ff, 1, 1.4, 1, 0, 5.6, 0, 0, 0, 0, 'lit']];
+const droneMeshes = [0, 1, 2].map(() => { const m = kitMesh('drone', DRONE_KIT, M.craft, 0); m.visible = false; scene.add(m); return m; }); droneMeshes[0].name = 'drone';
+// The Laser Drone: a small drone off the ship's wing, a lens in a dark collar between two blue vanes, with its beam (thin and yellow with a pale core, never red: it is yours).
+const LASER_KIT = [['pod', 0xc7b0ff, 2.6, 5, 2.6, 0, -1.6, 0, 0, 0, 0, 'shell'], ['collar', 0x4a3a8a, 2.9, 2, 2.9, 0, 2.6, 0, 0, 0, 0, 'dark'], ['spike', 0xfff3c4, 1.7, 2.2, 1.7, 0, 5.6, 0, Math.PI, 0, 0, 'lit'],
+  ['leaf', 0x38cfff, 13, 4, 1, 0, -3, 0, 0, 0, 0, 'paint'], ['leaf', 0x38cfff, 13, 4, 1, 0, -3, 0, 0, 0, Math.PI / 2, 'paint']];
+const laserDrone = new THREE.Group(); laserDrone.name = 'laserDrone'; laserDrone.add(kitMesh('laserDrone', LASER_KIT, M.craft, 0));
 const laserBeam = part(geo.plane, M.laserOn, 1, 1, 1);
 laserDrone.visible = laserBeam.visible = false; scene.add(laserDrone, laserBeam);
-// The sentry satellite (the Sentry Satellite booster's). A list of one: the station once sold a heavier second one.
+// The sentry satellite (the Sentry Satellite booster's): a six-sided white body under a glass dome, a blue solar wing in a frame on each side, two barrels
+// (they point along +y: it is turned to where it last fired). A list of one: the station once sold a heavier second one.
+const SAT_KIT = [['hex', 0xdfe4ff, 5.6, 5.6, 4.6, 0, 0, 0, 0, 0, 0, 'paint'], ['dome', 0x2a56d8, 3.6, 2.6, 3.6, 0, 0, 2, 0, Math.PI / 2, 0, 'glass'], ['box', 0x4a5490, 8, 2.4, 3, 0, 4.6, 0, 0, 0, 0, 'metal'],
+  ...both(['cyl', 0x4a5490, 0.9, 8, 0.9, 2.3, 8.6, 0, 0, 0, 0, 'metal'], ['slab', 0x2a56d8, 5.2, 7.4, 0.9, 11, 0, 0, 0, 0, 0.2, 'glass'], ['slab', 0x3f6cf0, 5.2, 7.4, 0.9, 16.6, 0, 0, 0, 0, 0.2, 'glass'], ['slab', 0x4a5490, 3, 1.4, 1.4, 6.6, 0, 0, 0, 0, 0, 'metal'],
+    ['slab', 0x1a2a70, 11.6, 0.8, 1.3, 13.8, 4, 0, 0, 0, 0.2, 'dark'], ['slab', 0x1a2a70, 11.6, 0.8, 1.3, 13.8, -4, 0, 0, 0, 0.2, 'dark'])];
 const sats = [0].map(() => {
-  const g = new THREE.Group();
-  g.add(part(geo.oct, M.hull, 7, 9, 7), part(geo.box, M.wing, 13, 5, 1.5, -12, 0), part(geo.box, M.wing, 13, 5, 1.5, 12, 0), part(geo.box, M.hull, 2.5, 8, 2.5, 0, 8));
+  const g = new THREE.Group(); g.name = 'sat';
+  g.add(kitMesh('sat', SAT_KIT, M.craft), kitMesh('sat-glow', [['oct', 0x9ff3ff, 1.2, 1.2, 1.2, 0, 0, 4.4], ...both(['oct', 0x9ff3ff, 0.7, 0.7, 0.7, 2.3, 12.6, 0])], M.foeGlow));
   g.visible = false; scene.add(g);
   return { on: false, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, fly: 0, t: 0, hp: 0, fireT: 0, cool: 2, hitT: 0, mesh: g };
 });
@@ -3092,131 +3138,174 @@ function sweepDead(a) { let j = 0; for (const x of a) if (!x.dead) a[j++] = x; a
 const FORM_DX = 38, FORM_DY = 34;   // formation spacing between columns and rows
 const WARDEN_EYE = 26;              // how far below the Beam Warden's centre its beams start
 const FOE = (() => {
-  const P = Math.PI, H = P / 2, T = P * 2, ring3 = k => H + k * T / 3, pods = [0, 1, 2];
+  const P = Math.PI, H = P / 2;
+  // the outlines these models are cut from (the right-hand one of a pair: its mirror image is made with it)
+  shape('miteWing', [[2, -3.5], [7.5, -1.5], [12.8, 7.5], [11.2, 10.5], [6.2, 6.2], [2, 5.5]], 0.2, 0.3); shape('miteHead', [[-3.8, -5.4], [-2, -10.6], [2, -10.6], [3.8, -5.4], [2.3, -3.4], [-2.3, -3.4]], 0.3, 0.3);
+  lathe('sting', [[0, -1], [0.16, -0.62], [0.5, -0.2], [0.86, 0.25], [1, 0.6], [0.8, 0.9], [0, 1]], 10);
+  lathe('hoopW', [[0.8, -0.1], [0.92, -0.2], [0.92, -0.2], [1.02, -0.2], [1.02, -0.2], [1.12, -0.08], [1.12, -0.08], [1.12, 0.08], [1.12, 0.08], [1.02, 0.2], [1.02, 0.2], [0.92, 0.2], [0.92, 0.2], [0.8, 0.1], [0.8, 0.1], [0.8, -0.1]], 16);
+  shape('blade3', [[-2.4, 2.6], [2.8, 2.2], [4.6, 7], [3.6, 13.2], [-0.6, 8.4]], 0.3, 0.3);
+  shape('elytron', [[0.5, -5.6], [6.2, -5.2], [9.2, -0.6], [8.6, 5.6], [5.4, 10.2], [0.5, 10.8]], 0.3, 0.3);
+  shape('pronotum', [[-8.2, -5.4], [-5.6, -10.4], [5.6, -10.4], [8.2, -5.4], [6.6, -4.2], [-6.6, -4.2]], 0.25, 0.2);
+  shape('crystal', [[0, -12], [3.6, -4], [3.6, 5], [0, 10.5], [-3.6, 5], [-3.6, -4]], 0.45, 0.5);
+  shape('tine', [[6, -14.5], [10.4, -6], [11.2, 6], [8.6, 11], [6, 8], [5.6, -4]], 0.2, 0.15);
+  shape('yoke', [[-8.6, 8], [-6, 6], [6, 6], [8.6, 8], [5, 12.6], [-5, 12.6]], 0.25, 0.1);
+  shape('claw1', [[5.4, -1.5], [7.6, -6.5], [10.6, -9.5], [11.4, -4.5], [8.6, 0.5]], 0.25, 0.2);
+  shape('claw2', [[10.9, -8.2], [7.8, -7.6], [6.2, -11.8], [3.6, -13.6], [8.2, -14.6]], 0.25, 0.2);
   return {
-    // a small winged bug: the pawn, so the plainest. A dark head with one pale eye, swept wings, mandibles
-    mite: { body: [['oct', 0xff4f8b, 6.9, 9.8, 6.3, 0, 1.2, 0], ['oct', 0x8f1f48, 4.8, 5.3, 4.6, 0, -7.1, 0.6],
-        ['cone', 0xffa3c2, 4.1, 9.8, 1.5, -8.7, 3, 0, H + 0.38], ['cone', 0xffa3c2, 4.1, 9.8, 1.5, 8.7, 3, 0, -H - 0.38],
-        ['oct', 0x8f1f48, 1.6, 4.4, 1.6, 0, 2.6, 5.4],
-        ['cone', 0x8f1f48, 1.4, 4.6, 1.4, -2.6, -11.2, 0, P - 0.22], ['cone', 0x8f1f48, 1.4, 4.6, 1.4, 2.6, -11.2, 0, P + 0.22]],
-      glow: [['oct', 0xffd9e6, 1.3, 1.3, 1.3, 0, -7.1, 4.8]] },
-    // a dart with a sting: a long banded body coming to a point, two pairs of pale wings swept back, two small eyes
-    wasp: { body: [['cone', 0xffb02e, 5.2, 20, 5, 0, -1, 0, P], ['ico', 0xffb02e, 5, 4.4, 4.6, 0, 8.2, 0.4],
-        ['box', 0x8a4a00, 7.9, 1.5, 5.8, 0, 3.6, 0.5], ['box', 0x8a4a00, 5.5, 1.5, 4.6, 0, -1, 0.5], ['box', 0x8a4a00, 3.2, 1.4, 3.4, 0, -5.4, 0.5],
-        ['cone', 0xfff1c0, 2.7, 13, 1.1, -9.6, 9.4, 0.4, H - 0.45], ['cone', 0xfff1c0, 2.7, 13, 1.1, 9.6, 9.4, 0.4, -H + 0.45],
-        ['cone', 0xe9d28a, 1.9, 8, 0.9, -6.8, 3.6, 0.2, H - 0.05], ['cone', 0xe9d28a, 1.9, 8, 0.9, 6.8, 3.6, 0.2, -H + 0.05]],
-      glow: [['oct', 0xfff6d8, 1.05, 1.05, 1.05, -1.9, 7, 4.6], ['oct', 0xfff6d8, 1.05, 1.05, 1.05, 1.9, 7, 4.6]] },
-    // a gyroscope: a ring with four dark studs, a paler ring inside it at a slant, and a bright core. It tumbles.
-    weaver: { body: [['torus', 0xa56bff, 9, 9, 9], ['torus', 0xd4b8ff, 5.4, 5.4, 5.4, 0, 0, 0, 0, 1.15, 0.3],
-        ['oct', 0x4a2a8a, 2.5, 2.5, 2.5, 9, 0, 0], ['oct', 0x4a2a8a, 2.5, 2.5, 2.5, -9, 0, 0], ['oct', 0x4a2a8a, 2.5, 2.5, 2.5, 0, 9, 0], ['oct', 0x4a2a8a, 2.5, 2.5, 2.5, 0, -9, 0]],
-      glow: [['ico', 0xf0e4ff, 2.5, 2.5, 2.5]] },
-    // two crystals locked together, each with a dark band where it will come apart, and a hot seam between them
-    splitter: { body: [['box', 0xff7a3c, 9.6, 9.6, 9.6, -5, 0, 0, P / 4], ['box', 0xffd23c, 9.6, 9.6, 9.6, 5, 0, 0, P / 4],
-        ['box', 0x7a2e0c, 10.1, 2.3, 10.1, -5, 0, 0, P / 4], ['box', 0x7a5a0c, 2.3, 10.1, 10.1, 5, 0, 0, P / 4],
-        ['oct', 0xffc9a8, 1.8, 1.8, 1.8, -5, 0, 5.6], ['oct', 0xfff0b0, 1.8, 1.8, 1.8, 5, 0, 5.6]],
-      glow: [['oct', 0xfff1c0, 0.9, 4.4, 0.9, 0, 0, 3.6]] },
-    // three pods round a dark hub, each tipped with a pale point, and a bright core
-    triplet: { body: [...pods.map(k => ['cone', 0x3d7bff, 5.4, 11, 5.4, Math.cos(ring3(k)) * 7.4, Math.sin(ring3(k)) * 7.4, 0, ring3(k) - H]),
-        ...pods.map(k => ['oct', 0xa9c6ff, 1.5, 1.5, 1.5, Math.cos(ring3(k)) * 12.2, Math.sin(ring3(k)) * 12.2, 0.5]),
-        ...pods.map(k => ['box', 0x16307a, 2.2, 6.4, 2.6, Math.cos(ring3(k) + P / 3) * 3.6, Math.sin(ring3(k) + P / 3) * 3.6, 0, ring3(k) + P / 3 - H]), ['torus', 0x16307a, 4.3, 4.3, 3.4]],
-      glow: [['ico', 0xdfeaff, 1.9, 1.9, 1.9, 0, 0, 1.5]] },
-    // a real beetle: a domed back under two wing cases with a seam between, a dark collar and head, horns, six legs, two eyes
-    beetle: { body: [['ico', 0x2ed6b5, 13, 12, 9, 0, 0.5, 0], ['box', 0x127a6b, 9.6, 15.5, 4, -5.2, 2.8, 6.4, 0.06], ['box', 0x127a6b, 9.6, 15.5, 4, 5.2, 2.8, 6.4, -0.06],
-        ['box', 0x0a3f38, 16.5, 3.6, 6, 0, -6.8, 5.4], ['ico', 0x0a3f38, 6.4, 4.8, 5.4, 0, -11.4, 3],
-        ['cone', 0x0a3f38, 1.5, 5.4, 1.5, -3.2, -15.4, 3, P - 0.3], ['cone', 0x0a3f38, 1.5, 5.4, 1.5, 3.2, -15.4, 3, P + 0.3],
-        ['box', 0x0a3f38, 5, 1.5, 1.5, -12.7, -4, 0, 0.35], ['box', 0x0a3f38, 5, 1.5, 1.5, 12.7, -4, 0, -0.35], ['box', 0x0a3f38, 5, 1.5, 1.5, -13.2, 2, 0], ['box', 0x0a3f38, 5, 1.5, 1.5, 13.2, 2, 0],
-        ['box', 0x0a3f38, 5, 1.5, 1.5, -12.7, 8, 0, -0.35], ['box', 0x0a3f38, 5, 1.5, 1.5, 12.7, 8, 0, 0.35],
-        ['oct', 0x9af5e1, 1.5, 3.4, 1.4, -5.2, 3, 8.8], ['oct', 0x9af5e1, 1.5, 3.4, 1.4, 5.2, 3, 8.8]],
-      glow: [['oct', 0xd9fff6, 1.4, 1.4, 1.4, -2.6, -12, 7.3], ['oct', 0xd9fff6, 1.4, 1.4, 1.4, 2.6, -12, 7.3]] },
-    // a crystal lens slung between two dark rails, bridged at the back and pronged at the front. Its eye is a part of its own (it swells as the beam charges)
-    lancer: { body: [['oct', 0xff3355, 7.6, 15.5, 7.6], ['oct', 0xff9aa8, 2.8, 7.6, 2.6, 0, 1, 5.3],
-        ['box', 0x3a1638, 3.6, 19, 5, -9, -1, 0], ['box', 0x3a1638, 3.6, 19, 5, 9, -1, 0], ['box', 0x3a1638, 15, 2.6, 4.2, 0, 8.6, -0.8],
-        ['box', 0x1c0a1e, 5, 2, 5.6, -9, 4.6, 0.3], ['box', 0x1c0a1e, 5, 2, 5.6, 9, 4.6, 0.3], ['box', 0x1c0a1e, 5, 2, 5.6, -9, -6, 0.3], ['box', 0x1c0a1e, 5, 2, 5.6, 9, -6, 0.3],
-        ['cone', 0x1c0a1e, 1.9, 4.6, 1.9, -9, -12.6, 0, P], ['cone', 0x1c0a1e, 1.9, 4.6, 1.9, 9, -12.6, 0, P]] },
-    // a mine with claws: a dull steel body (darker than the ship, so it shows against it), two hooked claws reaching down, rivets. Its red light is a part of its own
-    latcher: { body: [['oct', 0x7f89b5, 9.6, 6.9, 7.9], ['oct', 0x4d5680, 5.2, 3.6, 3, 0, 0.6, 5.2],
-        ['box', 0x353b5c, 3.4, 11, 3.4, -8.1, -6.2, 0, 0.5], ['box', 0x353b5c, 3.4, 11, 3.4, 8.1, -6.2, 0, -0.5],
-        ['box', 0x353b5c, 2.5, 5.6, 2.7, -4.2, -12.6, 0, 1.15], ['box', 0x353b5c, 2.5, 5.6, 2.7, 4.2, -12.6, 0, -1.15],
-        ['oct', 0xb9c3ea, 1.2, 1.2, 1.2, -5.4, 0.4, 3.9], ['oct', 0xb9c3ea, 1.2, 1.2, 1.2, 5.4, 0.4, 3.9]] },
+    // The pawn: a moth of a bug, an arrowhead flying point first. A dark wedge of a head with one pale eye and two fangs, a lacquered teardrop of a body, and one pair of pale wings swept back from dark shoulders
+    mite: { body: [['drop', 0xff62a0, 3.7, 7.4, 3.6, 0, 3.4, 0, 0, 0, 0, 'paint'], ['miteHead', 0x6a1638, 1, 1, 5.6, 0, 0, 0.4, 0, 0, 0, 'std'],
+        ...both(['miteWing', 0xffb4cd, 1, 1, 2, 0, 0, 0.4, 0, 0, -0.14, 'shell'], ['box', 0x6a1638, 3, 5, 2.8, 3, 1, 1.3, -0.12, 0, 0, 'dark'], ['fang', 0x6a1638, 1.4, 2.2, 1.5, 2.1, -11.4, 0.2, -0.3, 0, 0, 'dark'])],
+      glow: [['oct', 0xffe6ee, 2.2, 2.2, 1.5, 0, -7.4, 3.4]] },
+    // A dart with a sting: a long banded body that comes to a point, a thorax and a dark head at the back, two pairs of narrow glass wings, two small eyes
+    wasp: { body: [['sting', 0xffb02e, 3.6, 9.5, 3.4, 0, -2.6, 0, 0, 0, 0, 'paint'], ['collar', 0x5a2c00, 3.7, 1.5, 3.5, 0, 1.2, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 2.75, 1.4, 2.6, 0, -2.6, 0, 0, 0, 0, 'dark'], ['collar', 0x5a2c00, 1.65, 1.3, 1.6, 0, -6, 0, 0, 0, 0, 'dark'],
+        ['pod', 0xd98a12, 3.5, 3.1, 3.7, 0, 7, 0.6, 0, 0, 0, 'shell'], ['oct', 0x5a2c00, 2.8, 2, 2.6, 0, 10.4, 1, 0, 0, 0, 'dark'],
+        ...both(['leaf', 0xfff1c0, 3.6, 14, 0.9, 8.8, 9.4, 0.8, H + 0.4, 0, 0, 'glass'], ['leaf', 0xe9d28a, 2.7, 10, 0.8, 7.2, 4.2, 0.3, H - 0.12, 0, 0, 'glass'])],
+      glow: both(['oct', 0xfff6d8, 1, 1, 1, 1.7, 8.2, 4.2]) },
+    // A gyroscope: a broad cut ring held by four dark clamps, a paler ring inside it at a slant on two pivots, and a glass heart with a light in it. It tumbles
+    weaver: { ao: 2, body: [['hoopW', 0xa56bff, 9.5, 9, 9.5, 0, 0, 0, 0, H, 0, 'shell'], ['hoopW', 0xe2d0ff, 5.9, 5.6, 5.9, 0, 0, 0, 0, H + 1.05, 0.3, 'metal'],
+        ...round(4, ['box', 0x3a1f78, 4.4, 3.4, 4.2, 9.5, 0, 0, 0, 0, 0, 'dark']), ...round(4, ['oct', 0xe2d0ff, 0.9, 0.9, 2.5, 9.5, 0, 0, 0, 0, 0, 'lit']), ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, 6.6, 0, 0, 0, 0, 'dark'], ['cyl', 0x3a1f78, 0.9, 4, 0.9, 0, -6.6, 0, 0, 0, 0, 'dark'],
+        ['sph', 0x7a4ad8, 3.1, 3.1, 3.1, 0, 0, 0, 0, 0, 0, 'glass']],
+      glow: [['ico', 0xf0e4ff, 2, 2, 2]] },
+    // Two crystal blocks locked corner into corner, of the Fracture Cube's make: each bevelled, with a paler facet let into its faces and a dark band round it where it will come apart, and a hot seam between
+    splitter: { ao: 0, body: [...[[0xff7a3c, 0xff9a5c, -1], [0xffd23c, 0xffe066, 1]].flatMap(([c, c2, k]) => [['block', c, 10.4, 10.4, 10.4, k * 4.3, k * -2.3, 0, 0, 0, 0, 'shell'], ['block', c2, 6.4, 6.4, 11.6, k * 4.5, k * -2.5, 0, 0, 0, 0, 'gem'],
+          ['slab', 0x4a1c0a, 10.9, 1.5, 10.9, k * 4.3, k * -2.3, 0, 0, 0, 0, 'dark']]),
+        ['slab', 0x4a1c0a, 2.2, 6.6, 9, 0, 0, 0, 0, 0, 0, 'dark']],
+      glow: [['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, 4.6], ['oct', 0xfff1c0, 0.9, 2.6, 0.9, 0, 0, -4.6]] },
+    // A throwing star: three swept blades round a dark hub, pale at their tips, a fin between each pair, and a bright core
+    triplet: { body: [...round(3, ['blade3', 0x3d7bff, 1, 1, 3.6, 0, 0, 0, 0, 0, 0, 'shell']), ...round(3, ['oct', 0xa9c6ff, 1.3, 1.3, 1.3, 3.3, 12.2, 0.4, 0, 0, 0, 'lit']),
+        ...round(3, ['fang', 0x16307a, 2.2, 2.6, 2.6, 0, -5.4, 0, 0, 0, 0, 'dark']), ['hex', 0x16307a, 5, 5, 3.4, 0, 0, 0.4, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 3.4, 2.6, 3.4, 0, 0, 1.6, 0, H, 0, 'glass']],
+      glow: [['ico', 0xdfeaff, 1.7, 1.7, 1.7, 0, 0, 3.6]] },
+    // A rhinoceros beetle: two lacquered wing cases over a dark belly, a collar plate, a head with a forked horn, six jointed legs, two eyes
+    beetle: { body: [['dome', 0x0a3f38, 10.4, 6, 9.4, 0, 2.6, 0, 0, H, 0, 'dark'], ...both(['elytron', 0x2ed6b5, 1, 1, 6, 0, 0, 5.2, 0, 0, 0, 'shell'], ['leaf', 0x9af5e1, 1.5, 6, 1.2, 4.9, 2.6, 9.5, 0, 0, 0, 'lit']),
+        ['pronotum', 0x127a6b, 1, 1, 5.4, 0, 0, 4.6, 0, 0, 0, 'std'], ['box', 0x0a3f38, 6.2, 4, 4.4, 0, -11.6, 3, 0, 0, 0, 'dark'],
+        ...both(['fang', 0x0a3f38, 1.8, 3, 1.8, 1.9, -14.8, 3.4, 0.4, 0, 0, 'dark'],
+          ['slab', 0x0a3f38, 5.4, 1.5, 1.5, 11.4, -4, 0, -0.5, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4.2, 1.4, 14, -7.2, 0, 0.15, 0, 0, 'dark'],
+          ['slab', 0x0a3f38, 5.6, 1.5, 1.5, 11.8, 2.2, 0, 0, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4, 1.4, 14.6, 0.6, 0, 0.1, 0, 0, 'dark'],
+          ['slab', 0x0a3f38, 5.4, 1.5, 1.5, 11.2, 8, 0, 0.5, 0, 0, 'dark'], ['slab', 0x0a3f38, 1.4, 4.2, 1.4, 13.8, 10.6, 0, -0.35, 0, 0, 'dark'])],
+      glow: both(['oct', 0xd9fff6, 1.2, 1.2, 1.2, 2.3, -12.4, 5.6]) },
+    // A cannon like a tuning fork: a long cut crystal held between two dark tines that reach past it, yoked at the back, finned at the sides. Its eye, at the crystal's point, is a part of its own (it swells as the beam charges)
+    lancer: { body: [['crystal', 0xff3355, 1, 1, 7.4, 0, 0, 0, 0, 0, 0, 'glass'], ...both(['tine', 0x6a4a80, 1, 1, 4.6, 0, 0, 0, 0, 0, 0, 'std'], ['slab', 0xd8b8ff, 0.7, 6, 0.8, 7.4, -9.4, 2.2, -0.42, 0, 0, 'lit'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, 4, 0.4, 0, 0, 0, 'dark'], ['box', 0x2a1230, 3.2, 1.8, 5.2, 4.6, -3.2, 0.4, 0, 0, 0, 'dark'],
+          ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 3.6, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 11, 1.2, 0, 0, 0, 0, 'dark'], ['slab', 0x2a1230, 2.6, 1, 5.6, 10.8, -1.2, 0, 0, 0, 0, 'dark']),
+        ['yoke', 0x6a4a80, 1, 1, 5.2, 0, 0, -0.4, 0, 0, 0, 'std']] },
+    // A tick of dull steel (darker than the ship, so it shows against it): a riveted dome on a six-sided plate, two hooked pincers reaching forward. Its red light is a part of its own
+    latcher: { body: [['dome', 0x8f99c8, 7.4, 6.4, 6.2, 0, 1, 0, 0, H, 0, 'std'], ['hex', 0x4d5680, 9, 7.6, 2.6, 0, 1, 0, 0, 0, 0, 'dark'],
+        ...both(['claw1', 0x5a6494, 1, 1, 3.6, 0, 0, 0, 0, 0, 0, 'std'], ['claw2', 0x8a94c4, 1, 1, 3, 0, 0, 0, 0, 0, 0, 'metal'], ['fang', 0x353b5c, 1.5, 2.4, 1.6, 5.6, 7.4, 0, P - 0.5, 0, 0, 'dark']),
+        ...round(6, ['oct', 0xb9c3ea, 0.9, 0.9, 0.9, 6.3, 0, 2.6, 0, 0, 0, 'lit'], 0.52).map(q => (q[6] += 1, q))] },
   };
 })();
 // A colour made darker (k below 0) or paler (k above 0): for the Hive Core, whose colour is not fixed.
 const shade = (c, k) => { const t = k < 0 ? 0 : 255, a = Math.abs(k), f = v => Math.round(v + (t - v) * a); return f(c >> 16 & 255) << 16 | f(c >> 8 & 255) << 8 | f(c & 255); };
-// The bosses. Each is built on an enemy the player has met, so each is that enemy's kit writ large, with more to it.
+// The bosses. Each is built on an enemy the player has met, so each is that enemy's kit writ large, with more to it:
+// the same outlines scaled up (grow()), then armour, clamps, fins and lights the small one has no room for.
 // Their moving parts (a ring, a pair of wing cases, a spinning cluster) are kits of their own.
 const BOSSKIT = (() => {
-  const P = Math.PI, H = P / 2, T = P * 2, ring3 = k => H + k * T / 3, pods = [0, 1, 2], out = {};
-  // the Siege Beetle: the beetle's body, collar, head, horns and six legs; its eyes; and one wing case (the same shape serves both sides)
-  out.siege = { body: [['ico', 0x2ed6b5, 30, 26, 21], ['box', 0x0a3f38, 37, 8, 13, 0, -15, 11], ['ico', 0x0a3f38, 14, 10.5, 12, 0, -25, 6],
-      ['cone', 0x0a3f38, 3.2, 11, 3.2, -7, -33.4, 6, P - 0.3], ['cone', 0x0a3f38, 3.2, 11, 3.2, 7, -33.4, 6, P + 0.3],
-      ['box', 0x0a3f38, 9, 3.2, 3.2, -30.4, -9, 0, 0.35], ['box', 0x0a3f38, 9, 3.2, 3.2, 30.4, -9, 0, -0.35], ['box', 0x0a3f38, 9, 3.2, 3.2, -31.6, 4, 0], ['box', 0x0a3f38, 9, 3.2, 3.2, 31.6, 4, 0],
-      ['box', 0x0a3f38, 9, 3.2, 3.2, -30.4, 17, 0, -0.35], ['box', 0x0a3f38, 9, 3.2, 3.2, 30.4, 17, 0, 0.35], ['box', 0x127a6b, 20, 5, 6, 0, 24, 6]],
-    glow: [['oct', 0xd9fff6, 3, 3, 3, -5.6, -26, 15], ['oct', 0xd9fff6, 3, 3, 3, 5.6, -26, 15]],
-    shell: [['box', 0x127a6b, 27, 25, 16], ['box', 0x0c5a4f, 3.4, 26, 3, -7, 0, 7.2], ['box', 0x0c5a4f, 3.4, 26, 3, 7, 0, 7.2], ['oct', 0x9af5e1, 3, 6, 2.6, 0, 5, 9.2], ['oct', 0x9af5e1, 2.4, 4.4, 2.2, 0, -6, 9],
-      ['box', 0x0a3f38, 27.8, 2.4, 16.6, 0, -12, 0], ['box', 0x0a3f38, 27.8, 2.4, 16.6, 0, 12, 0]] };
-  // one of the Triad's three guards: three great pods round a hub, pale at their tips, with a bright heart; and the spoke that ties it to the core
-  out.triadGuard = { body: [...pods.map(k => ['cone', 0x3d7bff, 8.8, 16, 8.8, Math.cos(ring3(k)) * 10.4, Math.sin(ring3(k)) * 10.4, 0, ring3(k) - H]),
-      ...pods.map(k => ['oct', 0xa9c6ff, 2.4, 2.4, 2.4, Math.cos(ring3(k)) * 17.6, Math.sin(ring3(k)) * 17.6, 0.6]),
-      ...pods.map(k => ['box', 0x16307a, 3.4, 9.6, 4, Math.cos(ring3(k) + P / 3) * 5.6, Math.sin(ring3(k) + P / 3) * 5.6, 0, ring3(k) + P / 3 - H]), ['torus', 0x16307a, 6.4, 6.4, 5]],
-    glow: [['ico', 0xdfeaff, 3.4, 3.4, 3.4, 0, 0, 2.4]],
-    spoke: [['box', 0x2a2f66, TRIAD.orbit, 3, 3, -TRIAD.orbit / 2, 0, -3], ['box', 0x16307a, 5, 6, 5, -TRIAD.orbit * 0.5, 0, -3], ['box', 0x16307a, 4, 5, 4.4, -TRIAD.orbit * 0.25, 0, -3], ['box', 0x16307a, 4, 5, 4.4, -TRIAD.orbit * 0.75, 0, -3]] };
-  // the Triad's core, the part to hit: a pale white-teal crystal in a dark ring set with six pale studs, three dark sockets where the spokes meet it, and a warm heart.
-  // Not enemy red, gold, green or a blue halo
-  out.triad = { body: [['ico', 0xbff5ee, 13.5, 13.5, 11], ['torus', 0x1d4f58, 17, 17, 9, 0, 0, -1], ...[0, 1, 2, 3, 4, 5].map(k => ['oct', 0x8fe6dc, 3, 3, 3, Math.cos(k * T / 6) * 17, Math.sin(k * T / 6) * 17, 1.5]),
-      ...pods.map(k => ['box', 0x16307a, 5, 5, 5, Math.cos(ring3(k)) * 15, Math.sin(ring3(k)) * 15, -3, ring3(k)])],
-    glow: [['ico', 0xfff1c0, 5.5, 5.5, 5.5, 0, 0, 9]] };
-  // the Fracture Cube: the splitter's two crystals, each crossed by the dark bands it will break along, plated and studded, with a hot seam between
-  out.cube = { body: [['box', 0xff7a3c, 34, 34, 34, -15, 0, 0, P / 4], ['box', 0xffd23c, 34, 34, 34, 15, 0, 0, P / 4],
-      ['box', 0x2a2f66, 35.5, 7, 35.5, -15, 0, 0, P / 4], ['box', 0x2a2f66, 7, 35.5, 35.5, 15, 0, 0, P / 4],
-      ['box', 0xc9531e, 12, 9, 2.4, -22, 7.2, 17, P / 4], ['box', 0xc9531e, 12, 9, 2.4, -8, -7.2, 17, P / 4], ['box', 0xd9a81c, 9, 12, 2.4, 22, -7.2, 17, P / 4], ['box', 0xd9a81c, 9, 12, 2.4, 8, 7.2, 17, P / 4],
-      ['oct', 0xffc9a8, 3.4, 3.4, 3.4, -31, 0, 8], ['oct', 0xfff0b0, 3.4, 3.4, 3.4, 31, 0, 8], ['oct', 0xffc9a8, 3, 3, 3, -15, 17, 12], ['oct', 0xffc9a8, 3, 3, 3, -15, -17, 12], ['oct', 0xfff0b0, 3, 3, 3, 15, 17, 12], ['oct', 0xfff0b0, 3, 3, 3, 15, -17, 12]],
-    glow: [['oct', 0xfff1c0, 2.6, 15, 2.6, 0, 0, 15], ['ico', 0xfff1c0, 4.2, 4.2, 3.4, 0, 0, 21]] };
-  // the Beam Warden: the lancer's crystal between its rails, bridged, clamped and pronged; and the ring it rides in, set with studs
-  out.warden = { body: [['oct', 0xff3355, 17, 30, 17], ['oct', 0xff9aa8, 6, 15, 5.4, 0, 2, 11.8],
-      ['box', 0x3a1638, 8, 36, 9, -21, 1, 0], ['box', 0x3a1638, 8, 36, 9, 21, 1, 0], ['box', 0x3a1638, 36, 5.4, 8, 0, 18, -2],
-      ['box', 0x1c0a1e, 11, 4, 10.6, -21, 11, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, 21, 11, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, -21, -9, 0.4], ['box', 0x1c0a1e, 11, 4, 10.6, 21, -9, 0.4],
-      ['cone', 0x1c0a1e, 4, 9.4, 4, -21, -21.6, 0, P], ['cone', 0x1c0a1e, 4, 9.4, 4, 21, -21.6, 0, P], ['box', 0x1c0a1e, 9, 3.4, 6, 0, -19, 6]],
-    ring: [['hoop', 0x2a2f66, 38, 38, 38], ...[0, 1, 2, 3, 4, 5].map(k => ['oct', 0x6a3a68, 3.6, 3.6, 3.6, Math.cos(k * T / 6) * 38, Math.sin(k * T / 6) * 38, 0])] };
-  // the Swarm Queen: the mite grown into a queen. A violet abdomen banded dark, under a crown of three spikes; a thorax; the mite's dark
-  // head with its mandibles, one pale eye; two pairs of pale wings. Its plates (phase 1) are a kit of their own, hung on a ring round it
+  const P = Math.PI, H = P / 2, out = {};
+  // The Siege Beetle: the beetle as a tank. A dark belly with a cradle for its core, a spiked collar plate, a head with a great forked horn, six heavy
+  // jointed legs, vents at the back; and its two wing cases (a right and a left), armoured in layers, which slide apart
+  const TL = 0x2ed6b5, TM = 0x127a6b, TD = 0x0a3f38, TP = 0x9af5e1;
+  shape('sCase', [[-12.9, -18], [1.5, -17.5], [12, -8], [10.5, 6], [0.5, 16.5], [-12.9, 18]], 0.24, 0.22);
+  shape('sCaseIn', [[-9.5, -12.5], [0.5, -12], [7.4, -5.5], [6.4, 4], [-0.4, 11], [-9.5, 12.5]], 0.2, 0.2);
+  shape('sCollar', [[-23, -10], [-15, -22.5], [15, -22.5], [23, -10], [18, -6], [-18, -6]], 0.22, 0.2);
+  shape('sHead', [[-7.5, -22], [-5, -30.5], [5, -30.5], [7.5, -22], [5, -19], [-5, -19]], 0.3, 0.25);
+  shape('sHorn', [[0.6, -29], [3.4, -30], [8.6, -38.4], [4.2, -35.2], [0.6, -33.6]], 0.3, 0.3);
+  out.siege = { body: [['dome', TD, 27, 13, 21.5, 0, 6, 0, 0, H, 0, 'dark'], ['hoopB', TM, 12.6, 14, 12.6, 0, 9, 8.6, 0, H, 0, 'metal'], ...round(6, ['slab', TD, 2, 9, 3, 0, 17, 0, 0, 0, 0, 'dark']).map(q => (q[6] += 9, q[7] = 9.4, q)),
+      ['sCollar', TM, 1, 1, 12, 0, 0, 9, 0, 0, 0, 'std'], ['sHead', TD, 1, 1, 11, 0, 0, 6, 0, 0, 0, 'dark'], ['box', TL, 12, 3, 3, 0, -14, 15.4, 0, 0, 0, 'shell'],
+      ...both(['sHorn', TM, 1, 1, 4.6, 0, 0, 7, 0, 0, 0, 'metal'], ['fang', TD, 3.2, 5.4, 4, 22.4, -16.4, 9, 1, 0, 0, 'dark'], ['oct', TP, 1.3, 1.3, 1.3, 14, -13, 15.2, 0, 0, 0, 'lit'],
+        ['box', TD, 12, 4, 4, 27, -8, 0, -0.5, 0, 0, 'dark'], ['box', TD, 3.6, 10, 3.6, 33, -15.4, 0, 0.15, 0, 0, 'dark'], ['box', TD, 12.5, 4, 4, 28, 5, 0, 0, 0, 0, 'dark'], ['box', TD, 3.6, 9.4, 3.6, 34, 1, 0, 0.1, 0, 0, 'dark'],
+        ['box', TD, 12, 4, 4, 26.6, 18, 0, 0.5, 0, 0, 'dark'], ['box', TD, 3.6, 10, 3.6, 32.4, 24, 0, -0.35, 0, 0, 'dark'],
+        ['box', TM, 5, 5, 5, 23.4, -5.6, 1, 0, 0, 0, 'metal'], ['box', TM, 5, 5, 5, 24, 5, 1, 0, 0, 0, 'metal'], ['box', TM, 5, 5, 5, 23, 15.6, 1, 0, 0, 0, 'metal'],
+        ['slab', TP, 3.4, 1.2, 2, 5, 27.6, 5, 0, 0, 0, 'lit']),
+      ['box', TM, 22, 5, 7, 0, 25, 4, 0, 0, 0, 'metal']],
+    glow: both(['oct', 0xd9fff6, 2.6, 2.6, 2.6, 4.8, -27, 12.6]),
+    shell: [['sCase', TL, 1, 1, 12, 0, 0, 0, 0, 0, 0, 'shell'], ['sCaseIn', 0x1c9a84, 1, 1, 6, 1.4, 0, 7.4, 0, 0, 0, 'metal'], ['leaf', TP, 2.6, 11, 2, 0.6, 0, 11.4, 0, 0, 0, 'lit'],
+      ['slab', TD, 2, 33, 9, -12, 0, 1, 0, 0, 0, 'dark'], ['oct', TP, 1.2, 1.2, 1.2, 5.6, -10, 7, 0, 0, 0, 'lit'], ['oct', TP, 1.2, 1.2, 1.2, 8.8, -1, 7, 0, 0, 0, 'lit'], ['oct', TP, 1.2, 1.2, 1.2, 5, 9, 7, 0, 0, 0, 'lit']] };
+  // One of the Triad's three guards: the triplet's star, larger and plated, with a bright heart; and the spoke that ties it to the core
+  const BL = 0x3d7bff, BD = 0x16307a, BP = 0xa9c6ff;
+  grow('gBlade', [[-3.6, 2.6], [3.8, 2.2], [5.6, 7.2], [3.6, 13.2], [-1.8, 8.8]], 1.42, 0.3, 0.3); grow('gBladeIn', [[-1, 4], [2.2, 3.8], [3.4, 7], [2.8, 10.6], [0.2, 8]], 1.42, 0.25, 0.2);
+  out.triadGuard = { body: [...round(3, ['gBlade', BL, 1, 1, 5.4, 0, 0, 0, 0, 0, 0, 'shell']), ...round(3, ['gBladeIn', 0x2a56c8, 1, 1, 2.4, 0, 0, 3, 0, 0, 0, 'metal']), ...round(3, ['oct', BP, 1.8, 1.8, 1.8, 4.7, 17.4, 0.6, 0, 0, 0, 'lit']),
+      ...round(3, ['fang', BD, 3.2, 3.8, 3.8, 0, -7.8, 0, 0, 0, 0, 'dark']), ['hex', BD, 8.4, 8.4, 6, 0, 0, 0.6, 0, 0, 0, 'metal'], ['dome', 0x2a56c8, 5.6, 3.8, 5.6, 0, 0, 3, 0, H, 0, 'glass']],
+    glow: [['ico', 0xdfeaff, 2.6, 2.6, 2.6, 0, 0, 5.2]],
+    spoke: [['slab', 0x3a4086, TRIAD.orbit, 1.2, 1.6, -TRIAD.orbit / 2, 1.5, -3, 0, 0, 0, 'metal'], ['slab', 0x3a4086, TRIAD.orbit, 1.2, 1.6, -TRIAD.orbit / 2, -1.5, -3, 0, 0, 0, 'metal'],
+      ...[0.25, 0.5, 0.75].map(k => ['box', BD, k === 0.5 ? 5 : 3.6, k === 0.5 ? 7 : 5.6, 4.4, -TRIAD.orbit * k, 0, -3, 0, 0, 0, 'dark']), ['oct', BP, 1.1, 1.1, 1.1, -TRIAD.orbit * 0.5, 0, -0.4, 0, 0, 0, 'lit']] };
+  // The Triad's core, the part to hit: a reactor. A pale white-teal gem cut in six sides under a three-sided crown, in a broad machined ring with a pale
+  // bezel, three dark sockets where the spokes meet it, three claws between them, bolts, and a warm heart. It fills its hit circle. Not enemy red, gold, green or a blue halo
+  const ring3 = k => H + k * TAU / 3;
+  out.triad = { body: [['hex', 0xbff5ee, 12.4, 12.4, 12, 0, 0, 0, H, 0, 0, 'gem'], ['tri', 0xe9fffb, 9.4, 9.4, 5, 0, 0, 7, P, 0, 0, 'gem'], ...round(3, ['oct', 0xe9fffb, 1.5, 1.5, 1.5, 0, 9, 6.4, 0, 0, 0, 'lit']),
+      ['hoopW', 0x2a6a76, 17.6, 19, 17.6, 0, 0, -1, 0, H, 0, 'metal'], ['hoopB', 0x8fe6dc, 13, 12, 13, 0, 0, 2.4, 0, H, 0, 'metal'],
+      ...[0, 1, 2].map(k => ['box', BD, 7.6, 7.6, 8.4, Math.cos(ring3(k) + P) * 17.4, Math.sin(ring3(k) + P) * 17.4, -1, ring3(k), 0, 0, 'dark']),
+      ...[0, 1, 2].map(k => ['oct', BP, 1.4, 1.4, 1.4, Math.cos(ring3(k) + P) * 17.4, Math.sin(ring3(k) + P) * 17.4, 3.6, 0, 0, 0, 'lit']),
+      ...round(3, ['fang', 0x2a7480, 4.4, 3.4, 5, 0, -20.4, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.5, 1.5, 1.5, 0, -17.2, 3.4, 0, 0, 0, 'lit'], P),
+      ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], 0.262), ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], -0.262)],
+    glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 10]] };
+  // The Fracture Cube: one great block of crystal, cracked. Eight bevelled blocks, orange on one side and yellow on the other, each with a paler facet let
+  // into its faces, held in a dark metal cage that runs along the three planes it will break on; light shows in the cracks, and a caged core on each face.
+  // Halves and quarters are the same model scaled down, so it is made to read small too: big blocks, broad bands
+  const cube = [], cg = [], CB = 0x3a2420, CL = 0xfff1c0;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = x < 0 ? 0xff7a3c : 0xffd23c, c2 = x < 0 ? 0xff9a5c : 0xffe066;
+    cube.push(['block', c, 21.8, 21.8, 19.6, x * 13.7, y * 13.7, z * 12, 0, 0, 0, 'shell'], ['block', CB, 6.4, 6.4, 6.4, x * 22, y * 22, z * 19.2, 0, 0, 0, 'metal'], ['block', c2, 14, 14, 2.4, x * 13.6, y * 13.6, z * 21.4, 0, 0, 0, 'gem'], ['block', c2, 2.4, 14, 11.6, x * 24.2, y * 13.6, z * 12, 0, 0, 0, 'gem'], ['block', c2, 14, 2.4, 11.6, x * 13.6, y * 24.2, z * 12, 0, 0, 0, 'gem']); }
+  cube.push(['box', CB, 5.6, 46.8, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 5.6, 41, 0, 0, 0, 0, 0, 0, 'dark'], ['box', CB, 46.8, 46.8, 4.4, 0, 0, 0, 0, 0, 0, 'dark'],                       // the cage, a little below the crystal's faces
+    ['slab', CL, 1, 47.6, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 1, 41.8, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', CL, 47.6, 47.6, 0.9, 0, 0, 0, 0, 0, 0, 'lit'],                                   // the light in the cracks
+    ...[-1, 1].flatMap(z => [['hex', CB, 8.6, 8.6, 3.4, 0, 0, z * 21.6, 0, 0, 0, 'metal'], ['hoopB', 0x7a5a48, 5.6, 8, 5.6, 0, 0, z * 23.4, 0, H, 0, 'metal'], ...round(6, ['oct', 0xffe0c8, 1, 1, 1, 7, 0, z * 23.2, 0, 0, 0, 'lit'], 0.52),
+      ...round(4, ['box', CB, 5, 5, 3, 23.3, 0, z * 20.6, 0, 0, 0, 'metal']), ...round(4, ['oct', 0xffe0c8, 1.1, 1.1, 1.1, 23.3, 0, z * 22.2, 0, 0, 0, 'lit'])]));
+  for (const z of [-1, 1]) cg.push(['ico', CL, 3.6, 3.6, 2.2, 0, 0, z * 23.6]);
+  out.cube = { body: cube, glow: cg };
+  // The Beam Warden: the lancer's crystal between its tines, with armour on them, fins, clamps and a yoke that carries two drums; and the ring it rides in, set with six nodes
+  const WM = 0x5a3a66, WD = 0x2a1230, WP = 0xd8b8ff;
+  shape('wCrystal', [[0, -26], [8, -9], [8, 11], [0, 23], [-8, 11], [-8, -9]], 0.45, 0.45);
+  shape('wTine', [[12.6, -29.5], [23, -13], [24.5, 13], [19, 24], [13, 17.5], [12.2, -9]], 0.18, 0.12); shape('wTineIn', [[15, -20], [20.4, -11], [21.6, 10], [18.4, 17], [15.4, 12], [15, -8]], 0.2, 0.15);
+  shape('wYoke', [[-19, 17.5], [-13, 13], [13, 13], [19, 17.5], [11, 27.5], [-11, 27.5]], 0.22, 0.1);
+  out.warden = { body: [['wCrystal', 0xff3355, 1, 1, 16, 0, 0, 0, 0, 0, 0, 'glass'], ['wYoke', WM, 1, 1, 11, 0, 0, -1, 0, 0, 0, 'metal'], ['cyl', WD, 3.6, 13, 3.6, 0, 22, 5.6, H, 0, 0, 'dark'], ['slab', WP, 8, 1.2, 1.2, 0, 22, 9.4, 0, 0, 0, 'lit'],
+      ...both(['wTine', WM, 1, 1, 10, 0, 0, 0, 0, 0, 0, 'metal'], ['wTineIn', 0x7a5488, 1, 1, 4, 0, 0, 5.4, 0, 0, 0, 'std'], ['box', WD, 7, 4, 11.6, 10, 9, 0.6, 0, 0, 0, 'dark'], ['box', WD, 7, 4, 11.6, 10, -7, 0.6, 0, 0, 0, 'dark'],
+        ['box', WD, 6, 2.2, 12, 25, 8.6, 0, 0, 0, 0, 'dark'], ['box', WD, 6, 2.2, 12, 25, 3.4, 0, 0, 0, 0, 'dark'], ['box', WD, 6, 2.2, 12, 24.6, -1.8, 0, 0, 0, 0, 'dark'], ['box', WD, 6, 2.2, 12, 24, -7, 0, 0, 0, 0, 'dark'],
+        ['slab', WP, 1, 9, 1.2, 13.6, -19, 4.4, -0.1, 0, 0, 'lit'], ['fang', WD, 2.6, 4.4, 4, 17.6, 28, 0, P - 0.5, 0, 0, 'dark'])],
+    ring: [['band', 0x4a4f96, 38, 1.5, 38, 0, 0, 0, 0, H, 0, 'metal'], ...round(6, ['box', 0x3a2a5a, 9, 7, 6.4, 38, 0, 0, 0, 0, 0, 'dark']), ...round(6, ['oct', WP, 1.5, 1.5, 1.5, 38, 0, 3.6, 0, 0, 0, 'lit']), ...round(6, ['fang', 0x4a4f96, 2.2, 2.2, 3, 0, -41, 0, 0, 0, 0, 'metal'], H)] };
+  // The Swarm Queen: the mite grown into a queen. The mite's scythe wings, a second pair behind them, all ribbed; a long banded abdomen under a crown of
+  // spikes; an armoured thorax; the mite's dark head with its fangs and one pale eye. Its plates (phase 1) are a kit of their own, hung on a ring round it
   const V = 0xb04dff, VD = 0x4a1670, VP = 0xe6c2ff, VM = 0x7d2fc9;
-  out.final = { body: [['ico', V, 19, 17, 14, 0, 15, 0], ['box', VD, 30, 2.6, 20, 0, 10, 1], ['box', VD, 26, 2.6, 18, 0, 19, 1], ['box', VD, 16, 2.4, 12, 0, 27, 1],
-      ['cone', VM, 2.6, 7, 2.6, -9, 31, 2, 0.35], ['cone', VM, 3, 9, 3, 0, 33, 2], ['cone', VM, 2.6, 7, 2.6, 9, 31, 2, -0.35],
-      ['oct', VM, 15, 12, 12, 0, -4, 2], ['oct', VD, 10, 9, 9.5, 0, -18, 4],
-      ['cone', VD, 2.4, 9, 2.4, -5, -28.5, 3, P - 0.28], ['cone', VD, 2.4, 9, 2.4, 5, -28.5, 3, P + 0.28],
-      ['cone', VP, 6, 22, 1.6, -21, 9, -2, H + 0.45], ['cone', VP, 6, 22, 1.6, 21, 9, -2, -H - 0.45], ['cone', 0xc9a3f5, 4.4, 16, 1.4, -18, -6, -2, H - 0.3], ['cone', 0xc9a3f5, 4.4, 16, 1.4, 18, -6, -2, -H + 0.3],
-      ['box', VD, 4, 6, 3, -10, -2, 8], ['box', VD, 4, 6, 3, 10, -2, 8]],
-    glow: [['oct', 0xf3e2ff, 2.2, 2.2, 2.2, 0, -16, 13], ['oct', 0xf3e2ff, 1.2, 1.2, 1.2, -9, 31, 4.5], ['oct', 0xf3e2ff, 1.2, 1.2, 1.2, 9, 31, 4.5]],
-    plate: [['box', 0x5a6290, 17, 9, 5], ['box', 0x2a2f66, 18, 2, 5.6], ['oct', 0xb9c3ea, 1.8, 1.8, 1.8, -5, 2.6, 3], ['oct', 0xb9c3ea, 1.8, 1.8, 1.8, 5, 2.6, 3]] };
+  shape('qHead', [[-7.4, -16], [-4.4, -26], [4.4, -26], [7.4, -16], [4.4, -12.5], [-4.4, -12.5]], 0.3, 0.3); shape('qShoulder', [[2, -13], [11, -11], [14.5, -3], [10, 3.5], [2, 2]], 0.25, 0.25);
+  shape('qPlate', [[-9, -3], [-6.5, -5], [6.5, -5], [9, -3], [7, 5], [-7, 5]], 0.22, 0.15);
+  out.final = { body: [['drop', V, 12.6, 17, 10.4, 0, 15, 0, 0, 0, 0, 'shell'], ['collar', VD, 10.6, 2.4, 9, 0, 6.5, 0, 0, 0, 0, 'dark'], ['collar', VD, 13, 2.4, 10.8, 0, 15, 0, 0, 0, 0, 'dark'], ['collar', VD, 11.4, 2.4, 9.6, 0, 23.5, 0, 0, 0, 0, 'dark'],
+      ['qPlate', 0xc98aff, 1.08, 1, 4, 0, 7.6, 8.2, P, 0, 0, 'shell'], ['qPlate', 0xc98aff, 1.3, 1.05, 4, 0, 15.6, 9, P, 0, 0, 'shell'], ['qPlate', 0xc98aff, 1.05, 1, 4, 0, 23.4, 7.6, P, 0, 0, 'shell'],
+      ...[-0.9, -0.45, 0, 0.45, 0.9].map(a => ['fang', VM, 2.4, a ? 5 : 6.4, 2.8, Math.sin(a) * 10.5, 23 + Math.cos(a) * 10.5, 2, P - a, 0, 0, 'metal']),
+      ['pod', VM, 10, 9.6, 8.4, 0, -5, 1, 0, 0, 0, 'shell'], ['qHead', VD, 1, 1, 9.6, 0, 0, 3, 0, 0, 0, 'dark'],
+      ...both(['scythe', VP, 38, 44, 3.8, 7, -5, -1, -0.86, 0, -0.12, 'shell'], ['scythe', 0xcfa6fa, 35, 40, 3.4, 7, -3, -2.2, -0.45, 0, -0.12, 'shell'], ['scythe', 0xa878ee, 29, 33, 3, 7, -1, -3.4, -0.06, 0, -0.12, 'shell'],
+        ['scythe~', 0x8f55dd, 32, 38, 3.2, 6, 4, -2.4, 0.42 + P, 0, 0.1, 'shell'], ['scythe~', 0x7438c4, 26, 31, 2.8, 6, 7, -3.4, 0.9 + P, 0, 0.1, 'shell'],
+        ['qShoulder', V, 1, 1, 5, 0, 0, 7, 0, 0, 0, 'metal'], ['fang', VD, 2.6, 5.2, 2.8, 4.4, -30, 3, -0.3, 0, 0, 'dark'], ['oct', VP, 1.2, 1.2, 1.2, 12.4, -4, 9.4, 0, 0, 0, 'lit'])],
+    glow: [['oct', 0xf3e2ff, 2.3, 2.3, 2.3, 0, -19.4, 8.4], ...both(['oct', 0xf3e2ff, 1.1, 1.1, 1.1, 8.6, 34.4, 2.8])],
+    plate: [['qPlate', 0x5a6290, 1, 1, 5.4, 0, 0, 0, 0, 0, 0, 'metal'], ['slab', 0x2a2f66, 15, 1.6, 6.2, 0, -1.4, 0, 0, 0, 0, 'dark'], ['oct', 0xb9c3ea, 1.3, 1.3, 1.3, -4.6, 2.2, 2.6, 0, 0, 0, 'lit'], ['oct', 0xb9c3ea, 1.3, 1.3, 1.3, 4.6, 2.2, 2.6, 0, 0, 0, 'lit']] };
   return out;
 })();
+// The Hive Core: a ball of armour. Six six-sided plates, each with a dark launch cell and a light in it, and eight three-sided ones between them, over a
+// dark body that shows in the gaps; inside a turning ring of four launch bays with claws, and a hatch between each pair. Its colour is not fixed, so it is made per colour.
 const hives = {};
 function hiveKit(tint) {
   if (hives[tint]) return hives[tint];
-  const D = shade(tint, -0.62), L = shade(tint, 0.55), H = Math.PI / 2, body = [['ico', tint, 30, 30, 26]], ring = [['hoop', 0x2a2f66, 46, 46, 46]];
-  body.push(['cyl', D, 11, 5, 11, 0, 27.5, 0], ['cyl', D, 11, 5, 11, 0, -27.5, 0], ['cyl', D, 11, 5, 11, 27.5, 0, 0, H], ['cyl', D, 11, 5, 11, -27.5, 0, 0, H], ['cyl', D, 11, 5, 11, 0, 0, 24, 0, H], ['cyl', D, 11, 5, 11, 0, 0, -24, 0, H]);   // six dark cells, one on each side
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) body.push(['oct', L, 4, 4, 4, x * 16.5, y * 16.5, z * 14.5]);   // pale studs between them
-  for (let i = 0; i < 4; i++) { const a = i * TAU / 4, b = a + TAU / 8; ring.push(['oct', tint, 8, 8, 8, Math.cos(a) * 46, Math.sin(a) * 46], ['box', 0x2a2f66, 11, 5.5, 5.5, Math.cos(b) * 46, Math.sin(b) * 46, 0, b + H], ['oct', L, 2.2, 2.2, 2.2, Math.cos(b) * 46, Math.sin(b) * 46, 3.4]); }   // four launch bays, and a lit hatch between each pair
-  return hives[tint] = { body, ring };
+  const D = shade(tint, -0.62), D2 = shade(tint, -0.35), L = shade(tint, 0.55), H = Math.PI / 2, body = [['sph', D, 24.5, 24.5, 24.5, 0, 0, 0, 0, 0, 0, 'dark']], ring = [['band', 0x4a4f96, 46, 1.8, 46, 0, 0, 0, 0, H, 0, 'metal']];
+  const on = (p, nx, ny, nz, d) => { const l = Math.hypot(nx, ny, nz), q = p.slice(); nx /= l; ny /= l; nz /= l; q[5] = nx * d; q[6] = ny * d; q[7] = nz * d; q[9] = Math.atan2(-ny, nz); q[10] = Math.asin(nx); return q; };   // a part laid on the ball, facing out along (nx, ny, nz), d from the middle
+  for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) body.push(on(['hex', tint, 14.5, 14.5, 7, 0, 0, 0, 0, 0, 0, 'shell'], x, y, z, 23.5), on(['collar', D, 6.4, 6.4, 3, 0, 0, 0, 0, 0, 0, 'dark'], x, y, z, 27.2), on(['oct', L, 2.6, 2.6, 1.6, 0, 0, 0, 0, 0, 0, 'lit'], x, y, z, 27));
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) body.push(on(['tri', D2, 9.4, 9.4, 6, 0, 0, 0, 0, 0, 0, 'metal'], x, y, z, 23.4), on(['oct', L, 1.7, 1.7, 1.7, 0, 0, 0, 0, 0, 0, 'lit'], x, y, z, 27));
+  ring.push(...round(4, ['box', 0x2a2f66, 9, 13, 8, 46, 0, 0, 0, 0, 0, 'dark']), ...round(4, ['hex', tint, 4.6, 4.6, 3, 46, 0, 4, 0, 0, 0, 'shell']), ...round(4, ['fang', D2, 2.6, 4, 3.4, 4.4, -51.6, 0, 0.5, 0, 0, 'metal'], H), ...round(4, ['fang', D2, 2.6, 4, 3.4, -4.4, -51.6, 0, -0.5, 0, 0, 'metal'], H),
+    ...round(4, ['box', 0x2a2f66, 5, 8, 5, 46, 0, 0, 0, 0, 0, 'dark'], TAU / 8), ...round(4, ['oct', L, 1.6, 1.6, 1.6, 46, 0, 3, 0, 0, 0, 'lit'], TAU / 8));
+  return hives[tint] = { body, ring, eye: [['hoopB', 0x1a1d3a, 10.6, 12, 10.6, 0, 0, 0, 0, H, 0, 'metal'], ...round(3, ['fang', 0x1a1d3a, 2.4, 2.6, 2.4, 0, -12.6, 0, 0, 0, 0, 'dark'], Math.PI)] };
 }
 function buildEnemy(type, tint) {
   const g = new THREE.Group(), add = (...a) => { const m = part(...a); g.add(m); return m; };
-  if (FOE[type]) { const f = FOE[type]; g.add(kitMesh(type, f.body, M.foe)); if (f.glow) g.add(kitMesh(type + '-glow', f.glow, M.foeGlow));
+  if (FOE[type]) { const f = FOE[type]; g.add(kitMesh(type, f.body, M.foe, f.ao)); if (f.glow) g.add(kitMesh(type + '-glow', f.glow, M.foeGlow));
     if (type === 'lancer') g.userData.eye = add(geo.sph, M.eye, 3, 3, 3, 0, -13, 4); else if (type === 'latcher') g.userData.fuse = add(geo.sph, M.fuse, 2.6, 2.6, 2.6, 0, 1, 7);
   }
   else if (type === 'siege') {   // the Siege Beetle: a great beetle. Its two wing cases slide apart to show the bright core it hides
     const body = new THREE.Group(), B = BOSSKIT.siege; body.add(kitMesh('siege', B.body, M.foe), kitMesh('siege-glow', B.glow, M.foeGlow));
-    const core = part(geo.sph, M.siegeCore, 11, 11, 8, 0, 9, 12), shL = kitMesh('siege-case', B.shell, M.foe), shR = kitMesh('siege-case', B.shell, M.foe);
+    const core = part(geo.sph, M.siegeCore, 11, 11, 8, 0, 9, 12), shR = kitMesh('siege-case', B.shell, M.foe), shL = kitMesh('siege-case~', B.shell.map(mir), M.foe);
     shL.position.set(-13.5, 9, 10); shR.position.set(13.5, 9, 10); body.add(core, shL, shR); g.add(body); Object.assign(g.userData, { body, core, shL, shR });
   } else if (type === 'triadGuard') {   // one of the Triad's guards: a large triplet on a spoke that reaches back to the core
-    const spin = new THREE.Group(), B = BOSSKIT.triadGuard, spoke = kitMesh('triad-spoke', B.spoke, M.foe); spin.add(kitMesh('triadGuard', B.body, M.foe), kitMesh('triadGuard-glow', B.glow, M.foeGlow));
+    const spin = new THREE.Group(), B = BOSSKIT.triadGuard, spoke = kitMesh('triad-spoke', B.spoke, M.foe, 0); spin.add(kitMesh('triadGuard', B.body, M.foe), kitMesh('triadGuard-glow', B.glow, M.foeGlow));
     g.add(spin, spoke); g.userData.spin = spin; g.userData.spoke = spoke;
-  } else if (type === 'triad') {   // the Triad's core: a pale crystal in a studded ring
+  } else if (type === 'triad') {   // the Triad's core: a pale gem in a clawed ring
     const spin = new THREE.Group(), B = BOSSKIT.triad; spin.add(kitMesh('triad', B.body, M.foe), kitMesh('triad-glow', B.glow, M.foeGlow));
     g.add(spin); g.userData.spin = spin;
   }
   else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
-    g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
+    g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
   } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
     const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
     const core = part(geo.sph, M.finalCore, 8, 8, 6, 0, 3, 12); core.visible = false; body.add(core);
@@ -3226,12 +3315,13 @@ function buildEnemy(type, tint) {
     g.userData.eye = add(geo.sph, M.eye, 4, 4, 4, 0, -WARDEN_EYE, 8); g.userData.eye.visible = false;
   } else if (type === 'warden') {   // the Beam Warden: a great lancer inside a ring. The group itself never turns, so its beams stay true
     const body = new THREE.Group(), B = BOSSKIT.warden; body.add(kitMesh('warden', B.body, M.foe));
-    const ring = kitMesh('warden-ring', B.ring, M.foe); g.add(body, ring); g.userData.body = body; g.userData.ring = ring;
+    const ring = kitMesh('warden-ring', B.ring, M.foe, 0); g.add(body, ring); g.userData.body = body; g.userData.ring = ring;
     g.userData.eye = add(geo.sph, M.eye, 5, 5, 5, 0, -WARDEN_EYE, 8);
-  } else {   // the Hive Core: a tumbling body set with dark cells, inside a turning ring of launch bays. Its colour changes each time it comes round
+  } else {   // the Hive Core: a tumbling ball of armour inside a turning ring of launch bays. Its eye and the dark lid round it do not tumble: they keep watching the ship
     const B = hiveKit(tint), ring = new THREE.Group();
-    g.userData.core = kitMesh('hive-' + tint, B.body, M.foe); g.add(g.userData.core);
-    ring.add(kitMesh('hive-ring-' + tint, B.ring, M.foe)); g.add(ring); g.userData.ring = ring; add(geo.sph, M.eye, 9, 9, 6, 0, -4, 24);
+    g.userData.core = kitMesh('hive-' + tint, B.body, M.foe, 2); g.add(g.userData.core);
+    ring.add(kitMesh('hive-ring-' + tint, B.ring, M.foe, 0)); g.add(ring); g.userData.ring = ring; add(geo.sph, M.eye, 8, 8, 5, 0, -4, 25);
+    const lid = kitMesh('hive-eye', B.eye, M.foe, 0); lid.position.set(0, -4, 27.4); g.add(lid);
   }
   return g;
 }
@@ -4592,11 +4682,18 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
 // worth: how much scrap one ring is. An elite or a beetle, which pay more than 1, drop a single richer ring, a
 // little larger and with a gem at its centre, in place of several: mid-wave, the field was filling up with rings.
 // A boss's shower is the exception: lots of single rings, because by then the field is empty.
+// The pickups' models. Scrap is a machined gold part, a gear: a thick ring with a cut inner edge, eight teeth and a groove stamped between each pair on both
+// faces; a richer one has a paler rim of studs and a cut gem held on four spokes. The repair cross is green with a paler one let into each face. They turn, so they have no back.
+lathe('coin', [[0.56, -0.14], [0.7, -0.3], [0.7, -0.3], [0.96, -0.3], [0.96, -0.3], [1.04, -0.2], [1.04, -0.2], [1.04, 0.2], [1.04, 0.2], [0.96, 0.3], [0.96, 0.3], [0.7, 0.3], [0.7, 0.3], [0.56, 0.14], [0.56, 0.14], [0.56, -0.14]], 16);
+const PICK_KIT = (() => { const H = Math.PI / 2, G = 0xffc93a, GD = 0xa86a12, GR = 0x2fe868;
+  const ring = [['coin', G, 6.9, 6.9, 6.9, 0, 0, 0, 0, H, 0, 'gold'], ...round(8, ['box', G, 2.6, 2.5, 3.4, 7.7, 0, 0, 0, 0, 0, 'gold']), ...round(8, ['slab', GD, 1.7, 0.8, 4.5, 5.7, 0, 0, 0, 0, 0, 'gold'], TAU / 16)];
+  return { scrap: ring, rich: [...ring, ...round(4, ['slab', G, 4.4, 1.1, 1.6, 2.6, 0, 0, 0, 0, 0, 'gold'], TAU / 8), ['oct', 0xfff0b0, 2.5, 2.5, 3, 0, 0, 0, 0, 0, 0, 'lit'], ...round(8, ['oct', 0xfff0b0, 0.8, 0.8, 2.3, 8.3, 0, 0, 0, 0, 0, 'lit'])],
+    heart: [['box', GR, 13, 5, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['box', GR, 5, 13, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['slab', 0xa8ffc8, 9.4, 2, 5.6, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', 0xa8ffc8, 2, 9.4, 5.6, 0, 0, 0, 0, 0, 0, 'lit']] }; })();
 function spawnPick(kind, x, y, worth = 1) {
   // everything worth grabbing sits inside a pulsing halo: blue (the ship's own colour) round scrap, green round a repair cross
   const mesh = new THREE.Group(), core = new THREE.Group(), halo = part(geo.plane, kind === 'heart' ? M.haloRepair : M.halo, 26, 26, 1), big = 1 + 0.13 * Math.min(4, worth - 1);
-  if (kind === 'heart') core.add(part(geo.box, M.heart, 13, 5, 5), part(geo.box, M.heart, 5, 13, 5));
-  else { core.add(part(geo.torus, M.scrap, 6.5 * big, 6.5 * big, 6.5 * big)); if (worth > 1) core.add(part(geo.oct, M.scrap, 2.4 * big, 3.2 * big, 2.4 * big)); }
+  if (kind === 'heart') core.add(kitMesh('heart', PICK_KIT.heart, M.craft, 0));
+  else { core.add(kitMesh(worth > 1 ? 'scrap-rich' : 'scrap', worth > 1 ? PICK_KIT.rich : PICK_KIT.scrap, M.craft, 0)); core.scale.setScalar(big); }
   mesh.add(core, halo); scene.add(mesh);
   const p = { kind, x, y, vx: rand(-45, 45), vy: rand(-90, -30), mesh, core, halo, ph: rand(TAU), sp: 1, worth, big, hold: 0, home: false };   // hold: seconds it stays where it is; home: it then flies to the ship from anywhere (a line's bonus in the simulation)   // sp: how fast it flies to the ship when the field is swept, as a share of full speed
   G.picks.push(p);

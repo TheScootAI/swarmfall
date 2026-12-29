@@ -10,7 +10,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); if (i < 0) return d; const v = A[i + 1]; A.splice(i, 2); return v; }, flag = n => { const i = A.indexOf('--' + n); if (i < 0) return false; A.splice(i, 1); return true; };
-const GAME = path.resolve(opt('game', path.join(__dirname, '..', 'index.html'))), Q = opt('q', 'gfx=high'), VS = opt('vs', null), JOBS = +opt('jobs', 3), INFO = flag('info');
+const GAME = path.resolve(opt('game', path.join(__dirname, '..', 'index.html'))), Q = opt('q', 'gfx=high'), VS = opt('vs', null), JOBS = +opt('jobs', 3), INFO = flag('info'), TALLY = flag('tally');
 const OUT = path.resolve(A[0] || path.join(__dirname, 'out', 'look')), ONLY = A[1] ? A[1].split(',') : null;
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };
 const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -67,6 +67,18 @@ const VIEWS = {
   warp: { f: () => { __go(17, { warp: 2, burst: 1, shield: 1 }, 7); const s = window.__swarmfall; window.__x = null; s.S.warp = 2; s.P.sideCd = 0; s.sideWarp(1); __step(2); }, more: [['warp2', 6]] },
   latch: { f: () => { __go(17, { shield: 1 }, 7); const s = window.__swarmfall, e = s.spawnEnemy('latcher', null, null, { x: 150, y: 600 }); e.state = 'latch'; e.side = -1; e.fuse = 0.5; e.hold = 0; e.tick = 0; __step(33); }, more: [['latch2', 6], ['latch3', 14]] },
   blast: { f: () => { __go(17, { blast: 3 }, 7); const s = window.__swarmfall, L = s.G.enemies.filter(e => !e.dead && e.y > 60); let i = 0; __step(80, () => { if (i % 8 === 0 && L[i / 8]) __kill([L[i / 8]]); i++; }); }, more: [['blast2', 10]] },
+  // every ordinary kind in four poses (straight on, its rock to one side, turned a quarter, from behind and above): a model must hold up at each
+  poses: { f: () => { const T = ['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], R = [[0, 0, 0], [0.18, 0.55, 0], [0.9, 1.3, 0.8], [0, 0, 1.57]]; __zoo(T.flatMap(t => [t, t, t, t]), 4, 2.1);
+    const s = window.__swarmfall; s.G.enemies.filter(e => !e.dead).forEach((e, i) => { e.g.position.set((i % 4 + 0.5) * 100 - 200, 340 - Math.floor(i / 4) * 96, 0); e.g.rotation.set(...R[i % 4]); }); } },
+  // the bosses straight on, as they are mostly seen
+  bossfront: { f: () => { __zoo(['boss', 'cube', 'warden', 'siege', 'siege', 'triad', 'triadGuard', 'final'], 2, 1.5); const s = window.__swarmfall; let n = 0; s.G.enemies.forEach(e => { e.g.rotation.set(0, 0, 0); const u = e.g.userData; if (e.type === 'siege') { const o = n++; u.core.visible = !!o; u.shL.position.x = -13.5 - o * 17; u.shR.position.x = 13.5 + o * 17; u.shL.rotation.z = o * 0.5; u.shR.rotation.z = -o * 0.5; } if (e.type === 'final') { u.core.visible = true; u.eye.visible = true; } }); } },
+  // what is on your side, large: the station, the shuttle, the drones, the satellite, the pickups and the crate (copies of the game's own models, found by name)
+  kitzoo: { f: () => { __zoo([], 2, 1); const s = window.__swarmfall, put = (n, x, y, k, r) => { const o = s.scene.getObjectByName(n); if (!o) return; const c = o.clone(); c.visible = true; c.traverse(m => { m.visible = true; }); c.position.set(x, y, 0); c.scale.setScalar(k); if (r) c.rotation.set(...r); s.scene.add(c); };
+    s.P.y = 2000; put('station', 0, 255, 1.45); put('shuttle', -110, 20, 3.4, [0.2, 0.3, 0]); put('shuttle', 90, 20, 3.4, [0, 0, 0]); put('drone', -150, -150, 5, [0.2, 0.5, 0]); put('laserDrone', -60, -150, 5, [0.2, 0.4, 0]); put('sat', 60, -150, 4.5, [0.2, 0.3, 0]); put('crate', 150, -150, 5, [0.3, 0.4, 0]);
+    const a = s.spawnPick('scrap', 60, 720), b = s.spawnPick('scrap', 160, 720, 4), c = s.spawnPick('heart', 290, 720); for (const p of [a, b, c]) { p.mesh.scale.setScalar(3.4); p.mesh.position.set(p.x - 201, -270, 0); p.core.rotation.set(0.3, 0.5, 0); }
+    s.G.picks.length = 0; } },
+  // a latcher clamped on the ship (as it sits there in play: turned a quarter), large
+  clamp: { f: () => { __zoo(['latcher'], 1, 6); const s = window.__swarmfall, e = s.G.enemies.find(e => !e.dead); s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; e.g.position.set(60, -10, 30); e.g.rotation.set(0, 0, -Math.PI / 2); } },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
@@ -89,6 +101,11 @@ window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 
       if (v.strip) { const fs1 = []; for (let i = 0; i < v.strip; i++) { await keep(n + '-' + i, { x: 0, y: 70, width: 402, height: 420 }); fs1.push(path.join(OUT, n + '-' + i + '.png')); await page.evaluate(() => __step(1)); }
         execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...fs1.flatMap(f => ['-i', f]), '-filter_complex', fs1.map((_, i) => `[${i}]scale=670:-1[a${i}]`).join(';') + ';' + '[a0][a1][a2]hstack=3[t];[a3][a4][a5]hstack=3[b];[t][b]vstack', path.join(OUT, n + '.png')]); }
       else await keep(n);
+      if (TALLY && /zoo|bossfront/.test(n)) console.log(await page.evaluate(() => { const s = window.__swarmfall, out = []; const one = (name, g) => { let tris = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], meshes = 0; const k = g.scale.x; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();
+          g.traverse(m => { if (!m.isMesh || !m.geometry.attributes.surf && !m.geometry.attributes.color) return; meshes++; const a = m.geometry.attributes.position; tris += (m.geometry.index ? m.geometry.index.count : a.count) / 3; const M4 = inv.clone().multiply(m.matrixWorld);
+            for (let i = 0; i < a.count; i++) { const v = [a.getX(i), a.getY(i), a.getZ(i)], e = M4.elements, w = [0, 1, 2].map(r => e[r] * v[0] + e[4 + r] * v[1] + e[8 + r] * v[2] + e[12 + r]); for (let r = 0; r < 3; r++) { lo[r] = Math.min(lo[r], w[r]); hi[r] = Math.max(hi[r], w[r]); } } });
+          out.push(name.padEnd(11) + String(tris).padStart(6) + ' tris ' + meshes + ' kits  x ' + lo[0].toFixed(1) + '..' + hi[0].toFixed(1) + '  y ' + lo[1].toFixed(1) + '..' + hi[1].toFixed(1) + '  z ' + lo[2].toFixed(1) + '..' + hi[2].toFixed(1)); };
+        for (const e of s.G.enemies) if (!e.dead) one(e.type + ' r' + e.def.r, e.g); for (const nm of ['ship', 'station', 'shuttle', 'drone', 'laserDrone', 'sat', 'crate']) { const o = s.scene.getObjectByName(nm); if (o) one(nm, o); } return out.join('\n'); }));
       const info = async name => { if (INFO) console.log(name, await page.evaluate(() => window.__info.calls + ' draws, ' + Math.round(window.__info.tris) + ' triangles')); };
       await info(n);
       for (const [name, frames, fn] of v.more || []) { if (fn) { await page.evaluate(fn); continue; } await page.evaluate(k => { __step(k); }, frames); await keep(name); await info(name); }
