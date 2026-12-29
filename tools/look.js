@@ -73,7 +73,7 @@ const VIEWS = {
   poses: { f: () => { const T = ['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], R = [[0, 0, 0], [0.18, 0.55, 0], [0.9, 1.3, 0.8], [0, 0, 1.57]]; __zoo(T.flatMap(t => [t, t, t, t]), 4, 2.1);
     const s = window.__swarmfall; s.G.enemies.filter(e => !e.dead).forEach((e, i) => { e.g.position.set((i % 4 + 0.5) * 100 - 200, 340 - Math.floor(i / 4) * 96, 0); e.g.rotation.set(...R[i % 4]); }); } },
   // two wyrms diving, a tenth of a second apart (their places go to the console): the head must point the way each flies
-  wyrmdive: { f: () => { __go(9, {}, 7); __clear(); const s = window.__swarmfall; window.__x = 200; window.__wy = [[110, 60, 1], [290, 90, 3.4]].map(([x, y, ph]) => { const e = s.spawnEnemy('weaver', null, null, { x, y }); e.hp = e.maxHp = 1e9; e.ph = ph; s.launchDive(e); return e; }); __step(30); console.log('POS ' + JSON.stringify(window.__wy.map(e => [Math.round(e.x), Math.round(e.y)]))); },
+  wyrmdive: { f: () => { __go(8, {}, 7); __clear(); const s = window.__swarmfall; window.__x = 200; window.__wy = [[110, 60, 1], [290, 90, 3.4]].map(([x, y, ph]) => { const e = s.spawnEnemy('weaver', null, null, { x, y }); e.hp = e.maxHp = 1e9; e.ph = ph; s.launchDive(e); return e; }); __step(30); console.log('POS ' + JSON.stringify(window.__wy.map(e => [Math.round(e.x), Math.round(e.y)]))); },
     more: Array.from({ length: 11 }, (_, i) => ['wyrmdive' + String(i + 2).padStart(2, '0'), 6, null]) },
   // the beetle, at the size of play: a formation flying in, sitting, just as its beetles leave (opening), and diving; then large, from shut to open
   // (and an elite); and six frames a 60th of a second apart, for its wings: they must shiver, not strobe

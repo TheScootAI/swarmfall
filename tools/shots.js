@@ -11,7 +11,7 @@ const VERSION_ONLY = process.argv[4] === 'version';   // only the version check'
 const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a game controller (a pretend one, fakepad.js), each beside the same screen as a touch player sees it, on two phones
 const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save (every kind flies past), a varied still (a beetle's wall, a wasp's V, a latcher, a lancer), the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, 402 by 874, iPhone 13 and a 1280 by 720 window
 const PWA_ONLY = process.argv[4] === 'pwa';   // only the title's "Play full screen" link and its card, at 320 by 480 and 402 by 874
-const FIELD_ONLY = process.argv[4] === 'field';   // only a play frame on swarm 9 at 402 by 874, 390 by 664 and a 1280 by 800 window: the fixed field, centred, with nebula either side where the window is wider
+const FIELD_ONLY = process.argv[4] === 'field';   // only a play frame on swarm 8 at 402 by 874, 390 by 664 and a 1280 by 800 window: the fixed field, centred, with nebula either side where the window is wider
 const SAFE_ONLY = process.argv[4] === 'safe';   // only the phone's safe areas: 402 by 874 with ?safe=62,34 (an iPhone Pro from its home-screen icon: the status bar and the home indicator over the page), the title, swarm 4, swarm 15 (lancers on their rail), the Fracture Cube, pause and the booster choice; and the title and swarm 4 at 390 by 664 and 320 by 480 without
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };   // the phone the game is made for: an iPhone 18 Pro from its home-screen icon
 const DEV = d => typeof d === 'string' ? (d === 'iPhone 13' ? PHONE : { ...devices[d] }) : d;   // 'iPhone 13' here means the usual phone, now 402 by 874
@@ -62,7 +62,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
     await page.goto(GAME); await page.waitForTimeout(700);
     await page.evaluate(() => document.getElementById('btnPlay').click());
     await page.waitForFunction(() => window.__swarmfall.G.state === 'play', null, { timeout: 60000 });
-    await page.evaluate(() => { const s = window.__swarmfall; s.meta.runs = 9; s.G.wave = 8; s.nextWave(); });
+    await page.evaluate(() => { const s = window.__swarmfall; s.meta.runs = 9; s.G.wave = 7; s.nextWave(); });
     await hold(page, 6000, 180); await snap(page, 'field-' + tag + '-play');
   }
   if (SAFE_ONLY) for (const [tag, dev, q] of [['402-home', { ...PHONE, viewport: { width: 402, height: 812 } }, '&safe=62,34&pwa=standalone&screen=402x874'], ['402-safe', PHONE, '&safe=62,34'], ['390x664', { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } }, ''], ['320x480', { ...devices['iPhone SE'], viewport: { width: 320, height: 480 } }, '']]) {
@@ -212,7 +212,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // reinforcements: most of the formation destroyed, and a fresh flight on its way in under the word
   page = await open(); await start(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 8; s.nextWave(); window.__tick = s => { s.P.inv = 9; }; });
+  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 7; s.nextWave(); window.__tick = s => { s.P.inv = 9; }; });
   await hold(page, 5000);
   await page.evaluate(() => { const s = window.__swarmfall, h = s.G.enemies.filter(e => e.c != null);
     for (const e of h.slice(Math.floor(h.length * 0.3))) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
@@ -297,7 +297,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // the cloud boosters: a flame cloud and a gas cloud on the formation, then burning and confused enemies
   page = await open(); await start(page); await safe(page);
-  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 8; s.nextWave(); (function k() { s.G.diveT = 9; s.P.fireT = 9; requestAnimationFrame(k); })(); });
+  await page.evaluate(() => { const s = window.__swarmfall; s.G.wave = 7; s.nextWave(); (function k() { s.G.diveT = 9; s.P.fireT = 9; requestAnimationFrame(k); })(); });
   await page.waitForFunction(() => { const s = window.__swarmfall; return s.G.waveT > 4.5 && s.G.enemies.filter(e => e.state === 'form').length > 12; }, null, { timeout: 120000 });
   await page.evaluate(() => { const s = window.__swarmfall, f = s.G.enemies.filter(e => e.state === 'form'), a = f[1], b = f[f.length - 2]; s.launchCloud(1, a.x, a.y, 2); s.launchCloud(0, b.x, b.y, 2); });
   const gameWait = sec => page.evaluate(sec => new Promise(r => { const s = window.__swarmfall, g0 = s.G.time; (function f() { if (s.G.time - g0 > sec) r(); else requestAnimationFrame(f); })(); }), sec);
