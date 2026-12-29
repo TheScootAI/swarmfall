@@ -51,11 +51,12 @@ if (location.hostname === 'thescootai.github.io') {
   --f-name:700 clamp(1.1rem,calc(var(--colw) * .052),1.3rem)/1.1 var(--display);
   --f-body:500 clamp(.9rem,calc(var(--colw) * .04),1rem)/1.3 var(--body);
   --f-fine:500 clamp(.86rem,calc(var(--colw) * .0375),.94rem)/1.35 var(--body);
-  --f-label:700 .68rem/1 var(--display);
+  --f-label:700 clamp(.68rem,calc(var(--colw) * .0299),.78rem)/1 var(--display);
+  --f-chip:500 clamp(.8rem,calc(var(--colw) * .0337),.88rem)/1 var(--display);
   --f-key:700 clamp(.8rem,calc(var(--colw) * .04),1rem)/1 var(--display);
   --f-fig:700 clamp(1.7rem,calc(var(--colw) * .09),2.3rem)/1 var(--display);
-  /* surfaces: the bars' opaque dark, a recess, and the seam between a bar and what scrolls under it */
-  --s-bar:#050716; --s-pit:#03051a; --seam:rgba(124,138,232,.32);
+  /* surfaces: the bars' opaque dark, a recess, the deck a screen's blocks stand on, and the seam between a bar and what scrolls under it */
+  --s-bar:#050716; --s-pit:#03051a; --s-deck:linear-gradient(180deg,#121743 0,#0b0e2f 72px,#070923 100%); --seam:rgba(124,138,232,.32);
   --pit:inset 0 3px 6px rgba(0,0,0,.85),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 rgba(160,175,255,.16);   /* the shadow of anything sunk: dark under its top lip, a catch-light on the lip below */
   /* a plate: its rim (lit at the upper left, lost in shadow at the lower right), its lacquer, the gloss across its top */
   --edge:linear-gradient(135deg,#aab4f5 0,#5964bd 22%,#232a6c 62%,#0b0e30 100%);
@@ -178,9 +179,10 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    HOW TO USE IT
    A screen      <section class="screen"><div class="inner">
                    <header class="shead"><p class="eyebrow">…</p><h2>…</h2></header>     stays at the top, clear of #fb
-                   …blocks…                                                              gather at the bottom, by the thumb
+                   <div class="deck">…blocks…</div>                                      gather at the bottom, by the thumb
                    <div class="row dockbar"><button class="more" hidden>More below</button> main buttons </div>
-                 </div></section>          (and its id in `screens`; show() puts .menu on #col, which draws #scrim)
+                 </div></section>          (and its id in `screens`; show() puts .menu on #ui, which draws #scrim and hides the HUD)
+                 Words stand on the header, the deck or the bar, which are solid; between header and deck the scene shows.
    A plate       .btn, .card and .item are one thing: a chamfered plate whose background is its rim (--edge) and whose
                  ::before is its face (--face), behind the words. Change a plate by setting --edge, --face, --rim, --cut.
    Keys          .btn (a key)  .btn.primary (the lit key, one a screen)  .btn.sm (44 px)  .btn.quiet (words only)
@@ -198,17 +200,20 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
    Chips         <div class="loadout"><span>upPic(id)Name <b>2</b></span><span class="none">Nothing yet</span></div>
    Words         .lede (what the screen is for), .fine (small print). Body text is never under 15 px at 402.
    Motion        transform and opacity only: .rise arrives in 0.2 s (never on the dock bar or the title, which are
-                 measured), a plate sinks 2 px when pressed; none of it with "reduce motion". */
+                 measured), a pressed plate sinks and darkens at once and springs back; none of it with "reduce motion". */
 
 /* ---- the shell: scrim, screen, header, dock bar ---- */
-#scrim{display:none;position:fixed;inset:0;height:var(--bgh,var(--sh));pointer-events:none;   /* opaque behind the header and the dock bar, the scene dimmed between */
-  background:linear-gradient(180deg,var(--s-bar) 0,var(--s-bar) calc(var(--safe-top) + 52px),rgba(5,7,22,.9) calc(var(--safe-top) + 120px),rgba(5,7,22,.9) calc(100% - 210px),var(--s-bar) calc(100% - 84px - var(--safe-bottom)))}
-#col.menu>#scrim{display:block}
-#col.menu>#fb{top:4px}   /* beside the screen's header, wherever the HUD is */
+#scrim{display:none;position:fixed;inset:0;height:var(--bgh,var(--sh));pointer-events:none;   /* opaque behind the header and the dock bar; between them the scene shows, a little dimmed */
+  background:linear-gradient(180deg,var(--s-bar) 0,var(--s-bar) calc(var(--safe-top) + 52px),rgba(5,7,22,.24) calc(var(--safe-top) + 76px),rgba(5,7,22,.24) calc(100% - 150px),var(--s-bar) calc(100% - 84px - var(--safe-bottom)))}
+#ui.menu #scrim{display:block}
+#ui.menu :is(#hud,#toast,#simFx){visibility:hidden}   /* nothing of the game's own words shows between the header and the deck */
+#ui.menu #fb{top:4px}   /* beside the screen's header, wherever the HUD is */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:auto;overflow-y:auto;touch-action:pan-y;
   padding-left:var(--gut-l);padding-right:var(--gut-r)}
-.inner{flex:1 0 auto;display:flex;flex-direction:column;gap:var(--gap);min-width:0}
-.inner>.pwacard{margin-block:auto}   /* a screen that is one card: in the middle */
+.inner{flex:1 0 auto;display:flex;flex-direction:column;min-width:0}
+/* the deck: a solid lacquered shelf that rises from the dock bar, as tall as what stands on it; the scene shows above it */
+.deck{position:relative;display:flex;flex-direction:column;gap:var(--gap);margin:0 calc(-1 * var(--gut-r)) 0 calc(-1 * var(--gut-l));padding:14px var(--gut-r) 14px var(--gut-l);
+  background:var(--s-deck);box-shadow:inset 0 1px 0 rgba(176,190,255,.5),inset 0 2px 0 rgba(0,0,0,.5),0 -1px 0 #000,0 -14px 22px rgba(3,5,22,.55)}
 .shead{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:50px;
   margin:0 calc(-1 * var(--gut-r)) auto calc(-1 * var(--gut-l));padding:8px calc(var(--gut-r) + 48px) 10px var(--gut-l);   /* the right: the feedback button's */
   background:var(--s-bar);box-shadow:0 1px 0 var(--seam)}
@@ -218,6 +223,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 h1,h2,h3,p{margin:0}
 h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
 .eyebrow{font:var(--f-eyebrow);letter-spacing:.18em;text-transform:uppercase;color:var(--arc)}
+.ds,.lede,.fine{text-wrap:pretty}   /* no word alone on a last line */
 .lede{font:var(--f-body);color:var(--dim);max-width:36ch}
 .lede.lines{white-space:pre-line;max-width:none}   /* one point per line */
 .fine{font:var(--f-fine);color:var(--dim)}
@@ -237,12 +243,11 @@ h2{font:var(--f-title);letter-spacing:.03em;text-transform:uppercase;text-wrap:b
 @keyframes nudge{50%{transform:translateY(4px) rotate(45deg)}}
 
 /* ---- plates: keys, cassettes and modules ---- */
-.btn,.card,.item{--cin:calc(var(--cut) - var(--rim) * .414);position:relative;border:0;color:var(--ink);cursor:pointer;background:var(--edge);transition:transform .07s;
+.btn,.card,.item{--cin:calc(var(--cut) - var(--rim) * .414);position:relative;border:0;color:var(--ink);cursor:pointer;background:var(--edge);transition:transform .16s cubic-bezier(.3,1.7,.5,1);
   clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
 .btn::before,.card::before,.item::before{content:"";position:absolute;inset:var(--rim);z-index:-1;background:var(--gloss),var(--face);   /* under the words: the plate's clip-path makes it a stacking context */
   clip-path:polygon(var(--cin) 0,100% 0,100% calc(100% - var(--cin)),calc(100% - var(--cin)) 100%,0 100%,0 var(--cin))}
-.btn:active,.card:active,.item:active{transform:translateY(2px)}
-.btn:active,.card:active,.item:active{--gloss:linear-gradient(rgba(2,3,16,.26),rgba(2,3,16,.26))}   /* pressed: the plate sinks, its gloss goes and its face darkens */
+.btn:active,button.card:active,.item:active{transform:translateY(3px) scale(.978);transition-duration:.03s;--gloss:linear-gradient(rgba(2,3,16,.3),rgba(2,3,16,.3))}   /* pressed: the plate sinks at once, its gloss goes and its face darkens; let go, it springs back */
 .btn{min-height:52px;padding:0 18px;--face:var(--face-key);font:var(--f-key);letter-spacing:.08em;text-transform:uppercase}
 .btn.primary{--edge:var(--edge-lit);--face:var(--face-lit);--gloss:linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,.08) 46%,rgba(255,255,255,0) 46%);color:#04141c}
 .btn.sm{min-height:44px;padding-inline:8px;font-size:clamp(.72rem,calc(var(--colw) * .034),.84rem);letter-spacing:.06em;white-space:nowrap}
@@ -282,6 +287,9 @@ body.pad .btn.padfocus:not(.quiet):not(.bay),body.pad .card.padfocus,body.pad .i
 .card.r1::after{background:linear-gradient(90deg,#0a3a52,#5fe8ff 40%,#e2fcff 52%,#2aa6c4)}
 .card.r2::after{background:repeating-linear-gradient(135deg,#ffc857 0 6px,#2a1d05 6px 12px)}
 div.card{cursor:default}
+/* an empty berth: the alcove of a module that is not there, and the words that say why */
+.berth{display:grid;grid-template-columns:var(--art) minmax(0,1fr);align-items:center;column-gap:14px;padding:4px 10px 4px 4px;font:var(--f-body);color:#cbd1fb;text-wrap:pretty}
+.berth .art{--rgb:120,134,214;width:var(--art);height:var(--art)}
 .card .rar{margin-top:2px;font:var(--f-label);letter-spacing:.15em;text-transform:uppercase;color:rgba(var(--rgb),.85)}
 .card.r0 .rar{color:#9aa3dc}
 .card .nm{margin-top:6px;font:var(--f-name);letter-spacing:.02em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.6)}
@@ -318,9 +326,9 @@ div.card{cursor:default}
 @keyframes rise{from{opacity:.45;transform:translateY(10px)}}
 
 /* ---- chips: what the ship carries ---- */
-.loadout{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit)}
+.loadout{display:flex;flex-wrap:wrap;gap:5px 4px;padding:6px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit)}
 .loadout span{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:3px 5px 3px 7px;border-radius:2px;white-space:nowrap;
-  font:500 .8rem/1 var(--display);letter-spacing:.02em;color:#c9cff8;background:linear-gradient(180deg,#252d74,#161c50);box-shadow:inset 0 1px 0 rgba(170,186,255,.3),inset 0 -1px 0 rgba(0,0,0,.5)}
+  font:var(--f-chip);letter-spacing:.015em;color:#d2d7fb;background:linear-gradient(180deg,#252d74,#161c50);box-shadow:inset 0 1px 0 rgba(170,186,255,.3),inset 0 -1px 0 rgba(0,0,0,.5)}
 .loadout span b{min-width:1.5em;padding:3px 4px;border-radius:1px;text-align:center;font-weight:700;color:#fff;background:#060821;box-shadow:inset 0 1px 1px rgba(0,0,0,.8)}
 .loadout span.none{padding-left:3px;background:none;box-shadow:none;color:#8f98d2}
 .loadout span.gold,.loadout span.gold b{color:var(--gold)}
@@ -651,8 +659,8 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrDraft" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow" id="draftEyebrow">Swarm cleared</p><h2>Choose a booster</h2></header>
-        <div class="rack" id="cards"></div>
-        <div class="loadout rise" id="draftLoadout" style="--i:3"></div>
+        <div class="deck"><div class="rack" id="cards"></div>
+        <div class="loadout rise" id="draftLoadout" style="--i:3"></div></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnReroll" class="btn">Reroll</button>
@@ -664,11 +672,11 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrPause" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow">Paused</p><h2 id="pauseWave">Swarm 1</h2></header>
-        <div class="loadout rise" id="pauseLoadout"></div>
+        <div class="deck"><div class="loadout rise" id="pauseLoadout"></div>
         <p class="fine rise">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
         <div class="sets rise" style="--i:1"><button id="btnSound2" class="btn set">Turn sound off</button><button id="btnGfx" class="btn set">Graphics: auto</button><button id="btnRumble" class="btn set">Rumble: on</button></div>
         <div class="row rise" style="--i:2"><button id="btnRestart" class="btn sm">Restart run</button><button id="btnQuit" class="btn sm">End this run</button></div>
-        <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p>
+        <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnResume" class="btn primary">Resume</button>
@@ -680,12 +688,12 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrDead" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow" id="deadEyebrow">Ship lost</p><h2 id="deadTitle">Swarm 1</h2></header>
-        <div class="figs rise" id="deadFigs"></div>
+        <div class="deck"><div class="figs rise" id="deadFigs"></div>
         <dl class="stats rise" id="deadStats" style="--i:1"></dl>
         <h3 class="grp">Destroyed this run</h3><div class="loadout" id="deadKills"></div>
         <h3 class="grp">Boosters</h3><div class="loadout" id="deadBoost"></div>
         <h3 class="grp">Station modules</h3><div class="loadout" id="deadMods"></div>
-        <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p>
+        <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnDeadStation" class="btn primary">Return to station</button>
@@ -697,8 +705,8 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrStation" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow" id="stEyebrow">Upgrade bay</p><h2 id="stTitle">Upgrade your modules</h2><p class="bank" id="bank">◆ 0</p></header>
-        <p class="lede lines" id="stNote"></p>
-        <div class="shop rise" id="shop"></div>
+        <div class="deck" id="stDeck"><p class="lede lines" id="stNote"></p>
+        <div class="shop rise" id="shop"></div></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnUndock" class="btn primary" hidden>Undock</button>
@@ -711,7 +719,7 @@ h1 b{color:var(--hot);font-weight:700}
     <section id="scrDebug" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow">Test bench</p><h2>Set up a test run</h2></header>
-        <p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
+        <div class="deck"><p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
         <p class="fine" id="dbgField"></p>
         <p class="fine" id="dbgBuild"></p>
         <h3 class="grp">Display</h3>
@@ -743,7 +751,7 @@ h1 b{color:var(--hot);font-weight:700}
         <div class="row quietrow"><button id="dbgHitSound" class="btn quiet">Hit sound: new</button><button id="dbgHitTest" class="btn quiet">Play hit sounds</button></div>
         <div class="row quietrow"><button id="dbgRumbleTest" class="btn quiet">Test rumble</button><button id="dbgRumble" class="btn quiet">Rumble: on</button></div>
         <h3 class="grp">Your save <span>These do change your real save</span></h3>
-        <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div>
+        <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="dbgGo" class="btn primary">Launch test</button>
@@ -843,7 +851,7 @@ h1 b{color:var(--hot);font-weight:700}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.7c7a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.2deb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3094,7 +3102,7 @@ const HULL_UPGRADES = 2;
 const UP = [
   { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.' },
   { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.' },
-  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys: Q and E.)' },
+  { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys:\u00a0Q\u00a0and\u00a0E.)' },
   { id: 'plate', c: 'a', n: 'Hull Plate', r: 0, max: HULL_UPGRADES, d: '+1 max hull, so you can take 1 more hit. Repairs 1 now.', ok: () => mlv('hull') + ulv('plate') < HULL_UPGRADES },
   { id: 'velocity', c: 'w', n: 'Rail Coils', r: 0, max: 4, d: '+25% shot speed and +10% damage.' },
   { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. Recharges in 3 seconds. The ship drifts home by itself. (Keys: up and down.)' },
@@ -6685,6 +6693,7 @@ const PIC_GROUP = {
   s: '<path class="kf" d="M24 6l4.2 13.8L42 24l-13.8 4.2L24 42l-4.2-13.8L6 24l13.8-4.2z"/><path class="kt" d="M10 10l4 4M38 10l-4 4M10 38l4-4M38 38l-4-4"/>',
   salvage: '<path class="g" d="M24 6l12 13-12 13-12-13z"/><path class="k" d="M8 32v9h32v-9"/><path class="kt" d="M16 36h16"/>',
 };
+const PIC_BERTH = '<svg class="upic" viewBox="0 0 48 48" aria-hidden="true"><path class="k" d="M4 13V4h9M35 4h9v9M44 35v9h-9M13 44H4v-9"/><path class="kt" d="M24 18v12M18 24h12"/></svg>';   // a module's four brackets with nothing between them: an empty berth
 function upPic(id) {
   const mod = id.slice(0, 2) === 'm:', k = mod ? id.slice(2) : id, g = mod ? SHOPBY[k].g : UPBY[k].c;
   return '<svg class="upic" viewBox="0 0 48 48" aria-hidden="true">' + (PICS[id] || PICS[k] || PIC_GROUP[g] || PIC_GROUP[g[0]]) + '</svg>';
@@ -6707,7 +6716,7 @@ function fitScreens() {
 }
 let screenUp = null;   // the screen on show, if any
 function show(id, focus) {
-  screenUp = id; $('col').classList.toggle('menu', !!id && id !== 'scrTitle');   // a menu: the scrim behind it, the feedback button beside its header
+  screenUp = id; $('ui').classList.toggle('menu', !!id && id !== 'scrTitle');   // a menu: the scrim behind it, the HUD put away, the feedback button beside its header
   for (const s of screens) $(s).hidden = s !== id;
   if (id) $(id).scrollTop = 0;
   if (id === 'scrTitle') bayRefresh();   // the stations' state lines and the fliers follow the save
@@ -6988,11 +6997,12 @@ function drawShop() {
   const test = docked && G.test; $('scrStation').classList.toggle('docked', docked);
   const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
   $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (MIDRUN_SHOP ? (more ? 'New modules installed' : 'New module installed') : (more ? 'New modules unlocked' : 'New module unlocked')) : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
-  $('stNote').textContent = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.';
+  const note = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.', bare = docked && !test && !nm && !MIDRUN_SHOP;
+  $('stNote').textContent = note; $('stNote').hidden = !note || bare; $('stDeck').hidden = bare && !note;
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
   $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
   if (docked && !MIDRUN_SHOP) {   // nothing is bought while docked: the shop shows only what the boss has just earned, as cassettes to look at
-    $('shop').innerHTML = nm && !test ? '<div class="rack">' + G.newMods.map(id => { const s = SHOPBY[id]; return '<div class="card r0"><span class="art">' + upPic('m:' + id) + '</span><span class="rar">New module</span><span class="nm">' + s.n + '</span><span class="ds">' + modText(s, 0) + '</span></div>'; }).join('') + '</div>' : '';
+    $('shop').innerHTML = bare && note ? '<div class="rack"><div class="berth"><span class="art">' + PIC_BERTH + '</span><p>' + note + '</p></div></div>' : nm && !test ? '<div class="rack">' + G.newMods.map(id => { const s = SHOPBY[id]; return '<div class="card r0"><span class="art">' + upPic('m:' + id) + '</span><span class="rar">New module</span><span class="nm">' + s.n + '</span><span class="ds">' + modText(s, 0) + '</span></div>'; }).join('') + '</div>' : '';
     fitScreens(); return;
   }
   $('shop').innerHTML = GROUPS.map(([key, name, blurb]) => {
