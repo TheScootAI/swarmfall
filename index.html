@@ -673,7 +673,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-28.5667';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.857b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -3742,7 +3742,7 @@ function finalBreak(e) {
 }
 // It bursts into phase p: a flash, a ring, its new look and the phase's name on screen.
 function finalPhase(e, p) {
-  const u = e.g.userData; e.fp = p; e.fq = 0; e.atkT = 1; e.atk = 0; e.fm = 'sway'; e.sw = 0; e.t = 0; FINALS.phases.push({ p, at: G.time });
+  const u = e.g.userData; e.fp = p; e.fq = 0; e.atkT = 1; e.atk = 0; e.fm = 'sway'; if (e.sw !== undefined) e.sw = 0; e.t = 0; FINALS.phases.push({ p, at: G.time });
   flash(e.x, e.y, 420000); shake(12); SFX.big(); rumble('standBlast'); ringFx(e.x, e.y, 14, 190, FINAL_HEX, 0.6); burst(e.x, e.y, FINAL_RGB, 50, 260, 0.8); burst(e.x, e.y, e.def.col, 40, 240, 0.7);
   if (p === 2) { while (e.plN > 0) finalPlate(e); u.core.visible = true; u.eye.visible = true; }   // its armour blows off and its heart shows
   else { u.eye.visible = false; e.aura.visible = true; }
