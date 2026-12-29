@@ -123,6 +123,13 @@ const VIEWS = {
   icube: { f: () => { const s = window.__swarmfall; __go(s.bossAt(2), {}, 9); window.__x = 40; window.__b = () => s.G.enemies.filter(e => !e.dead && e.def.boss); window.__eb = () => { }; },
     more: [['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) s.damageEnemy(e, 1e9); }], ['icube2', 150], ['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) { e.born = 0; s.damageEnemy(e, 1e9); } }], ['icube3', 150],
       ['x', 0, () => { const s = window.__swarmfall, B = __b(); B.slice(1).forEach(e => { e.born = 0; s.damageEnemy(e, 1e9); }); }], ['icube4', 50], ['icube5', 190]] },
+  // amber (the pickup; the code's scrap). amber: both kinds large, each at three turns (the plain one's first is the Console's still pose); amberturn: six
+  // frames a 30th of a second apart, large, for the highlight; ambertrue: at its true size beside a wasp, a splitter, a flame cloud, a repair cross and
+  // enemy fire, then a boss's shower, and both again on another sky
+  amber: { f: () => { __amber(3, 4.6, [[1, 72, 230, -0.5, 0.24], [1, 201, 230, 1.6], [1, 330, 230, 3.7], [3, 72, 560, 0.3], [3, 201, 560, 2.4], [3, 330, 560, 4.5]]); } },
+  amberturn: { f: () => { __amber(3, 6, [[1, 100, 170, 0.4], [3, 290, 330, 1.1]]); const s = window.__swarmfall; window.__ap = s.G.picks.slice(); s.G.picks.length = 0; },
+    more: Array.from({ length: 12 }, (_, i) => ['amberturn' + (i >> 1), 0, i % 2 ? null : () => { for (const p of window.__ap) p.core.rotation.y += 5 / 30; }]) },
+  ambertrue: { f: () => { __ambertrue(3); }, more: [['x', 0, () => __shower()], ['ambertrue-shower', 12], ['ambertrue-shower2', 40], ['x', 0, () => __ambertrue(15)], ['ambertrue2', 0], ['x', 0, () => __shower()], ['ambertrue2-shower', 30]] },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
@@ -136,6 +143,16 @@ window.__icon = () => { const s = window.__swarmfall, k = s.backdrop.userData, f
   s.P.alive = true; s.P.inv = 0; s.P.vx = 0; s.P.shieldUp = false; s.ship.visible = true; s.ship.scale.setScalar(11); s.P.x = 180; s.P.y = 528; window.__x = 180; s.ship.rotation.set(0, 0, 0); fix(s.ship.rotation, 'y', 0);
   let pb; s.scene.traverse(o => { if (o.isInstancedMesh && o.renderOrder === 4 && !pb) pb = o; }); const im = new THREE.InstancedMesh(pb.geometry, pb.material, 2); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.frustumCulled = false; im.renderOrder = 4; im.layers.enable(1); const c = new THREE.Color(0x5fe4ff);
   [-1, 1].forEach((q, n) => { im.instanceMatrix.array.set([q * 88, 22, 20, 0, 0, 1, 58, 24, 0.5, 0, 0, 0.6, 5.5, 0, 0, 0], n * 16); im.instanceColor.array.set([c.r, c.g, c.b], n * 3); }); s.scene.add(im); };
+window.__amber = (wave, k, list) => { const s = window.__swarmfall; __go(wave, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201; __step(40); s.P.y = 2000;
+  const ps = list.map(([w, x, y]) => { const p = s.spawnPick('scrap', x, y, w); p.vx = p.vy = 0; p.hold = 99; p.mesh.scale.setScalar(k); return p; }); __step(40); s.G.pb.length = 0; ps.forEach((p, i) => { p.core.rotation.y = list[i][3]; p.core.rotation.x = list[i][4] || 0; }); };
+window.__ambertrue = wave => { const s = window.__swarmfall, G = s.G; __go(wave, {}, 1); __clear(); if (wave !== 3) __skyGo(26); for (const p of G.picks) s.scene.remove(p.mesh); G.picks.length = 0; document.getElementById('ui').style.visibility = 'hidden'; window.__x = 330;
+  ['wasp', 'splitter', 'mite', 'wasp', 'beetle', 'splitter', 'weaver'].forEach((t, i) => { const e = s.spawnEnemy(t, i + 1, 1, i === 5 ? { elite: true } : {}); e.hp = e.maxHp = 1e9; }); __step(150); G.diveT = 99; s.launchCloud(1, 120, 330, 1); __step(70);
+  const pin = (k, x, y, w) => { const p = s.spawnPick(k, x, y, w); p.vx = p.vy = 0; p.hold = 99; return p; };
+  pin('scrap', 60, 150, 1); pin('scrap', 105, 150, 2); pin('scrap', 150, 150, 3); pin('heart', 200, 150); pin('scrap', 250, 150, 1); pin('scrap', 300, 150, 5); pin('scrap', 345, 150, 2);
+  pin('scrap', 90, 320, 1); pin('scrap', 150, 335, 3); pin('scrap', 215, 300, 1); pin('scrap', 260, 300, 2); pin('heart', 310, 300); pin('scrap', 60, 470, 1); pin('scrap', 120, 470, 2); pin('scrap', 180, 470, 3); pin('scrap', 240, 470, 1);
+  __step(50); G.pb.length = 0; G.eb.length = 0; for (let i = 0; i < 6; i++) G.eb.push({ x: 40 + i * 62, y: 225 + (i % 2) * 22, vx: 0, vy: 60, r: i % 3 ? 5 : 7, kind: 0, dead: false }); for (let i = 0; i < 5; i++) G.eb.push({ x: 75 + i * 60, y: 395 + (i % 2) * 20, vx: 0, vy: 60, r: 5, kind: 0, dead: false }); };
+window.__shower = () => { const s = window.__swarmfall, G = s.G; G.eb.length = 0; window.__x = 30; for (const p of G.picks) s.scene.remove(p.mesh); G.picks.length = 0; const r = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 30; i++) s.spawnPick('scrap', 201 + r(-40, 40), 250 + r(-30, 30)); s.spawnPick('heart', 201, 250); };
 window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201;
   const es = types.map(t => { const e = s.spawnEnemy(t, 0, 0, t === 'boss' ? { tint: 0xff4f8b } : {}); e.state = 'form'; return e; }); s.G.state = 'pause'; s.G.eb.length = s.G.pb.length = 0;
   es.forEach((e, i) => { const x = (i % cols + 0.5) * 402 / cols - 201, y = 300 - Math.floor(i / cols) * (types.length > 6 ? 165 : 215); e.g.visible = true; e.g.position.set(x, y, 0); e.g.scale.setScalar(k * (e.elite ? 0.8 : 1)); e.g.rotation.set(0.2, 0.3, 0); }); }`;
