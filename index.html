@@ -1235,7 +1235,7 @@ const haloMat = c => sheetMat({ uniforms: { col: { value: new THREE.Color(c) } }
 const waveMat = (c, web) => sheetMat({ glow: !web, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 } }, head: '\n    uniform vec3 color; uniform float opacity;', frag: web ? `
       float r = length(vP), R = vZ.x, n = nz(vP * 0.009 + vec2(fxTime * 0.05, 0.0)).b * smoothstep(0.45, 0.8, nz(vP * 0.005 - vec2(0.0, fxTime * 0.07)).g) * 1.8;
       c = (color * (0.015 + 0.10 * pow(r / R, 6.0) + n * 0.22) + vec3(0.75, 0.9, 1.0) * exp(-r * 0.30) * 1.3) * step(r, R) * opacity;` : `
-      float r = length(vP), R = vZ.x, u = atan(vP.y, vP.x), lit = 0.10 + 1.5 * smoothstep(0.25, 0.8, nz(vec2(u / 6.2831853 * 3.0, fxTime * 0.8)).r), jag = nz(vec2(u / 6.2831853 * max(1.0, floor(R / 18.0)), floor(fxTime * 24.0) * 0.137)).g - 0.5;   // jag: its line jumps about like a spark, a unit or two either way
+      float r = length(vP), R = vZ.x; if (R - r > 38.0) discard; float u = atan(vP.y, vP.x), lit = 0.10 + 1.5 * smoothstep(0.25, 0.8, nz(vec2(u / 6.2831853 * 3.0, fxTime * 0.8)).r), jag = nz(vec2(u / 6.2831853 * max(1.0, floor(R / 18.0)), floor(fxTime * 24.0) * 0.137)).g - 0.5;   // jag: its line jumps about like a spark, a unit or two either way
       vec2 p = front(R - r + jag * 4.0 * smoothstep(8.0, 40.0, R), R, u); c = (color * (p.x * 0.9 + p.y * 0.8) + vec3(1.0) * p.x * 0.7) * lit * opacity; if (glowPass > 0.5) c = color * p.x * opacity; g = 0.2;` }, '7.0, 7.0');
 // The shield: a thin bubble, bright only where it turns away from the eye, with a faint skin of hexagons that light up in
 // a band climbing over it. The ship inside has to stay plain to see.
@@ -1667,7 +1667,7 @@ const fx = quads(FX_MAX, FX_ORDER.fx, `
         vec2 q = P * 0.011 + vec2(seed, seed * 1.9) + vQ * age * 0.05; vec2 w = nz(q).rg; float n = w.r * 0.7 + w.g * 0.3; w = nz(q + vec2(-0.045, 0.045)).rg; float n2 = w.r * 0.7 + w.g * 0.3;
         a = smoothstep(0.0, 0.75, (1.0 - r) * 1.2 + (n - 0.52) * 1.3 - age * 0.35) * smoothstep(0.96, 0.7, r) * k; c = vC * clamp(0.42 + (n - n2) * 1.3 + (vQ.y - vQ.x) * 0.24, 0.10, 1.2) * a;
       } else if (kind == 7) {   // the nova's wave: a thin bright band exactly where it has got to (see front()). p: its radius
-        float d = length(P); vec2 w = front(p - d, p, atan(P.y, P.x));
+        float d = length(P); vec2 w = p - d > 34.0 ? vec2(0.0) : front(p - d, p, atan(P.y, P.x));
         c = (vC * (w.x * 1.4 + w.y * 1.5 + pow(clamp(d / p, 0.0, 1.0), 5.0) * step(d, p) * 0.05 + exp(-max(d - p, 0.0) * 0.5) * step(p, d) * 0.22) + vec3(1.0, 0.94, 1.0) * (w.x * 1.15 + w.y * 0.16)) * k * smoothstep(9.0, 5.0, d - p);
         if (glowPass > 0.5) c = vC * w.x * k;   // only the line has a halo: halos are added over everything, enemy fire too
       } else if (kind == 8) {   // a soft light round something small
@@ -3878,7 +3878,7 @@ function siegeMad(e, sec) { e.mode = 'aim'; e.pt = e.aimT = sec; e.mad = 0; e.pu
 // it hits the bottom: a deep slam, a big slow shake, a flash and a white ring, and dust thrown out low and wide
 function siegeSlam(e) {
   const Q = SIEGE.slam; e.y = H - 44; e.mode = 'back'; e.quake = Q.quake; SIEGES.slams++;
-  shake(Q.shake); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, 0xffffff, 0.5);
+  shake(Q.shake); flash(e.x, e.y + 20, 260000); ringFx(e.x, e.y + 10, 24, 170, 0xb8ffea, 0.5);
   burst(e.x, e.y + 24, FLASH_RGB, 16, 180, 0.4); burst(e.x, e.y + 24, DUST_RGB, 18, 240, 0.6);
   for (let i = 0; i < Q.dust; i++) { const s = i % 2 ? 1 : -1; smoke(e.x + s * rand(4, 30), e.y + rand(14, 30), DUST_RGB, s * rand(70, 300), rand(-50, 8), rand(0.8, 1.4), rand(14, 24), 0.6); }
   SFX.slam(); rumble('slam');
@@ -4713,7 +4713,7 @@ function spawnPick(kind, x, y, worth = 1) {
 }
 function killEnemy(e) {
   if (e.holo) { despawn(e); SIMS.hits++; simTally(); SFX.holo(); burst(e.x, e.y, HOLO_RGB, 12, 170, 0.4); ringFx(e.x, e.y, 4, 26, 0x6fc8ff, 0.22); if (++SIMS.lineHits[e.line] === SIM.n) simLine(e.x, e.y); return; }   // a hologram: it counts toward the drill and nothing else
-  if (e.def.guard) { despawn(e); burst(e.x, e.y, e.def.col, 40, 260, 0.8); ringFx(e.x, e.y, 8, 70, 0xffffff, 0.4); return; }   // a Triad guard goes with its core: no kill, no scrap
+  if (e.def.guard) { despawn(e); burst(e.x, e.y, e.def.col, 40, 260, 0.8); ringFx(e.x, e.y, 8, 70, pale(e.def.col), 0.4); return; }   // a Triad guard goes with its core: no kill, no scrap
   despawn(e); G.run.kills++;
   const boss = !!e.def.boss;
   if (!boss) G.run.kinds[e.type] = (G.run.kinds[e.type] || 0) + 1;   // the stats panel's kills by kind (an elite counts in its kind)
@@ -5031,8 +5031,9 @@ const cloudMat = (c, twist = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true
       float r = length(vQ), t = time * (0.05 + 0.09 * hot); if (r > 1.0) discard;
       float tw = twist * (1.0 - hot) * ((1.0 - r) * 3.4 + time * 0.5), sn = sin(tw), cs = cos(tw); vec2 q = mat2(cs, sn, -sn, cs) * vP * 0.0065;
       vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
-      float big = nz(q + vec2(0.0, -t)).r, n = big * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38, slope = big - nz(q + vec2(-0.04, 0.04 - t)).r;   // slope: how the gas leans to the light, from its large billows alone
-      float d = (1.0 - r) * 1.25 + (n - 0.5) * 1.5 - 0.12, body = smoothstep(0.0, 0.24, d) * smoothstep(1.0, 0.80, r), edge = body * (1.0 - smoothstep(0.12, 0.40, d));   // d: how far inside its torn edge
+      float big = nz(q + vec2(0.0, -t)).r, n = big * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38;
+      float d = (1.0 - r) * 1.25 + (n - 0.5) * 1.5 - 0.12; if (d <= 0.0) discard;   // nothing to see there: no need to work out the rest
+      float slope = big - nz(q + vec2(-0.04, 0.04 - t)).r, body = smoothstep(0.0, 0.24, d) * smoothstep(1.0, 0.80, r), edge = body * (1.0 - smoothstep(0.12, 0.40, d));   // d: how far inside its torn edge. slope: how the gas leans to the light, from its large billows alone
       float wisp = smoothstep(0.42, 0.95, nz(vec2(q.x * 0.9 + q.y * 0.5, q.y * 2.6 - q.x * 1.4) + wp * 0.5 + 0.17).g) * body * smoothstep(1.0, 0.45, r), light = clamp(0.6 + slope * 2.4 + (vQ.y - vQ.x) * 0.16, 0.2, 1.4);
       float dens = body * (0.10 + 0.34 * smoothstep(0.35, 0.8, n)) + edge * 0.18 + wisp * 0.34;
       vec3 gas = mix(color * light, mix(color, vec3(1.0), 0.12) * 1.1, clamp(edge * 0.3 + wisp * 0.6, 0.0, 1.0)), fl = mix(color * vec3(0.6, 0.24, 0.12), color * 1.2, smoothstep(0.42, 0.62, n)); fl = mix(fl, vec3(1.3, 0.9, 0.42), clamp(smoothstep(0.66, 0.82, n) * body + wisp * 0.3, 0.0, 1.0));
@@ -5499,9 +5500,9 @@ function updatePicks(dt) {
     else {
       p.mesh.position.set(TX(p.x), TY(p.y), 0);
       if (p.kind === 'heart') p.core.rotation.y = Math.sin(G.time * 3 + p.ph) * 0.7; else p.core.rotation.y += 5 * dt;
-      // Its halo opens a moment after it has burst out, and in a boss's shower only as the rings settle: a dozen halos on one spot looked like bubbles.
+      // Its halo opens a moment after it has burst out, and in a boss's shower only as the rings settle: a dozen halos on one spot looked like bubbles. (In real time while an introduction holds the game, whose card speaks of the halo.)
       if (p.open === undefined) { p.open = 0; p.late = FIN.on ? 0.6 : 0.16; }
-      p.open += dt; const ok = smooth(clamp((p.open - p.late) / 0.25, 0, 1)), hs = 26 * p.big * (1 + Math.sin(G.time * 7 + p.ph) * 0.16) * (0.4 + 0.6 * ok); p.halo.visible = ok > 0; p.halo.scale.set(hs, hs, 1);
+      p.open += IN.on ? realDt : dt; const ok = smooth(clamp((p.open - p.late) / 0.25, 0, 1)), hs = 26 * p.big * (1 + Math.sin(G.time * 7 + p.ph) * 0.16) * (0.4 + 0.6 * ok); p.halo.visible = ok > 0; p.halo.scale.set(hs, hs, 1);
     }
   }
   if (got) drawHud();   // once a frame, however many were collected
