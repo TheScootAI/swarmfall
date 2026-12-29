@@ -151,6 +151,13 @@ const VIEWS = {
   raymove: { strip: 6, gap: 2, f: () => { __rayStage(); __ray(180, 250, 2.2, { t: 1.05 }); __rayDraw(); window.__step = k => { __rays[0].ro.t += k / 60; __rayDraw(); }; } },
   raybeat: { strip: 6, gap: 27, f: () => { __rayStage(); __ray(180, 250, 1.6, { t: 0 }); __rayDraw(); window.__step = k => { __rays[0].ro.t += k / 60; __rayDraw(); }; } },
   rayturn: { strip: 6, gap: 14, f: () => { __rayStage(); const e = __ray(180, 250, 1.6, { t: 0 }); window.__step = k => { const o = e.ro; o.t += k / 60; const q = Math.min(1, o.t / 1.15); o.head = Math.PI - q * q * (3 - 2 * q) * 1.9; o.bank = -Math.sin(q * Math.PI) * 0.6; o.curl = -Math.sin(q * Math.PI) * 0.45; __rayDraw(); }; __step(0); } },
+  // amber (the pickup; the code's scrap). amber: both kinds large, each at three turns (the plain one's first is the Console's still pose); amberturn: a whole
+  // turn in 38 frames a 30th of a second apart, large, for the highlight; ambertrue: at its true size beside a wasp, a splitter, a flame cloud, a repair cross and
+  // enemy fire, then a boss's shower, and both again on another sky
+  amber: { f: () => { __amber(3, 4.6, [[1, 72, 230, -0.5, 0.24], [1, 201, 230, 1.6], [1, 330, 230, 3.7], [3, 72, 560, 0.3], [3, 201, 560, 2.4], [3, 330, 560, 4.5]]); } },
+  amberturn: { f: () => { __amber(3, 6, [[1, 100, 170, 0.4], [3, 290, 330, 1.1]]); const s = window.__swarmfall; window.__ap = s.G.picks.slice(); s.G.picks.length = 0; },
+    more: Array.from({ length: 76 }, (_, i) => ['amberturn' + String(i >> 1).padStart(2, '0'), 0, i % 2 ? null : () => { for (const p of window.__ap) p.core.rotation.y += 5 / 30; }]) },
+  ambertrue: { f: () => { __ambertrue(3); }, more: [['x', 0, () => __shower()], ['ambertrue-shower', 12], ['ambertrue-shower2', 40], ['x', 0, () => __ambertrue(15)], ['ambertrue2', 0], ['x', 0, () => __shower()], ['ambertrue2-shower', 30]] },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
@@ -168,6 +175,16 @@ window.__rayAt = y => { window.__swarmfall.P.y = y; };
 window.__rayStage = more => { const s = window.__swarmfall; __go(9, {}, 7); __clear(); [[1, 1], [7, 1], [1, 3], [7, 3], [2, 5], [6, 5]].forEach(([c, r]) => s.spawnEnemy('mite', c, r)); if (more) more(s); window.__x = 180; __step(170); s.G.eb.length = 0; document.getElementById('toast').style.visibility = 'hidden'; s.G.state = 'pause'; };
 window.__ray = (x, y, k, o = {}) => { const s = window.__swarmfall, e = s.spawnEnemy('ray', 0, 0, {}); e.state = 'form'; e.hp = e.maxHp = 1e9; e.rx = x; e.ry = y; e.rk = k; e.ro = o; (window.__rays = window.__rays || []).push(e); return e; };
 window.__rayDraw = () => { const s = window.__swarmfall; s.G.state = 'pause'; for (const e of window.__rays) { const o = e.ro; e.x = e.rx; e.y = e.ry; e.g.visible = true; e.g.position.set(s.TX(e.rx), s.TY(e.ry), o.z || 0); e.g.scale.setScalar(e.rk); s.rayHurt(e.g, o.hurt || 0); s.rayPose(e.g, o.t || 0, o.beat == null ? 1 : o.beat, o.bank || 0, o.curl || 0, o.head == null ? Math.PI : o.head); }  dispatchEvent(new Event('resize')); };
+window.__amber = (wave, k, list) => { const s = window.__swarmfall; __go(wave, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201; __step(40); s.P.y = 2000;
+  const ps = list.map(([w, x, y]) => { const p = s.spawnPick('scrap', x, y, w); p.vx = p.vy = 0; p.hold = 99; p.mesh.scale.setScalar(k); return p; }); __step(40); s.G.pb.length = 0; ps.forEach((p, i) => { p.core.rotation.y = list[i][3]; p.core.rotation.x = list[i][4] || 0; }); };
+window.__ambertrue = wave => { const s = window.__swarmfall, G = s.G; __go(wave, {}, 1); __clear(); if (wave !== 3) __skyGo(26); for (const p of G.picks) s.scene.remove(p.mesh); G.picks.length = 0; document.getElementById('ui').style.visibility = 'hidden'; window.__x = 330;
+  ['wasp', 'splitter', 'mite', 'wasp', 'beetle', 'splitter', 'weaver'].forEach((t, i) => { const e = s.spawnEnemy(t, i + 1, 1, i === 5 ? { elite: true } : {}); e.hp = e.maxHp = 1e9; }); __step(150); G.diveT = 99; s.launchCloud(1, 120, 330, 1); __step(70);
+  const pin = (k, x, y, w) => { const p = s.spawnPick(k, x, y, w); p.vx = p.vy = 0; p.hold = 99; return p; };
+  pin('scrap', 60, 150, 1); pin('scrap', 105, 150, 2); pin('scrap', 150, 150, 3); pin('heart', 200, 150); pin('scrap', 250, 150, 1); pin('scrap', 300, 150, 5); pin('scrap', 345, 150, 2);
+  pin('scrap', 90, 320, 1); pin('scrap', 150, 335, 3); pin('scrap', 215, 300, 1); pin('scrap', 260, 300, 2); pin('heart', 310, 300); pin('scrap', 60, 470, 1); pin('scrap', 120, 470, 2); pin('scrap', 180, 470, 3); pin('scrap', 240, 470, 1);
+  __step(50); G.pb.length = 0; G.eb.length = 0; for (let i = 0; i < 6; i++) G.eb.push({ x: 40 + i * 62, y: 225 + (i % 2) * 22, vx: 0, vy: 60, r: i % 3 ? 5 : 7, kind: 0, dead: false }); for (let i = 0; i < 5; i++) G.eb.push({ x: 75 + i * 60, y: 395 + (i % 2) * 20, vx: 0, vy: 60, r: 5, kind: 0, dead: false }); };
+window.__shower = () => { const s = window.__swarmfall, G = s.G; G.eb.length = 0; window.__x = 30; for (const p of G.picks) s.scene.remove(p.mesh); G.picks.length = 0; const r = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 30; i++) s.spawnPick('scrap', 201 + r(-40, 40), 250 + r(-30, 30)); s.spawnPick('heart', 201, 250); };
 window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; window.__x = 201;
   const es = types.map(t => { const e = s.spawnEnemy(t, 0, 0, t === 'boss' ? { tint: 0xff4f8b } : {}); e.state = 'form'; return e; }); s.G.state = 'pause'; s.G.eb.length = s.G.pb.length = 0;
   es.forEach((e, i) => { const x = (i % cols + 0.5) * 402 / cols - 201, y = 300 - Math.floor(i / cols) * (types.length > 6 ? 165 : 215); e.g.visible = true; e.g.position.set(x, y, 0); e.g.scale.setScalar(k * (e.elite ? 0.8 : 1)); e.g.rotation.set(0.2, 0.3, 0); }); }`;
