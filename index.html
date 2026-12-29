@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.2094';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.2b4b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1163,7 +1163,7 @@ const holoMat = (c, bands = 2.4) => glowing(new THREE.ShaderMaterial({
 // it: no model, but a few rounded shapes the eye's ray is tested against inside the lump (a body, a head, four wings in a V, so that it is never edge-on
 // as the lump turns), bent as it goes in, as resin bends light. It has no halo of its own: glow would show through the bug and wash it out.
 const amberMat = () => new THREE.ShaderMaterial({ fog: false,
-  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xb85f06) }, deep: { value: new THREE.Color(0x6a3003) }, bug: { value: new THREE.Color(0x1c0b02) } },
+  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xc06a08) }, deep: { value: new THREE.Color(0x9a4a06) }, bug: { value: new THREE.Color(0x1c0b02) } },
   vertexShader: `attribute vec2 amb; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vB = normalMatrix * normalize(position); vNo = normal; vV = -mv.xyz; vO = position; vE = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vAmb = amb; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
@@ -1175,24 +1175,26 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
     void main() {
       vec3 n = normalize(vN), v = normalize(vV); float nv = clamp(dot(n, v), 0.0, 1.0);
       vec3 L = normalize(vec3(-0.62, 0.66, 0.42)), O = normalize(vec3(0.5, -0.56, 0.66));   // the star, up and to the left as everywhere; and where its light comes out of the lump again
-      vec3 d = normalize(vO - vE); d = normalize(mix(d, refract(d, normalize(vNo), 0.65), 0.55));   // the eye's ray, bent as it goes in
+      vec3 d = normalize(vO - vE); d = normalize(mix(d, refract(d, normalize(vNo), 0.65), 0.3));   // the eye's ray, bent as it goes in
       float t = dot(n, O) * 0.5 + 0.5, in_ = smoothstep(0.0, 0.95, ell(vO, d, vec3(vAmb.y)));   // t: 0 on the star's side, 1 where its light comes out; in_: the ray passes through the lump's heart
-      vec3 c = mix(honey, gold, smoothstep(0.42, 0.92, t));
-      c = mix(c, deep, pow(1.0 - nv, 1.6) * 0.95) * (0.55 + 0.5 * t);
-      c += heart * in_ * in_ * (0.1 + 0.55 * t);
+      vec3 c = mix(honey, gold, smoothstep(0.58, 1.0, t));
+      c = mix(c, deep, pow(1.0 - nv, 1.6) * 0.85) * (0.55 + 0.5 * t);
+      c += heart * in_ * (0.03 + 0.75 * t * t * t);   // the light gathers on the side it comes out of, not in a round middle
       float R = vAmb.y; vec3 so = ry(rz(vO - vec3(-0.5, 0.35, 0.1) * R, 0.7), 0.9), sd = ry(rz(d, 0.7), 0.9);   // a sun spangle: a small round crack inside, that catches the light as the lump turns
-      c += heart * smoothstep(0.0, 0.5, ell(so, sd, vec3(0.5, 0.36, 0.03) * R)) * (0.06 + 0.4 * pow(abs(normalize(sd).z), 3.0));
+      c += heart * smoothstep(0.0, 0.5, ell(so, sd, vec3(0.5, 0.36, 0.03) * R)) * (0.03 + 0.2 * pow(abs(normalize(sd).z), 3.0));
+      for (int i = 0; i < 3; i++) { vec3 bp = (i == 0 ? vec3(0.56, 0.3, 0.12) : i == 1 ? vec3(0.4, 0.52, -0.2) : vec3(-0.46, -0.5, 0.2)) * R; float bm = ell(vO - bp, d, vec3(i == 0 ? 0.085 : 0.06) * R); c += heart * 0.9 * smoothstep(0.0, 0.5, bm) * (1.0 - 0.7 * smoothstep(0.5, 1.0, bm)); }   // three small bubbles
+      c = mix(c, bug, 0.6 * smoothstep(0.0, 0.5, ell(rz(vO - vec3(-0.6, 0.12, -0.25) * R, 0.8), rz(d, 0.8), vec3(0.11, 0.045, 0.07) * R)));   // and a fleck of bark
       float k = 0.0;
       if (vAmb.x > 0.5) {
-        vec3 o = rz(vO - vec3(0.2, -0.3, 0.0), 0.6); d = rz(d, 0.6);
-        float body = max(ell(o - vec3(0.0, -1.3, 0.0), d, vec3(1.25, 1.9, 1.1)), max(ell(o - vec3(0.0, 0.9, 0.0), d, vec3(1.1, 1.0, 1.0)), ell(o - vec3(0.0, 2.1, 0.0), d, vec3(0.75, 0.6, 0.7))));
+        vec3 o = rz(vO - vec3(0.1, -0.2, 0.0), 0.35); d = rz(d, 0.35);
+        float body = max(ell(o - vec3(0.0, -1.5, 0.0), d, vec3(1.6, 2.3, 1.5)), max(ell(o - vec3(0.0, 1.0, 0.0), d, vec3(1.35, 1.15, 1.25)), ell(o - vec3(0.0, 2.45, 0.0), d, vec3(0.95, 0.75, 0.9))));
         float w = 0.0;
-        for (float s = -1.0; s < 2.0; s += 2.0) { w = max(w, wing(o, d, s, vec3(2.9, 1.6, -0.5), vec3(2.9, 1.15, 0.2), 0.38, 0.6)); w = max(w, wing(o, d, s, vec3(2.2, -0.5, -0.4), vec3(2.1, 0.85, 0.16), -0.42, 0.6)); }
-        k = max(smoothstep(0.0, 0.35, body), 0.8 * smoothstep(0.0, 0.3, w));
+        for (float s = -1.0; s < 2.0; s += 2.0) { w = max(w, wing(o, d, s, vec3(2.7, 1.5, -0.4), vec3(2.5, 1.5, 0.5), 0.4, 0.6)); w = max(w, wing(o, d, s, vec3(2.3, -0.9, -0.4), vec3(1.9, 1.15, 0.45), -0.5, 0.6)); }
+        k = max(smoothstep(0.0, 0.35, body), 0.85 * smoothstep(0.0, 0.3, w));
         c = mix(c, bug * (0.6 + 0.8 * nv), k * 0.94);
       }
       vec3 h = normalize(L + v); float nh = max(dot(normalize(n + normalize(vB)), h), 0.0);   // the highlight goes by a rounder lump than the real one, or a worn face would flash white all over as it turned to the star
-      c += vec3(1.0, 0.97, 0.88) * (pow(nh, 200.0) * 2.0 + pow(nh, 40.0) * 0.06) * (1.0 - 0.65 * k);   // dimmer over the bug, which must not be washed out
+      c += vec3(1.0, 0.97, 0.88) * (pow(nh, 200.0) * 2.0 + pow(nh, 40.0) * 0.06) * (1.0 - k);   // none over the bug, which must not be washed out
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -4897,12 +4899,13 @@ function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for
 // The pickups' models. Amber (the code's scrap) is a tumbled lump: a ball pressed against a few flat faces that have worn round, squeezed thinner one way
 // and set aslant, so that its outline changes as it turns. Its surface is the shader's (amberMat). A richer lump is larger, with a bug in it.
 // The repair cross is green with a paler one let into each face. They turn, so they have no back.
-// amberGeo: size R, squeeze [x, y, z], the faces [x, y, z, how near the middle] (a direction, any length), how it is set aslant (about z, then x), how finely made.
-function amberGeo(R, sq, faces, tz, tx, rich, detail) {
+// dent: [x, y, z (of length 1), how deep]. amberGeo: size R, squeeze [x, y, z], the faces [x, y, z, how near the middle] (a direction, any length), how it is set aslant (about z, then x), how finely made.
+function amberGeo(R, sq, faces, tz, tx, rich, detail, dent) {
   const base = new THREE.IcosahedronGeometry(1, detail), a = base.attributes.position, n = a.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), F = faces.map(f => { const l = Math.hypot(f[0], f[1], f[2]); return [f[0] / l, f[1] / l, f[2] / l, f[3]]; });
   const cz = Math.cos(tz), sz = Math.sin(tz), cx = Math.cos(tx), sx = Math.sin(tx);
   const at = (x, y, z) => { const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; let r = 1;
-    for (const f of F) { const h = x * f[0] + y * f[1] + z * f[2]; if (h > 0.05) { const q = f[3] / h, k = 0.22, t = clamp(0.5 + 0.5 * (q - r) / k, 0, 1); r = lerp(q, r, t) - k * t * (1 - t); } }   // the lesser of the two, with the corner between them rounded
+    for (const f of F) { const h = x * f[0] + y * f[1] + z * f[2]; if (h > 0.05) { const q = f[3] / h, k = 0.28, t = clamp(0.5 + 0.5 * (q - r) / k, 0, 1); r = lerp(q, r, t) - k * t * (1 - t); } }   // the lesser of the two, with the corner between them rounded
+    if (dent) r *= 1 - dent[3] * Math.exp(-(1 - (x * dent[0] + y * dent[1] + z * dent[2])) / 0.09);   // a dent: a hollow worn into one side
     r *= R * (1 + 0.04 * Math.sin(3.3 * x + 1.1) * Math.sin(2.7 * y + 0.3) + 0.03 * Math.sin(4.1 * z + 2 * x));
     const X = x * r * sq[0], Y = y * r * sq[1], Z = z * r * sq[2], X1 = X * cz - Y * sz, Y1 = X * sz + Y * cz; return [X1, Y1 * cx - Z * sx, Y1 * sx + Z * cx]; };
   for (let i = 0; i < n; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), p = at(x, y, z), e = 0.03;
@@ -4912,8 +4915,8 @@ function amberGeo(R, sq, faces, tz, tx, rich, detail) {
     pos.set(p, i * 3); nor.set([nx / l, ny / l, nz / l], i * 3); }
   base.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); const am = new Float32Array(n * 2); for (let i = 0; i < n; i++) { am[i * 2] = rich; am[i * 2 + 1] = R * 0.52; } g.setAttribute('amb', new THREE.BufferAttribute(am, 2)); g.computeBoundingSphere(); return g;
 }
-const AMBER = { plain: amberGeo(7.4, [1, 0.88, 0.74], [[1, 0.5, 0.2, 0.76], [-0.7, 0.7, 0.4, 0.8], [-0.4, -1, 0.3, 0.76], [0.3, 0.2, -1, 0.8], [0.4, -0.3, 1, 0.84], [-1, -0.1, -0.5, 0.82]], 0.5, 0.3, 0, 3),
-  rich: amberGeo(10.4, [1, 0.94, 0.72], [[1, 0.25, 0.3, 0.76], [-1, 0.6, -0.2, 0.74], [-0.6, -0.8, 0.5, 0.8], [0.6, -1, -0.4, 0.78], [0.2, 1, -0.6, 0.78], [0, 0.3, 1, 0.88], [-0.3, -0.2, -1, 0.86]], 0.35, 0.2, 1, 4) };
+const AMBER = { plain: amberGeo(8.6, [1, 0.86, 0.74], [[1, 0.5, 0.2, 0.62], [-0.7, 0.7, 0.4, 0.84], [-0.4, -1, 0.3, 0.8], [0.3, 0.2, -1, 0.82], [0.4, -0.3, 1, 0.86], [-1, -0.1, -0.5, 0.84]], 0.5, 0.3, 0, 4, [-0.62, -0.5, 0.6, 0.2]),
+  rich: amberGeo(10.6, [1, 0.94, 0.72], [[1, 0.25, 0.3, 0.78], [-1, 0.6, -0.2, 0.76], [-0.6, -0.8, 0.5, 0.82], [0.6, -1, -0.4, 0.8], [0.2, 1, -0.6, 0.8], [0, 0.3, 1, 0.9], [-0.3, -0.2, -1, 0.88]], 0.35, 0.2, 1, 5) };
 const PICK_KIT = (() => { const GR = 0x2fe868;
   return { heart: [['box', GR, 13, 5, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['box', GR, 5, 13, 5, 0, 0, 0, 0, 0, 0, 'paint'], ['slab', 0xa8ffc8, 9.4, 2, 5.6, 0, 0, 0, 0, 0, 0, 'lit'], ['slab', 0xa8ffc8, 2, 9.4, 5.6, 0, 0, 0, 0, 0, 0, 'lit']] }; })();
 // A pickup's model, for the field and for the Console: its core, which turns, and its halo.
