@@ -930,7 +930,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.9604';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.2f80';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2685,7 +2685,7 @@ const ET = {
   // The Void Ray, met only on a chase swarm (CHASE): about a third of the field across. hull: its body for every hit, fitted to the drawn wings
   // and turning with it (bodyD2); its tail is no part of it, so a shot passes through. r: half the thickness a blast or a ring is measured from.
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
-  ray: { hp: 150, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
+  ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -2962,7 +2962,7 @@ const CHASE = {
   // first: the swarm's first; every: seconds between two; most: how many rays gather at once; rest: seconds before the same one can again. Never with the ship nearer than `near` to its tail or
   // further aside than `cone` (radians off straight down), nor from a young one. r, speed: the barb's size for hits, and its pace against usual fire. One that has lost `sore` of its health answers `soon`, once.
   // curl: how far the tail hooks round; back: seconds in which it swings to rest.
-  sting: { first: 5, every: [2, 3], most: 2, rest: 6, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
+  sting: { first: 5, every: [2.3, 3.4], most: 2, rest: 6, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
   // Its mites (the owner: "more mites escorting"): how many go with each ray in turn, and their places round it, on its flanks and behind (`roam`: how far each strays from its own).
   // stay: the share that never leaves a living ray, and swims off with it. The others peel off and dive at the ship `peel` seconds after they have risen, within `near` of it, and so does one whose
   // ray is dead; but no more than `most` are ever on their way down at once, `gap` seconds apart. pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
