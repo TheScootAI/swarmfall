@@ -927,7 +927,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.8803';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.4071';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -7962,20 +7962,20 @@ function drawShop() {
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
   $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
   if (docked && !MIDRUN_SHOP) {   // nothing is bought while docked: the shop shows only what the boss has just earned, as cassettes to look at
-    $('shop').innerHTML = bare && note ? '<div class="rack"><div class="berth"><span class="art">' + PIC_BERTH + '</span><p>' + note + '</p></div></div>' : nm && !test ? '<div class="rack">' + G.newMods.map(id => { const s = SHOPBY[id]; return '<div class="card r0"><span class="art">' + upPic('m:' + id) + '</span><span class="rar">New module</span><span class="nm">' + s.n + '</span><span class="ds">' + modText(s, 0) + '</span></div>'; }).join('') + '</div>' : '';
-    fitScreens(); return;
+    $('shop').innerHTML = bare && note ? '<div class="rack"><div class="berth"><span class="art">' + PIC_BERTH + '</span><p>' + note + '</p></div></div>' : nm && !test ? '<div class="rack">' + G.newMods.map(id => { const s = SHOPBY[id]; return '<div class="card r0' + (upxOn('m:' + id) ? ' pix' : '') + '"><span class="art"' + upxTag('m:' + id) + '>' + upPic('m:' + id) + '</span><span class="rar">New module</span><span class="nm">' + s.n + '</span><span class="ds">' + modText(s, 0) + '</span></div>'; }).join('') + '</div>' : '';
+    fitScreens(); upxAsk($('shop')); return;
   }
   $('shop').innerHTML = GROUPS.map(([key, name, blurb]) => {
     const rows = SHOP.map((s, i) => {
       if (s.g !== key || !meta.mods.includes(s.id)) return '';
       const lv = mlv(s.id), max = s.cost.length, cost = s.cost[lv];
       const state = lv >= max ? 'max' : cost > meta.scrap ? 'dear' : 'buy';   // the whole cassette is the button: fitted for good, too dear, or ready to buy
-      return '<button class="item ' + state + (fresh(s.id) ? ' fresh' : '') + '" data-i="' + i + '"' + (state === 'buy' ? '' : ' disabled') + '><span class="art">' + upPic('m:' + s.id) + '</span><span class="nm">' + s.n + (fresh(s.id) ? ' <em class="flag">New</em>' : '') + '</span>' +
+      return '<button class="item ' + state + (fresh(s.id) ? ' fresh' : '') + '" data-i="' + i + '"' + (state === 'buy' ? '' : ' disabled') + '><span class="art"' + upxTag('m:' + s.id) + '>' + upPic('m:' + s.id) + '</span><span class="nm">' + s.n + (fresh(s.id) ? ' <em class="flag">New</em>' : '') + '</span>' +
         '<span class="price">' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</span><span class="ds">' + modText(s, lv) + '</span>' + lamps(lv, lv, max, 'Level ' + lv + ' of ' + max) + '</button>';
     }).join('');
     return rows ? '<h3 class="grp">' + name + ' <span>' + blurb + '</span></h3><div class="rack">' + rows + '</div>' : '';
   }).join('') + '<p class="fine locked">' + (next ? 'Next module: ' + SHOPBY[next].n + '. Destroy a boss you have not beaten before and the station will fit it. ' + (SHOP.length - meta.mods.length) + ' still to earn.' : 'Every module is fitted.') + '</p>';
-  fitScreens();
+  fitScreens(); upxAsk($('shop'));   // the modules' pictures (booster pictures)
 }
 // The station between runs: browsing and upgrading modules ('browse'), as opposed to docking mid-run ('station').
 function openStation() { if (G.state !== 'title') { titleScene(); $('hud').hidden = true; } G.state = 'browse'; drawShop(); show('scrStation', 'btnStationLaunch'); }
@@ -8296,7 +8296,7 @@ function cxPicOpen(id) {
   if (id === 'beetle') { m.shut = true; const near = fit(); m.shut = false; m.far = fit(); m.near = near; } else fit();   // the beetle: the camera steps back a little as its wings open
   CXP.live = m;
 }
-function cxRedo() { CXP.got = {}; UPX.got = {}; CXP.dirty = true; if (screenUp === 'scrConsole' && !CX.open) cxPicList(); }   // the graphics chip lost everything: draw them again
+function cxRedo() { CXP.got = {}; upxLost(); CXP.dirty = true; if (screenUp === 'scrConsole' && !CX.open) cxPicList(); }   // the graphics chip lost everything: draw them again
 // From frame(), just before the room behind the Console is drawn. dt: the real time since the last time.
 function cxPics(dt) {
   if (renderer.getContext().isContextLost()) return;
@@ -8330,10 +8330,10 @@ function drawConsole() {
     $('cxBody').innerHTML = lists.map(([head, list]) => {
       const got = list.filter(x => x.seen).length; seen += got; all += list.length;
       return '<h3 class="grp">' + head + ' <span>' + got + ' of ' + list.length + '</span></h3>' + '<div class="rack">' + list.map(x => x.seen
-        ? '<button class="item cx' + (x.r >= 0 ? ' r' + x.r : '') + '" type="button" data-id="' + x.key + '"><span class="art' + (x.art ? '' : ' pic') + '" aria-hidden="true">' + (x.art ? upPic(x.art) : '') + '</span><span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
+        ? '<button class="item cx' + (x.r >= 0 ? ' r' + x.r : '') + '" type="button" data-id="' + x.key + '"><span class="art' + (x.art ? '' : ' pic') + '" aria-hidden="true"' + (x.art ? upxTag(x.art) : '') + '>' + (x.art ? upPic(x.art) : '') + '</span><span class="nm">' + cxEsc(x.name) + '</span><span class="tg">' + cxEsc(x.tag) + '</span></button>'
         : '<div class="cx locked"><i class="dot">?</i><span class="nm">???</span></div>').join('') + '</div>';
     }).join('');
-    cxPicOpen(''); cxPicList();
+    cxPicOpen(''); cxPicList(); upxAsk($('cxBody'));
     $('cxEyebrow').textContent = "Ship's console"; $('cxTitle').textContent = 'Console';
     $('cxNote').textContent = (CX.tab === 'e' ? 'Logged ' + seen + ' of ' + all + '. Each one is logged the first time you meet it.' : 'Logged ' + seen + ' of ' + all + '. A booster is logged once a shuttle offers it, a module once the station fits it.') + ' Tap one to read it.';
   }
@@ -8369,8 +8369,8 @@ $('cxBack').onclick = () => { if (CX.open) cxGo(''); else show('scrTitle', 'btnC
 // down it, from UPX.D; depth is how far along z a thing stands, and the models are turned (aim), never the camera.
 const PICB = 3, PICG = 4;
 for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(PICB); l.layers.enable(PICG); }
-const UPX = { got: {}, want: [], key: '', off: new URLSearchParams(location.search).get('pics') === 'off', rt: null, glow: null, mat: null, aa: true, q: null, back: null, shots: 0, ms: 0, keep: 160000, ghosts: {}, clouds: [],
-  D: 110, cam: new THREE.PerspectiveCamera(40, 1, 5, 4000), tint: [[0.60, 0.66, 0.84], [0.16, 0.78, 1.0], [1.0, 0.62, 0.16]],   // tint: the backdrop's light by rarity: steel, cyan, gold
+const UPX = { got: {}, want: [], key: '', off: new URLSearchParams(location.search).get('pics') === 'off', rt: null, glow: null, mat: null, aa: true, q: null, back: null, shots: 0, ms: 0, keep: 160000, ghosts: {}, clouds: [], sheets: {}, at0: [0, 0],
+  D: 110, cam: new THREE.PerspectiveCamera(40, 1, 5, 4000), tint: [[0.60, 0.66, 0.84], [0.16, 0.78, 1.0], [1.0, 0.62, 0.16], [0.62, 0.5, 0.95]],   // tint: the backdrop's light by rarity: steel, cyan, gold; the last is a module's, the station's violet
   v: new THREE.Vector3(), v2: new THREE.Vector3(), v3: new THREE.Vector3(), mx: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, col: new THREE.Color(), size: new THREE.Vector2() };
 const upxOn = id => !UPX.off && GFX.q > 0 && !!UPSHOT[id];
 // The stage a picture is set on. Everything is placed in the world round its middle: x right, y up, z toward the eye; the
@@ -8409,15 +8409,36 @@ function upxStage(id) {
     // Enemy fire: a ball of radius r.
     eshot(x, y, z, r, back) { const k = back ? 'ebB' : 'eb'; setQuad(Q[k], n[k], 0, x, y, z, 0, 1, r * 2.6, r * 2.6, x * 0.031, 0, r, 1, 0, 1, 1, 1); Q[k].instanceMatrix.array[n[k]++ * 16 + 13] = 0; },
     // Lightning between two points of one depth.
-    zap(p0, p1, seed, back) { const m = back ? 'fxB' : 'fx', len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; setQuad(Q[m], n[m]++, FXK.bolt, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, p0[2], (p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len, len / 2, 20, seed, 0, 0, 0.32, 1, 0.12, 0.42, 1); },
+    zap(p0, p1, seed, back, hw = 20) { const m = back ? 'fxB' : 'fx', len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; setQuad(Q[m], n[m]++, FXK.bolt, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, p0[2], (p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len, len / 2, hw, seed, 0, 0, 0.32, 1, 0.12, 0.42, 1); },
+    ball(x, y, z, r, back) { const m = back ? 'fxB' : 'fx'; setQuad(Q[m], n[m]++, FXK.ball, x, y, z, 0, 1, r * 2.08, r * 2.08, 0, 0, r, 0.2, 1, 0.10, 0.36, 1); },
+    wave(x, y, z, r, k, c, back) { const m = back ? 'fxB' : 'fx'; setQuad(Q[m], n[m]++, FXK.wave, x, y, z, 0, 1, r + 10, r + 10, 0, 0, r, 0.34, k, c[0], c[1], c[2]); },
     drone() { return kitMesh('drone', DRONE_KIT, M.craft, 0); },
+    hound() { const g = kitMesh('hound', HOUND_KIT, M.craft, 0), t = kitMesh('hound-tail', HOUND_TAIL, M.craft, 0); t.position.y = -7.2; g.add(t); return g; },
+    eagle() { const g = new THREE.Group(); g.add(kitMesh('eagle', EAGLE_KIT.body, M.craft), kitMesh('eagle-glow', EAGLE_KIT.glow, M.foeGlow), part(geo.plane, SHIPM.flame, 8, 22, 1, 0, -16, 0)); return g; },
+    mine(lamp = 0xffb469) { const g = K.kit('mine', MINE_KIT); g.add(K.kit('mine-lamp' + lamp, [['dome', lamp, 3.1, 2.2, 3.1, 0, 0, 6.2, 0, Math.PI / 2, 0, 'lit']], M.foeGlow)); return g; },
+    pod() { const g = kitMesh('mine-pod', POD_KIT, M.craft); g.add(kitMesh('mine-pod-glow', POD_GLOW, M.foeGlow)); return g; },
+    relay() { return kitMesh('relay', RELAY_KIT, M.craft); },
+    emp() { return K.kit('emp', [['ico', 0x2b3a78, 0.62, 0.62, 0.62, 0, 0, 0, 0, 0, 0, 'metal'], ['torusT', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 0, 0, 'lit'], ['torusT', 0xbfe9ff, 0.72, 0.72, 0.72, 0, 0, 0, 0, 1.5708, 0, 'lit'], ['oct', 0xeaf8ff, 0.3, 1, 0.3, 0, 0, 0, 0, 0, 0, 'lit']], M.foe); },
+    // One of the ship's own missiles (a Seeker Pod's), in its metal with an orange band: nose along +y.
+    seeker() { const g = K.kit('seeker', [['missile', 0xdfe4ff, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'paint'], ['collar', 0xff8a36, 2.7, 1.6, 2.7, 0, 2.2, 0, 0, 0, 0, 'lit'], ['cone', 0x232a55, 1.5, 3.2, 1.5, 0, 5.9, 0, 0, 0, 0, 'dark'], ...round(3, ['fang', 0x38cfff, 2.4, 3, 0.6, 3.2, -5, 0, 0, 0, 0, 'paint'])]); return g; },
+    // A sheet of the game's (the Shield Relay's dome, the Rail Cannon's bolt) with uniforms of this picture's own.
+    sheet(key, src, w, h, set) { const m = UPX.sheets[key] || (UPX.sheets[key] = src.material.clone()); m.userData.glow = src.material.userData.glow; for (const k in set) m.uniforms[k].value = set[k]; if (m.uniforms.fxTime) m.uniforms.fxTime.value = U.time || 0; const o = part(geo.plane, m, w, h, 1); o.frustumCulled = false; o.renderOrder = src.renderOrder; return o; },
+    // The workbench every module's picture stands on: a metal top seen from a little above, racks behind, a pair of clamps `clamp` above the top (0: none).
+    // What it returns sets parts on it, in the bench's own measures (x right, y up from the top, z toward the eye), and says where such a point is in the world.
+    bench(clamp = 0, wide = 21) { const g = new THREE.Group(), DK = 0x2a3160, MID = 0x59639c, HL = 0xaeb6dc, INK = 0x121634, tilt = 0.42, y0 = -19, c = Math.cos(tilt), sn = Math.sin(tilt);
+      const top = [['box', MID, 170, 3, 60, 0, -1.5, -4, 0, 0, 0, 'metal'], ['box', DK, 170, 14, 4, 0, -9, 25, 0, 0, 0, 'metal'], ['slab', HL, 170, 0.8, 1, 0, -0.6, 26.2, 0, 0, 0, 'metal'], ...[-52, -18, 18, 52].map(x => ['slab', INK, 0.7, 0.5, 58, x, 0.1, -4, 0, 0, 0, 'matte']), ['slab', INK, 170, 0.5, 0.7, 0, 0.1, 8, 0, 0, 0, 'matte'],
+        ['slab', INK, 190, 80, 1, 0, 34, -36, 0, 0, 0, 'matte'], ...[-58, -20, 20, 58].map(x => ['bar', DK, 2.4, 80, 4, x, 36, -33, 0, 0, 0, 'metal']), ['box', DK, 190, 3, 8, 0, 30, -32, 0, 0, 0, 'metal'], ['box', DK, 190, 3, 8, 0, 56, -32, 0, 0, 0, 'metal'],
+        ...[[-40, 12, 0x35448c], [0, 9, 0x5663a8], [39, 13, 0x4a3a8a]].map(([x, h, col]) => ['box', col, 22, h, 6, x, 31.5 + h / 2, -30, 0, 0, 0, 'paint'])];
+      if (clamp) top.push(...both(['box', DK, 30, 4.5, 6, wide + 20, clamp, 0, 0, 0, 0, 'metal'], ['box', HL, 3.2, 10, 8, wide + 4, clamp, 0, 0, 0, 0, 'metal'], ['cyl', DK, 3.4, clamp, 3.4, wide + 30, clamp / 2, 0, 0, 0, 0, 'dark'], ['box', MID, 12, 2, 12, wide + 30, 1, 0, 0, 0, 0, 'metal']));
+      g.add(K.kit('bench' + clamp + '-' + wide, top), K.kit('bench-glow', [[-46, 0x9ff3ff], [-6, 0x9ff3ff], [33, 0xd8c8ff]].map(([x, col]) => ['slab', col, 2.4, 1.2, 0.6, x, 34.5, -26.6]), M.foeGlow)); g.rotation.x = tilt; K.put(g, 0, y0, 0);
+      return { g, add(o, x, y, z, sc = 1) { o.position.set(x, y, z); o.scale.multiplyScalar(sc); g.add(lay(o)); return o; }, at(x, y, z) { return [x, y0 + y * c - z * sn, y * sn + z * c]; } }; },
     bomb() { return kitMesh('cluster-bomb', CLUSTER_KIT, M.foe); },
     foe(type) { return buildEnemy(type, BOSS_TINT[0]); },
     // A point `a` units from p along dir (both [x, y, z]; dir need not be of length one).
     along(p, dir, a) { const l = Math.hypot(dir[0], dir[1], dir[2]) || 1; return [p[0] + dir[0] / l * a, p[1] + dir[1] / l * a, p[2] + dir[2] / l * a]; },
     // One of your shots from tail p0 to head p1, as the eye sees it: kd as in the game (0 cannon, 2 drone, 4 shrapnel). wide: its thickness against the game's.
-    bolt(p0, p1, kd, wide = 1, back) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, len = Math.hypot(x1 - x0, y1 - y0) || 1;
-      const c = PB_RGB[kd], w = (kd === 5 ? 1.25 : kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * wide, k = back ? 'pbB' : 'pb';
+    bolt(p0, p1, kd, wide = 1, back, col) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const c = col || PB_RGB[kd], w = (kd === 5 ? 1.25 : kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * wide, k = back ? 'pbB' : 'pb';
       setQuad(Q[k], n[k]++, 0, (x0 + x1) / 2, (y0 + y1) / 2, zc, (x1 - x0) / len, (y1 - y0) / len, len / 2, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]); },
     // One quad of the effects, exactly as setQuad takes it (kind: a name in FXK; c: an rgb constant such as SEEKER_RGB).
     fx(kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, c, q = 0, back) { const m = back ? 'fxB' : 'fx'; setQuad(Q[m], n[m]++, FXK[kind], x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, lin(c[0]), lin(c[1]), lin(c[2]), q); },
@@ -8443,7 +8464,7 @@ function upxShoot(id, cv) {
   if (!UPX.rt) { const gl = renderer.getContext(); UPX.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;
     UPX.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: UPX.aa ? 4 : 0 });
     UPX.glow = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    UPX.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: UPX.rt.texture }, g: { value: UPX.glow.texture }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+    if (!UPX.mat) UPX.mat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, g: { value: null }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
       fragmentShader: `uniform sampler2D t, g; uniform vec2 px; varying vec2 vUv;
         vec3 halo(float lod) { vec2 o = px * exp2(lod) * 0.5; return (textureLod(g, vUv + o, lod).rgb + textureLod(g, vUv - o, lod).rgb + textureLod(g, vUv + vec2(o.x, -o.y), lod).rgb + textureLod(g, vUv + vec2(-o.x, o.y), lod).rgb) * 0.25; }
         void main() { vec3 c = texture2D(t, vUv).rgb + halo(1.0) * 0.40 + halo(2.0) * 0.28 + halo(3.0) * 0.16 + halo(4.0) * 0.08; vec2 q = vUv * 2.0 - 1.0; c *= 1.0 - 0.22 * dot(q, q) * dot(q, q);
@@ -8453,10 +8474,10 @@ function upxShoot(id, cv) {
   try {
     shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
     const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
-    const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55); cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
-    cam.position.set(wide ? wide[0] : 0, wide ? wide[1] : 0, UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
+    const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55) * (U.zoom || 1), at = U.at || UPX.at0; cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
+    cam.position.set((wide ? wide[0] : 0) + at[0], (wide ? wide[1] : 0) + at[1], UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
     scene.add(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); renderer.setClearColor(0x000000, 1);
-    UPX.rt.setSize(Math.round(w * over), Math.round(h * over)); UPX.glow.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); UPX.mat.uniforms.px.value.set(2 / w, 2 / h);
+    UPX.rt.setSize(Math.round(w * over), Math.round(h * over)); UPX.glow.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); UPX.mat.uniforms.px.value.set(2 / w, 2 / h); UPX.mat.uniforms.t.value = UPX.rt.texture; UPX.mat.uniforms.g.value = UPX.glow.texture;
     renderer.setRenderTarget(UPX.rt); cam.layers.set(PICB); renderer.render(scene, cam);
     renderer.autoClear = false; renderer.clearDepth(); cam.layers.set(PIC); renderer.render(scene, cam); renderer.autoClear = true;
     FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
@@ -8466,19 +8487,35 @@ function upxShoot(id, cv) {
     shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
   UPX.shots++; UPX.ms = performance.now() - t0;
 }
-// The wells of a screen just written ([data-upx]: a card's .art, a Console page's .shot) wait their turn: one a frame.
-function upxAsk(box) {
-  UPX.want.length = 0; if (UPX.off || GFX.q === 0) return;
+// The wells of a screen just written ([data-upx]: a card's .art, a shop row's, a Console line's and a Console page's
+// .shot) wait their turn. more: add to those already waiting (a screen written in parts).
+function upxAsk(box, more) {
+  if (!more) UPX.want.length = 0; if (UPX.off || GFX.q === 0 || !box) return;
   for (const el of box.querySelectorAll('[data-upx]')) if (UPSHOT[el.dataset.upx]) UPX.want.push({ id: el.dataset.upx, el, tries: 0 });
 }
+const upxTag = id => upxOn(id) ? ' data-upx="' + id + '"' : '';   // for a well's tag: it asks for the picture of `id`, if there is one
+// What a phone pays. A picture is drawn only when a well on screen asks for it, one a frame, on a frame the game draws
+// anyway (so behind the Console and the Upgrade bay no oftener than the field is drawn there), and never while the
+// ship is flying (UPX.calm: the states with a menu up). What is kept is small canvases, at most UPX.cap bytes of them:
+// past that the ones longest unused and not on screen are let go, and drawn again if asked for. They are ordinary 2D
+// canvases, so a lost graphics chip (webglcontextrestored) costs none of them; only the buffers are made anew (upxLost).
+// The first picture of all also compiles the shaders it needs, which is the one slow moment; the title does that in an
+// idle moment (upxPrime), so that it is not paid on the first booster card in the middle of a run.
+UPX.calm = { title: 1, browse: 1, draft: 1, station: 1, pause: 1, dead: 1 }; UPX.cap = 14e6; UPX.bytes = 0; UPX.tick = 0; UPX.primed = false; UPX.idle = performance.now() + 2500;
+function upxKeep(name, cv) {
+  UPX.got[name] = cv; cv.upxAt = ++UPX.tick; UPX.bytes += cv.width * cv.height * 4;
+  if (UPX.bytes > UPX.cap) for (const k of Object.keys(UPX.got).sort((a, b) => UPX.got[a].upxAt - UPX.got[b].upxAt)) { const c = UPX.got[k]; if (UPX.bytes <= UPX.cap * 0.8) break; if (c.isConnected || c === cv) continue; UPX.bytes -= c.width * c.height * 4; c.width = c.height = 0; delete UPX.got[k]; }
+}
+function upxLost() { if (UPX.rt) { UPX.rt.dispose(); UPX.glow.dispose(); UPX.rt = UPX.glow = null; } }   // the graphics chip's memory went: the buffers are made again by the next picture
+function upxPrime() { UPX.primed = true; if (UPX.off || GFX.q === 0 || UPX.shots) return; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; upxShoot('rapid', cv); } catch (e) { } }
 // From frame(), just before the frame is drawn: the next well gets its picture, the kept one if there is one of its size.
 function upxStep() {
   const a = UPX.want.shift(), el = a.el; if (!el.isConnected || GFX.q === 0 || renderer.getContext().isContextLost()) return;
-  const key = GFX.q + ' ' + dpr(); if (key !== UPX.key) { UPX.key = key; UPX.got = {}; }
+  const key = GFX.q + ' ' + dpr(); if (key !== UPX.key) { UPX.key = key; UPX.got = {}; UPX.bytes = 0; }
   const cw = el.clientWidth, ch = el.clientHeight, k = Math.min(3, Math.max(2, dpr()), canvas.width / (cw || 1), canvas.height / (ch || 1)), w = Math.floor(cw * k), h = Math.floor(ch * k), name = a.id + ' ' + w + ' ' + h;
   if (!w || !h) { if (++a.tries < 40) UPX.want.push(a); return; }   // its screen is not up yet
-  let cv = UPX.got[name];
-  try { if (!cv) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; upxShoot(a.id, cv); if (w * h <= UPX.keep) UPX.got[name] = cv; } el.replaceChildren(cv); el.classList.add('photo'); }   // a card's is kept; a Console page's, which is large, is drawn each time
+  let cv = UPX.got[name]; if (cv && cv.isConnected && cv.parentNode !== el) cv = null;   // one canvas cannot be in two wells
+  try { if (!cv) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; upxShoot(a.id, cv); if (w * h <= UPX.keep) upxKeep(name, cv); } else cv.upxAt = ++UPX.tick; el.replaceChildren(cv); el.classList.add('photo'); }   // a card's is kept; a Console page's, which is large, is drawn each time
   catch (e) { console.warn('booster picture', e); }   // the flat picture stays
   if (!UPX.want.length && UPX.rt) { UPX.rt.setSize(4, 4); UPX.glow.setSize(4, 4); }   // done: give the buffers' memory back
 }
@@ -8506,7 +8543,7 @@ const UPSHOT = {
     const cx = -3, cy = -2;
     K.boom(cx, cy, -20, 38, SEEKER_RGB, 0.42, 0.63, true); K.boom(cx, cy, -20, 29, SEEKER_RGB, 0.14, 0.37, true); K.ring(cx, cy, -20, 50, [1, 0.6, 0.3], 0.3, 0.3, 0.2, true); K.star(cx, cy, -20, 36, SEEKER_RGB, 0.6, 0.7, true); K.light(cx, cy, -20, 17, [1, 0.86, 0.6], 0.8, true);
     for (let k = 0; k < 4; k++) { const a = 0.95 + k * TAU / 4 + (k === 0 ? 0.5 : 0), z = [8, 4, 22, 14][k], far = 29 - z * 0.12, s = 6.2 + z * 0.08, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far;
-      const b = K.put(K.bomb(), x, y, z, s); b.rotation.set(a * 1.3, a * 2.1, a); K.light(x, y, z, s * 2.3, [1, 0.5, 0.18], 0.4);
+      const b = K.put(K.kit('let', [['ico', 0xdfe4ff, 0.86, 0.86, 0.86, 0, 0, 0, 0, 0, 0, 'paint'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 0, 0, 'lit'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 1.5708, 0, 'lit']]), x, y, z, s); b.rotation.set(a * 1.3, a * 2.1, a); K.light(x, y, z, s * 2.3, [1, 0.5, 0.18], 0.4);
       K.spark([x - Math.cos(a) * s, y - Math.sin(a) * s, z], Math.cos(a), Math.sin(a), 11, 3, SEEKER_RGB, 0.2, k * 0.37); }   // its trail, back toward the blast
     K.put(K.aim(K.foe('beetle'), [0.15, 1, 0.1], [0.3, -0.3, 1]), 27, 27, -40, 1.35);
   } },
@@ -8518,20 +8555,21 @@ const UPSHOT = {
     K.star(tip[0], tip[1], tip[2], 13, HIT_RGB, 0.7, 0.8);
     for (let i = 0; i < 7; i++) { const a = 0.8 + (i - 3) * 0.5, d = 6 + (i * 7 % 5); K.spark([tip[0] + Math.cos(a) * d, tip[1] + Math.sin(a) * d, tip[2]], Math.cos(a), Math.sin(a), 3.4, 1, HIT_RGB, 0.2 + 0.1 * (i % 3), i * 0.29); }
   } },
-  // Side Thrusters: the ship banked hard over at the end of a sideways warp, its afterimages strung out behind it.
-  thrust: { r: 0, time: 0.4, wide: [-4, 0], hot: [0.3, 0], dir: [1, 0.04], lum: 0.8, cool: [26, 4, 40, 9000, 0x5fe8ff, 260], build(K) {
-    const nose = [0.1, 0.9, -0.42], y = -3;
-    [[-30, 0.04], [-16, 0.08], [-2, 0.15]].forEach(([x, o], i) => K.put(K.aim(K.ghost(o), nose, [0.35 + i * 0.1, 0.1, 0.85]), x, y, 0, 1.3, true));
-    K.put(K.aim(K.ship(12), nose, [0.72, 0.1, 0.7]), 16, y, 8, 1.4);
-    for (let i = 0; i < 8; i++) K.spark([-8 + (i * 13 % 17), y + 12 + (i - 3.5) * 5.6, 0], 1, 0, 9 + (i * 5 % 7), 1.1, HIT_RGB, 0.35, i * 0.3, true);
-    K.fx('jet', -4, y + 1, 9, 1, 0, 9, 4.2, 0.3, 0, 0, 0.4, 1, [0.6, 0.95, 1]);
+  // Side Thrusters: the ship at the end of a sideways warp, banked, and two clear afterimages of where it was.
+  thrust: { r: 0, time: 0.4, wide: [-4, 0], hot: [0.4, 0], dir: [1, 0.04], lum: 0.8, cool: [30, 4, 40, 9000, 0x5fe8ff, 260], build(K) {
+    const nose = [0.06, 0.92, -0.38], y = -4;
+    K.put(K.aim(K.ghost(0.1), nose, [0.2, 0.1, 0.9]), -37, y, 0, 0.95, true); K.put(K.aim(K.ghost(0.26), nose, [0.36, 0.1, 0.9]), -10, y, 0, 1.02, true);
+    K.put(K.aim(K.ship(12), nose, [0.66, 0.1, 0.75]), 21, y, 8, 1.2);
+    for (let i = 0; i < 4; i++) K.spark([-2 + i * 5, y + 24 - i * 3.5, 0], 1, 0, 16 - i * 2, 1.2, HIT_RGB, 0.3, i * 0.3, true);
+    K.fx('jet', 3, y + 2, 9, 1, 0, 8, 3.6, 0.3, 0, 0, 0.4, 1, [0.6, 0.95, 1]);
   } },
-  // Hull Plate: the ship close up under bolted plates, an enemy's shot breaking on one.
-  plate: { r: 0, time: 0.9, hot: [0.1, 0.1], dir: [0.2, 0.98], lum: 0.8, warm: [18, 14, 34, 9000, 0xffd0c0, 300], build(K) {
-    const s = K.ship(10), pos = [-4, -8, 12];
-    s.add(K.kit('plate', [...both(['shipWing', 0xdfe4fa, 0.84, 0.84, 1.4, 0.9, -0.9, 1.6, 0, 0, -0.06, 'metal'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 6, -4, 2.9, 0, 0, 0, 'dark'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 10.4, -7.4, 2.7, 0, 0, 0, 'dark'], ['oct', 0x232a55, 0.75, 0.75, 0.75, 5, -7.6, 2.9, 0, 0, 0, 'dark']), ['hullS', 0xdfe4fa, 4.3, 7, 3.7, 0, 1.5, 0.5, 0, 0, 0, 'metal'], ['slab', 0x232a55, 9, 0.7, 4, 0, 4.4, 0.6, 0, 0, 0, 'dark'], ['slab', 0x232a55, 9, 0.7, 4, 0, -1.6, 0.6, 0, 0, 0, 'dark']]));
-    K.put(K.aim(s, [-0.22, 0.86, -0.46], [0.2, 0.35, 0.9]), pos[0], pos[1], pos[2], 1.8);
-    const h = K.along(K.along(pos, K.way(s, 1, 0, 0), 17), K.way(s, 0, 0, 1), 6);
+  // Hull Plate: one thick riveted plate over the ship's wing, an enemy's shot breaking on it.
+  plate: { r: 0, time: 0.9, hot: [0.2, 0.15], dir: [0.2, 0.98], lum: 0.8, warm: [22, 12, 34, 9000, 0xffd0c0, 300], build(K) {
+    const s = K.ship(10), pos = [-9, -10, 10];
+    s.add(K.kit('plate', [['shipWing', 0x2b3470, 0.8, 0.8, 2.4, 1.3, -1.2, 1.5, 0, 0, -0.06, 'metal'], ['shipWing', 0x6a76ac, 0.66, 0.66, 2.6, 2.5, -2, 1.6, 0, 0, -0.06, 'metal'],
+      ...[[5.4, -3.4], [10.6, -7.6], [4.6, -8], [8.2, -5.2], [13.4, -9.6], [8.4, -8.6]].map(([x, y]) => ['oct', 0xdfe4ff, 0.85, 0.85, 0.85, x, y, 3.2, 0, 0, 0, 'metal'])]));
+    K.put(K.aim(s, [-0.3, 0.84, -0.45], [-0.12, 0.38, 0.92]), pos[0], pos[1], pos[2], 2.0);
+    const h = K.along(K.along(K.along(pos, K.way(s, 1, 0, 0), 17), K.way(s, 0, 1, 0), -10), K.way(s, 0, 0, 1), 8);
     K.eshot(h[0] + 3, h[1] + 4, h[2], 5.5); K.star(h[0], h[1], h[2], 15, HIT_RGB, 0.6, 0.9); K.ring(h[0], h[1], h[2], 9, HIT_RGB, 0.8, 0.2, 0);
     for (let i = 0; i < 7; i++) { const a = 0.3 + i * 0.75, d = 9 + (i * 7 % 4); K.spark([h[0] + Math.cos(a) * d, h[1] + Math.sin(a) * d, h[2]], Math.cos(a), Math.sin(a), 4, 1.1, HIT_RGB, 0.25, i * 0.31); }
     K.eshot(30, 34, -20, 5, true);
@@ -8591,19 +8629,20 @@ const UPSHOT = {
     K.star(6, 5, 12, 24, CRIT_RGB, 0.6, 1);
     for (let i = 0; i < 8; i++) { const a = 0.2 + i * TAU / 8; K.spark([6 + Math.cos(a) * 15, 5 + Math.sin(a) * 15, 12], Math.cos(a), Math.sin(a), 4.5, 1.2, CRIT_RGB, 0.2, i * 0.3); }
   } },
-  // Volatile Payload: a destroyed enemy goes up and takes the ones beside it with it.
-  blast: { r: 1, time: 0.4, wide: [0, 0], lum: 0.5, hot: [0, 0], dir: [0.2, 0.98], warm: [0, 0, 16, 12000, 0xffb070, 300], build(K) {
-    const c = pale(ET.mite.col, HUE.fire);
-    K.boom(0, 0, -8, 27, c, 0.2, 0.41, true); K.ring(0, 0, -8, 36, [1, 0.6, 0.3], 0.8, 0.3, 0.4, true); K.star(0, 0, -8, 30, c, 0.6, 0.8, true);
-    K.hit(K.put(K.aim(K.foe('wasp'), [0.3, 0.9, 0], [-0.4, -0.2, 0.9]), -25, 8, 2, 1.6)); K.hit(K.put(K.aim(K.foe('mite'), [-0.3, 0.9, 0], [0.4, -0.3, 0.9]), 25, -9, 6, 1.6)); K.put(K.aim(K.foe('weaver'), [0, 1, 0], [0.1, -0.3, 0.9]), 7, 30, -24, 1.4);
-    for (let i = 0; i < 9; i++) { const a = 0.3 + i * TAU / 9, d = 20 + (i * 7 % 6); K.spark([Math.cos(a) * d, Math.sin(a) * d, 0], Math.cos(a), Math.sin(a), 5, 1.3, pale(ET.mite.col), 0.25, i * 0.3); }
+  // Volatile Payload: one enemy bursts, and its ring of fire reaches the enemy beside it.
+  blast: { r: 1, time: 0.4, wide: [0, 0], lum: 0.4, hot: [-0.25, -0.2], dir: [0.6, 0.8], warm: [-14, -10, 20, 14000, 0xff9a40, 300], build(K) {
+    const x = -15, y = -11, o = [1, 0.5, 0.14];
+    K.boom(x, y, -6, 25, SEEKER_RGB, 0.24, 0.41, true); K.star(x, y, -6, 34, SEEKER_RGB, 0.6, 0.9, true); K.light(x, y, -6, 15, [1, 0.86, 0.6], 0.9, true);
+    K.ring(x, y, 0, 40, o, 1, 0.3, 0.12); K.ring(x, y, 0, 37, o, 0.5, 0.6, 0.4);
+    for (let i = 0; i < 6; i++) { const a = 0.5 + i * TAU / 6, d = 17 + (i * 7 % 5); const sh = K.put(K.kit('shard', [['tet', ET.mite.col, 2.6, 2.6, 2.6, 0, 0, 0, 0, 0, 0, 'shell']], M.foe), x + Math.cos(a) * d, y + Math.sin(a) * d, 4, 1); sh.rotation.set(a, a * 2, a * 3); K.spark([x + Math.cos(a) * (d + 7), y + Math.sin(a) * (d + 7), 4], Math.cos(a), Math.sin(a), 5, 1.2, SEEKER_RGB, 0.25, i * 0.3); }
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.3, 0.9, 0], [-0.4, -0.2, 0.9]), 21, 9, 2, 1.7));
   } },
-  // Ricochet: a shot strikes one enemy and bounces off into another.
-  rico: { r: 1, time: 0.7, wide: [2, 0], hot: [-0.1, -0.1], dir: [0.5, 0.86], build(K) {
-    K.hit(K.put(K.aim(K.foe('wasp'), [0.3, 0.92, 0.1], [-0.3, -0.3, 0.9]), -14, 8, 0, 1.6)); K.put(K.aim(K.foe('triplet'), [0.2, 0.9, 0], [-0.3, -0.2, 0.9]), 27, 22, -14, 1.5);
-    K.bolt([-4, -44, 10], [-7, -30, 10], 0, 1.6); K.bolt([-8, -27, 10], [-10.5, -14, 10], 0, 1.8);
-    K.star(-11, -10, 10, 15, HIT_RGB, 0.6, 0.9);
-    K.bolt([-7, -8, 10], [5, 0, 6], 0, 1.6); K.bolt([8, 2, 5], [19, 10, 0], 0, 1.5);
+  // Ricochet: a shot strikes one enemy, large in front, and bounces off it at a plain angle.
+  rico: { r: 1, time: 0.7, wide: [2, 0], hot: [-0.1, -0.2], dir: [0.5, 0.86], build(K) {
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.1, 0.95, 0.1], [-0.2, -0.35, 0.9]), -8, 9, 0, 1.9));
+    K.bolt([-36, -46, 10], [-27, -34, 10], 0, 1.7); K.bolt([-25, -31, 10], [-14, -17, 10], 0, 2.1);
+    K.star(-11, -13, 10, 17, HIT_RGB, 0.6, 0.9); K.ring(-11, -13, 10, 9, HIT_RGB, 0.8, 0.2, 0);
+    K.bolt([-5, -15, 10], [12, -21, 10], 0, 1.9); K.bolt([16, -22.5, 10], [34, -29, 10], 0, 1.6);
   } },
   // Flame Cloud: a wasp dives through the fire and comes out burning.
   flame: { r: 1, time: 3, wide: [0, 2], lum: 0.4, hot: [0, 0.2], dir: [0, 1], warm: [0, 10, 26, 12000, 0xff9a40, 300], build(K) {
@@ -8612,10 +8651,14 @@ const UPSHOT = {
     for (let i = 0; i < 7; i++) { const x = 9 + Math.sin(i * 2.1) * 9 + i, y = -2 + i * 5; K.fx('puff', x, y, 10 - i * 2, 0, 1, 6 + i, 6 + i, i * 0.37, 0.15 + i * 0.1, 0, 0.1, 0.9, FLAME_RGB); K.spark([x - 3, y + 2, 12], 0.3, 1, 4, 1.1, FLAME_RGB, 0.2 + i * 0.08, i * 0.3); }
     K.put(K.foe('mite'), -19, 20, -16, 1.2, true);
   } },
-  // Scavenger: an enemy goes up and leaves a haul of amber.
+  // Scavenger: an enemy breaks up and one rich lump of amber comes out of it.
   scav: { r: 1, time: 0.5, wide: [0, 0], lum: 0.6, hot: [-0.2, 0.2], dir: [0.6, 0.8], build(K) {
-    const c = pale(ET.beetle.col, HUE.fire); K.boom(-14, 14, -30, 24, c, 0.32, 0.4, true); K.star(-14, 14, -30, 22, c, 0, 0.6, true);
-    K.put(K.pick('scrap', 4), 11, -7, 30, 1.75); K.put(K.pick('scrap', 1), -24, -17, 4, 1.25); K.put(K.pick('scrap', 2), 14, 25, -12, 1.2); K.put(K.pick('scrap', 1), -30, 26, -30, 1);
+    const c = pale(ET.beetle.col, HUE.fire), x = -14, y = 15;
+    K.boom(x, y, -20, 25, c, 0.3, 0.4, true); K.star(x, y, -20, 26, c, 0.6, 0.7, true);
+    K.hit(K.put(K.aim(K.foe('beetle'), [0.5, 0.8, 0.2], [-0.4, -0.2, 0.9]), x - 4, y + 3, -18, 1.3));
+    for (let i = 0; i < 6; i++) { const a = 0.2 + i * TAU / 6, d = 18 + (i * 7 % 6); const sh = K.put(K.kit('shardB', [['tet', ET.beetle.col, 2.6, 2.6, 2.6, 0, 0, 0, 0, 0, 0, 'shell']], M.foe), x + Math.cos(a) * d, y + Math.sin(a) * d, -10, 1); sh.rotation.set(a, a * 2, a * 3); }
+    K.put(K.pick('scrap', 4), 13, -11, 24, 1.75);
+    for (let j = 0; j < 4; j++) K.spark([x + 8 + j * 5, y - 7 - j * 5, 0], 1, -1, 4.5, 1.1, CRIT_RGB, 0.25 + 0.1 * j, j * 0.3, true);
   } },
   // Sentry Satellite: the satellite, close, firing up into the swarm.
   sentry: { r: 1, time: 0.9, wide: [2, 4], hot: [0.2, 0.2], dir: [0.6, 0.8], cool: [-4, -2, 44, 9000, 0x7dffc8, 300], build(K) {
@@ -8625,7 +8668,218 @@ const UPSHOT = {
     K.star(tip[0], tip[1], tip[2], 8, [0.49, 1, 0.78], 0.6, 0.7);
     K.put(K.foe('wasp'), 33, 30, -40, 1.2); K.put(K.foe('mite'), 2, 36, -60, 1.2);
   } },
+  // Laser Drone: the drone, close, its thin yellow beam burning a wasp in flight.
+  beam: { r: 2, time: 0.6, wide: [2, 2], hot: [0.3, 0.3], dir: [0.7, 0.71], lum: 0.7, build(K) {
+    const nose = [0.62, 0.66, -0.4], pos = [-22, -24, 20], tip = K.along(pos, nose, 16), t = [22, 22, -14];
+    K.put(K.aim(K.laser(), nose, [-0.3, 0.3, 0.9]), pos[0], pos[1], pos[2], 2.6);
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.5, 0.8, 0.2], [-0.4, -0.2, 0.9]), t[0], t[1], t[2], 1.7));
+    K.beam(tip, [t[0] - 3, t[1] - 3, 0], 3.4); K.star(t[0] - 3, t[1] - 3, 4, 13, [1, 0.8, 0.3], 0.6, 0.9); K.light(tip[0], tip[1], tip[2], 6, [1, 0.85, 0.4], 0.8);
+    for (let i = 0; i < 5; i++) K.fx('fire', t[0] + 2 + i * 3, t[1] + 6 + i * 3.4, 6, 0, 1, 7 - i * 0.6, 7 - i * 0.6, i * 0.37, 0.1 + i * 0.09, 0.1, 0.2, 0.8, [1, 0.28, 0.03], 0.25);
+  } },
+  // Seeker Pod: a homing missile, close, curving in on its flame toward an enemy.
+  missile: { r: 2, time: 0.5, wide: [0, 2], hot: [0.3, 0.35], dir: [0.5, 0.86], lum: 0.7, warm: [-14, -18, 30, 9000, 0xff9a40, 260], build(K) {
+    const nose = [0.52, 0.72, -0.45], pos = [-4, -4, 16];
+    K.put(K.aim(K.seeker(), nose, [-0.4, 0.3, 0.86]), pos[0], pos[1], pos[2], 1).scale.set(2, 3, 2);
+    const pts = [[-12, -15, 12], [-21, -24, 9], [-31, -31, 6], [-42, -35, 3], [-54, -36, 0]];
+    for (let i = 0; i < pts.length - 1; i++) K.bolt(pts[i + 1], pts[i], 1, 1.5 - i * 0.25);
+    K.boom(-13, -15, 12, 7, SEEKER_RGB, 0.12, 0.3, false, 1); K.light(-12, -14, 12, 10, SEEKER_RGB, 0.6);
+    K.put(K.aim(K.foe('beetle'), [0.1, 0.95, 0.1], [-0.3, -0.3, 0.9]), 30, 31, -30, 1.3);
+  } },
+  // Arc Caster: lightning leaps from the ship to the nearest enemy and on to the one beside it.
+  arc: { r: 2, time: 0.3, wide: [0, 4], hot: [-0.2, -0.3], dir: [0.3, 0.95], lum: 0.6, cool: [0, 0, 30, 12000, 0x6fa8ff, 300], build(K) {
+    K.put(K.aim(K.ship(), [0.2, 0.9, -0.4], [-0.2, 0.4, 0.9]), -17, -23, 0, 1.35);
+    K.hit(K.put(K.aim(K.foe('mite'), [0, 1, 0], [0.1, -0.3, 0.9]), 6, 18, 0, 1.7)); K.hit(K.put(K.aim(K.foe('mite'), [0, 1, 0], [-0.1, -0.3, 0.9]), 33, 3, 0, 1.3));
+    const a = [-11, -4, 12], b = [4, 15, 12], c = [30, 4, 12];
+    K.zap(a, b, 0.3, false, 26); K.zap(a, b, 1.7, false, 18); K.zap(b, c, 2.9, false, 22);
+    K.star(b[0], b[1], 12, 15, [0.6, 0.8, 1], 0.6, 0.9); K.star(c[0], c[1], 12, 10, [0.6, 0.8, 1], 0.6, 0.8); K.light(a[0], a[1], 12, 9, [0.6, 0.8, 1], 0.8);
+  } },
+  // Ball Lightning: the ball, large, arcing to an enemy on each side as it climbs.
+  orb: { r: 2, time: 0.8, wide: [0, 0], hot: [0, 0], dir: [0, 1], lum: 0.5, cool: [0, -2, 30, 14000, 0x6fa8ff, 300], build(K) {
+    K.ball(0, -3, 0, 17, true); K.light(0, -3, 0, 30, [0.3, 0.5, 1], 0.4, true);
+    K.hit(K.put(K.aim(K.foe('wasp'), [0.2, 0.9, 0], [0.3, -0.3, 0.9]), -29, 22, 0, 1.4)); K.hit(K.put(K.aim(K.foe('triplet'), [0, 1, 0], [-0.3, -0.3, 0.9]), 30, 14, 0, 1.5));
+    K.zap([-9, 6, 10], [-25, 19, 10], 0.7, false, 22); K.zap([10, 3, 10], [27, 12, 10], 2.1, false, 22); K.star(-26, 20, 10, 11, [0.6, 0.8, 1], 0.6, 0.8); K.star(28, 13, 10, 11, [0.6, 0.8, 1], 0.6, 0.8);
+    for (let i = 0; i < 5; i++) K.spark([-8 + i * 4, -26 - (i * 7 % 9), 0], 0, 1, 7, 1, [0.5, 0.7, 1], 0.4, i * 0.3, true);
+  } },
+  // Eagle Strike: the fighter crosses the picture, banked, and its line of bombs goes off behind it.
+  eagle: { r: 2, time: 0.6, wide: [4, 0], hot: [-0.3, -0.2], dir: [1, 0.3], lum: 0.5, warm: [-20, -8, 20, 12000, 0xff9a40, 300], build(K) {
+    K.put(K.aim(K.eagle(), [0.9, 0.34, -0.2], [-0.3, 0.55, 0.78]), 14, 9, 14, 1.9);
+    [[-44, -12, 15, 0.5], [-27, -7, 18, 0.34], [-10, -2, 12, 0.16]].forEach(([x, y, r, age], i) => { K.boom(x, y, -14, r, SEEKER_RGB, age, 0.3 + i * 0.37, true); K.ring(x, y, -14, r * 1.25, [1, 0.6, 0.3], 0.6, 0.3, 0.3, true); });
+    K.put(K.foe('mite'), -34, -29, -14, 1.2); K.put(K.foe('mite'), -6, -27, -14, 1.2);
+  } },
+  // Rail Cannon: the ship at the foot of one huge pale bolt, straight up through everything.
+  rail: { r: 2, time: 0.2, wide: [0, 6], hot: [0, 0.2], dir: [0, 1], lum: 0.4, cool: [0, -10, 30, 14000, 0xd8c8ff, 300], build(K) {
+    K.put(K.sheet('rail', railMesh, 20, 120, { age: 0.12, half1: 10 }), 0, 34, -2, 1, true); K.light(0, -18, 0, 20, RAIL_RGB, 0.8, true);
+    K.put(K.aim(K.ship(), [0, 0.92, -0.4], [0, 0.4, 0.9]), 0, -29, 6, 1.25);
+    K.hit(K.put(K.foe('beetle'), 2, 14, 0, 1.2)); K.hit(K.put(K.foe('mite'), -3, 37, -10, 1.2));
+    K.star(0, -14, 8, 18, RAIL_RGB, 0.6, 1); for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1; K.spark([sd * (11 + (i * 5 % 7)), -4 + i * 6, 4], sd, 0.5, 5, 1.1, RAIL_RGB, 0.25, i * 0.3); }
+  } },
+  // Minefield: one horned mine, close, and the ring the pod has spun out behind it.
+  mine: { r: 2, time: 0.4, wide: [0, 0], hot: [0.2, 0.25], dir: [0.5, 0.86], lum: 1.1, cool: [20, 20, 10, 9000, 0xdfe4ff, 300], warm: [-10, -6, 40, 9000, 0xffc890, 300], build(K) {
+    const m = K.put(K.mine(), -11, -10, 26, 2.2); m.rotation.set(-0.95, 0.7, 0.3); K.light(-6, -5, 40, 9, MINE_RGB, 0.7);
+    const px = 18, py = 20; K.put(K.pod(), px, py, -30, 0.9).rotation.set(0.3, 0, 0.4);
+    for (let i = 0; i < 6; i++) { const a = 0.3 + i * TAU / 6; if (i === 3) continue; const q = K.put(K.mine(), px + Math.cos(a) * 27, py + Math.sin(a) * 27, -30, 0.62); q.rotation.set(-0.9, a, a); }
+    K.ring(px, py, -30, 27, MINE_RGB, 0.25, 0.4, 0.3, true);
+  } },
+  // Fire Hound: the drone at the ship's side breathes a cone of fire over an enemy.
+  hound: { r: 1, time: 0.9, wide: [2, 2], hot: [0.15, 0.2], dir: [0.6, 0.8], lum: 0.5, warm: [0, 0, 26, 12000, 0xff9a40, 300], build(K) {
+    const nose = [0.62, 0.7, -0.35], pos = [-25, -26, 18], tip = K.along(pos, nose, 22);
+    K.put(K.aim(K.hound(), nose, [-0.35, 0.3, 0.88]), pos[0], pos[1], pos[2], 2.3);
+    for (let i = 0; i < 9; i++) { const u = i / 8, p = K.along(tip, nose, 4 + u * 62), r = 5 + u * 17, w = Math.sin(i * 2.4) * u * 7; K.fx('fire', p[0] - w, p[1] + w, p[2] * 0.3, 0, 1, r, r, i * 0.37, 0.04 + 0.46 * u, 0.1, 0.2, 0.9 - 0.4 * u, [1, 0.25 + 0.2 * (1 - u), 0.03], 0.25, true); }
+    K.fx('jet', tip[0] + 3, tip[1] + 3, tip[2], -0.7, -0.7, 9, 5, 0.3, 0, 0, 0.35, 1, [1, 0.5, 0.12]);
+    K.hit(K.put(K.aim(K.foe('mite'), [0.2, 0.9, 0.1], [-0.3, -0.3, 0.9]), 23, 24, -10, 1.5));
+  } },
+  // Toxic Toot: the foul cloud puffing out behind the ship.
+  toot: { r: 1, time: 2, wide: [0, -4], lum: 0.6, hot: [0, 0.3], dir: [0.2, 0.98], build(K) {
+    K.cloud(-6, -19, -8, 31, TOOT_COL, 0, 1, true); K.cloud(9, -30, -8, 20, TOOT_COL, 0, 0.8, true);
+    K.put(K.aim(K.ship(0), [0.3, 0.86, -0.42], [-0.2, 0.42, 0.88]), 9, 13, 10, 1.45);
+    for (let i = 0; i < 5; i++) K.fx('puff', 3 - i * 3.4, -2 - i * 5, 12, 0, 1, 4 + i * 1.6, 4 + i * 1.6, i * 0.37, 0.2 + i * 0.12, 0, 0.1, 0.85, TOOT_RGB);
+  } },
+  // EMP Bomb: its blue ring rolls out, and the enemies it has reached hang dead and sparking.
+  emp: { r: 2, time: 0.5, wide: [0, 0], hot: [0, 0], dir: [0, 1], lum: 0.3, cool: [0, 0, 20, 12000, 0x6fc0ff, 300], build(K) {
+    K.wave(-6, -6, -4, 43, 1, [0.44, 0.75, 1], true); K.ring(-6, -6, -4, 43, [0.44, 0.75, 1], 1, 0.3, 0.1, true); K.ring(-6, -6, -4, 24, [0.44, 0.75, 1], 0.4, 0.6, 0.3, true);
+    K.put(K.emp(), -6, -6, 10, 15).rotation.set(0.5, 0.4, 0.2); K.light(-6, -6, 10, 14, [0.6, 0.85, 1], 0.6);
+    const m = K.put(K.aim(K.foe('wasp'), [0.5, 0.6, 0.3], [-0.5, -0.3, 0.8]), 22, 20, 4, 1.5), q = K.put(K.aim(K.foe('mite'), [-0.6, 0.6, 0.2], [0.5, -0.2, 0.8]), -30, 14, 4, 1.4);
+    K.zap([14, 24, 14], [30, 15, 14], 0.4, false, 9); K.zap([-36, 18, 14], [-24, 10, 14], 1.9, false, 9);
+  } },
+  // Arc Coil: a hit throws lightning on to two enemies near by.
+  chain: { r: 2, time: 0.9, wide: [0, 0], hot: [0, -0.1], dir: [0.3, 0.95], lum: 0.6, cool: [0, -4, 30, 12000, 0x6fa8ff, 300], build(K) {
+    K.hit(K.put(K.aim(K.foe('beetle'), [0.1, 0.95, 0.1], [-0.2, -0.3, 0.9]), 0, -4, 0, 1.75));
+    K.put(K.aim(K.foe('mite'), [0, 1, 0], [0.3, -0.3, 0.9]), -30, 26, -10, 1.25); K.put(K.aim(K.foe('wasp'), [0, 1, 0], [-0.3, -0.3, 0.9]), 31, 24, -10, 1.25);
+    K.bolt([-3, -46, 12], [-1, -27, 12], 0, 1.8); K.star(0, -19, 14, 14, HIT_RGB, 0.6, 0.9);
+    K.zap([-4, -14, 14], [-25, 20, 14], 0.9, false, 24); K.zap([4, -14, 14], [26, 19, 14], 2.3, false, 24); K.star(-26, 21, 14, 10, [0.6, 0.8, 1], 0.6, 0.8); K.star(27, 20, 14, 10, [0.6, 0.8, 1], 0.6, 0.8);
+  } },
+  // Overdrive: the ship run hot, a long flame behind it and shot upon shot ahead, seen from the front quarter.
+  over: { r: 2, time: 1.2, flame: 1.6, wide: [0, 0], hot: [-0.2, 0.3], dir: [-0.6, 0.8], lum: 0.7, warm: [10, -12, 30, 12000, 0xffb070, 260], build(K) {
+    const nose = [-0.55, 0.66, -0.5], pos = [9, -10, 4], up = [0.3, 0.4, 0.86], s = K.put(K.aim(K.ship(30), nose, up), pos[0], pos[1], pos[2], 1.2), right = K.way(s, 1, 0, 0), tip = K.along(pos, nose, 24);
+    for (const side of [-1, 1]) { const o = K.along(tip, right, side * 5.5); for (let i = 0; i < 6; i++) { const a = 3 + i * 19 + (side > 0 ? 8 : 0); K.bolt(K.along(o, nose, a), K.along(o, nose, a + 13), 0, 2 + i * 0.16); } }
+    K.star(tip[0], tip[1], tip[2], 13, HIT_RGB, 0.6, 1); K.ring(tip[0], tip[1], tip[2], 9, HIT_RGB, 0.9, 0.2, 0);
+    for (let i = 0; i < 6; i++) { const p = K.along(pos, nose, -28 - i * 5); K.spark([p[0] + (i % 2 ? 4 : -4), p[1], p[2]], -nose[0], -nose[1], 5, 1.2, THRUST_RGB, 0.3, i * 0.3); }
+  } },
+  // Time Dilation: the enemy's shots bunch up and crawl inside a pale field round the ship.
+  slow: { r: 2, time: 0.5, wide: [0, 4], hot: [-0.1, -0.3], dir: [0.2, 0.98], lum: 0.6, build(K) {
+    const c = [0.8, 0.86, 1], x = -6, y = -24;
+    K.put(K.aim(K.ship(), [0.15, 0.9, -0.4], [-0.15, 0.42, 0.9]), x, y, 0, 1.2);
+    K.ring(x, y, 0, 50, c, 0.7, 0.3, 0.15, true); K.ring(x, y, 0, 36, c, 0.4, 0.6, 0.15, true); K.ring(x, y, 0, 22, c, 0.25, 0.9, 0.15, true); K.light(x, y, 0, 52, c, 0.12, true);
+    [[20, 42, 5.4], [14, 22, 5.4], [11, 12, 5.4], [9.5, 5, 5.4]].forEach(([sx, sy, r], i) => { K.eshot(sx, sy, 0, r, true); if (i) for (let j = 1; j < 4; j++) K.ring(sx + j * 0.9, sy + j * 2.6, 0, r * 0.9, [1, 0.3, 0.38], 0.5 / j, i + j * 0.3, 0, true); });
+    K.eshot(-30, 38, 0, 5.4, true); K.eshot(-25, 14, 0, 5.4, true); for (let j = 1; j < 4; j++) K.ring(-25 - j * 1.2, 14 + j * 2.6, 0, 4.9, [1, 0.3, 0.38], 0.5 / j, j * 0.3, 0, true);
+  } },
+  // Confusion Gas: an enemy comes out of the cloud turned round, and rams one of its own.
+  gas: { r: 2, time: 2.2, wide: [0, 0], lum: 0.4, hot: [-0.2, -0.2], dir: [0.3, 0.95], build(K) {
+    K.cloud(-12, -12, -10, 35, CLOUD_COL[0], 0, 1, true);
+    K.put(K.aim(K.foe('wasp'), [0.72, 0.68, 0.1], [-0.3, -0.3, 0.9]), 5, 2, 8, 1.8); K.hit(K.put(K.aim(K.foe('mite'), [0.1, 0.95, 0], [0.4, -0.3, 0.9]), 27, 25, 4, 1.5));
+    K.star(18, 16, 12, 15, HIT_RGB, 0.6, 0.9);
+    for (let i = 0; i < 6; i++) K.fx('puff', -6 + i * 2.2, -8 + i * 2, 12, 0, 1, 7 - i * 0.7, 7 - i * 0.7, i * 0.37, 0.2 + i * 0.1, 0, 0.1, 0.8, GAS_RGB);
+  } },
+  // Reactive Nova: a ring of violet light bursts out of the struck ship and sweeps shots and enemies away.
+  nova: { r: 2, time: 0.3, wide: [0, 0], lum: 0.3, hot: [0, -0.05], dir: [0, 1], cool: [0, -4, 30, 14000, 0xc79aff, 300], build(K) {
+    const x = 0, y = -5;
+    K.wave(x, y, -6, 40, 1, [0.34, 0.12, 1], true); K.ring(x, y, -6, 40, NOVA_RGB, 1, 0.3, 0.1, true); K.ring(x, y, -6, 27, NOVA_RGB, 0.4, 0.6, 0.3, true);
+    K.put(K.aim(K.ship(), [0, 0.92, -0.4], [0, 0.4, 0.9]), x, y, 8, 1.15); K.star(x, y, 14, 30, NOVA_RGB, 0.6, 0.6);
+    K.hit(K.put(K.aim(K.foe('mite'), [0.6, -0.6, 0.3], [0.5, 0.4, 0.7]), 30, 28, 0, 1.2)); K.hit(K.put(K.aim(K.foe('wasp'), [-0.7, -0.5, 0.3], [-0.5, 0.4, 0.7]), -31, 26, 0, 1.2));
+    for (let i = 0; i < 10; i++) { const a = 0.3 + i * TAU / 10; K.spark([x + Math.cos(a) * 46, y + Math.sin(a) * 46, 0], Math.cos(a), Math.sin(a), 5, 1.2, NOVA_RGB, 0.3, i * 0.3); }
+  } },
+  // Shield Relay: a dome of light ahead of the ship, the enemy's shots stopping on it.
+  relay: { r: 1, time: 0.6, wide: [0, 2], lum: 0.6, hot: [0, 0.2], dir: [0.2, 0.98], build(K) {
+    const rip = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i === 0 ? -9 : i === 1 ? 12 : 0, i === 0 ? 14 : i === 1 ? 7 : 0, i < 2 ? 0.5 : -99));
+    K.put(K.sheet('dome', relayDome, 66, 66, { power: 1, low: 0, rip }), 0, 10, -4, 1, true);
+    K.put(K.relay(), 0, 10, 2, 1.5); K.light(0, 10, 6, 8, PEARL_RGB, 0.7);
+    K.eshot(-9, 26, 0, 5); K.star(-9, 24, 2, 11, PEARL_RGB, 0.6, 0.8); K.eshot(13, 19, 0, 5); K.star(12, 17, 2, 11, PEARL_RGB, 0.6, 0.8); K.eshot(27, 42, -10, 5, true); K.eshot(-28, 40, -10, 5, true);
+    K.put(K.aim(K.ship(), [0, 0.92, -0.4], [0, 0.4, 0.9]), 0, -31, 6, 1.0);
+  } },
 };
+// A station module's picture: the part itself on the Upgrade bay's workbench, under its work lamp. Never the ship in flight,
+// so that a module is not taken for a booster; one that shares a booster's idea shows the same thing as hardware.
+const upxMod = (o, build) => ({ r: 3, time: 0.5, zoom: 1.32, at: [0, 3], wide: [0, 0], hot: [0, 0.3], dir: [0, 1], lum: 0.8, warm: [4, 34, 46, 15000, 0xffe6cc, 400], cool: [-30, 6, 40, 5000, 0x8f7ae0, 300], ...o, build });
+const UPXP = (() => { const W0 = 0xf2f4ff, W1 = 0xaeb6dc, B = 0x38cfff, D = 0x232a55, V = 0x8f7ae0, OR = 0xffa04a;
+  return { W0, W1, B, D, V, OR,
+    cannon: [['cyl', W0, 2.6, 30, 2.6, 0, 2, 0, 0, 0, 0, 'paint'], ['cyl', W1, 3.5, 2, 3.5, 0, 8, 0, 0, 0, 0, 'metal'], ['cyl', W1, 3.5, 2, 3.5, 0, 1, 0, 0, 0, 0, 'metal'], ['box', D, 9, 11, 9, 0, -15, 0, 0, 0, 0, 'dark'], ['box', B, 9.4, 2, 9.4, 0, -12, 0, 0, 0, 0, 'paint'], ['cyl', D, 3.4, 4, 3.4, 0, 17, 0, 0, 0, 0, 'dark'], ['cyl', B, 2.2, 1.2, 2.2, 0, 19.4, 0, 0, 0, 0, 'lit']],
+    can: c => [['cyl', W0, 4.6, 15, 4.6, 0, 7.5, 0, 0, 0, 0, 'paint'], ['cyl', c, 4.8, 2.2, 4.8, 0, 10, 0, 0, 0, 0, 'lit'], ['cyl', c, 4.8, 1, 4.8, 0, 5.4, 0, 0, 0, 0, 'lit'], ['cyl', D, 3, 3, 3, 0, 16.4, 0, 0, 0, 0, 'dark'], ['cyl', D, 5, 1.4, 5, 0, 0.7, 0, 0, 0, 0, 'dark']] }; })();
+Object.assign(UPSHOT, {
+  // Tuned Cannons: one of the ship's cannons in the clamps, its muzzle alight.
+  'm:dmg': upxMod({}, K => { const b = K.bench(17, 24), c = b.add(K.kit('cannon', UPXP.cannon), -2, 17, 4, 1.25); c.rotation.set(0, 0, -1.2); const t = b.at(22, 25.5, 4); K.star(t[0], t[1], t[2], 12, HIT_RGB, 0.6, 0.9); K.ring(t[0], t[1], t[2], 7, HIT_RGB, 0.8, 0.2, 0); }),
+  // Feed Mechanism: a drum of rounds, and its belt running off to the gun.
+  'm:rate': upxMod({}, K => { const b = K.bench(), P = UPXP, n = 10;
+    b.add(K.kit('drum', [['torus', P.W1, 13, 13, 9, 0, 0, 0, 0, 0, 0, 'metal'], ['hex', P.D, 9, 9, 7, 0, 0, 0, 0, 0, 0, 'dark'], ['cyl', P.B, 2.4, 9, 2.4, 0, 0, 0, 0, Math.PI / 2, 0, 'lit'], ['box', P.D, 12, 4, 10, 0, -15, 0, 0, 0, 0, 'metal'],
+      ...round(n, ['drop', 0x9fe8ff, 1.7, 5, 1.7, 0, 13, 3, 0, 0, 0, 'lit']), ...[0, 1, 2, 3, 4].map(i => ['drop', 0x9fe8ff, 1.7, 5, 1.7, 17 + i * 5.5, -12 + i * 0.4, 3, 0, 0, 0, 'lit']), ['slab', P.D, 32, 1.6, 6, 28, -15.4, 2, 0, 0, 0.02, 'dark']]), -11, 18, 2, 1.15);
+    const t = b.at(-11, 18, 8); K.light(t[0], t[1], t[2], 9, HIT_RGB, 0.5); }),
+  // Mass Driver: a length of rail in its three coils, a streak of light run through it.
+  'm:speed': upxMod({}, K => { const b = K.bench(15, 30), P = UPXP;
+    const g = b.add(K.kit('driver', [['box', P.W0, 3, 58, 3, -3, 0, 0, 0, 0, 0, 'paint'], ['box', P.W0, 3, 58, 3, 3, 0, 0, 0, 0, 0, 'paint'], ...[-18, 0, 18].flatMap(y => [['torus', P.D, 8.5, 8.5, 8, 0, y, 0, 0, Math.PI / 2, 0, 'metal'], ['torus', P.B, 7, 7, 4, 0, y, 0, 0, Math.PI / 2, 0, 'lit']]), ['box', P.D, 11, 6, 9, 0, -29, 0, 0, 0, 0, 'dark']]), 0, 15, 4, 1); g.rotation.set(0, 0, -Math.PI / 2 + 0.12);
+    const a = b.at(-34, 11, 4), z = b.at(40, 20, 4); K.bolt(a, z, 0, 1.1); [-18, 0, 18].forEach(x => { const q = b.at(x, 15 + x * 0.12, 4); K.light(q[0], q[1], q[2], 10, HIT_RGB, 0.35); }); }),
+  // Training Rig: a projector throwing up one of the simulation's holograms.
+  'm:simrate': upxMod({ lum: 0.6 }, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('proj', [['hex', P.D, 13, 13, 4, 0, 2, 0, 0, Math.PI / 2, 0, 'metal'], ['hex', P.W1, 10, 10, 2, 0, 4.4, 0, 0, Math.PI / 2, 0, 'metal'], ['cyl', 0x8fdcff, 6, 0.8, 6, 0, 5.6, 0, 0, 0, 0, 'lit']]), 0, 0, 4, 1.3);
+    const h = K.foe('mite'); h.traverse(m => { if (m.isMesh) m.material = M.holo; }); h.rotation.set(0.42, 0.5, 0); b.add(h, 0, 28, 4, 1.7);
+    const a = b.at(0, 8, 4), t = b.at(0, 28, 4); K.light(a[0], a[1], a[2], 12, HOLO_RGB, 0.7); K.ring(t[0], t[1], t[2], 19, HOLO_RGB, 0.5, 0.3, 0.2, true); for (let i = -2; i < 3; i++) K.spark([a[0] + i * 6, a[1] + 15, a[2]], i * 0.25, 1, 8, 0.8, HOLO_RGB, 0.45, i * 0.3 + 1); }),
+  // Split Barrel: the two barrels in one yoke, as hardware.
+  'm:twin': upxMod({}, K => { const b = K.bench(15, 24), g = new THREE.Group(); for (const x of [-6, 6]) { const c = K.kit('cannon', UPXP.cannon); c.position.x = x; g.add(c); }
+    g.add(K.kit('yoke', [['box', UPXP.V, 25, 5, 11, 0, -4, 0, 0, 0, 0, 'paint'], ['box', UPXP.D, 25, 3, 11.4, 0, 10, 0, 0, 0, 0, 'dark']])); b.add(g, -2, 19, 4, 1.05).rotation.set(0, 0, -1.05);
+    for (const o of [-5.4, 5.4]) { const t = b.at(17.5 + o * 0.5, 29.5 - o * 0.9, 4); K.star(t[0], t[1], t[2], 9, HIT_RGB, 0.6, 0.9); } }),
+  // Blast Charges: three banded charges in a rack.
+  'm:charges': upxMod({}, K => { const b = K.bench(), P = UPXP; [-17, 0, 17].forEach((x, i) => b.add(K.kit('charge', P.can(P.OR)), x, 3, 4 - Math.abs(x) * 0.1, 1.45));
+    b.add(K.kit('crack', [['box', P.D, 58, 3, 16, 0, 1.5, 0, 0, 0, 0, 'metal'], ['box', P.D, 58, 2, 3, 0, 15, -7, 0, 0, 0, 'metal'], ...both(['box', P.D, 2.4, 15, 3, 28, 8, -7, 0, 0, 0, 'metal'])]), 0, 0, 4, 1);
+    [-17, 0, 17].forEach(x => { const t = b.at(x * 1.45, 17, 12); K.light(t[0], t[1], t[2], 9, [1, 0.6, 0.3], 0.3); }); }),
+  // Incendiary Mix: a tank of the mix with a pilot flame on its nozzle.
+  'm:mix': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('tank', [['pod', P.W0, 11, 22, 11, 0, 14, 0, 0, 0, 0, 'paint'], ['cyl', 0xff7a1a, 11.3, 5, 11.3, 0, 13, 0, 0, 0, 0, 'lit'], ['cyl', P.D, 11.6, 1.2, 11.6, 0, 16.2, 0, 0, 0, 0, 'dark'], ['cyl', P.D, 11.6, 1.2, 11.6, 0, 9.8, 0, 0, 0, 0, 'dark'], ['cyl', P.D, 3, 6, 3, 0, 28, 0, 0, 0, 0, 'dark'], ['bell', P.W1, 3.4, 4, 3.4, 0, 32, 0, Math.PI, 0, 0, 'metal'], ['cyl', P.D, 9, 2.4, 9, 0, 1.2, 0, 0, 0, 0, 'dark'],
+      ['cyl', P.W1, 1.2, 20, 1.2, 15, 10, 0, 0, 0, 0, 'metal'], ['box', P.D, 6, 5, 6, 15, 2.5, 0, 0, 0, 0, 'dark'], ['slab', P.W1, 13, 1.2, 1.2, 8, 20, 0, 0, 0, 0, 'metal']]), -4, 0, 4, 1.05);
+    const t = b.at(-4, 40, 4); for (let i = 0; i < 4; i++) K.fx('fire', t[0] + Math.sin(i * 2) * 1.5, t[1] + i * 3.2, t[2], 0, 1, 6.5 - i, 6.5 - i, i * 0.37, 0.08 + i * 0.1, 0.1, 0.2, 0.9, [1, 0.3 + 0.1 * (3 - i), 0.03], 0.25); K.light(t[0], t[1] + 3, t[2], 13, FLAME_RGB, 0.5); }),
+  // Reinforced Hull: a thick riveted plate held in the clamps.
+  'm:hull': upxMod({}, K => { const b = K.bench(17, 27), P = UPXP;
+    b.add(K.kit('hullplate', [['shipWing', 0x4a5490, 2.6, 2.6, 2.6, -22, 22, 0, 0, 0, 0, 'paint'], ['shipWing', 0xaeb6dc, 2.2, 2.2, 3.2, -18, 19.4, 0, 0, 0, 0, 'paint'], ...[[-9, 12], [4, 2], [-9, -1], [-1, 7], [11, -3], [-2, -3.6], [16, -8.4]].map(([x, y]) => ['oct', P.D, 1.7, 1.7, 1.7, x, y, 2.4, 0, 0, 0, 'dark'])]), -1, 19, 4, 1).rotation.set(-0.3, 0.1, 0.3); }),
+  // Emergency Reboot: a spare power cell, a spark leaping between its terminals.
+  'm:revive': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('cell', [['cyl', P.D, 11, 6, 11, 0, 3, 0, 0, 0, 0, 'metal'], ['cyl', 0xbfe9ff, 8, 16, 8, 0, 14, 0, 0, 0, 0, 'lit'], ...round(4, ['box', P.W1, 2, 17, 2, 8.4, 14, 0, 0, 0, 0, 'metal'], 0.6), ['cyl', P.D, 11, 5, 11, 0, 24.5, 0, 0, 0, 0, 'metal'], ...both(['cyl', P.W0, 1.5, 9, 1.5, 6, 31, 0, 0, 0, 0.3, 'metal'], ['oct', P.W0, 2.4, 2.4, 2.4, 6, 36.4, 0, 0, 0, 0, 'metal'])]), 0, 0, 4, 1.0);
+    const a = b.at(-6, 36.4, 4), z = b.at(6, 36.4, 4); K.zap([a[0], a[1], a[2]], [z[0], z[1], a[2]], 0.6, false, 9); K.star(a[0], a[1], a[2], 8, [0.6, 0.8, 1], 0.6, 0.8); K.star(z[0], z[1], a[2], 8, [0.6, 0.8, 1], 0.6, 0.8); const m = b.at(0, 14, 4); K.light(m[0], m[1], m[2], 17, [0.6, 0.85, 1], 0.45); }),
+  // Aegis Generator: the emitter on the bench, a small shield standing over it.
+  'm:shield': upxMod({ time: 1.3 }, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('emit', [['hex', P.D, 15, 15, 5, 0, 2.5, 0, 0, Math.PI / 2, 0, 'metal'], ['hex', P.W0, 11, 11, 3, 0, 6, 0, 0, Math.PI / 2, 0, 'paint'], ['cyl', P.V, 5, 3, 5, 0, 9, 0, 0, 0, 0, 'lit'], ...round(3, ['box', P.W1, 3, 9, 3, 13, 4.5, 0, 0, 0, 0, 'metal'], 0.5)]), 0, 0, 4, 1.15);
+    b.add(part(geo.ball, M.shield, 21, 21, 21), 0, 27, 4, 1); const t = b.at(0, 12, 4); K.light(t[0], t[1], t[2], 10, [0.7, 0.6, 1], 0.6); }),
+  // Fast Recharge: a bank of three capacitors, charge leaping from one to the next.
+  'm:charge': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    [-16, 0, 16].forEach((x, i) => b.add(K.kit('cap' + i, [['cyl', P.W0, 5.4, 26, 5.4, 0, 13, 0, 0, 0, 0, 'paint'], ['cyl', 0xbfe9ff, 5.6, 6 + i * 6.5, 5.6, 0, 4 + (6 + i * 6.5) / 2, 0, 0, 0, 0, 'lit'], ['cyl', P.D, 6, 2, 6, 0, 1, 0, 0, 0, 0, 'dark'], ['cyl', P.D, 6, 2, 6, 0, 26, 0, 0, 0, 0, 'dark'], ['oct', P.W1, 2.2, 3, 2.2, 0, 29, 0, 0, 0, 0, 'metal']]), x, 2, 4, 1.15));
+    b.add(K.kit('capbase', [['box', P.D, 56, 3, 15, 0, 1.5, 0, 0, 0, 0, 'metal']]), 0, 0, 4, 1);
+    const p = [-16, 0, 16].map(x => b.at(x * 1.15, 37, 4)); K.zap(p[0], [p[1][0], p[1][1], p[0][2]], 0.5, false, 8); K.zap(p[1], [p[2][0], p[2][1], p[1][2]], 1.8, false, 8); K.star(p[2][0], p[2][1], p[2][2], 9, [0.6, 0.8, 1], 0.6, 0.8); }),
+  // Lane Jets: a pair of small jets on one block, one burning up and one down.
+  'm:lanes': upxMod({}, K => { const b = K.bench(19, 20), P = UPXP, g = new THREE.Group();
+    g.add(K.kit('jets', [['box', P.W0, 16, 12, 10, 0, 0, 0, 0, 0, 0, 'paint'], ['slab', P.B, 16.4, 3, 10.4, 0, 0, 0, 0, 0, 0, 'paint'], ['bell', P.D, 5, 7, 5, 0, 9, 0, Math.PI, 0, 0, 'metal'], ['bell', P.D, 5, 7, 5, 0, -9, 0, 0, 0, 0, 'metal'], ['collar', P.W1, 4, 2, 4, 0, 6.4, 0, 0, 0, 0, 'metal'], ['collar', P.W1, 4, 2, 4, 0, -6.4, 0, 0, 0, 0, 'metal']]));
+    const f1 = part(geo.plane, SHIPM.flame, 8, 17, 1, 0, -19, 0), f2 = part(geo.plane, SHIPM.flame, 6, 10, 1, 0, 16, 0); f2.rotation.z = Math.PI; g.add(f1, f2); b.add(g, 0, 21, 4, 1.15); }),
+  // Drone Bay: the wing drone at rest in its cradle.
+  'm:drone': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('cradle', [['box', P.D, 30, 4, 14, 0, 2, 0, 0, 0, 0, 'metal'], ...both(['box', P.W1, 3, 15, 5, 10, 11, 0, 0, 0, 0.25, 'metal'], ['box', P.B, 3.4, 2, 5.4, 12.8, 18, 0, 0, 0, 0, 'lit'])]), 0, 0, 4, 1.1);
+    const d = K.drone(); d.rotation.set(-0.35, 0.5, 0.12); b.add(d, 0, 24, 4, 3.0); const t = b.at(0, 24, 4); K.light(t[0], t[1], t[2], 20, [0.67, 0.55, 1], 0.18, true); }),
+  // Seeker Rack: three of the ship's missiles racked nose up.
+  'm:missile': upxMod({}, K => { const b = K.bench(), P = UPXP; [-15, 0, 15].forEach((x, i) => { const m = K.seeker(); m.rotation.y = i * 0.7; m.scale.set(1.6, 2.2, 1.6); b.add(m, x, 21, 4 - Math.abs(x) * 0.15, 1); });
+    b.add(K.kit('mrack', [['box', P.D, 50, 4, 14, 0, 2, 0, 0, 0, 0, 'metal'], ['box', P.D, 50, 2.4, 3, 0, 22, -7, 0, 0, 0, 'metal'], ...both(['box', P.D, 2.6, 22, 3, 24, 11, -7, 0, 0, 0, 'metal']), ...[-15, 0, 15].map(x => ['torus', P.W1, 5.6, 5.6, 4, x, 22, 0, 0, Math.PI / 2, 0, 'metal'])]), 0, 0, 4, 1); }),
+  // Ordnance Bay: a loader's drum with a bomb, a mine and an EMP bomb in its cells.
+  'm:bay': upxMod({}, K => { const b = K.bench(), P = UPXP, g = new THREE.Group();
+    g.add(K.kit('loader', [['torus', P.W1, 21, 21, 10, 0, 0, 0, 0, 0, 0, 'metal'], ['hex', P.D, 22, 22, 4, 0, 0, -3, 0, 0, 0, 'dark'], ['hex', P.V, 5, 5, 8, 0, 0, 0, 0, 0, 0, 'paint'], ...round(3, ['box', P.W1, 2.4, 16, 5, 0, 10, 0, 0, 0, 0, 'metal'], 1.05)]));
+    const put = (o, a, sc) => { o.position.set(Math.cos(a) * 11.5, Math.sin(a) * 11.5, 3); o.scale.multiplyScalar(sc); g.add(o); };
+    put(K.kit('let', [['ico', 0xdfe4ff, 0.86, 0.86, 0.86, 0, 0, 0, 0, 0, 0, 'paint'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 0, 0, 'lit'], ['torusT', 0xffa04a, 0.9, 0.9, 0.9, 0, 0, 0, 0, 1.5708, 0, 'lit']]), Math.PI / 2, 6.6); const mn = K.mine(); mn.rotation.set(-0.9, 0.5, 0); put(mn, Math.PI / 2 + TAU / 3, 0.62); put(K.emp(), Math.PI / 2 - TAU / 3, 9);
+    b.add(g, 0, 24, 2, 1.1).rotation.set(-0.3, 0.35, 0); b.add(K.kit('lbase', [['box', P.D, 20, 5, 14, 0, 2.5, 0, 0, 0, 0, 'metal']]), 0, 0, 0, 1); }),
+  // Salvage Rig: a grab holding a lump of amber.
+  'm:scrap': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('grab', [['cyl', P.D, 2.6, 16, 2.6, 0, 46, 0, 0, 0, 0, 'dark'], ['hex', P.W1, 8, 8, 5, 0, 37, 0, 0, Math.PI / 2, 0, 'metal'], ['cyl', P.B, 8.4, 1.2, 8.4, 0, 37, 0, 0, 0, 0, 'lit'], ...round(3, ['box', P.W1, 2.6, 13, 3, 10, 30, 0, 0, 0, -0.75, 'metal'], 0.5), ...round(3, ['fang', P.W0, 3.4, 11, 2.2, 12, 19, 0, 0, 0, 0.35, 'metal'], 0.5)].map(q => q)), 0, 0, 4, 1);
+    b.add(K.pick('scrap', 4, false), 0, 19, 4, 0.9); b.add(K.kit('tray', [['box', P.D, 26, 2.4, 16, 0, 1.2, 0, 0, 0, 0, 'metal']]), 0, 0, 4, 1); b.add(K.pick('scrap', 1, false), -9, 5, 6, 0.8); b.add(K.pick('scrap', 1, false), 8, 4.6, 8, 0.7); }),
+  // Tractor Coil: a wound coil on the bench drawing a lump of amber to it.
+  'm:magnet': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('coil2', [['box', P.D, 14, 5, 14, 0, 2.5, 0, 0, 0, 0, 'metal'], ['cyl', P.W1, 3.4, 24, 3.4, 0, 16, 0, 0, 0, 0, 'metal'], ...[9, 13, 17, 21, 25].map(y => ['torus', P.B, 6.2, 6.2, 5, 0, y, 0, 0, Math.PI / 2, 0, 'lit']), ['oct', P.W0, 4.4, 4.4, 4.4, 0, 31, 0, 0, 0, 0, 'metal']]), -17, 0, 4, 1.1);
+    b.add(K.pick('scrap', 2, false), 17, 22, 4, 1.25); const c = b.at(-17, 26, 4), a = b.at(17, 22, 4);
+    for (let i = 1; i < 4; i++) K.ring(c[0], c[1], c[2], 9 + i * 9, HIT_RGB, 0.6 / i, i * 0.3, 0.3, true); for (let i = 0; i < 3; i++) K.spark([lerp(a[0], c[0], 0.3 + i * 0.2), lerp(a[1], c[1], 0.3 + i * 0.2) + (i - 1) * 3, a[2]], c[0] - a[0], c[1] - a[1], 5, 1, HIT_RGB, 0.35, i * 0.3); }),
+  // Reroll Chips: three chips fanned out, each with the turning arrow on it.
+  'm:reroll': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    [[-17, 12, 0.3], [0, 17, 0], [17, 12, -0.3]].forEach(([x, y, a], i) => { const c = b.add(K.kit('chip', [['hex', P.D, 11, 11, 3, 0, 0, 0, 0, 0, 0, 'metal'], ['hex', P.W0, 9.4, 9.4, 3.4, 0, 0, 0, 0, 0, 0, 'paint'], ['torus', P.B, 5, 5, 3, 0, 0, 1.6, 0, 0, 0, 'lit'], ['box', P.W0, 5, 4.4, 2.6, 4, 3.4, 1.7, 0.6, 0, 0, 'paint'], ['cone', P.B, 2.6, 4, 1.4, 3.2, 4.6, 2.2, -2.2, 0, 0, 'lit']]), x, y + 3, 4 + (i === 1 ? 3 : 0), 1.3); c.rotation.set(-0.25, -a * 0.8, a); });
+    const t = b.at(0, 20, 8); K.light(t[0], t[1], t[2], 22, HIT_RGB, 0.16, true); }),
+  // Head Start: a crate off the shelf, open, with the light of what is in it.
+  'm:head': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('hcrate', [['box', P.V, 26, 16, 20, 0, 8, 0, 0, 0, 0, 'paint'], ['slab', P.D, 27, 2.4, 21, 0, 4, 0, 0, 0, 0, 'dark'], ['slab', P.D, 27, 2.4, 21, 0, 13, 0, 0, 0, 0, 'dark'], ['box', 0xbff6ff, 22, 1, 16, 0, 16.2, 0, 0, 0, 0, 'lit'], ['box', P.V, 26, 2.4, 20, 0, 25, -11, 0, 0.95, 0, 'paint'], ['slab', P.D, 27, 2.8, 4, 0, 25, -11, 0, 0.95, 0, 'dark']]), 0, 0, 4, 1.15);
+    const t = b.at(0, 26, 4); K.star(t[0], t[1], t[2], 20, HIT_RGB, 0.6, 1); K.light(t[0], t[1], t[2], 22, HIT_RGB, 0.5); for (let i = -2; i < 3; i++) K.spark([t[0] + i * 6, t[1] + 16 - Math.abs(i) * 3, t[2]], i * 0.3, 1, 8, 1, HIT_RGB, 0.4, i * 0.3 + 1); }),
+  // Booster Amp: a valve between two coils, running hot.
+  'm:amp': upxMod({}, K => { const b = K.bench(), P = UPXP;
+    b.add(K.kit('amp', [['box', P.D, 46, 5, 16, 0, 2.5, 0, 0, 0, 0, 'metal'], ['cyl', P.W1, 7, 3, 7, 0, 6.5, 0, 0, 0, 0, 'metal'], ['pod', 0xbfe9ff, 6, 22, 6, 0, 19, 0, 0, 0, 0, 'lit'], ['pod', 0x2a56d8, 9, 28, 9, 0, 20, 0, 0, 0, 0, 'glass'],
+      ...both(['cyl', P.W1, 2.6, 22, 2.6, 16, 16, 0, 0, 0, 0, 'metal'], ...[9, 13, 17, 21].map(y => ['torus', P.V, 5, 5, 4.4, 16, y, 0, 0, Math.PI / 2, 0, 'lit']), ['oct', P.W0, 3.4, 3.4, 3.4, 16, 29, 0, 0, 0, 0, 'metal'])]), 0, 0, 4, 1.1);
+    const l = b.at(-17.6, 32, 4), r = b.at(17.6, 32, 4), m = b.at(0, 36, 4); K.zap(l, [m[0], m[1], l[2]], 0.4, false, 10); K.zap([m[0], m[1], l[2]], [r[0], r[1], l[2]], 1.7, false, 10); K.star(m[0], m[1], m[2], 14, [0.7, 0.8, 1], 0.6, 0.9); const c = b.at(0, 20, 4); K.light(c[0], c[1], c[2], 20, [0.6, 0.85, 1], 0.5); K.ring(c[0], c[1], c[2], 26, [0.67, 0.55, 1], 0.4, 0.3, 0.3, true); }),
+});
 // ---------- enemy introductions ----------
 // The first time a kind of enemy takes its place, the game slows quickly to a stop, the field dims but for a
 // spotlight on that enemy, and a card says what it is and what to do about it. It stays until the player touches
@@ -9385,11 +9639,11 @@ function frame(now) {
   // it moves at its own pace; at once when a screen has just come or gone; and a paused frame is drawn once, as ever.
   if (!paused) {
     BEHIND.dt += dt; BEHIND.real += real;
-    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4 && !UPX.want.length) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
+    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
     realDt = BEHIND.real;
   }
   if (screenUp === 'scrConsole') cxPics(BEHIND.real);   // before the frame, which paints over what it leaves on the canvas
-  if (UPX.want.length) upxStep();   // a card's picture, one a frame (booster pictures)
+  if (UPX.want.length) { if (UPX.calm[G.state]) upxStep(); } else if (!UPX.primed && G.state === 'title' && now > UPX.idle) upxPrime();   // a well's picture, one a frame and only with a menu up; the first one's shaders, in an idle moment on the title (booster pictures)
   syncScene(paused ? 0 : BEHIND.dt);
   draw(BEHIND.dt); BEHIND.id = screenUp; BEHIND.at = now; BEHIND.dt = BEHIND.real = 0; BEHIND.draws++;
   if (G.state === 'play') gfxWatch(ms);
@@ -9464,7 +9718,7 @@ $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, bu
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
 window.__swarmfall = { nova, CHASE, CHASES, chaseWave, chaseFlight, rayTurn, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
-Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
+Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 requestAnimationFrame(frame);
 })();
 </script>
