@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.e5ae';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.2ee7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -920,6 +920,13 @@ const SFX = {
   toot() { for (let i = 0; i < 6; i++) tone('sawtooth', 104 - i * 7, 62 - i * 3, 0.05, 0.17, i * 0.042); noise(0.3, 0.06, 500, 0.04); },   // the Toxic Toot: six quick low buzzes, falling, a third of a second in all. Uncle Bob's
   emp() { tone('sine', 190, 42, 0.7, 0.3); noise(0.5, 0.18, 2600, 0.008); tone('square', 1500, 160, 0.4, 0.06, 0.02); },   // the EMP Bomb going off: a low thump and a falling fizz
   dash(fwd) { noise(0.16, 0.14, 1100, 0.008); tone('sine', fwd ? 300 : 620, fwd ? 620 : 300, 0.14, 0.1); },   // Burst Thrusters: a short soft rush, rising for forward and falling for back
+  eagle() { noise(0.95, 0.13, 2600, 0.32); tone('sawtooth', 210, 88, 0.9, 0.035); tone('sine', 640, 250, 0.75, 0.05, 0.12); },   // Eagle Strike's fighter going over: a soft rush that swells and falls away
+  bomb(k = 1) { noise(0.2, 0.2, 1500 * k, 0.003); tone('sine', 165 * k, 44, 0.24, 0.24); },   // one of its bombs: a short crump, each at a pitch of its own (none is dropped)
+  rail() { tone('sine', 128, 38, 0.36, 0.26); tone('triangle', 1500, 190, 0.26, 0.07); noise(0.24, 0.1, 5200, 0.003); tone('sine', 2300, 700, 0.42, 0.022, 0.03); },   // the Rail Cannon: a low push with a bright falling edge, kept soft: it comes every few seconds
+  railUp() { tone('sine', 540, 1080, 0.13, 0.05); },   // charged: one small rising note
+  relay() { tone('sine', 300, 760, 0.24, 0.12); tone('triangle', 900, 1350, 0.2, 0.05, 0.08); },   // the Shield Relay's dome opening
+  relayHit() { if (limited('rh', 70)) tone('triangle', 1250, 760, 0.07, 0.07); },   // a shot stopped on it: a glassy tick
+  relayOff() { tone('sine', 620, 260, 0.26, 0.08); },
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
   // Riffs (the owner: "a little riff when a new wave starts. And when the shuttle takes off"). These synth ones stand in
   // until recorded ones are in audio/ (sting('wave'), sting('depart')); d: seconds to wait before it plays.
@@ -2888,6 +2895,30 @@ const ORB = { every: [7, 6.5, 6], speed: 110, zap: [0.75, 0.6, 0.5], arcs: [1, 1
 // The station sold a heavier one too (the Sentry Platform module) until the owner asked for it to go: "Keep the booster one only".
 const SENTRY = { home: { from: 3, turn: 1.4 }, life: [9, 11, 13], hp: [2, 3, 4], rate: [1.8, 2.2, 2.6], dmg: 0.6, shots: 1, rest: 9, ahead: 150, range: 620, r: 13 };
 const PLATFORM_PAID = [0, 160, 460, 940];   // what a save had spent on the Sentry Platform's levels: given back on loading
+// Three calls for help from above, in the manner of Helldivers 2's stratagems (the owner: "I love having things that are
+// inspired by helldivers 2", and of these three ideas, "I like all your ideas!"). The numbers are first guesses, tuned by counting.
+// Eagle Strike, by level. "A fighter streaks across the screen and drops a line of bombs through the swarm." every: seconds from
+// one pass to the next. bombs: how many it lays, gap units apart. r: how far each one's blast reaches. dmg: each blast, by level, × a
+// shot's; most: the most bombs of one pass that can hurt one enemy. speed: how fast the fighter crosses; lean: how much it
+// climbs or drops for each unit across; out: how far off the side it starts and ends. fall: seconds from letting a bomb go to
+// its blast. lead: how far ahead of its blast a bomb is let go. stray: the most a bomb falls off the line. It takes the band
+// with the most enemies in it: one sitting or flying in counts 1, one in flight `flying` (it will have moved on), a boss `boss`.
+// enough: with less than this to bomb (one enemy, say) it waits for more, few seconds at the most. clear: how near the ship's row a bomb may fall.
+const EAGLE = { every: [14, 12, 10], bombs: [4, 5, 6], gap: 46, r: 34, dmg: [2, 2.2, 2.5], most: 2, speed: 620, lean: 0.17, out: 70, fall: 0.36, lead: 70, stray: 5, flying: 0.4, boss: 3, enough: 1.5, few: 4, clear: 150, z: 36 };
+// Rail Cannon, by level. "It charges for a few seconds, then fires one huge shot through everything in its column." charge:
+// seconds to charge, counted from the last bolt; then it waits for something in the ship's column. dmg: what the first thing
+// it meets takes, × a shot's; each one after takes keep of the one before, never under least of the first. A boss always takes
+// the whole of it, once. half: half the bolt's width (the ship is 16 to each side). aim: how much of an enemy's own size may
+// count as being in the column for it to go off. life: seconds the bolt takes to fade. kick: how far the ship is seen to jolt back.
+const RAIL = { charge: [6, 5, 4], dmg: [6, 8, 10], keep: 0.7, least: 0.3, half: 14, aim: 0.4, life: 0.5, kick: 7 };
+// Shield Relay, by level. "Drops a bubble that blocks enemy fire for a few seconds, and you can duck under it." life: seconds the
+// dome stands. every: seconds from its closing to the next one, which then waits for something to stop: a shot that
+// will come through where the dome would stand, no sooner and no later than soon (seconds). r: its size.
+// ahead: how far ahead of the ship its beacon lands (the ship then sits inside the dome's lower half). lead: it is thrown to
+// where the ship will be in this many seconds. shift: how far to the side of that it may go, nearest first, to keep clear of
+// a beam or a charge that marks the lane (by: how much room it leaves). fly, open, close: seconds for the beacon's throw, the
+// dome's opening and its going out.
+const RELAY = { life: [4, 5, 6], every: [16, 14, 12], r: 55, ahead: 30, soon: [0.35, 1.5], lead: 0.35, shift: [0, -44, 44, -88, 88], by: 30, fly: 0.28, open: 0.22, close: 0.3 };
 // Laser Drone, by level: every is the seconds between beams, on how long a beam lasts, dps its damage a second
 // (× your shot damage) to everything in its lane. half: half the beam's width. side: how far out from the ship it flies.
 // relock: the drone's rest between one target and the next (0.35 at first; the owner asked for "a little longer cooldown between shots", then for another second)
@@ -2947,6 +2978,7 @@ const UP = [
   { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every 2nd volley fires 1 extra shot.', 'Every volley fires 1 extra shot: two solid barrels.'] },   // a booster whose levels differ says what the next level does (numbers in SPLIT)
   { id: 'pierce', c: 'w', n: 'Piercing Core', r: 1, max: 3, d: 'Shots pass through 1 more enemy.' },
   { id: 'shield', c: 'h', n: 'Aegis Shell', r: 1, max: 3, d: 'A shield absorbs one hit, then recharges. More levels recharge faster.' },
+  { id: 'relay', c: 'h', n: 'Shield Relay', r: 1, max: 3, d: 'Drop a dome ahead of your ship that stops enemy shots and missiles for a few seconds. Duck under it. More levels: longer, more often.' },
   { id: 'drone', c: 's', n: 'Wing Drone', r: 1, max: 3, d: 'A drone orbits your ship and fires fast, aimed shots.' },
   { id: 'crit', c: 'w', n: 'Weak-Point Scanner', r: 1, max: 4, d: '+15% chance for a shot to deal 2.5× damage.' },
   { id: 'blast', c: 'w', n: 'Volatile Payload', r: 1, max: 3, d: 'A destroyed enemy has a 1 in 4 chance to explode and damage its neighbours.' },
@@ -2958,6 +2990,8 @@ const UP = [
   { id: 'missile', c: 's', n: 'Seeker Pod', r: 2, max: 3, ok: () => mlv('missile') + ulv('missile') < 3, d: 'Launch homing missiles, one at a time, that deal 2× damage in a small blast.' },
   { id: 'arc', c: 'w', n: 'Arc Caster', r: 2, max: 3, d: 'Lightning strikes the nearest enemy close to your ship, then jumps on through the ones beside it. Short reach. More levels: more enemies, further, faster.' },
   { id: 'orb', c: 'w', n: 'Ball Lightning', r: 2, max: 3, d: 'Send a ball of lightning slowly up the field. It arcs to whatever it passes: enemies, missiles and bosses. More levels: further and harder, then two arcs at a time.' },
+  { id: 'eagle', c: 'w', n: 'Eagle Strike', r: 2, max: 3, d: 'A fighter streaks across the swarm and drops a line of bombs through it. More levels: more bombs, more often.' },
+  { id: 'rail', c: 'w', n: 'Rail Cannon', r: 2, max: 3, d: 'Charges for a few seconds, then fires one huge bolt up through everything straight ahead of you. More levels: harder, sooner.' },
   { id: 'cluster', c: 'w', n: 'Cluster Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. It blasts what is close, then throws out small bombs that burst into shrapnel. More levels: a bigger blast, more small bombs, more shrapnel.' },
   { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.' },
   { id: 'emp', c: 's', n: 'EMP Bomb', r: 2, max: 3, d: 'Send a slow bomb out at the swarm. Its blast ring knocks out every enemy it reaches: they cannot fire or steer, and drift the way they were going.' },
@@ -3115,6 +3149,9 @@ const CODEX = {
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
     cluster: 'Every 10 seconds the ship sends a bomb out, slowly, toward the thickest part of the swarm. It bursts when it gets there, or sooner if it runs into a boss or an enemy in flight. The blast reaches 55 units and does 3.5 shots of damage. It throws 4 small bombs out all round, about 70 units; half a second later they go off one after another, a moment apart, each with a small blast of its own (30 units, 1.5 shots) and 6 pieces of shrapnel. A piece flies about 115 units and does three quarters of a shot of damage to the first enemy it hits. Blasts also destroy missiles. Level 2: every 9 seconds, 4.25 shots, 5 small bombs with 7 pieces each. Level 3: every 8 seconds, 5 shots, 6 small bombs with 8 pieces each.',
     orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
+    eagle: 'About every 14 seconds a fighter crosses the screen from one side and lays 4 bombs in a line through the band with the most enemies in it, sitting or flying; against a boss, across the boss. The bombs go off one after another behind it. Each reaches 34 units and does twice your shot damage, and no enemy is caught by more than two of them. They destroy missiles too. With hardly anybody to bomb it waits a few seconds for more, and it never bombs close to your ship. Nothing can hit the fighter. Level 2: every 12 seconds, 5 bombs, 2.2×. Level 3: every 10 seconds, 6 bombs, 2.5×.',
+    rail: 'A light gathers at your ship\'s nose for 6 seconds. When it burns steadily the cannon is ready, and it fires by itself the moment something is straight ahead of you: one bolt, about as wide as the ship, up through everything to the top. The first enemy it meets takes 6 times your shot damage, and each one after takes 70% of what the last one took, never less than 30% of the first. A boss takes the whole of it, once. Missiles in its way are destroyed. Level 2: 5 seconds, 8×. Level 3: 4 seconds, 10×. A shield, a shell or a Triad\'s guard that stops your shots stops this too.',
+    relay: 'When enemy fire is on its way to you, a beacon drops just ahead of your ship and opens a dome 55 units in reach over it, for 4 seconds. Enemy shots, darts and missiles stop at its skin; your own shots pass out. It stays where it was dropped, so steer back under it. It does not stop beams, or an enemy that flies into you, or a latcher, and it lands to one side of a lane that a beam or a charge has marked. The next is ready 16 seconds after it closes. Level 2: 5 seconds, every 14. Level 3: 6 seconds, every 12. It closes when the swarm is cleared.',
     emp: 'Every 9 seconds the ship sends a bomb out, slowly, toward wherever its ring would catch the most enemies. It bursts when it gets there, or sooner if an enemy in flight comes within 40 units of it. A ring then spreads 100 units from it over about a second. Every enemy the ring reaches, or that flies into it while it spreads, is knocked out for 3 seconds: it cannot fire or steer and drifts the way it was going, and one sitting in the formation cannot fire or leave to dive. Missiles it reaches fly straight on. Level 2: every 8 seconds, 120 units, 4 seconds. Level 3: every 7 seconds, 140 units, 5 seconds. A knocked-out enemy still hurts if it drifts into you. Bosses are not affected.',
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
@@ -3164,6 +3201,7 @@ function recalc() {
   S.rate = 2.75 * (1 + 0.06 * mlv('rate')) * (1 + 0.2 * ulv('rapid')) * (1 + 0.4 * od);
   S.crit = 0.15 * ulv('crit'); S.shield = mlv('shield') + ulv('shield'); S.shieldCD = Math.max(4, (15 - 3.5 * (S.shield - 1)) / (1 + [0, 0.15, 0.3, 0.45][mlv('charge')]));
   S.drones = Math.min(3, mlv('drone') + ulv('drone')); S.blast = ulv('blast'); S.missile = Math.min(SEEKER.wait.length, mlv('missile') + ulv('missile')); S.chain = ulv('chain'); S.arc = ulv('arc'); S.emp = ulv('emp'); S.cluster = ulv('cluster'); S.toot = ulv('toot'); S.orb = ulv('orb'); S.nova = ulv('nova'); S.gas = ulv('gas'); S.flame = ulv('flame'); S.sentry = ulv('sentry'); S.beam = ulv('beam');
+  S.eagle = ulv('eagle'); S.rail = ulv('rail'); S.relay = ulv('relay');
   S.ebMul = 1 - 0.2 * ulv('slow');
   S.scrapMul = (1 + [0, 0.2, 0.3, 0.4][mlv('scrap')]) * (1 + 0.5 * ulv('scav'));
   S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
@@ -5082,6 +5120,243 @@ function updatePlayer(dt) {
   if (S.orb > 0 && (P.orbT -= dt) <= 0) P.orbT = G.state === 'play' && (G.enemies.length || G.em.length) && launchOrb(S.orb) ? ORB.every[Math.min(3, S.orb) - 1] : 0.3;   // nothing to use it on, or every ball out: try again shortly
   updateLaser(dt); updateArc(dt);
 }
+// ---- Eagle Strike, Rail Cannon, Shield Relay (numbers in EAGLE, RAIL, RELAY) ----
+// All three work by themselves on timers of their own (EAG.wait, RLC.t, RLY.wait), which run only while a swarm is being
+// fought. updateStrats() moves them, stratFx() draws their small lights, clearStrats() puts everything out for a scene and
+// stratReset() starts their timers afresh with a run. EAGLES, RAILS and RELAYS count what they do, for the tests and for tuning.
+// What a shot could not hurt, they cannot either: damageEnemy() sees to that. stratOk() only says what is worth aiming at.
+const EAG = { on: false, lv: 1, wait: 6, seek: 0, id: 0, dir: 1, x: 0, y: 0, k: 0, x0: 0, y0: 0, fade: 0, n: 0, next: 0, laid: false }, EAGLES = { passes: 0, bombs: 0, hits: 0, kills: 0, dmg: 0 };
+const RLC = { t: 6, up: false, fade: 0, kick: 0 }, RAILS = { bolts: 0, hits: 0, kills: 0, dmg: 0, most: 0 };
+const RLY = { on: false, lv: 1, wait: 5, t: 0, x: 0, y: 0, x0: 0, y0: 0, r: 0, shut: 0, rip: 0 }, RELAYS = { drops: 0, stopped: 0, missiles: 0, up: 0, inside: 0 };
+const PEARL_RGB = [0.86, 0.78, 1], RAIL_RGB = [0.9, 0.82, 1];
+const stratAt = e => !e.dead && !e.holo && e.state !== 'latch' && e.z > -60;   // what a blast or a bolt may touch at all
+const stratOk = e => stratAt(e) && !(e.born > 0) && !releaseSafe(e) && e.fin !== 1 && e.fin !== 2 && !triadGuarded(e) && !(e.type === 'final' && e.fx > 0);   // and what it would hurt
+// The squared distance from (x, y) to an enemy, to be held against (reach + e.rad) squared. The one place here that knows an
+// enemy is a circle (bodyD2, where there is one, knows of those that are not).
+const stratD2 = (e, x, y) => typeof bodyD2 === 'function' ? bodyD2(e, x, y) : (e.x - x) ** 2 + (e.y - y) ** 2;
+
+// Eagle Strike. The fighter comes in from one side on a slight slant, banked, and lets its bombs go as it crosses the band
+// with the most enemies; each goes off a beat after it has passed, so the blasts run across the swarm behind it. It is over
+// the field, not in it: nothing can hit it and it hits nothing.
+shape('eagleWing', [[2, 6.5], [13.6, -6.2], [14.4, -10.6], [8.4, -8.6], [2, -9.4]], 0.14, 0.18); shape('eagleBand', [[6.6, -0.6], [12.2, -6.4], [12.6, -8.2], [6.8, -4.4]], 0.2, 0); shape('eagleFin', [[0, 0], [0.4, -6.4], [3.6, -9], [3.4, -4.6]], 0.2, 0);
+const EAGLE_KIT = (() => { const P = Math.PI, W0 = 0xf2f4ff, W1 = 0xaeb6dc, B = 0x2f9dff, D = 0x232a55;
+  return { body: [['hullS', W0, 2.9, 14.5, 2.8, 0, 2, 0, 0, 0, 0, 'paint'], ['slab', B, 1.5, 6, 0.9, 0, -3.4, 2.7, 0, 0, 0, 'paint'], ['collar', B, 1.75, 1.6, 1.75, 0, 11.6, 0, 0, 0, 0, 'paint'], ['bell', D, 2.5, 4, 2.5, 0, -12.6, 0, 0, 0, 0, 'metal'],
+      ...both(['eagleWing', W0, 1, 1, 1.4, 0, 0, -0.3, 0, 0, 0, 'paint'], ['eagleBand', B, 1, 1, 1, 0, 0, 0.55, 0, 0, 0, 'paint'], ['box', D, 2.2, 7, 2.4, 3, -2.6, 0.5, 0, 0, 0, 'dark'], ['eagleFin', W1, 1, 1, 1.1, 3.4, -3.6, 2.2, 0, 0, -0.9, 'metal'], ['spike', W1, 0.8, 2, 0.8, 13.9, -4.4, 0, P, 0, 0, 'metal'])],
+    glow: [['drop', 0x9ff3ff, 1.3, 3.4, 1.1, 0, 6.4, 2], ...both(['oct', 0xbff6ff, 0.8, 0.8, 0.8, 14.2, -10.4, 0.3])] }; })();
+const eagle = new THREE.Group(); eagle.name = 'eagle'; eagle.rotation.order = 'ZYX'; eagle.add(kitMesh('eagle', EAGLE_KIT.body, M.craft), kitMesh('eagle-glow', EAGLE_KIT.glow, M.foeGlow));
+const eagleFlame = part(geo.plane, M.flame, 8, 20, 1, 0, -14, 0); eagle.add(eagleFlame); eagle.visible = false; scene.add(eagle);
+// Its trail: two thin threads off the wing tips and a soft wash between them, laid from where it came in to where it is, thinning out behind it.
+const eagleTrail = part(geo.plane, sheetMat({ uniforms: { fade: { value: 1 } }, head: '\n    uniform float fade;', frag: `
+      float back = vZ.y - vP.y, n = nz(vec2(vP.x * 0.02, back * 0.006)).r, x = abs(abs(vP.x + (n - 0.5) * back * 0.05) - vZ.x * 0.9), w = 0.5 + back * 0.010, old = exp(-back * 0.0105) * smoothstep(0.0, 8.0, back) * smoothstep(0.0, 60.0, vP.y + vZ.y);
+      float l = exp(-x * x / (w * w)), wash = exp(-vP.x * vP.x / (18.0 + back * 0.5)) * exp(-back * 0.02) * n;
+      c = (vec3(0.50, 0.70, 1.0) * l * (0.12 + 0.75 * smoothstep(0.25, 0.75, n)) + vec3(0.32, 0.46, 0.9) * wash * 0.5) * old * fade; g = 0.10;` }, '8.0, 0.0'), 1, 1, 1);
+eagleTrail.visible = false; eagleTrail.frustumCulled = false; scene.add(eagleTrail);
+const eagBombs = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, x0: 0, y0: 0, t: 0 })), EAG_LINE = { y: 0, m: 0, x: 0, w: 0 };
+// The band to bomb: a line through each enemy in turn, slanting either way, and along it the place for the bombs where they
+// would catch the most. Left in EAG_LINE (y: its height at x = 0, m: its slant, x: the first bomb). False if there is nothing to hurt.
+function eagleAim(n) {
+  const Q = EAGLE, low = P.y - Q.clear, len = (n - 1) * Q.gap, reach = Q.r * 0.8, L = EAG_LINE; L.w = 0;
+  for (const a of G.enemies) {
+    if (!stratOk(a) || a.y > low || a.y < 8) continue;
+    for (let s = -1; s < 2; s += 2) {
+      const m = s * Q.lean, y0 = a.y - m * a.x; if (y0 + m * W / 2 > low) continue;
+      for (const f of G.enemies) {   // the row of bombs starting under this one, or ending there
+        if (!stratOk(f) || Math.abs(f.y - y0 - m * f.x) > reach + f.rad) continue;
+        const x = clamp(f.x, 16, W - 16 - len); let w = 0;
+        for (const e of G.enemies) if (stratOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(e.y - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1;
+        if (w > L.w) { L.w = w; L.y = y0; L.m = m; L.x = x; }
+      }
+    }
+  }
+  return L.w > 0;
+}
+function launchEagle(lv) {   // a pass along EAG_LINE, from the side the ship is farther from
+  const Q = EAGLE, L = EAG_LINE, g = EAG; g.on = true; g.lv = Math.min(3, lv); g.id++; g.dir = P.x > W / 2 ? 1 : -1; g.n = Q.bombs[g.lv - 1]; g.next = 0;
+  g.x = g.x0 = g.dir > 0 ? -Q.out : W + Q.out; g.y0 = L.y; g.y = L.y + L.m * g.x; g.m = L.m; g.first = L.x; g.k = 0; g.fade = 1; EAGLES.passes++; SFX.eagle();
+}
+function updateEagle(dt) {
+  const Q = EAGLE, lv = Math.min(3, S.eagle), g = EAG;
+  if (lv && !g.on && G.state === 'play' && P.alive) {
+    g.wait -= dt;
+    if (g.wait <= 0) {
+      const n = Q.bombs[lv - 1], any = eagleAim(n);
+      if (any && (EAG_LINE.w >= Q.enough || g.seek > Q.few)) { launchEagle(lv); g.wait = Q.every[lv - 1]; g.seek = 0; } else { g.wait = 0.25; g.seek += 0.25; }   // nobody there, or hardly anybody: it looks again shortly
+    }
+  }
+  if (g.on) {
+    g.x += g.dir * Q.speed * dt; g.y = g.y0 + g.m * g.x; g.k = clamp((g.dir > 0 ? g.x + Q.out : W + Q.out - g.x) / (W + 2 * Q.out), 0, 1);
+    while (g.next < g.n) {   // over the next bomb's place, less its lead: let it go
+      const i = g.dir > 0 ? g.next : g.n - 1 - g.next, x = g.first + i * Q.gap; if ((g.x - (x - g.dir * Q.lead)) * g.dir < 0) break;
+      g.next++; let b = null; for (const o of eagBombs) if (!o.on) { b = o; break; } if (!b) continue;
+      b.on = true; b.t = 0; b.x0 = g.x; b.y0 = g.y; b.x = x; b.y = g.y0 + g.m * x + rand(-Q.stray, Q.stray); EAGLES.bombs++;
+    }
+    if (g.k >= 1) g.on = false;
+  } else if (g.fade > 0) g.fade = Math.max(0, g.fade - dt / 0.45);
+  for (const b of eagBombs) {
+    if (!b.on) continue; b.t += dt; if (b.t < Q.fall) continue;
+    b.on = false; const d = S.dmg * Q.dmg[g.lv - 1];
+    for (const e of G.enemies) {
+      if (!stratAt(e) || stratD2(e, b.x, b.y) >= (Q.r + e.rad) ** 2) continue;
+      if (e.eagId !== g.id) { e.eagId = g.id; e.eagN = 0; } if (e.eagN >= Q.most) continue;
+      const h = e.hp; e.eagN++; damageEnemy(e, d); if (e.hp < h) { EAGLES.hits++; EAGLES.dmg += Math.min(h, h - e.hp); } if (e.dead) EAGLES.kills++;
+    }
+    for (const m of G.em) if (!m.dead && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < Q.r * Q.r) popMissile(m, true);
+    boomFx(b.x, b.y, Q.r * 0.95, SEEKER_RGB, 0.46, 1.1); ringFx(b.x, b.y, 5, Q.r, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 12, 190, 0.38); flash(b.x, b.y, 130000); shake(2); SFX.bomb(rand(0.8, 1.25));
+  }
+}
+
+// Rail Cannon. It charges at the ship's nose, a small light drawing sparks into itself; charged, it goes off by itself the
+// moment something it can hurt is in the ship's column. The bolt is there all at once, from the nose to the top of the field,
+// or to the first Triad guard in its way (a guard stops it, as it stops a shot).
+const railMesh = part(geo.plane, sheetMat({ order: FX_ORDER.mine, uniforms: { age: { value: 0 }, half1: { value: RAIL.half } }, head: '\n    uniform float age, half1;', frag: `
+      float s = vP.y + vZ.y, x = abs(vP.x), start = smoothstep(0.0, 9.0, s), top = smoothstep(0.0, 30.0, vZ.y - vP.y);
+      float shut = 1.0 - smoothstep(0.0, 0.42, age), w = mix(1.1, half1, shut * shut), n = nz(vec2(vP.x * 0.016, s * 0.005 - fxTime * 3.0)).r, wob = w * (0.86 + 0.28 * n) * mix(0.45, 1.0, start);
+      float body = 1.0 - smoothstep(wob * 0.86, wob, x), core = 1.0 - smoothstep(wob * 0.42, wob * 0.80, x), gone = 1.0 - smoothstep(0.25, 0.75, age);
+      c = mix(vec3(0.56, 0.36, 1.0) * 1.15, vec3(1.0, 0.985, 1.0) * 1.5, core) * body * gone;
+      float swing = half1 * (0.62 + 0.75 * age), ph = s * 0.062 - age * 2.6, fade = smoothstep(0.03, 0.14, age) * (1.0 - smoothstep(0.30, 0.95, age)) * start * (0.35 + 0.9 * smoothstep(0.3, 0.7, nz(vec2(0.4, s * 0.004 + 0.2)).g));   // what is left behind: two pale threads wound round where it went, opening as they fade
+      for (int i = 0; i < 2; i++) { float q = ph + float(i) * 3.14159, d = abs(vP.x - sin(q) * swing), near = 0.45 + 0.55 * cos(q); c += mix(vec3(0.52, 0.36, 1.0), vec3(0.93, 0.88, 1.0), near) * (1.0 - smoothstep(0.3, 1.5, d)) * (0.25 + 0.75 * near) * fade * 0.8; }
+      c += vec3(0.42, 0.28, 0.95) * exp(-max(0.0, x - w) * 0.22) * (1.0 - body) * shut * 0.42 * smoothstep(1.0, 0.7, x / (vZ.x + 16.0)); c *= start;
+      a = body * gone * 0.75 * start; if (glowPass > 0.5) c = vec3(0.70, 0.55, 1.0) * (1.0 - smoothstep(1.0, 4.0, x)) * gone * start * 0.8; g = 0.22;` }, '16.0, 0.0'), 1, 1, 1);
+railMesh.visible = false; railMesh.frustumCulled = false; scene.add(railMesh);
+const railHits = [];
+function railMeets(e, x, more) {   // is this enemy in the column round x? (tried at a few heights, for one that is not a circle)
+  const r = (more + e.rad) ** 2; if (typeof bodyD2 !== 'function') return (e.x - x) ** 2 < r;
+  for (let k = -2; k < 3; k++) if (bodyD2(e, x, e.y + k * 14) < r) return true; return false;
+}
+function railFire(lv) {
+  const Q = RAIL, x = P.x, y = P.y - 12; let top = -24, d = S.dmg * Q.dmg[lv - 1], n = 0, bossed = false, kills = 0; const least = d * Q.least, full = d;
+  railHits.length = 0; for (const e of G.enemies) if (stratAt(e) && e.y < P.y - 10 && e.y > -20 && railMeets(e, x, Q.half)) railHits.push(e);
+  while (railHits.length) {   // from the nearest up
+    let j = 0; for (let i = 1; i < railHits.length; i++) if (railHits[i].y > railHits[j].y) j = i;
+    const e = railHits[j]; railHits[j] = railHits[railHits.length - 1]; railHits.pop(); if (e.dead) continue;
+    if (e.def.guard) { damageEnemy(e, full); top = e.y + e.rad * 0.5; break; }
+    const hurts = stratOk(e), boss = e.def.boss && !bossed, h = e.hp, ex = e.x, ey = e.y, m = e.maxHp; damageEnemy(e, boss ? full : d);
+    if (!hurts) continue; if (boss) bossed = true;
+    n++; d = Math.max(least, d * Q.keep); RAILS.hits++; RAILS.dmg += Math.min(h, Math.max(0, h - e.hp)); if (e.dead) kills++;
+    burst(clamp(x, ex - e.rad, ex + e.rad), ey, RAIL_RGB, 9, 210, 0.32); if (e.def.boss) ringFx(x, ey + e.rad * 0.6, 5, 34, PEARL_RGB, 0.28);
+  }
+  railHits.length = 0; for (const m of G.em) if (!m.dead && m.y < y && m.y > top && Math.abs(m.x - x) < Q.half + 4) popMissile(m, true);
+  RAILS.bolts++; RAILS.kills += kills; RAILS.most = Math.max(RAILS.most, n);
+  railMesh.visible = true; railMesh.scale.set(Q.half * 2, y - top, 1); railMesh.position.set(TX(x), TY((y + top) / 2), 1); RLC.fade = Q.life; RLC.kick = 1; railMesh.material.uniforms.age.value = 0;
+  burst(x, y - 4, RAIL_RGB, 14, 200, 0.3); flash(x, y - 30, 240000); shake(3); SFX.rail();
+}
+function railReady(lv) { for (const e of G.enemies) if (stratOk(e) && e.y > 6 && e.y < P.y - 24 && railMeets(e, P.x, Math.max(0, RAIL.half - e.rad * (1 - RAIL.aim)))) return true; return false; }
+function updateRail(dt) {
+  const lv = Math.min(3, S.rail), c = RLC;
+  if (c.fade > 0) { c.fade = Math.max(0, c.fade - dt); railMesh.material.uniforms.age.value = 1 - c.fade / RAIL.life; railMesh.visible = c.fade > 0; }
+  if (c.kick > 0) c.kick = Math.max(0, c.kick - dt / 0.22);
+  if (!lv || G.state !== 'play' || !P.alive) return;
+  if (c.t > 0) { c.t -= dt; if (c.t <= 0) SFX.railUp(); return; }
+  if (railReady(lv)) { railFire(lv); c.t = RAIL.charge[lv - 1]; }
+}
+
+// Shield Relay. A beacon is thrown a little way ahead of the ship and opens a dome over it that stops enemy balls, darts and
+// missiles at its skin. Your own shots pass. It does not stop a body, a beam or a latcher. It goes out when its time is up, when
+// the swarm is cleared or the ship is lost. The skin is pearl and violet and thin, so that enemy fire is as plain on it as off it.
+const RIPN = 8, relayDome = part(geo.plane, sheetMat({ uniforms: { power: { value: 0 }, low: { value: 0 }, rip: { value: Array.from({ length: RIPN }, () => new THREE.Vector3(0, 0, -99)) } }, head: `
+    uniform float power, low; uniform vec3 rip[8];
+    float hexD(vec2 p) { p = abs(p); return max(dot(p, vec2(0.5, 0.8660254)), p.x); }`, frag: `
+      float R = vZ.x, d = length(vP), r = d / R; if (r > 1.08) discard;
+      float z = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0))), in1 = 1.0 - smoothstep(0.985, 1.0, r);
+      vec2 p = vP / (0.42 + 0.58 * z) / 13.0, s = vec2(1.0, 1.7320508), ha = mod(p, s) - s * 0.5, hb = mod(p - s * 0.5, s) - s * 0.5, q = dot(ha, ha) < dot(hb, hb) ? ha : hb, cell = p - q;
+      float line = smoothstep(0.43, 0.49, hexD(q)), lit = 0.0, wave = 0.0;
+      for (int i = 0; i < 8; i++) { float t = fxTime - rip[i].z; if (t < 0.0 || t > 0.6) continue; float e = distance(vP, rip[i].xy), k = (e - t * 95.0) / 5.0, f = 1.0 - t / 0.6; wave += exp(-k * k) * f; lit += exp(-e * e * 0.006) * f * f; }   // where a shot was stopped: the cells there light up and a ripple runs out across the skin
+      float an = atan(vP.y, vP.x) / 6.2831853, broken = 0.35 + 0.9 * smoothstep(0.30, 0.75, nz(vec2(an * 2.0, fxTime * 0.12)).r), rim = exp(-abs(d - R + 0.8) * 1.15), soft = pow(min(r, 1.0), 6.0) * in1;
+      float breath = 0.5 + 0.5 * sin(length(cell) * 1.3 - fxTime * 2.2);
+      c = vec3(0.80, 0.72, 1.0) * rim * broken * 0.62 + vec3(0.58, 0.42, 1.0) * soft * 0.10 + mix(vec3(0.55, 0.42, 1.0), vec3(0.95, 0.9, 1.0), 0.45) * line * in1 * (0.055 + 0.07 * breath + 0.16 * soft + 0.8 * lit + 0.55 * wave) + vec3(0.86, 0.80, 1.0) * (lit * 0.16 + wave * 0.12) * in1 + vec3(0.40, 0.34, 0.75) * 0.02 * in1;
+      c *= power * (1.0 - 0.55 * low); g = 0.10 + 0.25 * min(1.0, lit);` }, '6.0, 6.0'), 1, 1, 1);
+relayDome.visible = false; relayDome.frustumCulled = false; scene.add(relayDome);
+const RELAY_KIT = [['hex', 0xdfe4ff, 4.4, 4.4, 3, 0, 0, 0, 0, 0, 0, 'paint'], ['collar', 0x4a3a8a, 3.4, 2, 3.4, 0, 0, 1.6, 0, Math.PI / 2, 0, 'dark'], ['oct', 0xe6dcff, 1.9, 1.9, 2.4, 0, 0, 2.4, 0, 0, 0, 'lit'], ...round(3, ['box', 0x4a5490, 1.8, 6, 1.8, 0, 6, -0.6, 0, 0, 0, 'metal']), ...round(3, ['box', 0xb9a6ff, 3, 1.8, 2.2, 0, 8.6, -0.6, 0, 0, 0, 'paint'])];
+const relayBox = kitMesh('relay', RELAY_KIT, M.craft); relayBox.name = 'relay'; relayBox.visible = false; scene.add(relayBox);
+// Is the lane at x, in the ship's rows, about to be shut by something a dome does not stop: a beam aimed or on, or a charge?
+function relayShut(x) {
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    if (e.laser && e.state === 'form' && e.laser.phase !== 'idle' && Math.abs(e.x - x) < RELAY.by) return true;
+    if (e.bm && e.bm.phase !== 'idle') for (let i = 0; i < e.bm.n; i++) if (Math.abs(e.x + Math.tan(e.bm.ang[i]) * (P.y - e.y - WARDEN_EYE) - x) < RELAY.by) return true;
+    if ((e.mode === 'aim' || e.mode === 'charge' || e.fm === 'aim' || e.fm === 'charge') && Math.abs(e.x - x) < e.rad + RELAY.by) return true;
+  }
+  return false;
+}
+function relayDue() {   // is a shot or a missile on its way through the place over the ship?
+  const Q = RELAY, x = P.x, y = shipY() - P.ly - Q.ahead, a = Q.soon[0], b = Q.soon[1], rr = Q.r * Q.r;
+  for (let k = 0; k < 2; k++) for (const s of k ? G.em : G.eb) if (!s.dead && !(s.wide > 0) && segNear(s.x + s.vx * a, s.y + s.vy * a, s.x + s.vx * b, s.y + s.vy * b, x, y) < rr) return true;
+  return false;
+}
+function launchRelay(lv) {
+  const Q = RELAY, c = RLY, half = Q.r * 0.6, to = P.target != null ? clamp(P.target, P.x - S.move * Q.lead, P.x + S.move * Q.lead) : P.x + P.vx * Q.lead;
+  for (const s of Q.shift) {
+    const x = clamp(to + s, half, W - half); if (relayShut(x)) continue;
+    c.on = true; c.lv = Math.min(3, lv); c.t = -Q.fly; c.r = 0; c.shut = 0; c.x = x; c.y = shipY() - P.ly - Q.ahead; c.x0 = P.x; c.y0 = P.y - 12;
+    for (const v of relayDome.material.uniforms.rip.value) v.z = -99;
+    RELAYS.drops++; SFX.puff(); return true;
+  }
+  return false;
+}
+function relayStop(b, x, y) {   // a shot stopped at the skin, at (x, y)
+  const v = relayDome.material.uniforms.rip.value[RLY.rip = (RLY.rip + 1) % RIPN]; v.set(x - RLY.x, RLY.y - y, relayDome.material.uniforms.fxTime.value); burst(x, y, PEARL_RGB, 3, 90, 0.24); SFX.relayHit();
+}
+function relayOff() { if (RLY.on && !(RLY.shut > 0)) { RLY.shut = RELAY.close; SFX.relayOff(); } }
+function updateRelay(dt) {
+  const Q = RELAY, c = RLY, lv = Math.min(3, S.relay);
+  if (!c.on) {
+    if (!lv || G.state !== 'play' || !P.alive) return;
+    c.wait -= dt; if (c.wait <= 0) { if (!relayDue() || !launchRelay(lv)) c.wait = 0.1; }   // ready: it goes down as soon as there is something for it to stop
+    return;
+  }
+  c.t += dt; const life = Q.life[c.lv - 1];
+  if (c.shut > 0) { if ((c.shut -= dt) <= 0) { c.on = false; relayBox.visible = relayDome.visible = false; c.wait = Q.every[Math.max(1, lv || c.lv) - 1]; } return; }
+  if (c.t >= life || G.state !== 'play' || !P.alive) { relayOff(); return; }
+  if (c.t < 0) return;   // the beacon is still on its way
+  if (c.r === 0) SFX.relay();
+  const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r * (1 - (1 - u) * (1 - u)));
+  RELAYS.up += dt; if ((P.x - c.x) ** 2 + (P.y - c.y) ** 2 < (c.r - 6) ** 2) RELAYS.inside += dt;
+  for (const b of G.eb) {   // tested along the whole of its next step, so a fast one cannot cross the skin and hit in the same frame
+    if (b.dead) continue; const rr = c.r + b.r; if (segNear(b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt, c.x, c.y) >= rr * rr) continue;
+    const dx = SEG.x - c.x, dy = SEG.y - c.y, l = Math.hypot(b.x - c.x, b.y - c.y) || 1, out = l > c.r * 0.8;   // at the skin on the side it came from (one caught inside as the dome opens goes where it is)
+    b.dead = true; RELAYS.stopped++; if (out) relayStop(b, c.x + (b.x - c.x) / l * c.r, c.y + (b.y - c.y) / l * c.r); else relayStop(b, c.x + dx, c.y + dy);
+  }
+  for (const m of G.em) if (!m.dead && !(m.wide > 0) && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 < (c.r + 5) ** 2) { RELAYS.missiles++; relayStop(m, m.x, m.y); popMissile(m, true); SFX.boom(); }
+}
+
+function updateStrats(dt) { if (!(dt > 0)) return; updateEagle(dt); updateRail(dt); updateRelay(dt); }   // (no time passes while an introduction holds the game: everything hangs still)
+function clearStrats() {   // for a scene, the simulation, the end of a run: nothing of theirs may hang frozen over it
+  EAG.on = false; EAG.fade = 0; for (const b of eagBombs) b.on = false; eagle.visible = eagleTrail.visible = false;
+  RLC.fade = RLC.kick = 0; railMesh.visible = false;
+  if (RLY.on) RLY.wait = RELAY.every[Math.max(1, RLY.lv) - 1]; RLY.on = false; RLY.shut = 0; relayBox.visible = relayDome.visible = false;
+}
+function stratReset() { clearStrats(); EAG.wait = 6; EAG.seek = 0; RLC.t = 4; RLY.wait = 5; }
+// Once a frame, from syncScene(): their models put where they are, and their small lights added to the effects' batch from place n on.
+function stratFx(n) {
+  const g = EAG, z = EAGLE.z, k = bayK(z), c = RLC, y = RLY;
+  eagle.visible = g.on; eagleTrail.visible = g.on || g.fade > 0;
+  if (g.on) {   // it comes in on its side, levels off over the swarm and rolls out the other way
+    const a = Math.atan2(-g.m * g.dir, g.dir), q = g.k;   // the way it flies, on the screen
+    eagle.position.set(TX(g.x) * k, TY(g.y) * k, z); eagle.rotation.set(0, g.dir * lerp(1.15, -0.95, smooth(q)), a - Math.PI / 2); eagle.scale.setScalar(1.35 * k); eagleFlame.scale.y = 22 + Math.sin(G.time * 60) * 5;
+  }
+  if (eagleTrail.visible) {
+    const x1 = g.x - g.dir * 9, len = Math.max(1, Math.abs(x1 - g.x0) * Math.hypot(1, g.m)), mx = (g.x0 + x1) / 2, my = g.y0 + g.m * mx;
+    eagleTrail.position.set(TX(mx) * k, TY(my) * k, z - 1); eagleTrail.scale.set(34 * k, len * k, 1); eagleTrail.rotation.z = Math.atan2(-g.m * g.dir, g.dir) - Math.PI / 2; eagleTrail.material.uniforms.fade.value = g.on ? 1 : g.fade;
+  }
+  for (const b of eagBombs) if (b.on && n + 2 < FX_MAX) {   // a bomb on its way down: a hot point on a short streak, shrinking as it falls away
+    const u = b.t / EAGLE.fall, e = u * (2 - u) * 0.35 + u * 0.65, bx = lerp(b.x0, b.x, e), by = lerp(b.y0, b.y, u * u), dx = b.x - b.x0, dy = b.y0 - b.y - 30 * u, l = Math.hypot(dx, dy) || 1, s = lerp(1.35, 0.75, u);
+    setQuad(fx, n++, FXK.spark, TX(bx) - dx / l * 7 * s, TY(by) - dy / l * 7 * s, 3, dx / l, dy / l, 11 * s, 3.6 * s, 0.4, 0, 0, 0.3, 1.2, 1, 0.42, 0.12); setQuad(fx, n++, FXK.light, TX(bx), TY(by), 3, 0, 1, 11 * s, 11 * s, 0, 0, 0, 0.2, 0.6, 1, 0.34, 0.08);
+  }
+  const lv = Math.min(3, S.rail);
+  if (lv && P.alive && G.state === 'play' && n + 6 < FX_MAX) {   // the Rail Cannon's light at the nose: a point that swells and draws specks in; charged, it burns steadily with four short rays
+    const q = 1 - clamp(c.t / RAIL.charge[lv - 1], 0, 1), up = c.t <= 0, nx = TX(P.x), ny = TY(P.y) + 21 - c.kick * 4, r = up ? 9 + Math.sin(G.time * 22) * 1.2 : 2.5 + 5 * q * q, m = up ? 1 : 0.35 + 0.5 * q;
+    setQuad(fx, n++, FXK.light, nx, ny, 4, 0, 1, r * 1.9, r * 1.9, 0, 0, 0, 0.2, m * 0.8, 0.36, 0.20, 1); setQuad(fx, n++, FXK.light, nx, ny, 4, 0, 1, r * 0.8, r * 0.8, 0, 0, 0, 0.3, m * 2.2, 1, 0.94, 1);
+    if (up) setQuad(fx, n++, FXK.star, nx, ny, 4, 0, 1, r * 1.7, r * 1.7, 0, 0.25, 0.7, 0.2, 0.9, 0.62, 0.45, 1);
+    else if (q > 0.12) for (let i = 0; i < 3; i++) { const u = (G.time * (0.9 + q) + i / 3) % 1, a = i * 2.4 + Math.floor(G.time * (0.9 + q) + i / 3) * 1.9, d = (1 - u) * (1 - u) * 17 + 2, cx = Math.cos(a), cy = Math.sin(a) * 0.8 + 0.3; setQuad(fx, n++, FXK.spark, nx + cx * (d + 2), ny + cy * (d + 2), 4, -cx, -cy, 4.5, 1.5, 0.5, 0.2, 0, 0.2, u * (0.5 + q), 0.72, 0.55, 1); }
+  }
+  relayBox.visible = y.on; relayDome.visible = y.on && y.t > 0 && y.r > 0.02;
+  if (y.on) {   // the beacon in its arc, then standing in the middle of its dome
+    const u = clamp(1 + y.t / RELAY.fly, 0, 1), e = 1 - (1 - u) * (1 - u), off = y.shut > 0 ? y.shut / RELAY.close : 1, bx = TX(lerp(y.x0, y.x, e)), by = TY(lerp(y.y0, y.y, e)), s = (0.85 + 0.35 * Math.sin(u * Math.PI)) * (0.4 + 0.6 * off);
+    relayBox.position.set(bx, by, 0); relayBox.rotation.set(0, 0, y.t < 0 ? y.t * 16 : G.time * 0.5); relayBox.scale.setScalar(s);
+    if (relayDome.visible) { const left = RELAY.life[y.lv - 1] - y.t, q = relayDome.material.uniforms; relayDome.position.set(TX(y.x), TY(y.y), 1); relayDome.scale.set(y.r * 2, y.r * 2, 1); q.power.value = off * off; q.low.value = left < 1 && y.shut <= 0 ? 0.5 + 0.5 * Math.sin(left * 26) : 0; }   // it flickers through its last second
+  }
+  return n;
+}
 // ---- sentry satellites ----
 function satGone(o, destroyed) {
   o.on = false; o.mesh.visible = false; o.cool = SENTRY.rest;
@@ -5829,6 +6104,7 @@ function clearedToast() {
 function updateGame(dt) {
   if (G.state === 'dying') dt *= 0.45;
   G.waveT += dt;
+  updateStrats(dt);   // before the shots move: the Shield Relay stops one before it can reach the ship
   updatePlayer(dt); updateClouds(dt); updateEmps(dt); updateOrbs(dt); updateClusters(dt); updateToots(dt); updateSats(dt); updateEnemies(dt); updateShots(dt); updatePicks(dt); introScan(dt);
   sweepDead(G.enemies);
   if (G.boss) { const f = Math.round(clamp(bossLeft() / G.bossMax, 0, 1) * 400) / 400; if (f !== bossFrac) { bossFrac = f; $('bossbar').firstElementChild.style.transform = 'scaleX(' + f + ')'; } }
@@ -5862,6 +6138,7 @@ function dockedBelow() { ST.on = true; ST.y = H * 0.4; P.x = W / 2; P.y = ST.y +
 function dockPose() { ST.on = true; ST.y = dockY(); P.x = W / 2; P.y = ST.y - DOCK_TOP; P.vx = 0; }   // docked on top, ready to leave
 function startCut(kind, done) {
   FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); P.las = null;   // a cloud, satellite or beam would hang frozen through the scene
+  clearStrats();
   G.state = 'cut'; G.cut = { kind, t: 0, dur: CUTS[kind].dur, done, x0: P.x, y0: P.y, fx: false }; P.target = null; drag = null; show(null);
   P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0;   // a scene takes the ship from wherever a burst had it
   if (kind === 'launch') { dockPose(); SH.on = false; toast('LAUNCH'); }
@@ -5947,6 +6224,7 @@ function startSim() {
     t: 0, step: 0, shown: -1, readyT: 0, outT: 0, lifted: false, liftT: 0 });   // the result card's count starts from nothing every round
   simCardReset();
   P.shieldUp = false; P.inv = 0; P.fireT = 1.2; P.las = null; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); G.pb.length = 0;
+  clearStrats();
   ST.on = false; P.x = W / 2; P.y = shipY(); P.dy = 0; P.bPhase = 0; P.lane = 0; P.ly = 0; P.vx = 0; P.target = null; WARP.k = 1; simScene(true);
   ship.traverse(m => { if (m.isMesh && m !== shieldMesh && m !== flame) { m.userData.real = m.material; m.userData.wasGlow = m.layers.isEnabled(GLOW); m.material = M.holoShip; m.layers.enable(GLOW); } });
   G.queue = []; G.waveT = 0;
@@ -6130,6 +6408,7 @@ function syncScene(dt) {
   if (room) { const k = bayK(30); ship.position.set(TX(P.x) * k + camX, TY(P.y) * k + Math.sin(G.time * 2) * 0.8, 30); }   // on its pad, in front of the wall
   else ship.position.set(TX(P.x), TY(P.y) + Math.sin(G.time * 3) * 1.2, 0);
   ship.rotation.y = clamp(P.vx / 420, -0.7, 0.7);
+  if (RLC.kick > 0) ship.position.y -= RAIL.kick * RLC.kick * RLC.kick;   // the Rail Cannon's kick: only where the ship is drawn, never where it is
   if (P.alive) ship.visible = true;
   shipDim(P.alive && P.inv > 0 && G.state !== 'cut' && Math.floor(G.time * 14) % 2 !== 0);   // while it cannot be hurt it flickers between itself and a dim ghost of itself, never out of sight; not during cutscenes
   flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
@@ -6240,6 +6519,7 @@ function syncScene(dt) {
   for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
   for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
   for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
+  n = stratFx(n);
   for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
     const p = parts[i]; p.l -= dt;
     if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
@@ -6510,6 +6790,7 @@ function toggleMute() {
 function resetField() {
   MOUSE.off = 0;   // a warp's distance from the mouse belongs to the run it was made in
   FIN.on = FIN.toast = false; LK.on = false; clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearSats(); introEnd(); simOver(); WARP.k = 0;
+  stratReset();
   for (const e of G.enemies) scene.remove(e.g);
   for (const p of G.picks) scene.remove(p.mesh);
   G.enemies = []; G.picks = []; G.pb = []; G.eb = []; G.em = []; G.queue = []; G.blastQ = []; G.flights = 0; clearBoss();
@@ -6725,6 +7006,7 @@ function endRun() {
   const modsHtml = SHOP.filter(m => mlv(m.id) > 0).map(m => chip(m.n, mlv(m.id))).join('');
   testMods = null; LK.on = false;   // the screens after a run show the real station again
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); simOver(); WARP.k = 0;   // a run ended from the pause screen in the middle of the simulation: the grid and the ship of light must not stay behind
+  clearStrats();
   const test = G.test, bonus = test ? 0 : Math.max(0, G.wave - 1 - (G.runStart | 0)) * 3, got = test ? 0 : unbanked() + bonus, best = !test && G.wave > meta.best;
   if (!test) { meta.scrap += got; meta.runs++; if (best) meta.best = G.wave; addStats(); save(); }   // a test run leaves the save alone
   G.state = 'dead'; P.alive = false; ship.visible = false; standDown();   // (a run ended from the pause screen still had its ship: the swarm behind the death screen could hit it, and end the run a second time)
@@ -7954,6 +8236,7 @@ $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, bu
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
 window.__swarmfall = { WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+Object.assign(window.__swarmfall, { EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 requestAnimationFrame(frame);
 })();
 </script>
