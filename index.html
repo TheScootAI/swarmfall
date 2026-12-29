@@ -97,7 +97,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #hull i.sh.off{box-shadow:inset 0 0 0 1.5px #4d57ad}
 #wave{color:#c6ccf6;white-space:nowrap}
 #wave,#scrap{text-shadow:0 1px 2px rgba(3,5,22,.95),0 0 5px rgba(3,5,22,.8)}
-#wave.long{font-size:.8rem;letter-spacing:.03em;text-align:center}   /* a long boss name, set smaller, with HARD under it, so it stays clear of the scrap count */
+#wave.long{font-size:.8rem;letter-spacing:.03em;text-align:center}   /* a long boss name, set smaller, with HARD under it, so it stays clear of the amber count */
 .hud-r{display:flex;justify-content:flex-end;align-items:center;gap:10px;min-width:0}
 #scrap{color:var(--gold);white-space:nowrap;display:inline-block}
 #scrap.pop{animation:pop .25s ease-out}
@@ -166,7 +166,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 /* ======================================================= THE MENU SYSTEM =======================================================
    Every menu is lacquered metal under one light from the upper left, as the docking bay is: top and left edges catch the
    light, a recess is dark under its top lip. Colour is spent on meaning only: cyan is the interface's own light and Rare,
-   gold is scrap and Prototype, green is repair, red is enemy fire and never a control. Tokens are in :root (--f-* the
+   gold is amber (the money) and Prototype, green is repair, red is enemy fire and never a control. Tokens are in :root (--f-* the
    type scale, --s-* surfaces, --edge-* and --face* a plate's rim and lacquer, --art* picture sizes, --gap).
 
    HOW TO USE IT
@@ -323,7 +323,7 @@ div.card{cursor:default}
 .stage>.lamps{position:absolute;left:0;right:0;bottom:11px;justify-content:center}
 .card .art{grid-row:1/span 4;width:var(--art);height:var(--art)}
 /* An upgrade's picture (upPic): one 48 grid, a key colour (currentColor, set by what holds it) and at most one colour
-   that means something: e an enemy or its shot, g scrap, r the repair cross. The classes are listed with PICS. */
+   that means something: e an enemy or its shot, g amber, r the repair cross. The classes are listed with PICS. */
 .upic{display:block;width:100%;height:100%;overflow:visible}
 .upic .k,.upic .kh,.upic .kt{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .upic .k{stroke-width:2.6}
@@ -392,8 +392,8 @@ div.card{cursor:default}
 .item .ds{grid-column:2;margin-top:4px;font:var(--f-body);color:#c5ccf8}
 .item .lamps{grid-column:2/-1;margin-top:9px}
 .item .lamps i{width:18px;height:8px}
-/* the price: a key with a cyan rim when the scrap is there, hollow when it is not, plain words when there is no more to buy */
-.item .price{grid-column:3;grid-row:1/span 2;align-self:start;display:grid;place-items:center;min-width:92px;height:44px;border-radius:3px;white-space:nowrap;font:700 1.12rem/1 var(--display);letter-spacing:.03em;font-variant-numeric:tabular-nums;
+/* the price: a key with a cyan rim when the amber is there, hollow when it is not, plain words when there is no more to buy */
+.item .price{grid-column:3;grid-row:1/span 2;align-self:start;display:flex;align-items:center;justify-content:center;min-width:92px;height:44px;border-radius:3px;white-space:nowrap;font:700 1.12rem/1 var(--display);letter-spacing:.03em;font-variant-numeric:tabular-nums;
   color:var(--gold);background:linear-gradient(180deg,#36408f,#1d2464);box-shadow:inset 0 0 0 1.5px var(--arc),inset 0 3px 0 -1px rgba(255,255,255,.16),0 2px 0 rgba(0,0,0,.55)}
 .item:disabled{cursor:default}
 .item.dear{--edge:linear-gradient(135deg,#5a64b4 0,#2c3479 24%,#161b4c 66%,#0a0d2c 100%);--face:linear-gradient(180deg,#1a2058 0,#12173f 50%,#0d1034 100%)}
@@ -408,9 +408,10 @@ div.card{cursor:default}
 #scrStation:not(.docked) .shead{min-height:72px;justify-content:flex-end}
 #scrStation:not(.docked) .eyebrow{margin-bottom:3px}
 #scrStation:not(.docked) .bank{position:absolute;right:calc(var(--gut-r) + 56px);top:9px;font-size:1.4rem}   /* browsing: over the title, always in view, clear of the feedback button */
-#scrStation.docked .bank{margin-top:4px;font-size:1.5rem}   /* docked: the run's scrap has just been banked, so it is a figure of its own */
+#scrStation.docked .bank{margin-top:4px;font-size:1.5rem}   /* docked: the run's amber has just been banked, so it is a figure of its own */
 .locked{margin:4px 2px 0}
-.scrap{color:var(--gold);white-space:nowrap}   /* a scrap figure inside other words */
+.scrap{color:var(--gold);white-space:nowrap}   /* an amount of amber inside other words */
+.gem{display:inline-block;width:1.04em;height:1.04em;margin-right:.24em;vertical-align:-.15em}   /* its mark: gem() */
 
 /* ---- zones: modules with the zone's number for a picture; the one last flown from is lit ---- */
 .zone{min-height:calc(var(--art-s) + 21px)}
@@ -569,7 +570,7 @@ div.card{cursor:default}
 .btn.bay.primary{color:#04141c;text-shadow:none;box-shadow:inset 0 0 0 2px var(--arc),inset 0 0 0 3px rgba(2,3,16,.6);background-image:linear-gradient(180deg,#fff 0,rgba(255,255,255,0) 1.5px),var(--face-lit)}
 .btn.bay.primary::after{color:#0a2f3c}
 #btnConsole{flex:90 1 0}#btnPlay{flex:116 1 0}#btnStation{flex:94 1 0}
-#btnConsole::after{color:var(--arc)}#btnStation::after{color:var(--gold)}
+#btnConsole::after{color:var(--arc)}#btnStation::after{padding-left:1.3em;color:var(--gold);background:var(--gem) 0 50%/1.08em no-repeat}
 .btn.bay:active{box-shadow:inset 0 0 0 2.5px #dffaff;filter:brightness(1.22);transform:none}
 #bayFade{position:fixed;inset:0;height:var(--bgh,var(--sh));background:#05071a;opacity:0;pointer-events:none}
 #bayFade.go{animation:bayFade .4s ease-out both}
@@ -654,6 +655,8 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <div id="maskT" class="fmask" hidden></div><div id="maskB" class="fmask" hidden></div>
 <div id="bayFade"></div>
 <button id="gate" type="button" aria-label="Swarmfall: tap to start"><b><svg class="lg" viewBox="0 0 915 136" aria-hidden="true" focusable="false"><defs><linearGradient id="gla" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="124"><stop offset="0" stop-color="#fff"/><stop offset=".47" stop-color="#bdf3ff"/><stop offset=".5" stop-color="#4fd8ff"/><stop offset=".53" stop-color="#5a8cff"/><stop offset="1" stop-color="#e3eaff"/></linearGradient><linearGradient id="glb" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="139"><stop offset="0" stop-color="#ffe3ee"/><stop offset=".42" stop-color="#ff7fab"/><stop offset=".47" stop-color="#ff4f8b"/><stop offset=".5" stop-color="#d93a9c"/><stop offset="1" stop-color="#ff9fd6"/></linearGradient><linearGradient id="glt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4f8b" stop-opacity="0"/><stop offset="1" stop-color="#ffc2d8"/></linearGradient><linearGradient id="glh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><path id="glw" d="M22.6 124L7.1 108.6V94.3H26.3V102.7L31 107.4H60.6L65.4 102.6V86L60.7 81.3H22.9L7.4 65.9V39.4L22.9 24H68L83.4 39.4V53.9H64.3V45.3L59.6 40.6H31.3L26.6 45.3V60L31.3 64.7H69.1L84.6 80.1V108.3L68.9 124H22.6M122.4 124L101.7 24H121.3L133.4 94.6H134L153.9 24H168.4L187.9 94.6H188.4L200.6 24H220.1L199.4 124H181.3L161.4 53.7H160.9L140.6 124H122.4M226.6 124L263.1 24H280.9L317.4 124H297.7L289.6 101.9H254.4L246.3 124H226.6M258.9 85.9H285.3L272 47.9H271.7L258.9 85.9M404.3 79.6L414.6 90.9V124H395.1V95.3L386.6 85.7H355.4V124H336V24H398.7L414 39.4V69.7L404.3 79.6M355.4 40.3V69.7H389.9L394.9 64.7V45.3L389.9 40.3H355.4M441 124V24H459L488.7 88.6H489L518.9 24H536.9V124H518.1V63.1H517.9L494.9 110H482.9L460 63.1H459.7V124H441"/><path id="glf" d="M564 124V24H634.9V40.4H583.4V68.1H628V84.6H583.4V124H564M638.4 128L675 28H692.7L729.3 128H709.6L701.4 105.9H666.3L658.1 128H638.4M670.7 89.9H697.1L683.9 51.9H683.6L670.7 89.9M747.9 132V32H767.3V115.6H817.3V132H747.9M836.6 136V36H856V119.6H906V136H836.6"/><clipPath id="glc"><use href="#glw"/><use href="#glf"/></clipPath></defs><g fill="none" stroke-linejoin="round"><use href="#glw" stroke="#5fe8ff" stroke-opacity=".1" stroke-width="18"/><use href="#glw" stroke="#5fe8ff" stroke-opacity=".16" stroke-width="9"/><use href="#glf" stroke="#ff4f8b" stroke-opacity=".12" stroke-width="18"/><use href="#glf" stroke="#ff4f8b" stroke-opacity=".18" stroke-width="9"/></g><rect class="lgt" style="animation-delay:-0.00s" x="575.2" y="9.1" width="6" height="9.9" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.85s" x="599.4" y="3" width="6" height="16" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.51s" x="617.7" y="9.1" width="6" height="9.9" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.51s" x="653.6" y="10" width="6" height="13" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.17s" x="683.9" y="2" width="6" height="21" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-1.02s" x="708.1" y="10" width="6" height="13" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-1.02s" x="758.7" y="10.9" width="6" height="16.1" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.68s" x="782.6" y="1" width="6" height="26" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.34s" x="800.4" y="10.9" width="6" height="16.1" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.34s" x="847.5" y="11.8" width="6" height="19.2" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.00s" x="871.3" y="0" width="6" height="31" fill="url(#glt)"/><rect class="lgt" style="animation-delay:-0.85s" x="889.1" y="11.8" width="6" height="19.2" fill="url(#glt)"/><use href="#glw" x="3.5" y="4.5" fill="#1b3aa8"/><use href="#glf" x="3.5" y="4.5" fill="#7c1560"/><use href="#glw" fill="url(#gla)"/><use href="#glf" fill="url(#glb)"/><g clip-path="url(#glc)"><g transform="skewX(-22)"><rect class="lgs" x="-130" y="-20" width="110" height="190" fill="url(#glh)"/></g></g></svg></b><span>Tap to start</span><small id="gateHelp" hidden></small></button>
+<!-- The mark beside every amount of amber (the money; the code calls it scrap): a tumbled lump with a bug caught in it. gem() puts it into words that have a ◆. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gem" viewBox="0 0 24 24"><path fill="#ffc93a" d="M9.200 2.300C12.600 1.200 17.400 2 20.300 5.200 22.900 8 23.300 12.300 21.600 15.900 20.300 18.700 17.800 21.300 14.300 22.300 11.200 23.200 7.600 22.600 5.200 20.600 3.800 19.400 3.900 17.700 3.100 16.100 2.200 14.300 1 12.900 1.200 10.600 1.5 6.800 5.200 3.600 9.200 2.300z"/><path fill="#a8650c" d="M22.300 9.300c.6 2.200.3 4.5-.7 6.600-1.300 2.800-3.800 5.400-7.300 6.400-2.900.8-6.200.4-8.600-1.300 3.700.5 7.600-.5 10.800-2.900 3-2.300 5-5.400 5.800-8.800z"/><g fill="#a8650c" transform="rotate(24 11.200 11.600)"><ellipse cx="11.200" cy="11.600" rx="1.800" ry="4.300"/><ellipse cx="7.300" cy="12.300" rx="3.600" ry="1.700" transform="rotate(-38 7.300 12.300)"/><ellipse cx="15.100" cy="12.300" rx="3.600" ry="1.700" transform="rotate(38 15.100 12.300)"/></g></symbol></svg>
 <div id="ui">
   <div id="intro" hidden>
     <div id="introRing"></div>
@@ -683,10 +686,10 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
       <p class="eyebrow" id="simKind">Training results</p>
       <p id="simCount"><span id="simHits">0</span><small> / <span id="simTotal">40</span></small></p>
       <p id="simWord">Holograms hit</p>
-      <p class="simrow" id="simLines"><span id="simLineN">0 whole lines</span><b id="simLineScrap">◆ +0</b></p>
-      <p class="simrow" id="simPay"><span>Holograms hit</span><b id="simScrap">◆ +0</b></p>
-      <p class="simrow" id="simPerf"><span>Perfect score</span><b id="simBonus">◆ +20</b></p>
-      <p class="simrow" id="simMiss">Hit every one for ◆ 20 more</p>
+      <p class="simrow" id="simLines"><span id="simLineN">0 whole lines</span><b id="simLineScrap"></b></p>
+      <p class="simrow" id="simPay"><span>Holograms hit</span><b id="simScrap"></b></p>
+      <p class="simrow" id="simPerf"><span>Perfect score</span><b id="simBonus"></b></p>
+      <p class="simrow" id="simMiss"></p>
       <p id="simGo" class="go">Tap to continue</p>
     </div>
   </div>
@@ -694,7 +697,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
     <header id="hud" hidden>
       <div id="hull" aria-label="Hull"></div>
       <div id="wave"><span id="waveLbl">FIRST CONTACT</span><span id="hardTag"></span></div>
-      <div class="hud-r"><span id="scrap">◆ 0</span><button id="btnPause" class="btn" aria-label="Pause">II</button></div>
+      <div class="hud-r"><span id="scrap"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b id="scrapN">0</b></span><button id="btnPause" class="btn" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
     <div id="toast" aria-live="polite"></div>
@@ -726,7 +729,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnReroll" class="btn">Reroll</button>
-          <button id="btnSkip" class="btn">Skip for <span class="scrap">◆ 10</span></button>
+          <button id="btnSkip" class="btn">Skip</button>
         </div>
       </div>
     </section>
@@ -735,7 +738,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
       <div class="inner">
         <header class="shead"><p class="eyebrow">Paused</p><h2 id="pauseWave">Swarm 1</h2></header>
         <div class="deck"><h3 class="grp">Boosters <span></span></h3><div class="kit rise" id="pauseLoadout"></div>
-        <p class="fine rise">Grab anything inside a halo: gold rings in blue are scrap, green crosses in green repair hull. Anything red is enemy fire.</p>
+        <p class="fine rise">Grab anything inside a halo: amber in a blue ring is money, green crosses in green repair hull. Anything red is enemy fire.</p>
         <div class="sets rise" style="--i:1"><button id="btnSound2" class="btn set">Sound: on</button><button id="btnGfx" class="btn set">Graphics: auto</button><button id="btnRumble" class="btn set">Rumble: on</button></div>
         <div class="row rise" style="--i:2"><button id="btnRestart" class="btn sm">Restart run</button><button id="btnQuit" class="btn sm">End this run</button></div>
         <p class="fine padonly">A chooses, B or Start resumes. Burst Thrusters: flick the right stick, or RB and LB.</p></div>
@@ -755,7 +758,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <h3 class="grp">Destroyed this run</h3><div class="loadout" id="deadKills"></div>
         <h3 class="grp">Boosters <span></span></h3><div class="kit" id="deadBoost"></div>
         <h3 class="grp">Station modules <span></span></h3><div class="kit" id="deadMods"></div>
-        <p class="lede">Scrap carries over. Spend it at the station on your ship's modules before the next launch.</p></div>
+        <p class="lede">Amber carries over. Spend it at the station on your ship's modules before the next launch.</p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="btnDeadStation" class="btn primary">Return to station</button>
@@ -766,7 +769,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 
     <section id="scrStation" class="screen" hidden>
       <div class="inner">
-        <header class="shead"><p class="eyebrow" id="stEyebrow">Upgrade bay</p><h2 id="stTitle">Upgrade your modules</h2><p class="bank" id="bank">◆ 0</p></header>
+        <header class="shead"><p class="eyebrow" id="stEyebrow">Upgrade bay</p><h2 id="stTitle">Upgrade your modules</h2><p class="bank" id="bank"></p></header>
         <div class="deck" id="stDeck"><p class="lede lines" id="stNote"></p>
         <div class="shop rise" id="shop"></div></div>
         <div class="row dockbar">
@@ -781,7 +784,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
     <section id="scrDebug" class="screen" hidden>
       <div class="inner">
         <header class="shead"><p class="eyebrow">Test bench</p><h2>Set up a test run</h2></header>
-        <div class="deck"><p class="fine">A test run saves nothing: no scrap, no records, no modules.</p>
+        <div class="deck"><p class="fine">A test run saves nothing: no amber, no records, no modules.</p>
         <p class="fine" id="dbgField"></p>
         <p class="fine" id="dbgBuild"></p>
         <h3 class="grp">Display</h3>
@@ -813,7 +816,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <div class="row quietrow"><button id="dbgHitSound" class="btn quiet">Hit sound: new</button><button id="dbgHitTest" class="btn quiet">Play hit sounds</button></div>
         <div class="row quietrow"><button id="dbgRumbleTest" class="btn quiet">Test rumble</button><button id="dbgRumble" class="btn quiet">Rumble: on</button></div>
         <h3 class="grp">Your save <span>These do change your real save</span></h3>
-        <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add ◆ 1000</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div></div>
+        <div class="row quietrow"><button id="dbgScrap" class="btn quiet">Add amber</button><button id="dbgMods" class="btn quiet">Fit every module</button><button id="dbgSeen" class="btn quiet">Introduce every enemy again</button></div></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
           <button id="dbgGo" class="btn primary">Launch test</button>
@@ -911,7 +914,8 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.3cdc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.35ed';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -2619,7 +2623,7 @@ ZONES.scrapOf = [1, 1.5, 2];
 if (ZONES.hives * 3 !== ZONE_N) throw new Error('ZONE_N must be ZONES.hives * 3');
 ZONES.start = []; ZONES.boost = []; ZONES.needs = []; ZONES.picks = []; ZONES.scrap = [];
 for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(i ? 2 + 12 * i : 1); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); ZONES.scrap.push(ZONES.scrapOf[i % 3]); }
-const zoneScrapNote = i => ZONES.scrap[i] > 1 ? ' · +' + Math.round((ZONES.scrap[i] - 1) * 100) + '% scrap' : '';
+const zoneScrapNote = i => ZONES.scrap[i] > 1 ? ' · +' + Math.round((ZONES.scrap[i] - 1) * 100) + '% amber' : '';
 const zoneLabel = z => (z > 3 ? 'Hive ' + (Math.floor((z - 1) / 3) + 1) + ' · ' : '') + 'Zone ' + ((z - 1) % 3 + 1);
 const zoneOf = w => { let z = 1; for (let i = 1; i < ZONES.start.length; i++) if (w >= ZONES.start[i]) z = i + 1; return z; };
 const shuttleAfter = n => !isBossWave(n) && (SHUTTLE.after.includes(n) || (n > SHUTTLE.after[SHUTTLE.after.length - 1] && (n - SHUTTLE.after[SHUTTLE.after.length - 1]) % SHUTTLE.every === 0));
@@ -3206,8 +3210,8 @@ const UP = [
     s: '# shot speed, # damage.', f: (s, o) => [plus(s.shotSpeed / o.shotSpeed - 1), plus(s.dmg / o.dmg - 1)] },
   { id: 'dash', c: 's', n: 'Burst Thrusters', r: 1, max: 1, d: 'Flick up or down to warp. Nothing can hit you as you go. Recharges in 3 seconds. The ship drifts home by itself. (Keys: up and down.)',
     s: 'Flick up or down to *warp*, unhurt. Ready every #.', f: () => secs(WARPH.vert) },
-  { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull scrap in from much farther away.',
-    s: 'Pulls scrap in from # as far.', f: (s, o) => +(s.magnet / o.magnet).toFixed(1) + '×' },
+  { id: 'magnet', c: 's', n: 'Tractor Field', r: 0, max: 3, d: 'Pull amber in from much farther away.',
+    s: 'Pulls amber in from # as far.', f: (s, o) => +(s.magnet / o.magnet).toFixed(1) + '×' },
   { id: 'patch', c: 'a', n: 'Patch Kit', r: 0, max: 99, d: 'Repair 2 hull now.', ok: () => P.hp < S.maxHp,
     s: 'Repairs # now.', f: () => PATCH + ' hull' },
   { id: 'twin', c: 'w', n: 'Split Barrel', r: 1, max: 3, ok: () => mlv('twin') + ulv('twin') < 3, d: ['Every 3rd volley fires 1 extra shot.', 'Every 2nd volley fires 1 extra shot.', 'Every volley fires 1 extra shot: two solid barrels.'],
@@ -3226,8 +3230,8 @@ const UP = [
     s: 'Half of hits bounce on for @ damage. Bounces: #.', f: s => [pc(RICO.dmg), s.rico] },
   { id: 'flame', c: 'w', n: 'Flame Cloud', r: 1, max: 3, d: 'Lob a cloud of flame ahead of your ship. Enemies that fly through it burn slowly.',
     s: 'Lobs a burning cloud ahead, one every #.', f: s => secs(CLOUD.every[s.flame - 1]) },
-  { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% scrap for the rest of this run.',
-    s: '# scrap for the rest of this run.', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1) },
+  { id: 'scav', c: 's', n: 'Scavenger', r: 1, max: 2, d: '+50% amber for the rest of this run.',
+    s: '# amber for the rest of this run.', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1) },
   { id: 'sentry', c: 's', n: 'Sentry Satellite', r: 1, max: 3, d: 'Deploy a satellite that fires at the swarm. It can be shot down, and it runs out after a while.',
     s: 'A satellite that shoots beside you for #.', f: s => secs(SENTRY.life[s.sentry - 1]) },
   { id: 'beam', c: 's', n: 'Laser Drone', r: 2, max: 3, d: 'A drone at your wing locks a thin laser onto an enemy or a missile in flight and burns it up.',
@@ -3261,7 +3265,7 @@ const GROUPS = [
   ['armor', 'Armor', 'Take more hits.'],
   ['shields', 'Shields', 'Block hits, then recharge.'],
   ['specials', 'Specials', 'Extra systems that fight alongside you.'],
-  ['salvage', 'Salvage', 'Earn more scrap and steer your boosters.'],
+  ['salvage', 'Salvage', 'Earn more amber and steer your boosters.'],
 ];
 // The station starts with START_MODS in its shop. Each boss destroyed earns the next one of UNLOCK_ORDER, in that order.
 const START_MODS = ['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'];   // the owner: "Have all these plus the new one unlocked from start. Then start unlocking per boss." (Tuned Cannons, Reinforced Hull, Aegis Generator, Feed Mechanism, Mass Driver, Drone Bay, and the Training Rig)
@@ -3283,8 +3287,8 @@ const SHOP = [
   { g: 'specials', id: 'lanes', n: 'Lane Jets', d: 'Flick up to fly a little higher, clear of your thumb. Flick down to come back.', s: '*Flick up* to fly higher, down to come back.', cost: [300] },
   { g: 'specials', id: 'drone', n: 'Drone Bay', d: 'Start each run with a wing drone that fires fast, aimed shots.', s: 'Start with a *wing drone*.', cost: [300] },
   { g: 'specials', id: 'missile', n: 'Seeker Rack', d: 'Start each run with homing missiles.', s: 'Start with *homing missiles*.', cost: [300] },
-  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% scrap from every run.', '+30% scrap from every run.', '+40% scrap from every run.'], s: 'Scrap from every run', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1), cost: [40, 90, 170] },
-  { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider scrap pickup range.', s: 'Scrap pickup reach', f: (s, o) => plus(s.magnet / o.magnet - 1), cost: [20, 50] },
+  { g: 'salvage', id: 'scrap', n: 'Salvage Rig', d: ['+20% amber from every run.', '+30% amber from every run.', '+40% amber from every run.'], s: 'Amber from every run', f: (s, o) => plus(s.scrapMul / o.scrapMul - 1), cost: [40, 90, 170] },
+  { g: 'salvage', id: 'magnet', n: 'Tractor Coil', d: 'Wider amber pickup range.', s: 'Amber pickup reach', f: (s, o) => plus(s.magnet / o.magnet - 1), cost: [20, 50] },
   { g: 'salvage', id: 'reroll', n: 'Reroll Chips', d: '+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.', s: 'Booster rerolls a run', f: (s, o, l) => plus(l, 1), cost: [30, 70, 130] },
   { g: 'salvage', id: 'head', n: 'Head Start', d: 'Pick a free booster before leaving the station.', s: 'A *free booster* before each launch.', cost: [300] },
   // Booster Amp: a booster picked for the first time starts at level 2 (level 1 of the module), then 3 (level 2). Priced at about
@@ -3336,13 +3340,13 @@ const CODEX = {
       threat: 'Fast diver: a cubecoon with a mite in each half. When destroyed it breaks into those two mites, which dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
     elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
-      stats: ['Health 3× (violet 6×, magenta 12×)', 'Scrap: one ring worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
+      stats: ['Health 3× (violet 6×, magenta 12×)', 'Amber: one piece worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
-      beat: 'Worth the effort: its ring is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
-    ray: { where: 'Only on a chase: swarm 9 has no formation. You catch up with the rays from behind, one, then another, then two together, with mites round them.', scrap: 'One ring worth 2, every time',
+      beat: 'Worth the effort: its amber is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
+    ray: { where: 'Only on a chase: swarm 9 has no formation. You catch up with the rays from behind, one, then another, then two together, with mites round them.', scrap: 'One piece worth 2, every time',
       threat: 'A third of the field wide, and it takes a lot of hits. It glides slowly from side to side and lets slow red shots fall straight behind it, two at a time with a gap after each pair. From the second ray on it also turns on you, one ray at a time: it wheels round in a wide arc, then glides down the screen at where you were. It goes off the bottom and catches up again from the top.',
       beat: 'Its tail does not count: shoot the body and the wings. Slip through a gap between the pairs. It picks its line as the arc ends and does not follow you after, so move then, a wing\'s width to either side.' },
-    beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One ring worth 2, half the time',
+    beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One piece worth 2, half the time',
       threat: 'Armoured and slow. It stops partway down the screen and launches one homing missile. Then it slides to one side, clear of its missile, and dives fast on a diagonal back across the field. More often than not it brings three mites, which hold a wall in front of it while it launches. You hear a beeping alarm while a missile is homing in.',
       beat: 'Shoot the missile down, or lead it sideways and let it overshoot. A missile stops turning once it is level with you.' },
     latcher: { where: 'A few sit in the back rows from swarm 11, slowly more as the swarms go.', more: () => ['Goes off after ' + LATCH.fuse + ' seconds'],
@@ -3356,27 +3360,27 @@ const CODEX = {
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
   },
   boss: {
-    boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Scrap 14', 'Repair always'],
+    boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Amber 14', 'Repair always'],
       threat: ['A fan of seven balls spread across the screen.', 'A burst of four aimed balls plus two homing missiles.', 'Five ships released one at a time into separate lanes.', 'A ring of fourteen balls in every direction.'],
       beat: 'Below about a third of its health it attacks half again as fast, so save nothing for the end. Its shots in flight keep coming after it dies.',
       later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 10 ships, some of them weavers, and a latcher among them. Its missile turn throws 6 missiles out wide: shots pass through them until they turn down on you (8 on the next visit). Each new boss you destroy unlocks a module at the Upgrade bay.' },
-    cube: { where: 'A giant splitter: the great cubecoon the little ones come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Scrap 17', 'Repair always'],
+    cube: { where: 'A giant splitter: the great cubecoon the little ones come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Amber 17', 'Repair always'],
       threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
       beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break becomes two, so one more gun. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
       later: 'A new piece cannot be hurt for a third of a second, so one shot never runs through all three sizes. Each later visit adds a splitter to the whole cube\'s three and two to the last stand\'s ten, and every piece fires a little faster. The squares stay the same size.' },
-    warden: { where: 'A great lancer that fires nothing but two beams. It glides across the top, stops, and fires them from its eye, aimed by where your ship is, to hem you in while its ships come at you.', stats: ['Hits to destroy 255', 'Scrap 16', 'Repair always'],
+    warden: { where: 'A great lancer that fires nothing but two beams. It glides across the top, stops, and fires them from its eye, aimed by where your ship is, to hem you in while its ships come at you.', stats: ['Hits to destroy 255', 'Amber 16', 'Repair always'],
       threat: ['A pen: one beam either side of you, each about 56 from you. Thin red lines for 1.2 seconds, then the beams for 1.3. Keep still and you are safe, but hemmed in.', 'A side pair: both beams on one side of you, the near one right on you, so you have to move off to the open side.', 'Five mites with each pair, diving down your lane and the lanes beside it while you are hemmed in.', 'Lancers, each guarded by two wasps just below it and three mites below those. Each drops in over the top of the screen with its guard and swings out to the side farthest from the Warden (away from you if it is near the middle), then patrols part way down and fires its own beam, red line first, whenever it likes. Two more mites come at you with each one. Another joins 12 seconds after the last came, up to two at once; destroy one and the next comes 8 seconds later. Between pairs, two mites come at you too.'],
       beat: 'When a pen\'s lines appear, stay put and shoot the mites coming down your lane; when both lines are on one side, step off the other way. Shoot through a lancer\'s guard, mites then wasps, to reach it before more join. Below about a third of its health, each pair is followed at once by the other kind, aimed at you again.',
       later: 'It does more each time you meet it: shorter waits, a quicker charge and a narrower pen, but never more than two beams. On its second visit it releases seven mites with each pair, sends three mites between pairs, adds two wasps, and up to three lancers can be out at once, sooner: 7 seconds apart, 4 after a kill. On its third it releases nine mites with each pair.' },
-    siege: { where: 'A great beetle, and a tank: it fires nothing. While its shell is shut, most of every shot bounces off. It opens only after it has slammed down, and shows the glowing core inside: its weak spot.', stats: ['Hits to destroy 321 while open', 'Shut, a hit does 40%', 'Scrap 12', 'Repair always'],
-      threat: ['The charge: it slides over your ship and gets mad, shaking harder and harder and pouring out smoke, for about a second and a third. For the second half of that it holds still. Then it slams down to the bottom of the screen, fast, as wide as its body, drifting a little toward you (no more than half its width).', 'It climbs straight back up, slower than your shots fly, and hangs at the top with its shell apart for 2.6 seconds.', 'As it slams, two ordinary beetles pop up out of its back and fan out wide, never more than two out at once. They fly straight down, off the bottom, and come back in at the top, again and again, in lanes apart from each other, until they are destroyed. Each time they come back down they stop, launch one homing missile each, one beetle at a time, slide aside and fly on. They come out only when it slams.', 'Every slam also lets out two mites, which pop up out of its back the same way, spread across the screen and dive at you as ordinary mites do (they drop no scrap). At most four of its mites are out at once.'],
+    siege: { where: 'A great beetle, and a tank: it fires nothing. While its shell is shut, most of every shot bounces off. It opens only after it has slammed down, and shows the glowing core inside: its weak spot.', stats: ['Hits to destroy 321 while open', 'Shut, a hit does 40%', 'Amber 12', 'Repair always'],
+      threat: ['The charge: it slides over your ship and gets mad, shaking harder and harder and pouring out smoke, for about a second and a third. For the second half of that it holds still. Then it slams down to the bottom of the screen, fast, as wide as its body, drifting a little toward you (no more than half its width).', 'It climbs straight back up, slower than your shots fly, and hangs at the top with its shell apart for 2.6 seconds.', 'As it slams, two ordinary beetles pop up out of its back and fan out wide, never more than two out at once. They fly straight down, off the bottom, and come back in at the top, again and again, in lanes apart from each other, until they are destroyed. Each time they come back down they stop, launch one homing missile each, one beetle at a time, slide aside and fly on. They come out only when it slams.', 'Every slam also lets out two mites, which pop up out of its back the same way, spread across the screen and dive at you as ordinary mites do (they drop no amber). At most four of its mites are out at once.'],
       beat: 'Shoot its beetles, and their missiles, while its shell is shut; they keep lanes apart, wide enough for your ship, though with two out and a charge coming you can still be boxed in. When it starts to shake and smoke, step out from under it; it stops following you before it drops. Stay out until it has climbed back up. Then slide under it and shoot the glowing core: from the bottom of its charge until its shell shuts again, every shot counts in full, and a hit on the core flares with bright sparks and its own sound. Stay under it as it climbs: your shots catch it on the way up.',
       later: 'Below about a third of its health it charges twice before it rests. Each later visit rests a quarter of a second less between charges.' },
-    triad: { where: 'A glowing core with three triangles circling it, which sways across the top. Only the core can be hurt: the triangles are its guards, and a shot that meets one is spent on it.', stats: ['Hits to destroy 233 (the core)', 'Scrap 11', 'Repair always'],
+    triad: { where: 'A glowing core with three triangles circling it, which sways across the top. Only the core can be hurt: the triangles are its guards, and a shot that meets one is spent on it.', stats: ['Hits to destroy 233 (the core)', 'Amber 11', 'Repair always'],
       threat: ['Triangles of dots: its three guards are the corners of a triangle, and all of them fire one slow ball at the same moment, so the three balls start as a tiny triangle and grow as they fall, a wider and wider triangle with gaps to slip through. It pulls its guards in tight to fire, three in a row a second apart, all down the same line toward where you were, waits half a second and fires three more.', 'Pinch: three more dots, one from each guard, each aimed at where you are and timed to land together, so the triangle shrinks to a point on your spot. It does this three times, then three more.', 'Open: when it has fired, its triangles swing out wide for a few seconds, leaving the core clear below, and nothing is fired. That is your time to shoot it.', 'Little triangles: each guard keeps three trios of small triangles flying, 27 in all, and tops them up with every attack (never past 36 enemies on screen). They do not shoot.', 'Bounce: once the core is at 80% health or less (and then 10 seconds after each time it is back at the top), it pulls its guards in tight and shakes for a second, then flings itself, faster the more it is hurt, at the side wall away from you, bounces off it and comes down at where you were at that moment, bounces off the bottom just above your ship, up to the top and down again, three trips in all, and then back to its place. A pale ring shows the core cannot be hurt until it is back at the top, and nothing is fired while it bounces.'],
       beat: 'Stay under the core and keep shooting: the guards swing in front of it now and then and take those shots, but most get through. The dots are far apart and slow, but the tunnel turns, so step out of its line to either side before it arrives. When the dots start to close in, step sideways and the point they meet on is empty. Shoot the little triangles as they come. When it shakes, get ready: as it comes off the wall, step well out of its line (it does not follow you) and keep clear as it bounces back up; use that time to clear the little triangles.',
       later: 'Each later visit rests less between its attacks. Always three triangles a salvo.' },
-    final: { where: 'The final boss: the queen of the swarm, a mite grown huge. One bar of health in three phases, marked in thirds on the bar. As each third goes it stops in the middle, shakes and bursts into its next phase; while it does it cannot be hurt and nothing can hit you, and all its shots and ships are swept away.', stats: ['Hits to destroy 1755 (585 a phase)', 'Scrap 15', 'Repair always'],
+    final: { where: 'The final boss: the queen of the swarm, a mite grown huge. One bar of health in three phases, marked in thirds on the bar. As each third goes it stops in the middle, shakes and bursts into its next phase; while it does it cannot be hurt and nothing can hit you, and all its shots and ships are swept away.', stats: ['Hits to destroy 1755 (585 a phase)', 'Amber 15', 'Repair always'],
       threat: ['Phase 1, Armoured: four plates circle it and fall away as you hurt it. It fires three spreads of five balls aimed at you, the middle one turned half a gap, so the gap you stepped into is in the next one\'s way. Then a wasp leads a V of four mites down your lane, then a curtain: a whole row of balls with one gap near you.', 'Phase 2, Exposed: its armour is off and its heart glows. It fires two beams, as the Beam Warden does: a pen either side of you, then a pair on one side, each shown by thin red lines first, with three mites down your lane. Between pairs it lets out a lancer guarded by two wasps and three mites (up to two at once), or a pack of three mites.', 'Phase 3, Berserk: it glows and sweeps wider and faster. A square of shots, four by four, a curtain, another square, then it shakes for a second and a half, following you, then holding still, and dives to the bottom, drifting a little toward you, and climbs back. Low on health it attacks faster, and once it splits off eight splitters in two groups.'],
       beat: 'Phase 1: keep moving between the spreads: step into a gap, then step back. Shoot the wedge\'s wasp and its mites fly on alone. Slip through the curtain\'s gap. Phase 2: stay still in a pen and shoot the mites in your lane; step off the open side of a side pair. Shoot through a lancer\'s guard before it lines you up. Phase 3: step round the squares, find the curtain\'s gap, and when it starts to shake, get out from under it; it stops following before it dives. Stay under it as it climbs back: your shots catch it on the way up.',
       later: 'Each later visit fires one more ball a spread and one more mite a wedge, brings more mites in phase 2, lets three lancers be out at once, rests less between its attacks and splits off two more splitters. Never more than two beams.' },
@@ -3401,7 +3405,7 @@ const CODEX = {
     dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
     sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
-    scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
+    scav: 'Each level adds 50%: double amber at level 2. It multiplies with the Salvage Rig module.',
     missile: 'One missile in the air at a time. Once it has gone off, the next follows 1.5 seconds later, then 1, then half a second. Each does 2× your shot damage to its target and half of that to enemies close by.',
     arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
     toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
@@ -3422,7 +3426,7 @@ const CODEX = {
     'm:charge': 'Recharge speed goes up 15%, 30% and 45% over the base at levels 1, 2 and 3: the 15-second recharge becomes about 13, 11.5 and 10.3 seconds.',
     'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'A homing missile from the first swarm, one at a time: the next follows 1.5 seconds after the last has gone off. It counts as the first of Seeker Pod\'s three levels, so boosters shorten the wait to 1 second, then half a second.',
-    'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
+    'm:scrap': '+20%, then +30%, then +40% amber in total at levels 1, 2 and 3.',
     'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to 75%, then 90% on a second reroll of the same offer.',
     'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
@@ -6516,7 +6520,7 @@ function startSim() {
   show(null); $('hud').hidden = false; drawHud(); simTally();
   // Nothing starts yet. The player has just come off a boss and may catch their breath: a card says what this is and
   // waits for a fresh touch, as an introduction's card does (the owner asked for "press fire to continue" here).
-  $('simHelloB').textContent = 'Only your ship\'s own gun fires. A whole line pays ◆ ' + simPay().line + '. All forty pay ◆ ' + simPay().perfect + ' more.';
+  $('simHelloB').innerHTML = gem('Only your ship\'s own gun fires. A whole line pays ◆ ' + simPay().line + '. All forty pay ◆ ' + simPay().perfect + ' more.');
   $('simHelloGo').textContent = goWord(); $('simHelloGo').classList.remove('on');
   $('simHello').hidden = false; $('simHello').offsetWidth; $('simHello').classList.add('on');
 }
@@ -6540,7 +6544,7 @@ function simLine(x, y) {
   const p = spawnPick('scrap', x, y, simPay().line); p.vx = p.vy = 0; p.hold = SIM.lineHold; p.home = true;
   ringFx(x, y, 8, 46, 0xffc857, 0.45); SFX.line();
   introV.set(TX(x), TY(y), 0).project(camera);
-  const el = $('simPlus'); el.textContent = '◆ +' + simPay().line; el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * (BGH.h || winH()) + 'px';
+  const el = $('simPlus'); el.innerHTML = gem('◆ +' + simPay().line); el.style.left = clamp((introV.x * 0.5 + 0.5) * winW(), 44, winW() - 44) + 'px'; el.style.top = (0.5 - introV.y * 0.5) * (BGH.h || winH()) + 'px';
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
 function spawnHolo(kind, path, line, px) {   // px: how far to the side of its path it flies (a pair)
@@ -6585,9 +6589,9 @@ function simStep(dt) {
   }
   if (SIMS.step === 0 && SIMS.t >= a[0]) {
     SIMS.step = 1; $('simTally').textContent = ''; $('simTotal').textContent = SIMS.total; $('simHits').textContent = '0'; $('simKind').textContent = 'Training results';
-    $('simScrap').textContent = '◆ +' + (SIMS.reward - (SIMS.perfect ? simPay().perfect : 0)); $('simBonus').textContent = '◆ +' + simPay().perfect;
-    $('simPerf').hidden = !SIMS.perfect; $('simMiss').hidden = SIMS.perfect; $('simMiss').textContent = 'Hit every one for ◆ ' + simPay().perfect + ' more';
-    $('simLineN').textContent = SIMS.lines === 1 ? '1 whole line' : SIMS.lines + ' whole lines'; $('simLineScrap').textContent = '◆ +' + SIMS.lines * simPay().line;
+    $('simScrap').innerHTML = gem('◆ +' + (SIMS.reward - (SIMS.perfect ? simPay().perfect : 0))); $('simBonus').innerHTML = gem('◆ +' + simPay().perfect);
+    $('simPerf').hidden = !SIMS.perfect; $('simMiss').hidden = SIMS.perfect; $('simMiss').innerHTML = gem('<span>Hit every one for ◆ ' + simPay().perfect + ' more</span>');
+    $('simLineN').textContent = SIMS.lines === 1 ? '1 whole line' : SIMS.lines + ' whole lines'; $('simLineScrap').innerHTML = gem('◆ +' + SIMS.lines * simPay().line);
     for (const id of ['simLines', 'simPay', 'simPerf', 'simMiss', 'simGo']) $(id).classList.remove('on');
     $('simGo').textContent = goWord();
     $('simEnd').hidden = false; $('simEnd').offsetWidth; $('simEnd').classList.add('on');   // reading its width makes the fade-in start from clear
@@ -6897,12 +6901,13 @@ function bayPose() { ST.on = false; const s = BAYS.ship; P.x = s ? s.x : W / 2; 
 // A kind to lead a flight, by BAY.types (every ordinary kind, met or not; never a boss).
 function bayPick() { let r = Math.random() * BAYS.weight; for (const t of BAYS.kinds) if ((r -= BAY.types[t]) < 0) return t; return 'mite'; }
 // The title's labels and the room's fliers, brought up to date with the save (Start over, the bench, a run just ended).
+document.documentElement.style.setProperty('--gem', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' + $('i-gem').innerHTML + '</svg>') + '")');   // the same mark, for the state line under Upgrade bay, which is drawn by the style sheet
 function bayRefresh() {
   let met = 0, all = 0; for (const t of ['e', 'u']) for (const [, list] of cxLists(t)) for (const x of list) { all++; if (x.seen) met++; }
-  const sub = (id, s, what) => { const b = $(id); b.dataset.sub = s; b.setAttribute('aria-label', what + ': ' + s); };
+  const sub = (id, s, what, says) => { const b = $(id); b.dataset.sub = s; b.setAttribute('aria-label', what + ': ' + (says || s)); };
   sub('btnConsole', met + ' / ' + all + ' met', 'Console');
   sub('btnPlay', meta.best ? 'Deepest: swarm ' + meta.best : 'First flight', 'Launch');
-  sub('btnStation', '◆ ' + meta.scrap, 'Upgrade bay');
+  sub('btnStation', '' + meta.scrap, 'Upgrade bay', meta.scrap + ' amber');
   bayStats();
 }
 // The stats panel under the stations: lifetime stats (meta.stats), most important first, since rows that do not fit
@@ -6911,12 +6916,12 @@ function bayRefresh() {
 const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['ray', 'Void Rays'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
 let pwaRow = () => '';   // the Launch screen's add-to-home-screen row; filled in at the end of the script, where PWA lives
 function bayStats() {
-  const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b' + (val[0] === '◆' ? ' class="gold"' : '') + '>' + val + '</b></div>';
+  const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b' + (val[0] === '◆' ? ' class="gold"' : '') + '>' + gem(val) + '</b></div>';
   const acc = t.shots ? Math.round(t.hits / t.shots * 100) + '%<i>of ' + n(t.shots) + '</i>' : '–';
   const kinds = STAT_KINDS.filter(([k]) => meta.seen[k] || t.kinds[k] > 0).map(([k, name]) => '<span>' + name + ' <em>' + n(t.kinds[k] || 0) + '</em></span>').join('');
   $('bayStats').innerHTML = '<div class="in"><p class="hd">Service record</p>' + (!t.kills && !meta.runs ? '<p class="kinds">Nothing destroyed yet. It starts with your first run.</p>' :   // a new save: a line, not nine zeros
     '<div class="sr">' + cell('Destroyed', n(t.kills)) + cell('Accuracy', acc) + cell('Bosses', n(t.bosses)) + '</div>' +
-    '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Scrap earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
+    '<div class="sr">' + cell('Best run', n(t.bestKills) + '<i>kills</i>') + cell('Best haul', '◆ ' + n(t.bestScrap)) + cell('Amber earned', '◆ ' + n(t.scrapTotal)) + '</div>' +
     '<div class="sr">' + cell('Runs flown', n(meta.runs)) + cell('Deepest', meta.best ? 'Swarm ' + meta.best : '–') + cell('Shots fired', n(t.shots)) + '</div>' +
     '<p class="kinds">' + (t.kills ? kinds || 'Destroyed by kind: meet them in a run' : 'Nothing destroyed yet') + '</p>') + pwaRow() + '</div>';
   bayFitStats();
@@ -7138,7 +7143,7 @@ function toast(big, small, slow) {   // slow: it stays up twice as long
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
 // The HUD only touches the page when what it shows has changed.
-const hudEl = { hull: $('hull'), scrap: $('scrap'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1 };
+const hudEl = { hull: $('hull'), scrap: $('scrap'), scrapN: $('scrapN'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1 };
 function drawHud() {
   const hullKey = P.hp + '/' + S.maxHp + '/' + S.shield + '/' + P.shieldUp, sc = Math.floor(G.run.scrap) - SIMS.owed;
   if (hullKey !== hudWas.hull) {
@@ -7147,7 +7152,7 @@ function drawHud() {
     if (S.shield > 0) h += '<i class="sh' + (P.shieldUp ? '' : ' off') + '"></i>';
     hudEl.hull.innerHTML = h; hudEl.hull.setAttribute('aria-label', 'Hull ' + P.hp + ' of ' + S.maxHp);
   }
-  if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrap.textContent = '◆ ' + sc; }
+  if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrapN.textContent = sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
   if (waveKey !== hudWas.wave) { hudWas.wave = waveKey; const b = isBossWave(G.wave) && bossFor(G.wave), label = G.sim ? 'TRAINING' : pre ? zoneLabel(G.zone).toUpperCase() : b ? (window.innerWidth < 360 ? b.short : b.name).toUpperCase() : G.wave <= 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave; hudEl.waveLbl.textContent = label; $('hardTag').textContent = G.hard ? 'HARD' : ''; hudEl.wave.classList.toggle('long', label.length + (G.hard ? 5 : 0) > 10); }
 }
@@ -7415,8 +7420,8 @@ function endRun() {
   $('btnAgain').textContent = test ? 'Test again' : 'Fly again';
   // the figures that matter, large: how far the run got (and whether that is a record) and the scrap it banked; the rest are quiet rows
   $('deadFigs').innerHTML = (best && had ? '<p class="ribbon">New record</p>' : '') + '<p class="readout"><small>Reached swarm </small><b>' + G.wave + '</b><i>' + (test || !had ? '' : best ? 'Your best was ' + had : 'Your best is ' + had) + '</i></p>' +
-    '<p class="readout gold"><small>Banked now</small><b>◆ ' + got + '</b><i>Station total <span class="scrap">◆ ' + meta.scrap + '</span></i></p>';
-  $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd>' + (G.run.shots ? '<dt>Accuracy</dt><dd>' + Math.round(G.run.hits / G.run.shots * 100) + '%</dd>' : '') + '<dt>Scrap collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus + '</dd>';
+    gem('<p class="readout gold"><small>Banked now</small><b>◆ ' + got + '</b><i>Station total <span class="scrap">◆ ' + meta.scrap + '</span></i></p>');
+  $('deadStats').innerHTML = '<dt>Enemies destroyed</dt><dd>' + G.run.kills + '</dd>' + (G.run.shots ? '<dt>Accuracy</dt><dd>' + Math.round(G.run.hits / G.run.shots * 100) + '%</dd>' : '') + '<dt>Amber collected</dt><dd>' + Math.floor(G.run.scrap) + '</dd>' + (G.run.banked ? '<dt>Already banked at the station</dt><dd>' + G.run.banked + '</dd>' : '') + '<dt>Depth bonus</dt><dd>' + bonus + '</dd>';
   $('deadKills').innerHTML = kindsHtml || chip('Nothing destroyed');
   drawBoosters('deadBoost');
   drawKit('deadMods', mods, 'None fitted');
@@ -7428,10 +7433,10 @@ function drawShop() {
   const test = docked && G.test; $('scrStation').classList.toggle('docked', docked);
   const fresh = id => docked && (G.newMods || []).includes(id), more = G.newMods && G.newMods.length > 1;
   $('stTitle').textContent = test ? 'Docked on a test run' : docked ? (nm ? (MIDRUN_SHOP ? (more ? 'New modules installed' : 'New module installed') : (more ? 'New modules unlocked' : 'New module unlocked')) : next ? 'Nothing new this time' : 'All modules installed') : 'Upgrade your modules';
-  const note = test ? 'A test run saves nothing: no module is fitted, no scrap is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Scrap from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend scrap on the modules your ship carries.\nEach new boss you destroy earns a new module.', bare = docked && !test && !nm && !MIDRUN_SHOP;
-  $('stNote').textContent = note; $('stNote').hidden = !note || bare; $('stDeck').hidden = bare && !note;
+  const note = test ? 'A test run saves nothing: no module is fitted, no amber is banked, and nothing can be bought.\nThis run collected ◆ ' + unbanked() + '. A real run would bank it here.\nUndock for a rare booster.' : docked ? (MIDRUN_SHOP ? (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' are' : ' is') + ' fitted.\n' : next ? 'Beat a new boss to unlock the next module.\n' : '') + 'Amber from this run is banked.\nSpend it here, then undock for a rare booster.' : (nm ? G.newMods.map(id => SHOPBY[id].n).join(' and ') + (more ? ' will be' : ' will be') + ' available at the Upgrade bay after this run.' : next ? 'Beat a new boss to unlock the next module.' : '')) : 'Spend amber on the modules your ship carries.\nEach new boss you destroy earns a new module.', bare = docked && !test && !nm && !MIDRUN_SHOP;
+  $('stNote').innerHTML = gem(note); $('stNote').hidden = !note || bare; $('stDeck').hidden = bare && !note;
   $('btnUndock').hidden = !docked; $('btnStationLaunch').hidden = $('btnStationBack').hidden = docked;
-  $('bank').textContent = '◆ ' + meta.scrap + ' scrap';
+  $('bank').innerHTML = gem('◆ ' + meta.scrap) + '<span aria-hidden="true"> amber</span>';
   if (docked && !MIDRUN_SHOP) {   // nothing is bought while docked: the shop shows only what the boss has just earned, as cassettes to look at
     $('shop').innerHTML = bare && note ? '<div class="rack"><div class="berth"><span class="art">' + PIC_BERTH + '</span><p>' + note + '</p></div></div>' : nm && !test ? '<div class="rack">' + G.newMods.map(id => { const s = SHOPBY[id]; return '<div class="card r0"><span class="art">' + upPic('m:' + id) + '</span><span class="rar">New module</span><span class="nm">' + s.n + '</span><span class="ds">' + modText(s, 0) + '</span></div>'; }).join('') + '</div>' : '';
     fitScreens(); return;
@@ -7442,7 +7447,7 @@ function drawShop() {
       const lv = mlv(s.id), max = s.cost.length, cost = s.cost[lv];
       const state = lv >= max ? 'max' : cost > meta.scrap ? 'dear' : 'buy';   // the whole cassette is the button: fitted for good, too dear, or ready to buy
       return '<button class="item ' + state + (fresh(s.id) ? ' fresh' : '') + '" data-i="' + i + '"' + (state === 'buy' ? '' : ' disabled') + '><span class="art">' + upPic('m:' + s.id) + '</span><span class="nm">' + s.n + (fresh(s.id) ? ' <em class="flag">New</em>' : '') + '</span>' +
-        '<span class="price">' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : '◆ ' + cost) + '</span><span class="ds">' + modSays(s, lv) + '</span>' + lamps(lv, lv, max, 'Level ' + lv + ' of ' + max) + '</button>';
+        '<span class="price">' + (lv >= max ? (max > 1 ? 'Maxed' : 'Owned') : gem('◆ ' + cost)) + '</span><span class="ds">' + modSays(s, lv) + '</span>' + lamps(lv, lv, max, 'Level ' + lv + ' of ' + max) + '</button>';
     }).join('');
     return rows ? '<h3 class="grp">' + name + ' <span>' + blurb + '</span></h3><div class="rack">' + rows + '</div>' : '';
   }).join('') + '<p class="fine locked">' + (next ? 'Next module: ' + SHOPBY[next].n + '. Destroy a boss you have not beaten before and the station will fit it. ' + (SHOP.length - meta.mods.length) + ' still to earn.' : 'Every module is fitted.') + '</p>';
@@ -7584,7 +7589,7 @@ $('btnReset').onclick = () => {
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship');
 };
 $('btnReroll').onclick = () => { if (G.state === 'draft' && G.rerolls > 0) { G.rerolls--; G.rolls++; G.cards = rollCards(G.draftKind); drawDraft(); SFX.pick(); } };   // a rare booster rerolls as a rare booster
-$('btnSkip').innerHTML = 'Skip for <span class="scrap">◆ ' + SKIP_SCRAP + '</span>';
+$('btnSkip').innerHTML = gem('Skip for <span class="scrap">◆ ' + SKIP_SCRAP + '</span>');
 $('btnSkip').onclick = () => { if (G.state === 'draft') { G.run.scrap += SKIP_SCRAP; afterDraft(false); } };
 $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+b.dataset.i); };
 $('shop').onclick = e => {
@@ -7623,7 +7628,7 @@ function cxLists(tab) {
   const mods = START_MODS.concat(UNLOCK_ORDER).map((id, i) => ({ key: 'm:' + id, seen: cxModSeen(id), name: SHOPBY[id].n, tag: i < START_MODS.length ? 'New ship' : cxOrd(i - START_MODS.length + 1) + ' boss', art: 'm:' + id }));
   return boost.concat([['Station modules', mods]]);
 }
-const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + cxEsc(t) + '</span>').join('') + '</div>';
+const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + gem(cxEsc(t)) + '</span>').join('') + '</div>';
 const cxStage = (id, r, foot) => '<div class="stage up' + (r < 0 ? '' : ' r' + r) + '">' + upPic(id) + foot + '</div>';   // an upgrade's picture, large, in its rarity's light; a module's level under it
 const cxPart = (head, body) => '<h3 class="grp">' + head + '</h3>' + body;
 // The detail of one entry: only ever drawn for one this save has seen.
@@ -7640,7 +7645,7 @@ function cxDetail(key) {
     const C = CODEX.foe[id];
     if (!C) return { eyebrow: INTRO_KIND[id], name: INTRO_NAME[id], html: short };   // scrap, the repair cross and missiles: their two lines
     const n = codexArrives(id), def = ET[id];
-    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n) + (meta.hard ? ' (hard mode: ' + codexHits(def.hp, n, MODES.hard.toughness) + ')' : ''), C.scrap ? 'Scrap: ' + C.scrap : 'Scrap ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
+    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n) + (meta.hard ? ' (hard mode: ' + codexHits(def.hp, n, MODES.hard.toughness) + ')' : ''), C.scrap ? 'Amber: ' + C.scrap : 'Amber ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
     return { eyebrow: 'Enemy · from swarm ' + n, name: INTRO_NAME[id], html: short + cxChips(stats) + '<p class="why">' + cxEsc(C.where) + '</p>' + cxPart('Threat', '<p>' + cxEsc(C.threat) + '</p>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') };
   }
   if (kind === 'b') {
@@ -7842,8 +7847,8 @@ const INTRO_TEXT = {
   wasp: ['Fires fast darts, sitting or diving. They lean toward you.', 'Keep moving, and shoot it before it leaves the top row.'],
   weaver: ['Zigzags as it dives, so it is hard to line up.', 'Shoot it while it sits.'],
   splitter: ['Breaks into two mites when it is destroyed.', 'Be ready for the pair that comes out.'],
-  elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its scrap ring is worth 3.'],
-  elite3: ['A magenta ring marks the toughest elite, with twice a violet one\'s health.', 'Save your best shots for it. Its scrap ring is worth 3.'],
+  elite: ['A red ring marks a tougher enemy, with three times the health.', 'Worth the effort: its amber is worth 3.'],
+  elite3: ['A magenta ring marks the toughest elite, with twice a violet one\'s health.', 'Save your best shots for it. Its amber is worth 3.'],
   beetle: ['Armoured. It stops partway down and launches a homing missile.', 'Shoot the missile down, or slip past it.'],
   ray: ['A giant that flies ahead of you, dropping red shots behind it. Then it turns on you.', 'Stay out from under its tail. When it wheels round, get clear of its wings.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
@@ -7856,12 +7861,12 @@ const INTRO_TEXT = {
   triad: ['Hit the glowing core in the middle.', 'Hurt, it shields itself and bounces off the walls at you: dodge it.'],
   final: ['The final boss: three phases, armour, then beams, then a berserk charge.', 'Each third of its bar it breaks: catch your breath, then adapt.'],
   // not enemies, but introduced the same way, at the owner's request: the first scrap ring, repair cross and missile
-  scrap: ['A gold ring in a blue glow is scrap.', 'Fly into it. Scrap buys upgrades at the station.'],
+  scrap: ['Amber in a blue ring: what the swarm leaves behind.', 'Fly into it. Amber buys upgrades at the station.'],
   heart: ['A green cross in a green ring repairs your hull.', 'Fly into it to get 1 hull back.'],
   missile: ['A homing missile. It turns to follow you.', 'Shoot it down, or slip past it.'],
   lanes: ['Your ship has two lanes. Flick up and it flies a little higher, so your thumb is out of the way.', 'Flick down to come back to the low lane.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Scrap', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Amber', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes' };   // bosses take theirs from BOSSES
 const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
@@ -7958,7 +7963,7 @@ function drawDebug() {
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
-  $('dbgScrap').textContent = 'Add ◆ 1000 (you have ' + meta.scrap + ')';
+  $('dbgScrap').innerHTML = gem('<span>Add ◆ 1000 (you have ' + meta.scrap + ')</span>');
   dbgField();
   $('dbgMods').textContent = meta.mods.length < SHOP.length ? 'Fit every module' : 'Every module is fitted'; $('dbgMods').disabled = meta.mods.length >= SHOP.length;
   fitScreens();

@@ -42,7 +42,7 @@ const NOTES = {
   dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
   sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
   beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
-  scav: 'Each level adds 50%: double scrap at level 2. It multiplies with the Salvage Rig module.',
+  scav: 'Each level adds 50%: double amber at level 2. It multiplies with the Salvage Rig module.',
   missile: 'One missile in the air at a time. Once it has gone off, the next follows 1.5 seconds later, then 1, then half a second. Each does 2× your shot damage to its target and half of that to enemies close by.',
   arc: 'About every 2 seconds, if an enemy is within 220 units of the ship (about a third of the way up the field), lightning strikes the nearest and jumps to the nearest to that, and on: up to 3 enemies, each within 95 units of the last, for 2.5× your shot damage each, so a mite or a wasp goes in one. Level 2: 4 enemies, 240 units, 3× damage, a little quicker. Level 3: 5 enemies, 260 units, 3.5×, every 1.6 seconds. While nothing is in reach it sparks at the nose of the ship. On the first swarm or two little comes close enough for it; from about swarm 5 it fires every few seconds. The formation is never in reach: it works on what comes down at you. It will not strike a latcher that has clamped onto the ship.',
   toot: 'A foul cloud puffs out of the back of your ship and swells to 55 units. It floats down off the bottom of the screen, comes back in at the top, and floats down the field in the lane you were in when you let it go, thinning out well before it reaches the bottom again: about eight seconds in all. One at a time: the next comes 5 seconds after it has gone. An enemy in it is poisoned: it loses 0.3 shots of health a second while it is in the cloud and for 1.5 seconds after, and the poison can finish it off. Bosses too. Level 2: 62 units, 0.4 shots a second. Level 3: 70 units, 0.5 shots a second.',
@@ -64,7 +64,7 @@ const NOTES = {
   'm:charge': 'Recharge speed goes up 15%, 30% and 45% over the base at levels 1, 2 and 3: the 15-second recharge becomes about 13, 11.5 and 10.3 seconds.',
   'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
   'm:missile': 'A homing missile from the first swarm, one at a time: the next follows 1.5 seconds after the last has gone off. It counts as the first of Seeker Pod\'s three levels, so boosters shorten the wait to 1 second, then half a second.',
-  'm:scrap': '+20%, then +30%, then +40% scrap in total at levels 1, 2 and 3.',
+  'm:scrap': '+20%, then +30%, then +40% amber in total at levels 1, 2 and 3.',
   'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
   'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to ' + again(1) + ', then ' + again(2) + ' on a second reroll of the same offer.',
   'm:head': 'A free booster before the first swarm. ' + (() => { const p = pct(w.slice(3, 6)); return p[0] + ' of the cards are common and ' + p[1] + ' rare; never a prototype.'; })(),
@@ -225,7 +225,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} station modules, with what each one really does in numbers.</p>
     <div class="kinds">
       <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after swarms ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} swarm (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with scrap, at the station between runs.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
+      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with amber, at the station between runs.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
     </div>
   </header>
 
@@ -267,7 +267,7 @@ ${boosters}
       <dt>Shot speed</dt><dd>Mass Driver × Rail Coils</dd>
       <dt>Hull</dt><dd><b>1</b> + Reinforced Hull + Hull Plate − Overdrive, never less than 1</dd>
       <dt>Shield</dt><dd><b>15</b> seconds to recharge, less 3.5 for each shield level past the first (Aegis Generator and Aegis Shell both count), then Fast Recharge makes it 15, 30 or 45% quicker, never under 4</dd>
-      <dt>Scrap</dt><dd>Salvage Rig × Scavenger, and half as much again on a run started in a hive's second zone, or double in its third</dd>
+      <dt>Amber</dt><dd>Salvage Rig × Scavenger, and half as much again on a run started in a hive's second zone, or double in its third</dd>
       <dt>Shots per volley</dt><dd><b>1</b>, plus Split Barrel's extra shots on the volleys its level gives them to</dd>
     </dl>
   </section>
@@ -277,5 +277,6 @@ ${boosters}
 `;
 const out = path.join(__dirname, '..', 'artifacts', 'upgrade-guide', 'index.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, html);
+const sprite = src.match(/<symbol id="i-gem"[\s\S]*?<\/symbol>/)[0];   // the money's mark, the game's own (gem()), for every ◆
+fs.writeFileSync(out, html.replace(/◆ ?/g, '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>').replace('</style>', '.gem{display:inline-block;width:1.04em;height:1.04em;margin-right:.24em;vertical-align:-.15em}</style>').replace('<div', '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + sprite + '</svg><div'));
 console.log('wrote', out, '·', UP.length, 'boosters,', SHOP.length, 'modules, ◆', allCost);

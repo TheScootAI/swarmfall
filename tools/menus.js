@@ -65,6 +65,10 @@ const INIT = `(() => {
     lose(run) { const s = S(); Object.assign(s.G.run, run); s.G.god = false; s.G.revive = 0; s.P.shieldUp = false; s.P.inv = 0; s.P.hp = 1; s.S.nova = 0; s.hitPlayer(); M.to('dead', 2000, s => s.G.state === 'dead'); },
     sim(hits, lines) { const s = S(); M.step(150); s.simBegin(); M.step(200); s.G.queue.length = 0; for (const e of s.G.enemies) if (!e.dead) s.despawn(e); s.SIMS.hits = hits; s.SIMS.lines = lines; M.to('the result', 1500, s => s.SIMS.step === 5); M.step(30); },
     press(i) { const p = window.__pad; p.set(i, true); if (!p.pad.connected) p.connect(); M.step(3); p.set(i, false); M.step(3); },
+    // The money is amber to the player ("scrap" only in the code): where the page still says scrap, or shows a bare ◆ that gem() has not made into its mark.
+    old() { const bad = [], look = (s, at) => { if (/\bscrap\b|◆/i.test(s || '')) bad.push(at + ': ' + s.trim().slice(0, 60)); };
+      for (const e of document.body.querySelectorAll('*')) { if (/^(SCRIPT|STYLE)$/.test(e.tagName)) continue; for (const n of e.childNodes) if (n.nodeType === 3) look(n.data, e.id || e.className || e.tagName); for (const a of ['aria-label', 'title', 'data-sub', 'placeholder']) look(e.getAttribute(a), a); }
+      return [...new Set(bad)].join(' | '); },
     // The draft: on the phone everything fits, with no "More below"; on the smallest window at least two whole cards show.
     fits() { const el = $('scrDraft'), bar = el.querySelector('.dockbar').getBoundingClientRect().top + (el.classList.contains('scrolls') ? 0 : 1), whole = [...el.querySelectorAll('.card')].filter(c => c.getBoundingClientRect().bottom <= bar).length; return innerHeight > 800 ? !el.classList.contains('scrolls') && whole === 3 : whole >= 2; },
     scroll(id, k) { const e = $(id); e.scrollTop = k * (e.scrollHeight - e.clientHeight); },   // k: 0 the top, 1 the end
@@ -94,7 +98,7 @@ const VIEWS = [
   { on: 'menu', pics: [['title-met', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPlay') && __m.has('bayStats', '4,821')]] },
   { q: 'pwa=show', pics: [['title-pwa', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPwa')],
     ['pwa-card', () => { __m.click('btnPwa'); __m.step(10); }, () => __m.vis('scrPwa')],
-    ['title-reset', () => { __m.click('btnPwaOk'); __m.click('btnReset'); }, () => __m.has('btnReset', 'tap again')]] },
+    ['title-reset', () => { __m.click('btnPwaOk'); const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 5000 ? 1 : later(f, ms, ...a); __m.click('btnReset'); window.setTimeout = later; }, () => __m.has('btnReset', 'tap again')]] },
   { q: 'pwa=show', phone: 1, pics: [['title-new', () => { __m.title(); }, () => __m.vis('#bayStats .pw')]] },   // a phone's browser and a new save: the steps for the home screen in the stats panel
   { on: 'menu', pics: [['version-card', () => { __m.step(30); __swarmfall.askRefresh('2099-01-01.beef'); __m.step(10); }, () => __m.has('scrNew', '2099-01-01.beef')]] },
   { on: 'offer', pics: [['draft-first', () => { __m.cards('slow', 'velocity', 'thrust'); __m.draft(1); }, () => __m.has('scrDraft', 'Time Dilation', 'Rail Coils', 'Side Thrusters', 'No boosters yet') && __m.vis('btnSkip') && !__m.vis('btnReroll') && __m.fits()]] },
@@ -117,8 +121,8 @@ const VIEWS = [
     ['zone-hard-on', () => { __m.click('zoneHard'); }, () => __m.has('zoneHard', 'On')]] },
   { on: 'menu', pics: [['zone-all', () => { __m.rich({ zone: 12, lastZone: 6, hard: true, best: 140 }); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Hive 4 · Zone 3')],
     ['zone-all-end', () => { __m.scroll('scrZone', 1); __m.step(4); }, () => __m.vis('zoneHard')]] },
-  { on: 'menu', pics: [['station-fresh', () => { __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 0 scrap', 'Tuned Cannons') && __m.vis('btnStationBack')]] },
-  { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 1234', 'Reroll Chips')],
+  { on: 'menu', pics: [['station-fresh', () => { __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '0 amber', 'Tuned Cannons') && __m.vis('btnStationBack')]] },
+  { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '1234 amber', 'Reroll Chips')],
     ['station-rich-mid', () => { __m.scroll('scrStation', 0.5); __m.step(4); }, () => __m.vis('shop')], ['station-rich-end', () => { __m.scroll('scrStation', 1); __m.step(4); }, () => __m.has('shop', 'Next module')]] },
   { on: 'menu', pics: [['station-unlocked', () => { const s = __swarmfall, m = s.meta; m.mods.push('scrap'); m.scrap = 60; m.runs = 4; m.best = 8; m.bossBeaten = 1; s.save(); __m.click('btnStation'); __m.step(3); const r = [...document.querySelectorAll('#shop .item')].find(e => e.textContent.includes('Salvage Rig')); if (r) r.scrollIntoView({ block: 'center' }); __m.step(4); }, () => __m.has('shop', 'Salvage Rig')]] },   // the module the first boss earns, in the list between runs
   { on: 'console', pics: [['console-fresh', () => __m.console('e'), () => __m.has('cxBody', '0 of 10', '???')]] },
@@ -231,6 +235,7 @@ async function main() {
             await at.page.evaluate(`(() => { const LONGUP = ${LONG}; return (${f})(); })()`); if (!want) { await at.page.evaluate(() => __m.skip()); continue; }
             await at.page.evaluate(t => __m.shoot(t), !!toast); await at.page.screenshot({ path: path.join(dir, name + '.png') });
             if (!await at.page.evaluate(ok)) wrong(name, 'does not show what its name says');
+            const old = await at.page.evaluate(() => __m.old()); if (old) wrong(name, 'the money is amber: ' + old);
             if (at.noise.length) wrong(name, 'errors on the page: ' + [...new Set(at.noise.splice(0))].join(' | ')); }
         } catch (e) { const why = e.message.split('\n')[0].slice(0, 400), here = v.pics[k][0]; if (/FONTS:/.test(why)) throw e;
           for (const p of v.pics.slice(k)) if (wanted(p[0])) wrong(p[0], p[0] === here ? why : 'not reached (' + here + ' failed)'); if (!wanted(here)) wrong(here, why);

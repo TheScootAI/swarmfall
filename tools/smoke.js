@@ -1260,8 +1260,8 @@ const GROUPS = {
     check(d1.fire === 0 && d1.hurt === false && d1.touchAt !== undefined, 'nothing in it can hurt the ship: no fire, and a hologram on top of the ship does nothing', JSON.stringify({ fire: d1.fire, hurt: d1.hurt }));
     check(d1.hits === 40 && d1.perfect === true && d1.lines === 5 && d1.reward === Math.round(40 * V.per) + V.perfect && d1.paid === V.all && d1.kills === 0, 'a perfect score can be had with the bare ship: 40 of 40 pays for each of the five lines, for the holograms and for all of them (SIM.line, per and perfect), and none of it counts as kills', JSON.stringify({ pays: V, hits: d1.hits, lines: d1.lines, reward: d1.reward, paid: d1.paid, kills: d1.kills, seconds: d1.took }));
     const rg = d1.ring || {};
-    check(rg.worth === V.line && rg.home === true && rg.hold > 0.8 && rg.label === '◆ +' + V.line && rg.shown === true && rg.paidYet === 0 && rg.moved < 1 && rg.took >= 1 && rg.took < 3 && rg.paid === V.line && rg.from > 40, 'a whole line hit: a ring shows where the last one went, with what it is worth beside it, stays put for a second, then flies to the ship from wherever it is and is paid', JSON.stringify(rg));
-    check(c1.up && c1.fits && c1.kind === 'Perfect' && c1.hits === '40' && c1.total === '40' && c1.lines === '5 whole lines ◆ +' + 5 * V.line && c1.pay === '◆ +' + Math.round(40 * V.per) && c1.perf === '◆ +' + V.perfect && c1.miss === false && c1.go === true, 'when it ends a card counts up the result: 40 of 40 hit, the lines, the holograms, the perfect bonus, then "Tap to continue"', JSON.stringify(c1));
+    check(rg.worth === V.line && rg.home === true && rg.hold > 0.8 && rg.label === '+' + V.line && rg.shown === true && rg.paidYet === 0 && rg.moved < 1 && rg.took >= 1 && rg.took < 3 && rg.paid === V.line && rg.from > 40, 'a whole line hit: a ring shows where the last one went, with what it is worth beside it, stays put for a second, then flies to the ship from wherever it is and is paid', JSON.stringify(rg));
+    check(c1.up && c1.fits && c1.kind === 'Perfect' && c1.hits === '40' && c1.total === '40' && c1.lines === '5 whole lines +' + 5 * V.line && c1.pay === '+' + Math.round(40 * V.per) && c1.perf === '+' + V.perfect && c1.miss === false && c1.go === true, 'when it ends a card counts up the result: 40 of 40 hit, the lines, the holograms, the perfect bonus, then "Tap to continue"', JSON.stringify(c1));
     check(d1.scrapShown0 === d1.hudAtEnd && d1.hudAtEnd === 5 * V.line && d1.hudAtPay === d1.hudAtEnd + Math.round(40 * V.per) && d1.hudAtGo === V.all && c1.run === c1.hud, 'the scrap counter at the top goes up as the card reaches each line', JSON.stringify({ atEnd: d1.hudAtEnd, atPay: d1.hudAtPay, atGo: d1.hudAtGo }));
     check(!d1.early && !d1.pausedCard && e1.held === 'sim', 'the result stays until a touch: it does not go by itself, and it cannot be paused', JSON.stringify({ early: !!d1.early, paused: !!d1.pausedCard, held: e1.held }));
     check(e1.out.state === 'cut' && e1.out.kind === 'simOut' && e1.out.card === false, 'a fresh touch carries on: the card goes and the screen goes wavy again; a touch, a key and Pause change nothing', JSON.stringify(e1.out));
@@ -1328,7 +1328,7 @@ const GROUPS = {
     const r3 = await page.evaluate(() => { const S = window.__swarmfall.SIMS; return { hits: S.hits, total: S.total, lines: S.lines, reward: S.reward, perfect: S.perfect }; });
     check(r3.hits > 0 && r3.hits < 40 && r3.reward === Math.round(r3.hits * V.per) && r3.lines < 5, 'a ship that only sits there hits some and not all, and is paid for those with no perfect bonus', JSON.stringify(r3));
     check(mid.up && mid.step < 5 && c3.state === 'sim' && c3.step === 5 && c3.up, 'a touch while the card is counting finishes the count and does not skip the card', JSON.stringify({ midStep: mid.step, midHits: mid.hits, after: c3.state, step: c3.step }));
-    check(c3.fits && c3.kind === 'Training results' && c3.hits === '' + r3.hits && c3.pay === '◆ +' + r3.reward && c3.perf === false && /every one/.test(c3.miss || '') && c3.go === true && c3.lines === (r3.lines === 1 ? '1 whole line' : r3.lines + ' whole lines') + ' ◆ +' + r3.lines * V.line && c3.hud === before.run + r3.reward + r3.lines * V.line, 'a part score on a short phone: the card fits, says how many were hit and what that paid, and how to earn the perfect bonus', JSON.stringify(c3));
+    check(c3.fits && c3.kind === 'Training results' && c3.hits === '' + r3.hits && c3.pay === '+' + r3.reward && c3.perf === false && /every one/.test(c3.miss || '') && c3.go === true && c3.lines === (r3.lines === 1 ? '1 whole line' : r3.lines + ' whole lines') + ' +' + r3.lines * V.line && c3.hud === before.run + r3.reward + r3.lines * V.line, 'a part score on a short phone: the card fits, says how many were hit and what that paid, and how to earn the perfect bonus', JSON.stringify(c3));
     for (let i = 0; i < 20 && !(await page.evaluate(() => window.__swarmfall.SIMS.leaving || window.__swarmfall.G.state !== 'sim')); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(250); }   // the card takes a key a moment after its last line, in game time
     s = await waitFor(x => x.state === 'station', 15000);
     const after = await page.evaluate(() => { const w = window.__swarmfall; return { meta: w.meta.scrap, run: Math.floor(w.G.run.scrap) }; });
@@ -2734,7 +2734,7 @@ const GROUPS = {
     for (let i = 0; i < 40 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
     s = await st(); const note = await page.textContent('#stNote');
     await page.waitForTimeout(200);
-    check(s.state === 'station' && /saves nothing/.test(note) && /This run collected ◆ \d+\. A real run would bank it here\./.test(note) && await saved() === before, 'test run: destroying the boss docks, but fits no module, banks no scrap and sells nothing, and the station says what the run collected', s.state + ' · ' + note.split('\n')[0]);
+    check(s.state === 'station' && /saves nothing/.test(note) && /This run collected \d+\. A real run would bank it here\./.test(note) && await saved() === before, 'test run: destroying the boss docks, but fits no module, banks no scrap and sells nothing, and the station says what the run collected', s.state + ' · ' + note.split('\n')[0]);
     await page.tap('#btnUndock'); await page.tap('.card'); await waitFor(x => x.state === 'play', 15000);
     await page.tap('#btnPause'); await page.waitForTimeout(200); await page.tap('#btnQuit'); await waitFor(x => x.state === 'dead', 5000);
     const over = await page.evaluate(() => ({ eyebrow: document.getElementById('deadEyebrow').textContent, again: document.getElementById('btnAgain').textContent }));
@@ -2866,7 +2866,7 @@ const GROUPS = {
     const i5 = await through(0.6);
     await ip.evaluate(() => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 9; s.IN.cool = 0; delete s.meta.seen.missile; s.P.fireT = 9; s.fireMissile(60, 160); });   // off to one side, and the ship holds its fire, so the missile lives to be introduced
     const i6 = await through(0.6);
-    check(i5.key === 'scrap' && i5.name === 'Scrap' && i5.kind === 'Salvage' && i5.frozen && i5.ring > 20 && i5.cardOnScreen && i5.cardClearOfRing, 'the first scrap ring is introduced like a new enemy: the game stops, a spotlight on the ring, a card', JSON.stringify({ key: i5.key, name: i5.name, kind: i5.kind, text: i5.text, ring: i5.ring }));
+    check(i5.key === 'scrap' && i5.name === 'Amber' && i5.kind === 'Salvage' && i5.frozen && i5.ring > 20 && i5.cardOnScreen && i5.cardClearOfRing, 'the first piece of amber is introduced like a new enemy: the game stops, a spotlight on it, a card', JSON.stringify({ key: i5.key, name: i5.name, kind: i5.kind, text: i5.text, ring: i5.ring }));
     check(i6.key === 'missile' && i6.name === 'Missile' && i6.kind === 'New threat' && i6.frozen && i6.ring > 20 && i6.cardOnScreen && i6.cardClearOfRing, 'the first missile is introduced the same way', JSON.stringify({ key: i6.key, name: i6.name, kind: i6.kind, text: i6.text, ring: i6.ring }));
     await ip.evaluate(() => { const s = window.__swarmfall; s.G.diveT = 99; s.G.shootT = 99; s.P.inv = 9; s.IN.cool = 0; delete s.meta.seen.heart; const p = s.spawnPick('heart', 180, 260); p.vx = 0; p.vy = 0; });
     const i7 = await through(0.6);
@@ -3065,7 +3065,7 @@ const GROUPS = {
       return out; });
     check(!d.bad.length && !d.long.length && d.n > 100, 'every booster and module says its short words at every level, with every figure filled in', d.n + ' texts ' + JSON.stringify([d.bad, d.long]));
     const want = ['+20% fire rate.', '+20% → +40% fire rate.', '+25% → +50% damage.', '+25% shot speed, +10% damage.', '15% → 30% chance of a hit for 2.5× damage.', 'Every 3rd volley fires 1 extra shot.', 'Every 2nd → every volley fires 1 extra shot.', 'Enemy shots fly 20% → 40% slower.', '20% → 40% of hits arc on to 2 enemies nearby.', 'The blast when you are hit is 27% wider.', 'Blocks a hit, then is back in 15 s.',
-      'Damage: +10%', 'Damage: now +30%, next +40%', 'Damage: +50%', 'Shield recharge: now +15%, next +30%', 'Scrap from every run: now +30%, next +40%', 'Booster rerolls a run: now +1, next +2', 'Boosters start at: level 2'];
+      'Damage: +10%', 'Damage: now +30%, next +40%', 'Damage: +50%', 'Shield recharge: now +15%, next +30%', 'Amber from every run: now +30%, next +40%', 'Booster rerolls a run: now +1, next +2', 'Boosters start at: level 2'];
     check(JSON.stringify(d.say) === JSON.stringify(want), 'the figures are the ones recalc() gives: a level-up shows both, a module now and next', JSON.stringify(d.say.filter((t, i) => t !== want[i])));
     check(d.same && d.fall.join('|') === 'A long text, with nothing lost.|Two.|A long text, with nothing lost.', 'asking for them changes nothing in the run or the save, and one with no short text shows its long one whole', JSON.stringify([d.same, d.fall]));
   },
@@ -3082,7 +3082,7 @@ const GROUPS = {
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen = { mite: true, wasp: true, boss: true }; Object.assign(s.meta.stats, { kills: 151, bosses: 2, shots: 1000, hits: 250, bestKills: 90, bestScrap: 44, scrapTotal: 321, kinds: { mite: 120, wasp: 31 } }); s.meta.runs = 6; s.meta.best = 13; s.save(); s.bayRefresh(); });
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
     p = await panel();
-    check(/DESTROYED 151/i.test(p) && /ACCURACY 25%/i.test(p) && /BOSSES 2/i.test(p) && /BEST RUN 90/i.test(p) && /BEST HAUL ◆ 44/i.test(p) && /SCRAP EARNED ◆ 321/i.test(p) && /RUNS FLOWN 6/i.test(p) && /DEEPEST Swarm 13/i.test(p) && /SHOTS FIRED 1,000/i.test(p) && /Mites 120/.test(p) && /Wasps 31/.test(p) && !/Weaver/i.test(p),
+    check(/DESTROYED 151/i.test(p) && /ACCURACY 25%/i.test(p) && /BOSSES 2/i.test(p) && /BEST RUN 90/i.test(p) && /BEST HAUL 44/i.test(p) && /AMBER EARNED 321/i.test(p) && /RUNS FLOWN 6/i.test(p) && /DEEPEST Swarm 13/i.test(p) && /SHOTS FIRED 1,000/i.test(p) && /Mites 120/.test(p) && /Wasps 31/.test(p) && !/Weaver/i.test(p),
       'the panel shows the lifetime stats (accuracy 250 of 1000 is 25%), and kills by kind only for the kinds met (a weaver not met is not named)', p);
     await page.reload(); await page.waitForTimeout(600); t = await stats();
     check(t.kills === 151 && t.kinds.mite === 120 && t.hits === 250, 'the stats are saved and load again', JSON.stringify(t));
@@ -3232,9 +3232,9 @@ const GROUPS = {
       await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.boss = true; s.meta.scrap = 345; s.meta.best = 9; s.bayRefresh(); });
       f = await fly(page, 40);
       check(!f.boss && Object.keys(f.types).every(t => t in f.allowed) && f.most <= 8, 'with a boss met, still no boss outside', JSON.stringify(f));
-      const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content]; }));
-      check(labels[0][0] === 'Console' && /^\d+ \/ \d+ met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '◆ 345' && labels[2][2].includes('345'),
-        'the stations\' state lines: met count, deepest swarm and scrap, drawn after the plain label', JSON.stringify(labels));
+      const labels = await page.evaluate(() => ['btnConsole', 'btnPlay', 'btnStation'].map(id => { const b = document.getElementById(id); return [b.textContent.trim(), b.dataset.sub, getComputedStyle(b, '::after').content, b.getAttribute('aria-label')]; }));
+      check(labels[0][0] === 'Console' && /^\d+ \/ \d+ met$/.test(labels[0][1]) && labels[1][0] === 'Launch' && labels[1][1] === 'Deepest: swarm 9' && labels[2][0] === 'Upgrade bay' && labels[2][1] === '345' && labels[2][2].includes('345') && labels[2][3] === 'Upgrade bay: 345 amber',
+        'the stations\' state lines: met count, deepest swarm and amber, drawn after the plain label', JSON.stringify(labels));
       const catchLine = await page.evaluate(() => { const t = document.getElementById('scrTitle').textContent; return { line: !!document.getElementById('catchLine'), tag: /hold the line/i.test(t), steer: /drag anywhere|fires on its own/i.test(t) }; });
       check(!catchLine.line && !catchLine.tag && !catchLine.steer, 'the title has no tag line (the owner: "remove tag line") and no steering help', JSON.stringify(catchLine));
       // each station opens its screen, and Back comes back to the bay
@@ -3419,7 +3419,7 @@ const GROUPS = {
     await page.evaluate(() => { window.__swarmfall.CXP.shots = 0; });
     await page.tap('#cxBody [data-id="e:wasp"]'); await page.waitForTimeout(150); c = await cx();
     const waspA = await page.evaluate(() => window.__swarmfall.INTRO_TEXT.wasp[0]);
-    check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 2(?!\d)/.test(c.text) && /Scrap 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
+    check(c.open === 'e:wasp' && c.text.includes('Wasp') && c.text.includes(waspA) && /Hits to destroy 2(?!\d)/.test(c.text) && /Amber 22%/.test(c.text) && /Beat it/i.test(c.text) && await page.isHidden('#cxTabs'), 'an entry opens on its words: the introduction, its health and scrap from the tables, the threat and how to beat it', c.text.replace(/\s+/g, ' ').slice(0, 160));
     await drawn(page); pics = await inked(page);
     const moved = await page.evaluate(() => new Promise(done => { const cv = document.querySelector('#cxPic canvas'), read = () => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, a = read(); setTimeout(() => { const b = read(); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 3] - b[i + 3]) > 40) n++; done(n / (a.length / 4)); }, 700); }));
     const kept = await page.evaluate(() => { const s = window.__swarmfall; return { cut: s.scene.children.includes(s.CXP.live.root), aria: document.getElementById('cxPic').getAttribute('aria-hidden') }; });
@@ -3520,7 +3520,7 @@ const GROUPS = {
     const figs = await fg.page.evaluate(shower => { const s = window.__swarmfall, G = s.G, count = new Function('e', 'G', 'FINAL', 'scrapFade', 'return ' + shower);
       return s.BOSSES.map((b, i) => {
         for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.enemies = []; G.eb.length = 0; G.em.length = 0; G.wave = s.bossAt(i + 1) - 1; s.nextWave(); for (const q of G.queue) q.fn(); G.queue.length = 0;
-        const e = G.enemies.find(x => x.type === b.type), hits = hp => Math.ceil(hp / s.S.dmg), scrap = 'Scrap ' + count(e, G, s.FINAL, s.scrapFade);
+        const e = G.enemies.find(x => x.type === b.type), hits = hp => Math.ceil(hp / s.S.dmg), scrap = 'Amber ' + count(e, G, s.FINAL, s.scrapFade);
         let want = ['Hits to destroy ' + hits(e.maxHp), scrap];
         if (b.type === 'cube') want.push('Each half ' + hits(e.maxHp * s.CUBE.share[1] / s.CUBE.share[0]), 'Each quarter ' + hits(e.maxHp * s.CUBE.share[2] / s.CUBE.share[0]));
         if (b.type === 'siege') want = ['Hits to destroy ' + hits(e.maxHp) + ' while open', 'Shut, a hit does ' + Math.round(100 * s.SIEGE.armour) + '%', scrap];
@@ -3531,7 +3531,7 @@ const GROUPS = {
       }); }, shower || '0');
     const stale = figs.flatMap(f => f.want.filter(w => !f.words.includes(w)).map(w => f.type + ' should say "' + w + '"'));
     check(figs.length > 0 && !stale.length, 'the Console\'s hits and scrap for every boss are what the tables give', stale.join('; '));
-    const guide = fs.readFileSync(path.join(__dirname, '..', 'artifacts', 'enemy-guide', 'index.html'), 'utf8'), plain = h => h.replace(/<[^>]*>/g, '');
+    const guide = fs.readFileSync(path.join(__dirname, '..', 'artifacts', 'enemy-guide', 'index.html'), 'utf8'), plain = h => h.replace(/<[^>]*>/g, '').replace(/\bScrap /g, 'Amber ');   // the guide may still call the money scrap: the figures are what is checked
     const behind = figs.flatMap(f => { const card = guide.split('<div class="stop').find(c => c.includes('src="img/' + f.type + '.png"')) || '';
       const said = plain((card.match(/<div class="stats">(.*?)<\/div>/) || [, ''])[1].replace(/<\/span>/g, '|')).split('|');
       return f.want.filter(w => !said.includes(w)).concat(plain(card).includes(f.again) ? [] : [f.again]).map(w => f.type + ' should say "' + w + '"'); });
