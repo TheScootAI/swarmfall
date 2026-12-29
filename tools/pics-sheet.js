@@ -1,5 +1,5 @@
 // Sheets for judging the upgrade pictures by eye. The pictures are the game's own: it reads the "upgrade pictures"
-// section of index.html (the helpers and PICS, up to upPic) and the page's .upic rules, so the sheet shows what ships.
+// section of index.html (the helpers and PICS, up to PIC_GROUP) and the page's .upic rules, so the sheet shows what ships.
 //   node pics-sheet.js <outdir> [mode] [arg]
 // modes: sheet (default): <outdir>/pics-sheet.png, every picture named, at 100, 56 and 20 px in the three rarity colours,
 //                         and tile-N.png, the same sheet cut into pieces large enough to judge;

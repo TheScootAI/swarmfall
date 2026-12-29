@@ -843,7 +843,7 @@ h1 b{color:var(--hot);font-weight:700}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.232f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.4a85';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -6613,7 +6613,7 @@ function bayStep(dt) {
 // side, d a dim solid (a ghost, a second layer); e and et are red and ONLY an enemy or its shot, g is gold and ONLY
 // scrap, r is green and ONLY the repair cross. A station module is its booster's idea drawn as the part fitted in its
 // bay, inside four corner brackets (picMod, class mb: hidden at chip size). No ids, gradients, filters, masks or clip
-// paths. tools/pics-sheet.js reads this section (from its heading to upPic) and the .upic rules for its sheets.
+// paths. tools/pics-sheet.js reads this section (from its heading to PIC_GROUP) and the .upic rules for its sheets.
 // upPic(id) gives the <svg>, and is what the UI calls: a module with no picture of its own wears the booster's of the
 // same id, and anything still without one the plain picture of its group (PIC_GROUP). A picture is written out where it
 // is used, never kept in the page as a sheet of symbols: the Console must not hold the keys of things not yet met.
@@ -6695,7 +6695,7 @@ const screens =['scrTitle', 'scrDraft', 'scrPause', 'scrDead', 'scrStation', 'sc
 // A screen taller than the phone keeps its main buttons in view and says there is more to scroll to (see .dockbar).
 // fitScreens() decides whether the screen on show is taller than the phone; call it whenever what a screen holds
 // may have changed height. moreHint() shows "More below" until that screen has been scrolled to its end.
-function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 40; } }
+function moreHint() { for (const id of screens) { const el = $(id); el.querySelector('.more').hidden = el.hidden || !el.classList.contains('scrolls') || el.scrollHeight - el.scrollTop - el.clientHeight < 14; } }
 function fitScreens() {
   for (const id of screens) { const el = $(id); if (el.hidden) continue; el.classList.remove('scrolls'); if (el.scrollHeight > el.clientHeight + 2) el.classList.add('scrolls'); }   // measured as a plain row, so the answer cannot flip back and forth
   moreHint(); bayLayout();
@@ -7944,9 +7944,9 @@ function padEnsure(scr) {
   if (f && f.isConnected && !f.disabled && !f.hidden && scr.contains(f)) return f;
   let pick = null;
   if (PADS.had && PADS.key) { pick = scr.querySelector(PADS.key); if (!padOk(pick)) pick = null; }
-  if (!pick && PADS.had) {   // the nearest to where it was, keeping to the bottom bar if it was there and out of it if it was not (a bought-out module must not leave the ring on Launch, nor Fly again leave it on End this run)
+  if (!pick && PADS.had) {   // the nearest to where it was, keeping out of the bottom bar if it was not there (a bought-out module must not leave the ring on Launch)
     let best = 1e9;
-    for (let pass = 0; pass < 2 && !pick; pass++) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b) && (pass || PADS.bar === !!b.closest('.dockbar'))) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } }
+    for (let pass = 0; pass < 2 && !pick; pass++) for (const b of scr.querySelectorAll(PAD_CAND)) if (padOk(b) && (pass || PADS.bar || !b.closest('.dockbar'))) { const r = b.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - PADS.fx, r.top + r.height / 2 - PADS.fy); if (d < best) { best = d; pick = b; } }
   }
   if (!pick) { const a = document.activeElement; if (a && a !== document.body && scr.contains(a) && padOk(a) && a.matches(PAD_CAND)) pick = a; }
   if (!pick && PAD_FIRST[scr.id]) { const b = scr.querySelector(PAD_FIRST[scr.id]); if (padOk(b)) pick = b; }
