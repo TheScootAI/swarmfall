@@ -6732,7 +6732,7 @@ const resetLabel = () => { const b = $('btnReset'); b.textContent = resetArmed ?
 $('btnReset').onclick = () => {
   if (!resetArmed) { resetArmed = setTimeout(() => { resetArmed = 0; resetLabel(); }, 5000); resetLabel(); return; }
   clearTimeout(resetArmed); resetArmed = 0; resetLabel();
-  meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; meta.prologue = false; save();   // Start over also brings the opening tease back
+  meta.scrap = 0; meta.up = {}; meta.mods = START_MODS.slice(); meta.seen = {}; meta.seenUp = {}; CXP.got = {}; meta.zone = meta.lastZone = 1; meta.hard = meta.lastHard = false; meta.bossBeaten = 0; meta.prologue = false; save();   // Start over also brings the opening tease back
   if (proAllowed()) proMusic(true);
   showTitle(); toast('PROGRESS ERASED', 'Back to a new ship');
 };
@@ -6892,7 +6892,7 @@ const cxPx = el => Math.round(el.clientWidth * Math.min(3, Math.max(2, dpr())));
 function cxPicList() {
   const key = GFX.q + ' ' + dpr(); if (key !== CXP.key) { CXP.key = key; CXP.got = {}; }
   CXP.want.length = 0; CXP.live = null;
-  for (const el of $('cxBody').querySelectorAll('.pic')) { const id = el.parentNode.dataset.id.slice(2); if (CXP.got[id]) el.append(CXP.got[id]); else CXP.want.push({ id, el }); }
+  for (const el of $('cxBody').querySelectorAll('.pic')) { const id = el.parentNode.dataset.id.slice(2); if (CXP.got[id]) el.replaceChildren(CXP.got[id]); else CXP.want.push({ id, el }); }
 }
 function cxPicOpen(id) {
   const box = $('cxPic'), cv = box.firstChild; CXP.want.length = 0; CXP.live = null; cv.width = cv.height = 1;   // an entry with no model (a pickup, an upgrade) has none, and leaves nothing of the last one behind
@@ -6916,7 +6916,7 @@ function cxPics(dt) {
   do {
     const w = CXP.want.shift(), boss = !!(ET[w.id] && ET[w.id].boss), cv = document.createElement('canvas'), px = cxPx(w.el); if (!px) continue;
     cv.width = cv.height = px;
-    try { const t = CXP.still[w.id] || 0, m = cxFit(cxModel(w.id), t, 1, false, boss ? CXP.bossFill : CXP.fill); cxShoot(m, cv, 2); CXP.got[w.id] = cv; w.el.append(cv); }
+    try { const t = CXP.still[w.id] || 0, m = cxFit(cxModel(w.id), t, 1, false, boss ? CXP.bossFill : CXP.fill); cxShoot(m, cv, 2); CXP.got[w.id] = cv; w.el.replaceChildren(cv); }
     catch (e) { console.warn('picture', e); w.el.innerHTML = '<i class="dot"></i>'; }
   } while (CXP.want.length && performance.now() - t0 < 5);
 }
@@ -7147,7 +7147,7 @@ $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lot
 $('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
-$('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; save(); SFX.buy(); drawDebug(); };
+$('dbgSeen').onclick = () => { meta.seen = {}; meta.seenUp = {}; CXP.got = {}; save(); SFX.buy(); drawDebug(); };
 $('dbgScrap').onclick = () => { meta.scrap += 1000; save(); SFX.buy(); drawDebug(); };
 $('dbgMods').onclick = () => { for (const m of SHOP) if (!meta.mods.includes(m.id)) meta.mods.push(m.id); save(); SFX.buy(); drawDebug(); };
 $('dbgGo').onclick = () => startRun(true);

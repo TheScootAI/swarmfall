@@ -3373,11 +3373,12 @@ const GROUPS = {
     await hg.page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.beetle = s.meta.seen.triad = true; s.openConsole(); }); await drawn(hg.page); await hg.page.waitForTimeout(300);
     const h0 = await left(hg.page), hp = (await inked(hg.page)).rows.filter(r => r.id);
     await hg.page.evaluate(() => { const s = window.__swarmfall; s.CXP.shots = 0; document.querySelector('#cxBody [data-id="e:triad"]').click(); }); await drawn(hg.page); const hb = await inked(hg.page), h1 = await left(hg.page);
-    await hg.page.evaluate(() => new Promise(done => { const s = window.__swarmfall; document.getElementById('cxBack').click(); const x = s.renderer.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => { s.CXP.shots = 0; x.restoreContext(); setTimeout(done, 400); }, 400); }));
+    await hg.page.evaluate(() => new Promise(done => { const s = window.__swarmfall; document.getElementById('cxBack').click(); window.__old = [...document.querySelectorAll('#cxBody .pic canvas')]; const x = s.renderer.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => { s.CXP.shots = 0; x.restoreContext(); setTimeout(done, 400); }, 400); }));
     await hg.page.waitForFunction(() => { const s = window.__swarmfall; return !s.renderer.getContext().isContextLost() && s.CXP.shots >= 2 && !s.CXP.want.length; }, null, { timeout: 90000 }); await hg.page.waitForTimeout(300);
-    const hr = (await inked(hg.page)).rows.filter(r => r.id), near = hr.length === 2 && hr.every((r, i) => Math.abs(r.ink - hp[i].ink) < 0.02);
+    const hr = (await inked(hg.page)).rows.filter(r => r.id), one = await hg.page.evaluate(() => { const ps = [...document.querySelectorAll('#cxBody .pic')]; return window.__old.length === 2 && ps.length === 2 && ps.every(p => p.children.length === 1 && !window.__old.includes(p.firstChild)); }), near = one && hr.length === 2 && hr.every((r, i) => Math.abs(r.ink - hp[i].ink) < 0.02);
     check(hp.length === 2 && hp.every(r => r.ink > 0.08) && hb.big > 0.08 && h0 === h1, 'with every effect on, the pictures are drawn too and the renderer is left as it was', JSON.stringify([hp, hb.big]) + (h0 === h1 ? '' : ' ' + h0 + ' → ' + h1));
-    check(near, 'the graphics context lost and given back: the list\'s pictures are drawn again, the same', JSON.stringify([hp, hr]));
+    check(near, 'the graphics context lost and given back: the list\'s pictures are drawn again, the same, each in the old one\'s place', JSON.stringify([one, hp, hr]));
+    { const n = await hg.page.evaluate(() => { const s = window.__swarmfall, a = Object.keys(s.CXP.got).length; document.getElementById('dbgSeen').click(); return [a, Object.keys(s.CXP.got).length]; }); check(n[0] === 2 && n[1] === 0, '"Meet everything again" forgets the kept pictures too', n.join(' → ')); }
     await hg.page.context().close();
 
     // ---- a controller: the ring moves through the list, A opens an entry, B goes back a step at a time ----
@@ -3960,7 +3961,7 @@ const EST = {
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, orb: { s: 60 }, arc: { s: 20 },
   burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
-  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 150 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
+  stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 175 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
 
