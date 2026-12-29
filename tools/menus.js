@@ -66,6 +66,12 @@ const INIT = `(() => {
     sim(hits, lines) { const s = S(); M.step(150); s.simBegin(); M.step(200); s.G.queue.length = 0; for (const e of s.G.enemies) if (!e.dead) s.despawn(e); s.SIMS.hits = hits; s.SIMS.lines = lines; M.to('the result', 1500, s => s.SIMS.step === 5); M.step(30); },
     press(i) { const p = window.__pad; p.set(i, true); if (!p.pad.connected) p.connect(); M.step(3); p.set(i, false); M.step(3); },
     again(id, n) { const s = S(); s.UPX.got = {}; s.upxAsk($(id)); M.draw(() => M.step(n)); },   // the booster pictures of a screen, drawn afresh: one asked for while nothing was drawn (the clock being moved) is blank
+    // The money is amber to the player ("scrap" only in the code): where the page still says scrap, or shows a bare ◆ that gem() has not made into its mark.
+    old() { const bad = [], look = (s, at) => { if (/\bscrap\b|◆/i.test(s || '')) bad.push(at + ': ' + s.trim().slice(0, 60)); };
+      for (const e of document.body.querySelectorAll('*')) { if (/^(SCRIPT|STYLE)$/.test(e.tagName)) continue; for (const n of e.childNodes) if (n.nodeType === 3) look(n.data, e.id || e.className || e.tagName); for (const a of ['aria-label', 'title', 'data-sub', 'placeholder']) look(e.getAttribute(a), a); }
+      return [...new Set(bad)].join(' | '); },
+    // The draft: on the phone everything fits, with no "More below"; on the smallest window at least two whole cards show.
+    fits() { const el = $('scrDraft'), bar = el.querySelector('.dockbar').getBoundingClientRect().top + (el.classList.contains('scrolls') ? 0 : 1), whole = [...el.querySelectorAll('.card')].filter(c => c.getBoundingClientRect().bottom <= bar).length; return innerHeight > 800 ? !el.classList.contains('scrolls') && whole === 3 : whole >= 2; },
     scroll(id, k) { const e = $(id); e.scrollTop = k * (e.scrollHeight - e.clientHeight); },   // k: 0 the top, 1 the end
     console(tab, key) { M.draw(() => { M.click('btnConsole'); if (tab === 'u') M.click('cxTabU'); if (key) { const b = document.querySelector('#cxBody [data-id="' + key + '"]'); if (!b) throw new Error('no ' + key + ' in the Console'); M.click(b); } M.step(2); }); },   // its pictures are read off the canvas, so these frames are drawn
     // Every animation of the page where it can be compared: those that end at their end, endless ones at their start, and the
@@ -73,7 +79,7 @@ const INIT = `(() => {
     still(toast) { for (const a of document.getAnimations()) { const c = a.effect.getComputedTiming(), el = a.effect.target;
       if (c.endTime === Infinity) { a.pause(); a.currentTime = Math.max(0, c.delay); } else if (toast && el && el.closest('#toast')) { a.pause(); a.currentTime = c.delay + c.duration * 0.45; } else a.finish(); } },
     skip() { dispatchEvent(new Event('resize')); M.step(1); },   // a picture nobody asked for: the game moves on as if it had been taken
-    async shoot(toast) { const s = S(), B = s.BEHIND; await M.frames(2); dispatchEvent(new Event('resize')); M.still(toast);   // resize: the screen is measured with the fonts in, and the next frame is drawn whatever is on show
+    async shoot(toast) { const s = S(), B = s.BEHIND; await M.frames(2); dispatchEvent(new Event('resize')); for (const id of ['cards', 'shop']) if (M.vis(id) && $(id).querySelector('[data-upx]')) M.again(id, id === 'shop' ? 80 : 26); M.still(toast);   // resize: the screen is measured with the fonts in, and the next frame is drawn whatever is on show
       M.draw(() => { for (let i = 0; i < 14; i++) { const n = B ? B.draws : -1; if (B) B.at = -1e9; one(); if (B && B.draws > n) break; } }); await M.frames(2); M.still(toast); await M.frames(2); },
   };
 })()`;
@@ -93,18 +99,23 @@ const VIEWS = [
   { on: 'menu', pics: [['title-met', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPlay') && __m.has('bayStats', '4,821')]] },
   { q: 'pwa=show', pics: [['title-pwa', () => { __m.rich(); __m.title(); }, () => __m.vis('btnPwa')],
     ['pwa-card', () => { __m.click('btnPwa'); __m.step(10); }, () => __m.vis('scrPwa')],
-    ['title-reset', () => { __m.click('btnPwaOk'); __m.click('btnReset'); }, () => __m.has('btnReset', 'tap again')]] },
+    ['title-reset', () => { __m.click('btnPwaOk'); const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 5000 ? 1 : later(f, ms, ...a); __m.click('btnReset'); window.setTimeout = later; }, () => __m.has('btnReset', 'tap again')]] },
   { q: 'pwa=show', phone: 1, pics: [['title-new', () => { __m.title(); }, () => __m.vis('#bayStats .pw')]] },   // a phone's browser and a new save: the steps for the home screen in the stats panel
   { on: 'menu', pics: [['version-card', () => { __m.step(30); __swarmfall.askRefresh('2099-01-01.beef'); __m.step(10); }, () => __m.has('scrNew', '2099-01-01.beef')]] },
-  { on: 'offer', pics: [['draft-first', () => { __m.cards('slow', 'velocity', 'thrust'); __m.draft(1); }, () => __m.has('scrDraft', 'Time Dilation', 'Rail Coils', 'Side Thrusters', 'No boosters yet') && __m.vis('btnSkip') && !__m.vis('btnReroll')]] },
+  { on: 'offer', pics: [['draft-first', () => { __m.cards('slow', 'velocity', 'thrust'); __m.draft(1); }, () => __m.has('scrDraft', 'Time Dilation', 'Rail Coils', 'Side Thrusters', 'No boosters yet') && __m.vis('btnSkip') && !__m.vis('btnReroll') && __m.fits()]] },
   // The booster pictures (scenes drawn by the game itself: UPSHOT), which need --gfx high: the same offer without them and with them, and a booster's page in the Console.
   { q: 'pics=off', pics: [['draft-pics-off', () => { __m.rich(); __m.cards('rapid', 'drone', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Rapid Feed', 'Wing Drone', 'Cluster Bomb') && !document.querySelector('#cards .photo')]] },
   { pics: [['draft-pics', () => { __m.rich(); __m.cards('rapid', 'drone', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); __m.again('cards', 8); }, () => __m.has('scrDraft', 'Rapid Feed', 'Wing Drone', 'Cluster Bomb') && document.querySelectorAll('#cards .photo canvas').length === (__swarmfall.GFX.q ? 3 : 0)],
     ['draft-pics-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.vis('draftLoadout')]] },
   { pics: [['console-pic', () => { __m.rich(); __swarmfall.meta.seenUp.cluster = true; __m.console('u', 'b:cluster'); __m.again('cxBody', 4); }, () => __m.has('cxTitle', 'Cluster Bomb') && !!document.querySelector('#cxBody .shot.photo canvas') === !!__swarmfall.GFX.q]] },
+  // The newest boosters, new and a level up, and every module fitted (the shop's bottom half).
+  { on: 'offer', pics: [['draft-strike', () => { __m.rich(); __m.cards('eagle', 'rail', 'mine'); __m.draft(10, { rapid: 1 }); }, () => __m.has('cards', 'Eagle Strike', 'Rail Cannon', 'Minefield') && __m.fits()]] },
+  { on: 'offer', pics: [['draft-strike-up', () => { __m.rich(); __m.cards('eagle', 'rail', 'mine'); __m.draft(10, { rapid: 1, eagle: 1, rail: 1, mine: 1 }); }, () => __m.has('cards', 'Level 1 → 2') && __m.fits()]] },
+  { on: 'offer', pics: [['draft-guard', () => { __m.rich(); __m.cards('relay', 'hound', 'beam'); __m.draft(10, { rapid: 1 }); }, () => __m.has('cards', 'Shield Relay', 'Fire Hound') && __m.fits()]] },
+  { on: 'offer', pics: [['draft-guard-up', () => { __m.rich(); __m.cards('relay', 'hound', 'thrust'); __m.draft(10, { rapid: 1, relay: 1, hound: 1, thrust: 1 }); }, () => __m.has('cards', 'Level 1 → 2') && __m.fits()]] },
   { on: 'offer', pics: [['draft-mid', () => { __m.rich(); __m.cards('rapid', 'toot', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Level 1 → 2', 'Common', 'Rare', 'Prototype') && __m.has('btnReroll', '2 left')],
     ['draft-mid-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.has('draftLoadout', 'Rapid Feed')]] },
-  { on: 'offer', pics: [['draft-long', () => { __m.rich(); __m.cards('twin', 'arc', 'emp'); __m.draft(34, LONGUP); }, () => __m.has('draftLoadout', 'Time Dilation', 'Cluster')]] },
+  { on: 'offer', pics: [['draft-long', () => { __m.rich(); __m.cards('twin', 'arc', 'emp'); __m.draft(34, LONGUP); }, () => __m.has('draftLoadout', 'Time Dilation', 'Cluster') && __m.fits()]] },
   { on: 'offer', pics: [['draft-zone', () => { __m.rich(); __m.cards('heavy', 'sentry', 'nova'); __m.click('btnPlay'); __m.click('zoneBtn3'); __m.to('draft', 60, s => s.G.state === 'draft'); __m.step(5); }, () => __m.has('draftEyebrow', 'pick 1 of 3') && !__m.vis('btnSkip')]] },
   { on: 'offer', pics: [['station-docked-new', () => { __m.after(1, { rapid: 1, heavy: 1 }, 86); __m.step(5); }, () => __m.has('stTitle', 'New module') && __m.vis('btnUndock')],
     ['draft-boss', () => { __m.cards('crit', 'beam', 'orb'); __m.click('btnUndock'); __m.step(5); }, () => __m.has('draftEyebrow', 'rare booster') && __m.has('cards', 'Laser Drone')]] },
@@ -121,9 +132,11 @@ const VIEWS = [
     ['zone-hard-on', () => { __m.click('zoneHard'); }, () => __m.has('zoneHard', 'On')]] },
   { on: 'menu', pics: [['zone-all', () => { __m.rich({ zone: 12, lastZone: 6, hard: true, best: 140 }); __m.click('btnPlay'); __m.step(5); }, () => __m.has('zoneList', 'Hive 4 · Zone 3')],
     ['zone-all-end', () => { __m.scroll('scrZone', 1); __m.step(4); }, () => __m.vis('zoneHard')]] },
-  { on: 'menu', pics: [['station-fresh', () => { __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 0 scrap', 'Tuned Cannons') && __m.vis('btnStationBack')]] },
-  { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '◆ 1234', 'Reroll Chips')],
+  { on: 'menu', pics: [['station-fresh', () => { __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '0 amber', 'Tuned Cannons') && __m.vis('btnStationBack')]] },
+  { on: 'menu', pics: [['station-rich', () => { __m.rich(); __m.click('btnStation'); __m.step(5); }, () => __m.has('scrStation', '1234 amber', 'Reroll Chips')],
     ['station-rich-mid', () => { __m.scroll('scrStation', 0.5); __m.step(4); }, () => __m.vis('shop')], ['station-rich-end', () => { __m.scroll('scrStation', 1); __m.step(4); }, () => __m.has('shop', 'Next module')]] },
+  { on: 'menu', pics: [['station-all', () => { const s = __swarmfall, m = s.meta; __m.rich(); m.mods = s.SHOP.map(x => x.id); for (const x of s.SHOP) m.up[x.id] = x.cost.length > 1 ? 1 : 0; s.save(); s.recalc(); __m.click('btnStation'); __m.step(5); }, () => __m.has('shop', 'Blast Charges', 'Incendiary Mix', 'Ordnance Bay')],
+    ['station-all-2', () => { __m.scroll('scrStation', 0.33); __m.step(4); }, () => __m.vis('shop')], ['station-all-3', () => { __m.scroll('scrStation', 0.67); __m.step(4); }, () => __m.vis('shop')], ['station-all-end', () => { __m.scroll('scrStation', 1); __m.step(4); }, () => __m.has('shop', 'Every module is fitted')]] },
   { on: 'menu', pics: [['station-unlocked', () => { const s = __swarmfall, m = s.meta; m.mods.push('scrap'); m.scrap = 60; m.runs = 4; m.best = 8; m.bossBeaten = 1; s.save(); __m.click('btnStation'); __m.step(3); const r = [...document.querySelectorAll('#shop .item')].find(e => e.textContent.includes('Salvage Rig')); if (r) r.scrollIntoView({ block: 'center' }); __m.step(4); }, () => __m.has('shop', 'Salvage Rig')]] },   // the module the first boss earns, in the list between runs
   { on: 'console', pics: [['console-fresh', () => __m.console('e'), () => __m.has('cxBody', '0 of 10', '???')]] },
   { on: 'console', pics: [['console-enemies', () => { __m.rich(); __m.console('e'); }, () => __m.has('cxBody', 'Wasp', '???') && document.querySelectorAll('#cxBody .pic canvas').length > 5],
@@ -161,7 +174,7 @@ const VIEWS = [
   { on: 'pad', pad: 1, pics: [['pad-pause', () => { __m.play(3, { rapid: 1, drone: 1 }, 5); __swarmfall.togglePause(); __m.step(2); __m.press(12); }, () => __m.vis('#scrPause .padfocus') && __m.vis('#scrPause .padonly')]] },
   { on: 'pad', pad: 1, pics: [['pad-zone', () => { __m.rich({ zone: 5, hard: true }); __m.click('btnPlay'); __m.press(12); }, () => __m.vis('#scrZone .padfocus')]] },
   { q: 'debug', pics: [['bench', () => { __m.step(30); }, () => __m.vis('scrDebug') && __m.has('dbgBoss', 'Hive Core')]] },
-  { q: 'prologue=on', pics: [['prologue-rewind', () => { __m.click('btnPlay'); const s = __swarmfall; __m.to('the tease', 900, s => s.PRO.on && s.G.state === 'play'); __m.step(60); s.PRO.queen = true; s.PRO.qt = 99; s.PRO.t = 99; __m.to('the rewind', 2000, s => s.PRO.phase === 'rewind'); __m.step(250); }, () => __m.vis('proRewind') && __m.has('proCap', 'Swarm 37')]] },   // the first launch's counter running back down
+  { q: 'prologue=on', pics: [['prologue-rewind', () => { __m.click('btnPlay'); const s = __swarmfall; __m.to('the tease', 900, s => s.PRO.on && s.G.state === 'play'); __m.draw(() => __m.step(1)); __m.step(60); s.PRO.queen = true; s.PRO.qt = 99; s.PRO.t = 99; __m.to('the rewind', 2000, s => s.PRO.phase === 'rewind'); __m.step(250); }, () => __m.vis('proRewind') && __m.has('proCap', 'Swarm 37')]] },   // the first launch's counter running back down
 ];
 const wanted = n => !ONLY || ONLY.some(o => n === o || n.startsWith(o + '-')), NAMES = VIEWS.flatMap(v => v.pics.map(p => p[0]));
 
@@ -235,6 +248,7 @@ async function main() {
             await at.page.evaluate(`(() => { const LONGUP = ${LONG}; return (${f})(); })()`); if (!want) { await at.page.evaluate(() => __m.skip()); continue; }
             await at.page.evaluate(t => __m.shoot(t), !!toast); await at.page.screenshot({ path: path.join(dir, name + '.png') });
             if (!await at.page.evaluate(ok)) wrong(name, 'does not show what its name says');
+            const old = await at.page.evaluate(() => __m.old()); if (old) wrong(name, 'the money is amber: ' + old);
             if (at.noise.length) wrong(name, 'errors on the page: ' + [...new Set(at.noise.splice(0))].join(' | ')); }
         } catch (e) { const why = e.message.split('\n')[0].slice(0, 400), here = v.pics[k][0]; if (/FONTS:/.test(why)) throw e;
           for (const p of v.pics.slice(k)) if (wanted(p[0])) wrong(p[0], p[0] === here ? why : 'not reached (' + here + ' failed)'); if (!wanted(here)) wrong(here, why);
