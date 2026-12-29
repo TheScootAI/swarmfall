@@ -1443,7 +1443,7 @@ const hulks = [], rockGeo = [0, 1].map(k => {
     const a = g.attributes.position.array;
     for (let i = 0; i < a.length; i += 3) {
       const [v, t, b, p1, p2] = V; v.set(a[i], a[i + 1], a[i + 2]).normalize(); const r = at(v), d = at.dark;
-      t.set(v.y, v.z, -v.x).cross(v).normalize(); b.copy(v).cross(t);
+      t.set(Math.abs(v.x) < 0.8 ? 1 : 0, Math.abs(v.x) < 0.8 ? 0 : 1, 0).cross(v).normalize(); b.copy(v).cross(t);
       p1.copy(v).addScaledVector(t, 0.03).normalize(); p1.multiplyScalar(at(p1)); p2.copy(v).addScaledVector(b, 0.03).normalize(); p2.multiplyScalar(at(p2)); v.multiplyScalar(r);
       p1.sub(v); p2.sub(v); p1.cross(p2).normalize(); if (p1.dot(v) < 0) p1.multiplyScalar(-1);
       pos.push(v.x * sx + ox, v.y * sy + oy, v.z * sz + oz); p1.set(p1.x / sx, p1.y / sy, p1.z / sz).normalize(); nor.push(p1.x, p1.y, p1.z); col.push(d);
@@ -1754,21 +1754,16 @@ M.bay.onBeforeCompile = sh => {
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf; vW = (modelMatrix * vec4(position, 1.0)).xyz - vec3(cameraPosition.x, 0.0, 0.0); vNo = normalMatrix * normal;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vW; varying vec3 vNo; uniform sampler2D grain; uniform vec3 lampAt[8]; uniform vec3 lampCol[8]; uniform float lampR[8];' + INKY + `
     vec3 n, V, lit, hot; float rough, shine;
-    void lamp(vec3 at, vec3 c, float r) { vec3 d = at - vW; float l2 = dot(d, d), k2 = l2 / (r * r); if (k2 > 12.0) return;   // past here a lamp gives nothing, and costs nothing
-      float a = 1.0 / (1.0 + k2) - 0.077; a *= a * 1.12; d *= inversesqrt(l2); lit += c * (a * max(0.0, dot(n, d) * 0.85 + 0.15));
+    void lamp(vec3 at, vec3 c, float r) { vec3 d = at - vW; float l2 = dot(d, d), k2 = l2 / (r * r); if (k2 > 7.0) return;   // past here a lamp gives nothing, and costs nothing
+      float a = 1.0 / (1.0 + k2) - 0.125; a *= a * 1.4; d *= inversesqrt(l2); lit += c * (a * max(0.0, dot(n, d) * 0.85 + 0.15));
       #ifndef TONE_MAPPING
-        hot += c * (a * pow(max(0.0, dot(n, normalize(d + V))), shine) * (1.0 - rough * 0.8));
+        if (a > 0.02) hot += c * (a * pow(max(0.0, dot(n, normalize(d + V))), shine) * (1.0 - rough * 0.8));
       #endif
     }`)
     .replace('#include <opaque_fragment>', `
       n = normalize(vNo); V = normalize(vec3(0.0, cameraPosition.yz) - vW); vec3 base = diffuseColor.rgb;
-      vec4 g = texture2D(grain, vW.xy * 0.0071), f = texture2D(grain, vW.xy * 0.031 + 0.37); 
-      #ifdef TONE_MAPPING
-        float runs = 0.5;   // level 0 goes without the runs of dirt and the lamps' glints
-      #else
-        float runs = texture2D(grain, vW.yx * vec2(0.004, 0.012)).a;
-      #endif
-
+      vec4 g = texture2D(grain, vW.xy * 0.0071), f = texture2D(grain, vW.xy * 0.031 + 0.37);
+      float runs = g.a;
       float cut = smoothstep(0.75, 0.97, 1.0 - max(abs(n.z), max(abs(n.x), abs(n.y))) + 0.68), worn = cut * smoothstep(0.35, 0.7, f.r + (g.r - 0.5) * 0.7) * (1.0 - vSurf.w);
       base *= (0.62 + 0.76 * mix(g.r, f.r, 0.4)) * (1.0 - 0.28 * runs * (1.0 - vSurf.x)); base = mix(base, vec3(dot(base, vec3(0.33))) * 1.6 + 0.05, worn * 0.55);
       rough = clamp(vSurf.y + (f.r - 0.5) * 0.5 - worn * 0.2, 0.12, 1.0); shine = mix(90.0, 7.0, sqrt(rough));
@@ -1908,7 +1903,7 @@ bayGlass.onBeforeCompile = sh => { sh.uniforms.grain = { value: grainRT.texture 
 const bayBeamGeo = new THREE.PlaneGeometry(1, 1); bayBeamGeo.translate(0, -0.5, 0);
 const bayBeam = (c, k, narrow) => new THREE.Mesh(bayBeamGeo, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c).multiplyScalar(k) }, narrow: { value: narrow } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   vertexShader: 'uniform float narrow; varying vec2 vQ; void main() { vQ = vec2(position.x * 2.0, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * mix(narrow, 1.0, vQ.y), position.yz, 1.0); }',
-  fragmentShader: INKY + `uniform vec3 c; varying vec2 vQ; void main() { float x = 1.0 - vQ.x * vQ.x; float y = 1.0 - vQ.y; gl_FragColor = vec4(c * x * x * y * sqrt(y), 1.0);
+  fragmentShader: INKY + `uniform vec3 c; varying vec2 vQ; void main() { float x = max(0.0, 1.0 - vQ.x * vQ.x); float y = max(0.0, 1.0 - vQ.y); gl_FragColor = vec4(c * x * x * y * sqrt(y), 1.0);
       #ifdef TONE_MAPPING
         gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
       #endif
