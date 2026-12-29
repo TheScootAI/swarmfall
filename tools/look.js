@@ -20,7 +20,8 @@ const INIT = `(() => { window.__info = { calls: 0, tris: 0 }; let a = 0x51f15e; 
   // n frames, nothing drawn. each: run before every frame. safe: the ship cannot be lost (default)
   window.__step = (n, each) => { skip = true; const s = window.__swarmfall; for (let i = 0; i < n; i++) { if (s && window.__safe !== false) { s.P.hp = s.S.maxHp; s.G.revive = 9; } if (window.__x != null) s.P.target = window.__x; if (each && each(s, i)) return i; one(); } return n; };
   window.__shoot = () => { window.__info = { calls: 0, tris: 0 }; skip = false; one(); skip = true; };
-  window.__go = (wave, up = {}, sec = 6.5) => { const s = window.__swarmfall; s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; s.startRun(true); __step(3000, s => s.G.state === 'play'); window.__x = 120; __step(sec * 60); };
+  window.__go = (wave, up = {}, sec = 6.5) => { const s = window.__swarmfall; a = 0x51f15e;   // chance starts over here, so a build that makes more or fewer things as it loads still plays the same game
+     s.DBG.wave = wave; s.DBG.up = up; s.DBG.god = false; s.startRun(true); __step(3000, s => s.G.state === 'play'); window.__x = 120; __step(sec * 60); };
   window.__clear = () => { const s = window.__swarmfall, G = s.G; for (const e of G.enemies) if (!e.dead) s.despawn(e); G.queue.length = 0; G.flights = 0; G.eb.length = 0; G.em.length = 0; G.pb.length = 0; };
   window.__kill = list => { const s = window.__swarmfall; for (const e of list) s.damageEnemy(e, 1e9, e.x, e.y, false); };
 })()`;
@@ -59,6 +60,13 @@ const VIEWS = {
   zoo: { f: () => { __zoo(['mite', 'wasp', 'weaver', 'splitter', 'triplet', 'beetle', 'lancer', 'latcher'], 2, 3.1); } },
   bosszoo: { f: () => { __zoo(['boss', 'cube', 'warden', 'siege', 'triad', 'final'], 2, 1.5); } },
   shipzoo: { f: () => { __zoo([], 2, 1); const s = window.__swarmfall; s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; } },
+  // the effects: a lancer aiming and then firing, a full set of enemy fire, the nova, a warp, a latcher's blast, a run of kills with Volatile Payload
+  lancer: { f: () => { __go(17, {}, 7.2); const s = window.__swarmfall, L = s.G.enemies.filter(e => e.laser); if (L[0]) { L[0].laser.phase = 'charge'; L[0].laser.t = 1.3; } __step(50); }, more: [['lancer2', 45]] },
+  volley: { f: () => { __go(17, {}, 7.2); const s = window.__swarmfall, G = s.G; for (let i = 0; i < 3; i++) s.fireMissile(90 + i * 90, 200, (i - 1) * 40, 90); s.fireMissile(200, 160, 220, 20, 0.9); __step(34); for (let i = 0; i < 7; i++) { G.eb.push({ x: 60 + i * 44, y: 430 + (i % 2) * 26, vx: (i - 3) * 22, vy: 190, r: i % 3 ? 5 : 7, kind: 0, dead: false }); G.eb.push({ x: 60 + i * 44, y: 520 + (i % 2) * 20, vx: (i - 3) * 30, vy: 260, r: 4, kind: 1, turn: 0, dead: false }); } __step(3); } },
+  nova: { f: () => { __go(17, { nova: 2 }, 7); const s = window.__swarmfall; window.__x = 180; __step(60); for (let i = 0; i < 9; i++) s.G.eb.push({ x: 40 + i * 35, y: 560, vx: 0, vy: 30, r: 5, kind: 0, dead: false }); s.P.inv = 0; s.P.shieldUp = false; s.hitPlayer(); __step(12); }, more: [['nova2', 30], ['nova3', 40]] },
+  warp: { f: () => { __go(17, { warp: 2, burst: 1, shield: 1 }, 7); const s = window.__swarmfall; window.__x = null; s.S.warp = 2; s.P.sideCd = 0; s.sideWarp(1); __step(2); }, more: [['warp2', 6]] },
+  latch: { f: () => { __go(17, { shield: 1 }, 7); const s = window.__swarmfall, e = s.spawnEnemy('latcher', null, null, { x: 150, y: 600 }); e.state = 'latch'; e.side = -1; e.fuse = 0.5; e.hold = 0; e.tick = 0; __step(33); }, more: [['latch2', 6], ['latch3', 14]] },
+  blast: { f: () => { __go(17, { blast: 3 }, 7); const s = window.__swarmfall, L = s.G.enemies.filter(e => !e.dead && e.y > 60); let i = 0; __step(80, () => { if (i % 8 === 0 && L[i / 8]) __kill([L[i / 8]]); i++; }); }, more: [['blast2', 10]] },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };
 const ZOO = `window.__sky = (wave, kind, r, x, y) => { const s = window.__swarmfall, k = s.backdrop.userData; __go(wave, {}, 0.1); __clear(); document.getElementById('ui').style.visibility = 'hidden'; s.P.alive = false; s.ship.visible = false; s.G.state = 'pause';
@@ -74,14 +82,16 @@ window.__zoo = (types, cols, k) => { const s = window.__swarmfall; __go(17, {}, 
   const work = async () => { for (;;) { const n = names.shift(); if (!n) return; const v = VIEWS[n], t0 = Date.now(), ctx = await browser.newContext(v.dev || PHONE), page = await ctx.newPage();
     try { await page.addInitScript(INIT); page.on('pageerror', e => errors.push(n + ': ' + e.message)); page.on('console', m => { if (m.type() === 'error' || /THREE/.test(m.text())) errors.push(n + ': ' + m.text().slice(0, 900)); });
       await page.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
-      await page.goto('file://' + GAME + '?intro=off&sim=off&prologue=off&music=off&version=off&' + Q); await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
+      await page.goto('file://' + GAME + '?intro=off&sim=off&prologue=off&music=off&version=off&' + Q); await page.addStyleTag({ content: '#bayFade { display: none !important; }' });   // the fade out of the docking bay runs in real time, so it could catch a picture half dark
+      await page.evaluate(ZOO); await page.evaluate(() => { __step(5); });
       await page.evaluate(v.f);
       const keep = async (name, clip) => { await page.evaluate(() => __shoot()); await page.waitForTimeout(120); await page.screenshot({ path: path.join(OUT, name + '.png'), ...(clip ? { clip } : {}) }); if (!clip) made.push(name); };
       if (v.strip) { const fs1 = []; for (let i = 0; i < v.strip; i++) { await keep(n + '-' + i, { x: 0, y: 70, width: 402, height: 420 }); fs1.push(path.join(OUT, n + '-' + i + '.png')); await page.evaluate(() => __step(1)); }
         execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...fs1.flatMap(f => ['-i', f]), '-filter_complex', fs1.map((_, i) => `[${i}]scale=670:-1[a${i}]`).join(';') + ';' + '[a0][a1][a2]hstack=3[t];[a3][a4][a5]hstack=3[b];[t][b]vstack', path.join(OUT, n + '.png')]); }
       else await keep(n);
-      if (INFO) console.log(n, await page.evaluate(() => window.__info.calls + ' draws, ' + Math.round(window.__info.tris) + ' triangles'));
-      for (const [name, frames, fn] of v.more || []) { if (fn) { await page.evaluate(fn); continue; } await page.evaluate(k => { __step(k); }, frames); await keep(name); }
+      const info = async name => { if (INFO) console.log(name, await page.evaluate(() => window.__info.calls + ' draws, ' + Math.round(window.__info.tris) + ' triangles')); };
+      await info(n);
+      for (const [name, frames, fn] of v.more || []) { if (fn) { await page.evaluate(fn); continue; } await page.evaluate(k => { __step(k); }, frames); await keep(name); await info(name); }
       console.log(n, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
     } catch (e) { errors.push(n + ': ' + e.message.slice(0, 600)); } await ctx.close(); } };
   await Promise.all(Array.from({ length: JOBS }, work)); await browser.close();

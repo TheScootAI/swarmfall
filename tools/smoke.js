@@ -1525,7 +1525,7 @@ const GROUPS = {
     // 2. it arcs to an enemy within its reach as it passes, several times, for a shot's damage each; one beyond its reach is not touched
     const hit = await page.evaluate(async () => { const w = window.__swarmfall, { G, P, S } = w, T = window.__t, out = {}; T.field(); G.up = { orb: 1 }; w.recalc(); T.hold = []; await T.wait(0.3);
       const R = w.ORB.reach[0], near = T.held('wasp', T.x + 60, P.y - 250), far = T.held('wasp', T.x + (T.x > 195 ? -1 : 1) * (R + 50), P.y - 250), h0 = w.ORBS.hits;
-      w.launchOrb(1); let lines = 0; await T.pass(P.y - 250 - R - 30, () => { lines = Math.max(lines, w.scene.children.filter(o => o.isLine && o.visible).length); });
+      w.launchOrb(1); let lines = 0; await T.pass(P.y - 250 - R - 30, () => { lines = Math.max(lines, w.boltsDrawn()); });
       out.near = T.took(near); out.far = T.took(far); out.each = S.dmg * w.ORB.dmg[0]; out.strikes = out.near / out.each; out.counted = w.ORBS.hits - h0; out.lines = lines; return out; });
     check(hit.strikes >= 2 && hit.strikes <= 6 && Number.isInteger(hit.strikes) && hit.counted === hit.strikes && hit.far === 0 && hit.lines > 0, 'it arcs to an enemy in its reach as it passes (' + hit.strikes + ' times, ' + hit.each + ' damage each, lightning drawn) and not to one beyond it', JSON.stringify(hit));
     // 3. a missile it passes is destroyed; one out of reach flies on
@@ -1570,7 +1570,7 @@ const GROUPS = {
       let frames = 0, hitAt = null, lines = 0;
       (function f() { G.diveT = 99; G.shootT = 99; G.eb.length = 0; P.fireT = 9; P.inv = 9; guard.hp = 1e12; P.target = 180;
         for (const e of es) if (!e.dead) { e.x = e.hx; e.y = e.hy; e.vx = e.vy = 0; if (e.state === 'latch') e.fuse = 9; }
-        const struck = es.filter(e => e.dead || e.hp < e.hp0).length; if (struck && hitAt === null) { hitAt = (performance.now() - t0) / 1000; lines = w.scene.children.filter(o => o.isLine && o.visible).length; }
+        const struck = es.filter(e => e.dead || e.hp < e.hp0).length; if (struck && hitAt === null) { hitAt = (performance.now() - t0) / 1000; lines = w.boltsDrawn(); }
         if (hitAt !== null ? ++frames > 3 : performance.now() - t0 > wait * 1000) return res({ took: es.map(e => e.dead ? 'gone' : +(e.hp0 - e.hp).toFixed(1)), kills: G.run.kills - kills0, lines, dmg: S.dmg, guard: guard.hp === 1e12, state: G.state });
         requestAnimationFrame(f); })(); }), [level, spots, wait]);
     const A = await page.evaluate(() => window.__swarmfall.ARC);
