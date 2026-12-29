@@ -1892,6 +1892,7 @@ scene.add(ship);
 // The space station: a domed hub with a glass cupola, a docking arm and a gold port above and below, a slowly turning ring of cabins and two
 // solar wings on trusses. Fixed parts in one kit, the turning ring in another. The ports stay where the docking scenes put the ship (55 up and down).
 const stM = { light: glowing(basic(0x5fe8ff)) };
+geo.torusT = new THREE.TorusGeometry(1, 0.09, 6, 30);
 lathe('band', [[0.95, -0.5], [1, -1], [1, -1], [1.05, -0.5], [1.05, -0.5], [1.05, 0.5], [1.05, 0.5], [1, 1], [1, 1], [0.95, 0.5], [0.95, 0.5], [0.95, -0.5]], 36);   // a thin ring with a cut cross-section, lying in the x-z plane
 const station = new THREE.Group(), stRing = new THREE.Group(), ST_KIT = (() => { const H = Math.PI / 2, HL = 0xdfe4ff, MID = 0x9aa4d8, DK = 0x4a5490, PN = 0x2a56d8, PN2 = 0x3f6cf0, FR = 0x1a2a70, GOLD = 0xffc857, body = [], glow = [], ring = [];
   body.push(['collar', DK, 30.5, 7, 30.5, 0, 0, 1, 0, H, 0, 'metal'], ['dome', HL, 27.5, 21, 27.5, 0, 0, 3, 0, H, 0, 'paint'], ['band', DK, 19.5, 1, 19.5, 0, 0, 17.4, 0, H, 0, 'dark'], ['collar', MID, 13, 3, 13, 0, 0, 22.6, 0, H, 0, 'metal'], ['dome', PN, 11.4, 8, 11.4, 0, 0, 23, 0, H, 0, 'glass'],
