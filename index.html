@@ -1008,16 +1008,25 @@ const FOV = 38;
 const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 4000);
 // Things on the GLOW layer are drawn a second time into a small buffer, blurred, and added back as a halo.
 const GLOW = 1;
-const ambient = new THREE.AmbientLight(0x9aa4e0, 0.9);
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-0.5, 0.7, 1);
+// A near star, high on the left: a warm key light, with little fill, so every model has a lit side and a dark side. The
+// cool light on the other edge is the rim in SURF_GLSL and the strips in the environment below, not a fifth light.
+const ambient = new THREE.AmbientLight(0x7d86d8, 0.28);
+const sun = new THREE.DirectionalLight(0xfff0dc, 3.1); sun.position.set(-0.72, 0.78, 0.62);
 // Two point lights that are always in the scene (adding or removing a light would recompile every material):
 // one rides with the ship, one flashes where something explodes.
 const shipLight = new THREE.PointLight(0x5fe8ff, 0, 190, 2), flashLight = new THREE.PointLight(0xffd0a0, 0, 420, 2);
 let flashPower = 0;
 function flash(x, y, power) { if (power > flashPower) { flashPower = power; flashLight.position.set(TX(x), TY(y), 45); } }
 for (const l of [ambient, sun, shipLight, flashLight]) { l.layers.enable(GLOW); scene.add(l); }   // on both layers, so both passes see the same lights
-// reflections: a small studio-like environment that every glossy surface mirrors
-try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose(); }
+// Reflections: a studio built for this game, mirrored by every glossy surface. A dark indigo room with one large warm
+// panel up on the left (the star), a cool strip down the right, a thin bright line overhead and a violet glow from below.
+// What faces the eye mirrors the dark behind the camera, so colours stay deep and only edges and curves catch light.
+try {
+  const env = new THREE.Scene(), panel = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide, toneMapped: false })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  env.background = new THREE.Color(0x0b1030);
+  panel(0xffe2c0, 16, 5, 5, -7, 7, 5); panel(0x8fc8ff, 9, 1.6, 12, 9, 0, 2.5); panel(0xffffff, 14, 9, 0.7, 1, 9, 1); panel(0x5a3cff, 2.2, 14, 6, 0, -9, 2); panel(0x2b3f9a, 1.6, 9, 9, 0, 1, 10); panel(0x2fd0ff, 5, 0.8, 9, -10, -2, -2);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 0.85; pm.dispose();
+}
 catch (e) { ambient.intensity = 2.2; }
 
 // FIELD: where the playfield is on screen, in px (resize); bars: a window (below its safe top) taller than 402:812 has a bar above and below it,
@@ -1094,11 +1103,25 @@ let unitsPerPx = 1, shakeAmt = 0, drewPaused = false, camBase = 1, camX = 0, rea
 const pbr = (c, e = 0, metal = 0.3, rough = 0.45) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.5, flatShading: true, metalness: metal, roughness: rough });
 const glowing = m => { m.userData.glow = true; return m; };   // part() puts meshes with such a material on the GLOW layer
 const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
-// The enemies' shared surface: like pbr(), but its colour comes from the model's corners, and each part glows faintly
-// in its own colour, as pbr()'s second colour does for a single-colour part.
-function foeMat(metal = 0.35, rough = 0.42, lit = 0.26) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffffff, emissiveIntensity: lit, flatShading: true, metalness: metal, roughness: rough });
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;'); };
+// The models' shared surface. Colour comes from the model's corners, and so does what each part is made of (`surf`: how
+// metallic, how rough, how much it glows in its own colour, how much its colour turns at a glancing angle, set by the
+// SURF name on the part in its kit). On top of the lights, a cool rim picks out the edge away from the star, so a dark
+// model still has an outline against space.
+const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0] };
+const RIM = { value: 1 };
+function foeMat(env = 1) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.rimK = RIM;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurf.y;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.gbr * 0.9 + 0.04, vSurf.w * (1.0 - nv) * 0.75);
+        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, vec2(0.7, -0.55)) + 0.35);`);
+  };
   return m;
 }
 const addMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });   // adds its light to what is behind it
@@ -1132,7 +1155,7 @@ const geo = {
 };
 const M = {
   hull: pbr(0xe9ecff, 0x1a1f44, 0.6, 0.3), wing: pbr(0x5fe8ff, 0x0b3d4a, 0.5, 0.35), canopy: glowing(basic(0x9ff3ff)), flame: glowMat(0xffb36b, 0.9),
-  foe: foeMat(), craft: foeMat(0.65, 0.3, 0.2), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
+  foe: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
   holo: holoMat(0x8fdcff), holoShip: holoMat(0x8ff0ff, 1.7),   // the simulation: targets and the ship's projection, made of light. They glow: no more than sixteen targets are out at once, and each is small
   fuse: glowing(basic(ENEMY_RED)), empBomb: glowing(basic(0xbfe9ff)), cluster: glowing(basic(0xffb062)), orb: glowing(basic(0xeaf8ff)), orbShell: addMat(0x6fb8ff, 0.4),   // the EMP Bomb on its way out: pale blue-white, like the lightning
   
@@ -1345,20 +1368,58 @@ function commitInst(im, n) {
 // one mesh that carries each part's colour on its corners, so a model of twenty parts costs no more to draw than one
 // of two. Its lights (an eye, a canopy) are merged the same way into a second, small mesh that glows. A part that
 // moves by itself (the lancer's eye, the ship's flame, the station's ring) stays a mesh of its own.
-// Each part: [shape in geo, colour, width, height, depth, x, y, z, turn about z, about x, about y]. The model faces
-// down the screen (-y), and +z is toward the eye. No negative sizes: a mirrored part is written out, or its faces turn inside out.
+// Each part: [shape in geo, colour, width, height, depth, x, y, z, turn about z, about x, about y, surface in SURF]. The
+// model faces down the screen (-y), and +z is toward the eye. No negative sizes: a mirrored part is written out, or its faces turn inside out.
+// A 'box' in a kit has its edges cut (cutBox), so they catch the light; 'slab' is the plain one. Shapes of your own are made
+// with prism() (an outline with thickness and a bevel) and turned() (a profile spun round) and added to geo.
+const triGeo = tris => { const g = new THREE.BufferGeometry(), p = new Float32Array(tris.length * 3); tris.forEach((v, i) => p.set(v, i * 3)); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
+function cutBox(w, h, d, c = Math.min(w, h, d) * 0.24) {
+  const X = w / 2, Y = h / 2, Z = d / 2, t = [], quad = (a, b, c2, d2) => t.push(a, b, c2, a, c2, d2);
+  // each corner of the box is three points, one on each face; faces, then the twelve cut edges, then the eight cut corners
+  const px = (a, b, e) => [a * X, b * (Y - c), e * (Z - c)], py = (a, b, e) => [a * (X - c), b * Y, e * (Z - c)], pz = (a, b, e) => [a * (X - c), b * (Y - c), e * Z];
+  const put = (f, a, b, e, g) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], m = [0, 1, 2].map(k => a[k] + b[k] + e[k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0;   // turned so that every face looks outward
+    if (g) out ? quad(a, b, e, g) : quad(a, g, e, b); else out ? t.push(a, b, e) : t.push(a, e, b); };
+  for (const a of [-1, 1]) { put(0, px(a, -1, -1), px(a, 1, -1), px(a, 1, 1), px(a, -1, 1)); put(0, py(-1, a, -1), py(1, a, -1), py(1, a, 1), py(-1, a, 1)); put(0, pz(-1, -1, a), pz(1, -1, a), pz(1, 1, a), pz(-1, 1, a));
+    for (const b of [-1, 1]) { put(0, px(a, b, -1), px(a, b, 1), py(a, b, 1), py(a, b, -1)); put(0, px(a, -1, b), px(a, 1, b), pz(a, 1, b), pz(a, -1, b)); put(0, py(-1, a, b), py(1, a, b), pz(1, a, b), pz(-1, a, b));
+      for (const e of [-1, 1]) put(0, px(a, b, e), py(a, b, e), pz(a, b, e)); } }
+  return triGeo(t);
+}
+// An outline (points in order, counter-clockwise, convex or star-shaped about its middle) with thickness 1 (z -0.5 to 0.5) and a bevel: wings, plates, fins.
+// `bevel` is how far the flat top is drawn in, 0 to 1; `ridge` lifts the middle of the top, for a blade.
+function prism(pts, bevel = 0.18, ridge = 0) {
+  const n = pts.length, cx = pts.reduce((a, p) => a + p[0], 0) / n, cy = pts.reduce((a, p) => a + p[1], 0) / n, t = [];
+  const inn = pts.map(p => [lerp(p[0], cx, bevel), lerp(p[1], cy, bevel)]), top = 0.5, mid = 0.12;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], c = inn[i], d = inn[(i + 1) % n];
+    t.push([a[0], a[1], -mid], [b[0], b[1], -mid], [b[0], b[1], mid], [a[0], a[1], -mid], [b[0], b[1], mid], [a[0], a[1], mid]);
+    for (const s of [1, -1]) { const A = [a[0], a[1], mid * s], B = [b[0], b[1], mid * s], C = [c[0], c[1], top * s], D = [d[0], d[1], top * s], M = [cx, cy, (top + ridge) * s];
+      if (s > 0) t.push(A, B, D, A, D, C, C, D, M); else t.push(B, A, D, D, A, C, D, C, M); } }
+  return triGeo(t);
+}
+// A profile ([radius, y] from bottom to top) spun round the y axis, with smooth sides: bodies, engines, domes. A repeated point makes a hard edge.
+function turned(prof, seg = 14) {
+  const pos = [], nor = [], N = [];
+  for (let i = 0; i < prof.length - 1; i++) { const dx = prof[i + 1][0] - prof[i][0], dy = prof[i + 1][1] - prof[i][1], l = Math.hypot(dx, dy); N.push(l > 1e-6 ? [dy / l, -dx / l] : null); }
+  const at = (i, seg0) => { const a = N[seg0], o = i === seg0 ? N[seg0 - 1] : N[seg0 + 1]; if (!o) return a; const x = a[0] + o[0], y = a[1] + o[1], l = Math.hypot(x, y) || 1; return a[0] * o[0] + a[1] * o[1] < 0.35 ? a : [x / l, y / l]; };
+  for (let i = 0; i < prof.length - 1; i++) { if (!N[i]) continue; const n0 = at(i, i), n1 = at(i + 1, i), p0 = prof[i], p1 = prof[i + 1];
+    for (let k = 0; k < seg; k++) { const a = k * TAU / seg, b = (k + 1) * TAU / seg, put = (p, n, q) => { pos.push(p[0] * Math.sin(q), p[1], p[0] * Math.cos(q)); nor.push(n[0] * Math.sin(q), n[1], n[0] * Math.cos(q)); };
+      if (p1[0] > 1e-6) { put(p0, n0, a); put(p1, n1, b); put(p1, n1, a); } if (p0[0] > 1e-6) { put(p0, n0, a); put(p0, n0, b); put(p1, n1, b); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); return g;
+}
 const kits = {}, kitAt = new THREE.Mesh(geo.box), kitCol = new THREE.Color();
 function kit(key, parts) {
   if (kits[key]) return kits[key];
   let n = 0;
-  const gs = parts.map(p => { const src = geo[p[0]], g = src.index ? src.toNonIndexed() : src.clone();
-    kitAt.scale.set(p[2], p[3], p[4]); kitAt.position.set(p[5] || 0, p[6] || 0, p[7] || 0); kitAt.rotation.set(p[9] || 0, p[10] || 0, p[8] || 0); kitAt.updateMatrix();
+  const gs = parts.map(p => { const cut = p[0] === 'box', src = cut ? cutBox(p[2], p[3], p[4]) : geo[p[0] === 'slab' ? 'box' : p[0]], g = src.index ? src.toNonIndexed() : cut ? src : src.clone();
+    if (cut) kitAt.scale.set(1, 1, 1); else kitAt.scale.set(p[2], p[3], p[4]); kitAt.position.set(p[5] || 0, p[6] || 0, p[7] || 0); kitAt.rotation.set(p[9] || 0, p[10] || 0, p[8] || 0); kitAt.updateMatrix();
     g.applyMatrix4(kitAt.matrix); n += g.attributes.position.count; return g; });
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
-  gs.forEach((g, i) => { const a = g.attributes.position.array; pos.set(a, o); kitCol.set(parts[i][1]);
-    for (let k = 0; k < a.length; k += 3) { col[o + k] = kitCol.r; col[o + k + 1] = kitCol.g; col[o + k + 2] = kitCol.b; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4); let o = 0, lo = 1e9, hi = -1e9;
+  for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; } }
+  gs.forEach((g, i) => { const a = g.attributes.position.array, q = SURF[parts[i][11] || 'std']; pos.set(a, o); nor.set(g.attributes.normal.array, o); kitCol.set(parts[i][1]);
+    for (let k = 0; k < a.length; k += 3) { const v = lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1)));   // what lies deep in the model is darker: light does not reach it
+      col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); }
     o += a.length; g.dispose(); });
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.computeBoundingSphere();
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); out.computeBoundingSphere();
   return kits[key] = out;
 }
 const kitMesh = (key, parts, mat) => { const m = new THREE.Mesh(kit(key, parts), mat); if (mat.userData.glow) m.layers.enable(GLOW); return m; };
@@ -1550,10 +1611,11 @@ const MIX_SHADER = {
       vec3 c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       c += texture2D(tGlow, uv).rgb * glow;
       c = mix(c, vec3(0.16, 0.5, 0.95) * (0.55 + 0.45 * sin(uv.y * 150.0 + time * 26.0)), wave * wave * wave);
-      c *= 1.0 - corners * smoothstep(0.12, 0.7, r2);
+      c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), corners * smoothstep(0.1, 0.6, r2) * 1.6);   // corners darken toward blue, not black
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;   // half a step of noise, so dark gradients do not band
     }`,
 };
 const dpr = () => window.devicePixelRatio || 1;
@@ -1566,7 +1628,7 @@ try {
   mixPass = new THREE.ShaderPass(MIX_SHADER); composer.addPass(mixPass);   // the last pass draws to the screen, where its two includes tone-map and convert to screen colours
   glowRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   bloom = new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), 1, 0, 0);
-  bloom.compositeMaterial.uniforms.bloomFactors.value = [1, 0.7, 0.4, 0.18, 0.06];   // weight of each blur level, tight to wide: mostly tight, so a big light such as a laser does not tint the whole screen
+  bloom.compositeMaterial.uniforms.bloomFactors.value = [1, 0.6, 0.26, 0.09, 0.03];   // weight of each blur level, tight to wide: mostly tight, so a big light such as a laser does not tint the whole screen
   mixPass.uniforms.tGlow.value = bloom.renderTargetsHorizontal[0].texture;   // the blurred halos alone, before the pass adds them to its input
 } catch (e) { composer = null; }
 // ?gfx=high or ?gfx=low in the address pins the level (the tests use it). Otherwise the saved setting decides:
