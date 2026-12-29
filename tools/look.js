@@ -123,12 +123,12 @@ const VIEWS = {
   icube: { f: () => { const s = window.__swarmfall; __go(s.bossAt(2), {}, 9); window.__x = 40; window.__b = () => s.G.enemies.filter(e => !e.dead && e.def.boss); window.__eb = () => { }; },
     more: [['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) s.damageEnemy(e, 1e9); }], ['icube2', 150], ['x', 0, () => { const s = window.__swarmfall; for (const e of __b()) { e.born = 0; s.damageEnemy(e, 1e9); } }], ['icube3', 150],
       ['x', 0, () => { const s = window.__swarmfall, B = __b(); B.slice(1).forEach(e => { e.born = 0; s.damageEnemy(e, 1e9); }); }], ['icube4', 50], ['icube5', 190]] },
-  // amber (the pickup; the code's scrap). amber: both kinds large, each at three turns (the plain one's first is the Console's still pose); amberturn: six
-  // frames a 30th of a second apart, large, for the highlight; ambertrue: at its true size beside a wasp, a splitter, a flame cloud, a repair cross and
+  // amber (the pickup; the code's scrap). amber: both kinds large, each at three turns (the plain one's first is the Console's still pose); amberturn: a whole
+  // turn in 38 frames a 30th of a second apart, large, for the highlight; ambertrue: at its true size beside a wasp, a splitter, a flame cloud, a repair cross and
   // enemy fire, then a boss's shower, and both again on another sky
   amber: { f: () => { __amber(3, 4.6, [[1, 72, 230, -0.5, 0.24], [1, 201, 230, 1.6], [1, 330, 230, 3.7], [3, 72, 560, 0.3], [3, 201, 560, 2.4], [3, 330, 560, 4.5]]); } },
   amberturn: { f: () => { __amber(3, 6, [[1, 100, 170, 0.4], [3, 290, 330, 1.1]]); const s = window.__swarmfall; window.__ap = s.G.picks.slice(); s.G.picks.length = 0; },
-    more: Array.from({ length: 12 }, (_, i) => ['amberturn' + (i >> 1), 0, i % 2 ? null : () => { for (const p of window.__ap) p.core.rotation.y += 5 / 30; }]) },
+    more: Array.from({ length: 76 }, (_, i) => ['amberturn' + String(i >> 1).padStart(2, '0'), 0, i % 2 ? null : () => { for (const p of window.__ap) p.core.rotation.y += 5 / 30; }]) },
   ambertrue: { f: () => { __ambertrue(3); }, more: [['x', 0, () => __shower()], ['ambertrue-shower', 12], ['ambertrue-shower2', 40], ['x', 0, () => __ambertrue(15)], ['ambertrue2', 0], ['x', 0, () => __shower()], ['ambertrue2-shower', 30]] },
   motion: { strip: 6, f: () => { __go(17, { shield: 1, drone: 2 }, 7.2); } },
 };

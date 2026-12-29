@@ -687,7 +687,7 @@ body.pad .card.padfocus,body.pad .chip.padfocus{outline-offset:-4px}
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-29.36d7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-29.2094';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
 
@@ -1163,7 +1163,7 @@ const holoMat = (c, bands = 2.4) => glowing(new THREE.ShaderMaterial({
 // it: no model, but a few rounded shapes the eye's ray is tested against inside the lump (a body, a head, four wings in a V, so that it is never edge-on
 // as the lump turns), bent as it goes in, as resin bends light. It has no halo of its own: glow would show through the bug and wash it out.
 const amberMat = () => new THREE.ShaderMaterial({ fog: false,
-  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffb81f) }, honey: { value: new THREE.Color(0xb85f06) }, deep: { value: new THREE.Color(0x6a3003) }, bug: { value: new THREE.Color(0x1c0b02) } },
+  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xb85f06) }, deep: { value: new THREE.Color(0x6a3003) }, bug: { value: new THREE.Color(0x1c0b02) } },
   vertexShader: `attribute vec2 amb; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vB = normalMatrix * normalize(position); vNo = normal; vV = -mv.xyz; vO = position; vE = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vAmb = amb; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
@@ -1182,16 +1182,17 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
       c += heart * in_ * in_ * (0.1 + 0.55 * t);
       float R = vAmb.y; vec3 so = ry(rz(vO - vec3(-0.5, 0.35, 0.1) * R, 0.7), 0.9), sd = ry(rz(d, 0.7), 0.9);   // a sun spangle: a small round crack inside, that catches the light as the lump turns
       c += heart * smoothstep(0.0, 0.5, ell(so, sd, vec3(0.5, 0.36, 0.03) * R)) * (0.06 + 0.4 * pow(abs(normalize(sd).z), 3.0));
+      float k = 0.0;
       if (vAmb.x > 0.5) {
         vec3 o = rz(vO - vec3(0.2, -0.3, 0.0), 0.6); d = rz(d, 0.6);
         float body = max(ell(o - vec3(0.0, -1.3, 0.0), d, vec3(1.25, 1.9, 1.1)), max(ell(o - vec3(0.0, 0.9, 0.0), d, vec3(1.1, 1.0, 1.0)), ell(o - vec3(0.0, 2.1, 0.0), d, vec3(0.75, 0.6, 0.7))));
         float w = 0.0;
         for (float s = -1.0; s < 2.0; s += 2.0) { w = max(w, wing(o, d, s, vec3(2.9, 1.6, -0.5), vec3(2.9, 1.15, 0.2), 0.38, 0.6)); w = max(w, wing(o, d, s, vec3(2.2, -0.5, -0.4), vec3(2.1, 0.85, 0.16), -0.42, 0.6)); }
-        float k = max(smoothstep(0.0, 0.35, body), 0.8 * smoothstep(0.0, 0.3, w));
+        k = max(smoothstep(0.0, 0.35, body), 0.8 * smoothstep(0.0, 0.3, w));
         c = mix(c, bug * (0.6 + 0.8 * nv), k * 0.94);
       }
       vec3 h = normalize(L + v); float nh = max(dot(normalize(n + normalize(vB)), h), 0.0);   // the highlight goes by a rounder lump than the real one, or a worn face would flash white all over as it turned to the star
-      c += vec3(1.0, 0.97, 0.88) * (pow(nh, 200.0) * 2.0 + pow(nh, 40.0) * 0.06);
+      c += vec3(1.0, 0.97, 0.88) * (pow(nh, 200.0) * 2.0 + pow(nh, 40.0) * 0.06) * (1.0 - 0.65 * k);   // dimmer over the bug, which must not be washed out
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
