@@ -2640,15 +2640,17 @@ const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
   const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1]]) g.add(new THREE.Mesh(geo.plane, m)); g.add(new THREE.Mesh(geo.hindWings, M.film)); scene.add(g);
-  try { renderer.setRenderTarget(q ? composer.renderTarget1 : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
+  try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
 let composer = null, bloom = null, mixPass = null, glowRT = null;
 try {
   if (!renderer.extensions.has('EXT_color_buffer_half_float') && !renderer.extensions.has('EXT_color_buffer_float')) throw 0;   // no high-range buffers on this device: plain drawing
   composer = new THREE.EffectComposer(renderer);
   composer.renderTarget1.samples = composer.renderTarget2.samples = dpr() < 2 ? 4 : 0;   // smooth edges where pixels are large
+  composer.readBuffer.resolveDepthBuffer = false;   // (then only its colours are wanted, not its depth)
   composer.addPass(new THREE.RenderPass(scene, camera));
   mixPass = new THREE.ShaderPass(MIX_SHADER); composer.addPass(mixPass);   // the last pass draws to the screen, where its two includes tone-map and convert to screen colours
+  mixPass.needsSwap = false;   // nothing comes after it, so every frame is drawn into the same buffer (readBuffer) and the second, as large as the screen, is never made
   glowRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   bloom = new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), 1, 0, 0);
   bloom.compositeMaterial.uniforms.bloomFactors.value = [1.0, 0.55, 0.16, 0.025, 0.0];   // weight of each blur level, tight to wide: nearly all tight, so no light tints the whole screen
