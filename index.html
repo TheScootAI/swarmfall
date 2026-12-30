@@ -5824,7 +5824,7 @@ function bodyHitsShip(e, slack) {
 }
 
 function rayWorn(e) { const k = 1 - e.hp / e.maxHp; if (e.hp > 0 && k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } if (e.cr && k >= CHASE.sting.sore && !e.cr.sore) e.cr.sore = 1; }   // a Void Ray's shoulder plates come away as it is hurt
-function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
+function restoreMats(e) { for (let i = 0, L = e.meshes; i < L.length; i++) { const m = L[i]; m.material = m.userData.base; } }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud. wipe: a Reactive Nova, which nothing but a boss's own guard stands up to
@@ -7583,6 +7583,121 @@ nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, r
 const mineLit = m => !m.live ? 1 : m.hot ? (G.time * 4) % 1 < 0.55 ? 1 : 0 : Math.max(0, 1 - ((G.time * 0.9 + m.tx * 0.013) % 1) * 3.2);   // how bright a mine's lamp is: a slow pulse, one after another, and a quick hard blink once it is red
 function barbQuad(n, x, y, vx, vy, r) { const v = Math.hypot(vx, vy) || 1, dx = vx / v, dy = -vy / v; setQuad(ebMesh, n, 2, TX(x) - dx * r, TY(y) - dy * r, 0, dx, dy, r * 5.2, r * 3.2, 0, 0, r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n * 16 + 13] = r; return n + 1; }   // a ray's stinger, in the air or on its tail
 const DRAFT = { look: 0 };   // while a booster is chosen: how far down the camera looks, so that the ship, with the shuttle or the station beside it, shows above the cards (draftLook)
+// What moves on the field, written into the instanced batches once a frame (syncScene). The longest loops are functions of their own: a browser makes fast code
+// of a short function that runs often, and never got round to it while they were all part of one very long one.
+function syncShots() {
+  let n = 0;
+  for (let i = 0, L = G.pb; i < L.length; i++) { const b = L[i];   // [half its length, its thickness] by kind: cannon, seeker, drone, sentry satellite, shrapnel
+    const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, kd = b.kind, c = PB_RGB[b.crit ? 5 : kd], hl = kd === 1 ? 17 : kd === 4 ? 6.5 : kd >= 2 ? 11 : 15, w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * (b.crit ? 1.25 : 1);
+    setQuad(pbMesh, n++, 0, TX(b.x) - dx * (hl - 7) , TY(b.y) - dy * (hl - 7), 0, dx, dy, hl, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]);
+  }
+  commitInst(pbMesh, n);
+  n = 0;
+  for (let i = 0, L = G.eb; i < L.length; i++) { const b = L[i];
+    if (b.dead) continue;
+    if (b.kind === 1) { const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, hl = b.r * 4.4; setQuad(ebMesh, n, 1, TX(b.x) - dx * b.r * 2.2, TY(b.y) - dy * b.r * 2.2, 0, dx, dy, hl, b.r * 2.3, 0, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = b.r * 2.2; }   // a dart: the hit is its round head, and the needle trails behind
+    else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
+    else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
+  }
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && !e.cr.big && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22))); }   // one that is growing on a tail, not let go yet
+  commitInst(ebMesh, n);
+  n = 0;
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i];
+    if (m.dead) continue;
+    dummy.position.set(TX(m.x), TY(m.y), 0); dummy.rotation.set(0, 0, heading(m.vx, m.vy)); dummy.rotateY(G.time * 5 + m.t); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1));
+  }
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < EM_MAX) {   // one that a great ray is about to throw, growing at the end of its tail
+    const c = e.cr, vx = -Math.sin(c.ta), vy = -Math.cos(c.ta); dummy.position.set(TX(c.tx + vx * 5), TY(c.ty + vy * 5), 2); dummy.rotation.set(0, 0, heading(vx, vy)); dummy.rotateY(G.time * 5); dummy.scale.setScalar(c.barb); dummy.updateMatrix(); emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1)); } }
+  commitInst(emMesh, n);
+}
+function syncShards(dt) {   // pieces of what was destroyed: hot from the blast at first
+  let n = 0;
+  for (let i = 0; i < shardList.length; i++) { const q = shardList[i];
+    if (q.t <= 0) continue;
+    q.t -= dt; if (q.t <= 0) continue;
+    const dr = 1 - 2.2 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vx *= dr; q.vy *= dr; q.vz *= dr; q.a += q.va * dt; q.b += q.vb * dt;
+    const k = q.t / q.max, hot = 1 + 2.5 * k * k * k, s = q.s * Math.min(1, k * 2.2); dummy.position.set(TX(q.x), TY(q.y), q.z); dummy.rotation.set(q.a, q.b, q.a * 0.6); dummy.scale.set(s, s, s); dummy.updateMatrix();
+    shardMesh.setMatrixAt(n, dummy.matrix); shardMesh.setColorAt(n++, tmpC.setRGB(q.r * hot + 0.03, q.g * hot + 0.03, q.bl * hot + 0.03));
+  }
+  commitInst(shardMesh, n);
+}
+function fxSmoke(n, dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {   // smoke: one pass to age, move and write; each puff swells and thins as it ages
+    const p = puffs[i]; p.l -= dt;
+    if (p.l <= 0) { sparePuffs.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 1.2 * dt;
+    const k = p.l / p.m, s = p.s * 0.56 * (1 + 1.1 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
+  }
+  return n;
+}
+function fxSparks(n, dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
+    const p = parts[i]; p.l -= dt;
+    if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+    const dr = Math.max(0, 1 - p.d * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
+    if (n >= FX_MAX) continue;
+    const age = 1 - p.l / p.m;
+    if (p.soft === 2) { const s = 3.6 + 5.4 * p.sd * p.sd; setQuad(fx, n++, FXK.mote, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
+    else if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
+    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
+  }
+  return n;
+}
+function syncFx(dt) {
+  // the effects' batch, from what lies at the back to what lies in front: smoke, fireballs, waves, sparks, lightning, flashes
+  let n = fxSmoke(0, dt);
+  for (let i = 0; i < booms.length; i++) { const b = booms[i];
+    if (b.t <= 0) continue;
+    if (b.wait > 0) { b.wait -= dt; continue; }
+    b.t -= dt; if (b.t <= 0) continue;
+    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), b.own ? 0.15 : 0.26, 1, b.cr, b.cg, b.cb, b.own);
+  }
+  ripN = 0; RIP[3] = RIP[7] = RIP[11] = RIP[15] = 0;
+  for (let i = 0; i < rings.length; i++) { const r = rings[i];
+    if (r.t <= 0) continue;
+    r.t -= dt; if (r.t <= 0) continue;
+    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), q = r.soft, h = s + 2 + 10 * q; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b, q);
+    if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
+  }
+  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < FX_MAX) { const h = 24 * e.cr.barb * (1 + 0.12 * Math.sin(G.time * 22)); setQuad(fx, n++, FXK.light, TX(e.cr.tx), TY(e.cr.ty), 0, 0, 1, h, h, 0, 0, 0, 0.25, 0.7 * e.cr.barb, RED_LIN.r, RED_LIN.g, RED_LIN.b); } }   // the warning light round one that is growing on a great ray's tail
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i];   // an enemy missile's flame and a little light round it
+    if (m.dead || n + 2 > FX_MAX) continue;
+    const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
+    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
+  }
+  for (let i = 0; i < emps.length; i++) { const c = emps[i]; if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1); }
+  for (let i = 0; i < clusters.length; i++) { const c = clusters[i]; if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05); }
+  for (let i = 0; i < lets.length; i++) { const b = lets[i]; if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05); }
+  for (let i = 0; i < fields.length; i++) { const f = fields[i]; for (let j = 0, L = f.mines; j < L.length; j++) { const m = L[j]; if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); } } }
+  // the Fire Drone: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
+  const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
+  for (let i = 0; i < tongues.length; i++) { const f = tongues[i];
+    if (f.t <= 0) continue;
+    f.t -= dt; if (f.t <= 0) continue;
+    const dr = 1 - 1.1 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= dr; f.vy *= dr;
+    const age = 1 - f.t / f.max, h = 4.5 + 22 * age; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(f.x), TY(f.y), -14, 0, 1, h, h, f.sd, 0.02 + 0.5 * age, 0.1, 0.2, thin * Math.min(1, (1 - age) * 3), 1, 0.25 + 0.2 * (1 - age), 0.03, 0.25);   // small and pale at the muzzle, wide and orange at its reach. Behind the enemies, so what flies through it stays in sight, and thinner the wider it opens
+  }
+  if (houndMesh.visible && n + 1 < FX_MAX) {
+    const ca = Math.cos(HD.a), sa = -Math.sin(HD.a), q = houndMouth(), hl = HD.blow > 0 ? 5 + 6 * HD.blow + Math.sin(G.time * 61) : 3.4 + Math.sin(G.time * 23) * 0.6, mx = TX(q.x), my = TY(q.y);
+    setQuad(fx, n++, FXK.jet, mx + ca * (hl - 2), my + sa * (hl - 2), 6, -ca, -sa, hl, HD.blow > 0 ? 4 + 1.5 * HD.blow : 2.6, G.time * 3 % 7, 0, 0, 0.35, 1, 1, 0.5, 0.12);
+  }
+  for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j]; if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
+    const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
+    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
+  } }
+  for (let i = 0; i < orbs.length; i++) { const c = orbs[i]; if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1); }
+  n = stratFx(n);
+  n = fxSparks(n, dt);
+  for (let j = 0; j < zaps.length; j++) { const z = zaps[j];
+    if (z.t <= 0) continue;
+    z.t -= dt; if (z.t <= 0) continue;
+    for (let i = 0; i < z.n - 1 && n < FX_MAX; i++) { const x0 = TX(z.p[i * 2]), y0 = TY(z.p[i * 2 + 1]), x1 = TX(z.p[i * 2 + 2]), y1 = TY(z.p[i * 2 + 3]), len = Math.hypot(x1 - x0, y1 - y0) || 1; setQuad(fx, n++, FXK.bolt, (x0 + x1) / 2, (y0 + y1) / 2, 2, (x1 - x0) / len, (y1 - y0) / len, len / 2, 20, z.sd + i * 0.37, 1 - z.t / z.max, 0, 0.32, 1, 0.12, 0.42, 1); }
+  }
+  for (let i = 0; i < booms.length; i++) { const b = booms[i]; const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
+  commitInst(fx, n);
+}
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -7634,9 +7749,9 @@ function syncScene(dt) {
   }
   // the Minefield
   let mn = 0;
-  for (const f of fields) {
+  for (let i = 0; i < fields.length; i++) { const f = fields[i];
     if (f.on) { const s = Math.min(1, 0.5 + f.t * 2); f.mesh.position.set(TX(f.px === undefined ? f.sx : f.px), TY(f.y), 4); f.mesh.rotation.z = -f.a; f.mesh.scale.setScalar(s * 1.15); }
-    for (const m of f.mines) {
+    for (let j = 0, L = f.mines; j < L.length; j++) { const m = L[j];
       if (!m.on) continue;
       const s = m.out > 0 ? clamp(m.out / 0.3, 0, 1) : Math.min(1, 0.5 + m.t * 3), on = mineLit(m);
       dummy.position.set(TX(m.x), TY(m.y), 2); dummy.rotation.set(0, 0, m.a); dummy.scale.set(s, s, s); dummy.updateMatrix(); mineMesh.setMatrixAt(mn, dummy.matrix); mineMesh.setColorAt(mn, tmpC.setRGB(1, 1, 1)); mineLamp.setMatrixAt(mn, dummy.matrix);
@@ -7669,108 +7784,7 @@ function syncScene(dt) {
     if (dt > 0 && Math.random() < 0.7) burst(gx, gy, CRIT_RGB, 1, 30, 0.3);
     if (k >= 1) { SH.gift = -1; shGift.visible = false; ringFx(P.x, P.y, 8, 46, 0xffc857, 0.4); burst(P.x, P.y, CRIT_RGB, 14, 120, 0.4); SH.leave = true; if (!sting('depart')) SFX.depart(); }
   } else shGift.visible = false;
-  // shots
-  let n = 0;
-  for (const b of G.pb) {   // [half its length, its thickness] by kind: cannon, seeker, drone, sentry satellite, shrapnel
-    const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, kd = b.kind, c = PB_RGB[b.crit ? 5 : kd], hl = kd === 1 ? 17 : kd === 4 ? 6.5 : kd >= 2 ? 11 : 15, w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * (b.crit ? 1.25 : 1);
-    setQuad(pbMesh, n++, 0, TX(b.x) - dx * (hl - 7) , TY(b.y) - dy * (hl - 7), 0, dx, dy, hl, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]);
-  }
-  commitInst(pbMesh, n);
-  n = 0;
-  for (const b of G.eb) {
-    if (b.dead) continue;
-    if (b.kind === 1) { const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, hl = b.r * 4.4; setQuad(ebMesh, n, 1, TX(b.x) - dx * b.r * 2.2, TY(b.y) - dy * b.r * 2.2, 0, dx, dy, hl, b.r * 2.3, 0, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = b.r * 2.2; }   // a dart: the hit is its round head, and the needle trails behind
-    else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
-    else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
-  }
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && !e.cr.big && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22)));   // one that is growing on a tail, not let go yet
-  commitInst(ebMesh, n);
-  n = 0;
-  for (const m of G.em) {
-    if (m.dead) continue;
-    dummy.position.set(TX(m.x), TY(m.y), 0); dummy.rotation.set(0, 0, heading(m.vx, m.vy)); dummy.rotateY(G.time * 5 + m.t); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1));
-  }
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < EM_MAX) {   // one that a great ray is about to throw, growing at the end of its tail
-    const c = e.cr, vx = -Math.sin(c.ta), vy = -Math.cos(c.ta); dummy.position.set(TX(c.tx + vx * 5), TY(c.ty + vy * 5), 2); dummy.rotation.set(0, 0, heading(vx, vy)); dummy.rotateY(G.time * 5); dummy.scale.setScalar(c.barb); dummy.updateMatrix(); emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1)); }
-  commitInst(emMesh, n);
-  // pieces of what was destroyed: hot from the blast at first
-  n = 0;
-  for (const q of shardList) {
-    if (q.t <= 0) continue;
-    q.t -= dt; if (q.t <= 0) continue;
-    const dr = 1 - 2.2 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vx *= dr; q.vy *= dr; q.vz *= dr; q.a += q.va * dt; q.b += q.vb * dt;
-    const k = q.t / q.max, hot = 1 + 2.5 * k * k * k, s = q.s * Math.min(1, k * 2.2); dummy.position.set(TX(q.x), TY(q.y), q.z); dummy.rotation.set(q.a, q.b, q.a * 0.6); dummy.scale.set(s, s, s); dummy.updateMatrix();
-    shardMesh.setMatrixAt(n, dummy.matrix); shardMesh.setColorAt(n++, tmpC.setRGB(q.r * hot + 0.03, q.g * hot + 0.03, q.bl * hot + 0.03));
-  }
-  commitInst(shardMesh, n);
-  // the effects' batch, from what lies at the back to what lies in front: smoke, fireballs, waves, sparks, lightning, flashes
-  n = 0;
-  for (let i = puffs.length - 1; i >= 0; i--) {   // smoke: one pass to age, move and write; each puff swells and thins as it ages
-    const p = puffs[i]; p.l -= dt;
-    if (p.l <= 0) { sparePuffs.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 1.2 * dt;
-    const k = p.l / p.m, s = p.s * 0.56 * (1 + 1.1 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
-  }
-  for (const b of booms) {
-    if (b.t <= 0) continue;
-    if (b.wait > 0) { b.wait -= dt; continue; }
-    b.t -= dt; if (b.t <= 0) continue;
-    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), b.own ? 0.15 : 0.26, 1, b.cr, b.cg, b.cb, b.own);
-  }
-  ripN = 0; RIP[3] = RIP[7] = RIP[11] = RIP[15] = 0;
-  for (const r of rings) {
-    if (r.t <= 0) continue;
-    r.t -= dt; if (r.t <= 0) continue;
-    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), q = r.soft, h = s + 2 + 10 * q; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b, q);
-    if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
-  }
-  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < FX_MAX) { const h = 24 * e.cr.barb * (1 + 0.12 * Math.sin(G.time * 22)); setQuad(fx, n++, FXK.light, TX(e.cr.tx), TY(e.cr.ty), 0, 0, 1, h, h, 0, 0, 0, 0.25, 0.7 * e.cr.barb, RED_LIN.r, RED_LIN.g, RED_LIN.b); }   // the warning light round one that is growing on a great ray's tail
-  for (const m of G.em) {   // an enemy missile's flame and a little light round it
-    if (m.dead || n + 2 > FX_MAX) continue;
-    const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
-    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
-  }
-  for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1);
-  for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
-  for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
-  for (const f of fields) for (const m of f.mines) if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); }
-  // the Fire Drone: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
-  const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
-  for (const f of tongues) {
-    if (f.t <= 0) continue;
-    f.t -= dt; if (f.t <= 0) continue;
-    const dr = 1 - 1.1 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= dr; f.vy *= dr;
-    const age = 1 - f.t / f.max, h = 4.5 + 22 * age; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(f.x), TY(f.y), -14, 0, 1, h, h, f.sd, 0.02 + 0.5 * age, 0.1, 0.2, thin * Math.min(1, (1 - age) * 3), 1, 0.25 + 0.2 * (1 - age), 0.03, 0.25);   // small and pale at the muzzle, wide and orange at its reach. Behind the enemies, so what flies through it stays in sight, and thinner the wider it opens
-  }
-  if (houndMesh.visible && n + 1 < FX_MAX) {
-    const ca = Math.cos(HD.a), sa = -Math.sin(HD.a), q = houndMouth(), hl = HD.blow > 0 ? 5 + 6 * HD.blow + Math.sin(G.time * 61) : 3.4 + Math.sin(G.time * 23) * 0.6, mx = TX(q.x), my = TY(q.y);
-    setQuad(fx, n++, FXK.jet, mx + ca * (hl - 2), my + sa * (hl - 2), 6, -ca, -sa, hl, HD.blow > 0 ? 4 + 1.5 * HD.blow : 2.6, G.time * 3 % 7, 0, 0, 0.35, 1, 1, 0.5, 0.12);
-  }
-  for (const e of G.enemies) if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
-    const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
-    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
-  }
-  for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
-  n = stratFx(n);
-  for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
-    const p = parts[i]; p.l -= dt;
-    if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
-    const dr = Math.max(0, 1 - p.d * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
-    if (n >= FX_MAX) continue;
-    const age = 1 - p.l / p.m;
-    if (p.soft === 2) { const s = 3.6 + 5.4 * p.sd * p.sd; setQuad(fx, n++, FXK.mote, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
-    else if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
-    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
-  }
-  for (const z of zaps) {
-    if (z.t <= 0) continue;
-    z.t -= dt; if (z.t <= 0) continue;
-    for (let i = 0; i < z.n - 1 && n < FX_MAX; i++) { const x0 = TX(z.p[i * 2]), y0 = TY(z.p[i * 2 + 1]), x1 = TX(z.p[i * 2 + 2]), y1 = TY(z.p[i * 2 + 3]), len = Math.hypot(x1 - x0, y1 - y0) || 1; setQuad(fx, n++, FXK.bolt, (x0 + x1) / 2, (y0 + y1) / 2, 2, (x1 - x0) / len, (y1 - y0) / len, len / 2, 20, z.sd + i * 0.37, 1 - z.t / z.max, 0, 0.32, 1, 0.12, 0.42, 1); }
-  }
-  for (const b of booms) { const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
-  commitInst(fx, n);
+  syncShots(); syncShards(dt); syncFx(dt);
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
