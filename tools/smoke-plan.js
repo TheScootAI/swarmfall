@@ -49,7 +49,7 @@ const RULES = [
   [/\bBLAST\b|\bSPLIT\b|HULL_UPGRADES|\bUP\b|applyUpgrade|recalc|rollCards|UPAGAIN|drawDraft/, ['stress']],
   [/\bSHOP\b|UNLOCK_ORDER|START_MODS|openStation|\bshop\b/, ['boss-triad']],
   [/\bGFX\b|gfxWatch|MIX_SHADER|glowMat|glowing|bloom|\bdraw\(\)/, ['gfx']],
-  [/\bDBG\b|drawDebug|openDebug|G\.test|testMods|\bZONES?\b|zone[A-Z]|G\.zone|meta\.zone/, ['bench']],
+  [/\bDBG\b|drawDebug|openDebug|\bFT\b|frame(Note|Reset|Text)|dbgFrames|G\.test|testMods|\bZONES?\b|zone[A-Z]|G\.zone|meta\.zone/, ['bench']],
   [/\bINTRO|intro[A-Z]|meta\.seen\b/, ['intro']],
   [/\bBUILD\b|\bVER\b|newRun|latestBuild|newerBuild|askRefresh|refreshTo|scrNew|buildtag/, ['version']],
   [/boostSays|modSays|\bfigs\(|\bs: ['`[]|const (UP|SHOP) = /, ['says']],   // the short words of a booster or a module, and the figures in them

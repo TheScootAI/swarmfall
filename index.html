@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#080b1f">
 <meta name="apple-mobile-web-app-title" content="Swarmfall">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- The fonts never hold up the game: as a print stylesheet it is fetched without the page's scripts waiting for it, and it is switched on when it arrives (fontsIn() then measures the screens again). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <script>
@@ -622,6 +623,7 @@ div.card{cursor:default}
 @keyframes bayFade{from{opacity:1}to{opacity:0}}
 h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;text-wrap:balance}
 .dbgdisp{margin:0;padding:9px 11px;border-radius:3px;background:var(--s-pit);box-shadow:var(--pit);white-space:pre-wrap;overflow-wrap:anywhere;font:500 .74rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);user-select:text;-webkit-user-select:text}   /* the bench's Display block: every measure of the window's height, for a screenshot from the phone */
+#dbgFrames{margin-bottom:8px}
 /* The build stamp: small and dim, and taking no height, so it never pushes a screen's buttons down. */
 .buildtag{height:0;overflow:visible;margin-top:-14px!important;font:500 .68rem/1 var(--body);letter-spacing:.06em;color:var(--dim);opacity:.6;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* The start screen: one tap, before the title, so a phone lets sound (and the title theme) begin. */
@@ -850,6 +852,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <p class="fine" id="dbgField"></p>
         <p class="fine" id="dbgBuild"></p>
         <h3 class="grp">Display</h3>
+        <p class="dbgdisp" id="dbgFrames"></p>
         <p class="dbgdisp" id="dbgDisplay"></p>
         <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
@@ -976,7 +979,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.80cf';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.c34e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1281,7 +1284,7 @@ if (!musicOff) {
   if (proAllowed()) proMusic(true);
 }
 function musicLoad() {
-  if (!AC || musicOff) return;
+  if (!AC || musicOff || meta.mute) return;   // sound off: the files stay as fetched (a few MB fewer than decoded, some 70 MB less); switching it on decodes them (audioInit)
   for (const k in musicRaw) {
     const a = musicRaw[k]; delete musicRaw[k];
     try { AC.decodeAudioData(a, b => { if (musicWanted(k)) MU.buf[k] = b; }, () => {}); } catch (e) {}
@@ -8154,7 +8157,7 @@ function showTitle() {
 function startRun(test, drill, zone) {   // drill: a test run that goes straight into the simulation (the test bench's button). zone: the zone a real run starts in (1 if none)
   test = test === true; PRO.on = false; $('proRewind').hidden = true;
   G.zone = test ? clamp(DBG.zone | 0, 1, ZONES.start.length) : clamp(zone | 0, 1, meta.zone);
-  audioInit(); resetField();
+  audioInit(); resetField(); frameReset();
   G.hard = test ? !!DBG.hard : meta.hard && !!meta.lastHard;   // hard mode (MODES): ordinary enemies grow tougher every swarm
   $('hardTag').textContent = G.hard ? 'HARD' : '';
   G.test = test; G.god = test && DBG.god; testMods = test ? DBG.mod : null; G.seen = {}; IN.cool = 0.4;
@@ -8197,7 +8200,7 @@ const PROLOGUE = {
 const PRO = { sung: {}, preview: false, on: false, rows: 0, wallT: -1, t: 0, phase: '', rt: 0, said: -1 };
 function proAllowed() { return !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search))); }   // a declaration: the audio section, far above, asks as the page opens
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
-  audioInit(); resetField();
+  audioInit(); resetField(); frameReset();
   if (preview !== true) { meta.prologue = true; save(); }   // seen from the moment it starts: leaving, reloading or pausing out of it never plays it again (only Start over does)
   PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0; PRO.rows = 0; PRO.wallT = -1;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
@@ -9475,9 +9478,35 @@ function drawDebug() {
 }
 // The window and how big the playfield is in it, against its design size (an iPhone 18 Pro opened from its home-screen
 // icon, 402 by 874 with its 62-point status bar, so 402 by 812 for the field: 100%), so the owner can see what each way of opening the game gives.
+// Frame times of the last run, for the bench: only the owner's phone can say how fast the game really is there. Counted
+// while a run is in play (frame() calls frameNote), in a fixed histogram, one bin a millisecond (the last holds anything
+// slower), so nothing is allocated per frame. A gap of over a second is the page having been away, not a slow frame.
+const FT = { bins: new Uint32Array(251), n: 0, sum: 0, slow: 0, q0: 0, q: 0 };
+function frameReset() { FT.bins.fill(0); FT.n = FT.sum = FT.slow = 0; }
+function frameNote(ms) {
+  if (!(ms > 0 && ms < 1000)) return;
+  if (!FT.n) FT.q0 = GFX.q;
+  FT.q = GFX.q; FT.n++; FT.sum += ms; if (ms > 50) FT.slow++;
+  FT.bins[Math.min(250, Math.round(ms))]++;
+}
+function frameText() {
+  if (!FT.n) return 'Last run: no frames yet';
+  let i = 250, over = 0; const top = Math.ceil(FT.n / 100);   // walk down from the slowest to the edge of the slowest 1 in 100
+  while (i > 0 && (over += FT.bins[i]) < top) i--;
+  const lines = [
+    'Last run: ' + FT.n + ' frames in ' + Math.round(FT.sum / 1000) + ' s',
+    'average ' + Math.round(FT.n * 1000 / FT.sum) + ' frames a second',
+    'slowest 1 in 100: ' + i + (i === 250 ? ' ms or more' : ' ms'),
+    'over 50 ms: ' + FT.slow + (FT.slow === 1 ? ' frame' : ' frames'),
+    'effects level ' + FT.q + ' of 2' + (FT.q0 !== FT.q ? ' (started at ' + FT.q0 + ')' : '') + ' · ' + GFX.mode,
+  ];
+  if (meta.autoQ < 2) lines.push('auto has stepped down to ' + meta.autoQ);
+  return lines.join('\n');
+}
 // The bench's Display block: every measure winProbe() took, and which one winH() used (for a screenshot from the phone).
 function dbgDisplay() {
   const m = WIN.m || winProbe(), n = v => v == null ? '–' : String(Math.round(v * 10) / 10), yn = v => v === true ? 'yes' : v === false ? 'no' : '–';
+  $('dbgFrames').textContent = frameText();
   $('dbgDisplay').textContent = [
     'inner ' + m.iw + ' x ' + m.ih + ' · outer ' + m.ow + ' x ' + m.oh,
     'screen ' + m.sw + ' x ' + m.sh + (WIN.fake ? ' (?screen)' : '') + (WIN.android ? ' · Android' : ''),
@@ -10103,7 +10132,7 @@ function frame(now) {
   if (UPX.want.length) { if (UPX.calm[G.state]) upxStep(); } else if (!UPX.primed && G.state === 'title' && now > UPX.idle) upxPrime();   // a well's picture, one a frame and only with a menu up; the first one's shaders, in an idle moment on the title (booster pictures)
   syncScene(paused ? 0 : BEHIND.dt);
   draw(BEHIND.dt); BEHIND.id = screenUp; BEHIND.at = now; BEHIND.dt = BEHIND.real = 0; BEHIND.draws++;
-  if (G.state === 'play') gfxWatch(ms);
+  if (G.state === 'play') { gfxWatch(ms); frameNote(ms); }
 }
 resize(); soundLabels(); gfxLabels(); rumbleLabels(); showTitle();
 // The start screen. No phone lets a page start sound before a tap, and on the owner's iPhone the title theme waited for
@@ -10177,6 +10206,7 @@ if (new URLSearchParams(location.search).has('debug')) openDebug();   // the tes
 window.__swarmfall = { boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
+Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
 Object.assign(window.__swarmfall, { rayClock, herdRay, deepAt, FARHERD, GLIM, RAYFALL });
 requestAnimationFrame(frame);
 })();
