@@ -1328,6 +1328,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' }); }   // at 2x pixels and up, edges look fine without MSAA
 catch (e) { $('nogl').hidden = false; return; }
 renderer.setClearColor(0x080b1f);
+renderer.debug.checkShaderErrors = navigator.webdriver === true || /[?&]debug\b/.test(location.search);   // reading back each shader's log makes the page wait for the graphics chip: only in the tests and on the bench
 renderer.toneMapping = THREE.NeutralToneMapping;   // keeps hues true as things get bright: red stays red
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x080b1f, 1000, 2000);
@@ -2639,9 +2640,14 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1]]) g.add(new THREE.Mesh(geo.plane, m)); g.add(new THREE.Mesh(geo.hindWings, M.film)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); scene.add(g);
+  // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
+// compile() only starts them: three.js asks each for its inputs when something is first drawn with it, and that waits for
+// it. So once one is ready it is asked here, one a frame, while the title is up, and not as the first explosion appears.
+let asked = 0;
+function warmNext() { const L = renderer.info.programs; if (asked < L.length && L[asked].isReady()) L[asked++].getUniforms(); }
 let composer = null, bloom = null, mixPass = null, glowRT = null;
 try {
   if (!renderer.extensions.has('EXT_color_buffer_half_float') && !renderer.extensions.has('EXT_color_buffer_float')) throw 0;   // no high-range buffers on this device: plain drawing
@@ -2671,7 +2677,7 @@ function gfxWatch(ms) {   // called with each frame's real duration while playin
   if (GFX.slow > 2500) { meta.autoQ = GFX.q - 1; save(); GFX.slow = 0; GFX.ema = 16; resize(); gfxLabels(); }
 }
 function draw(dt) {
-  warm(GFX.q > 0 ? 1 : 0); FXU.plain.value = GFX.q > 0 ? 0 : 1;
+  warm(GFX.q > 0 ? 1 : 0); warmNext(); FXU.plain.value = GFX.q > 0 ? 0 : 1;
   if (GFX.q > 0) {
     FXU.glowPass.value = 1; camera.layers.set(GLOW); renderer.setClearColor(0x000000); renderer.setRenderTarget(glowRT); renderer.render(scene, camera);
     FXU.glowPass.value = 0; camera.layers.set(0); renderer.setClearColor(0x080b1f); mixPass.uniforms.aspect.value = camera.aspect;
