@@ -493,7 +493,7 @@ const GROUPS = {
         check(Math.abs(steps[0].bar - 0.6) < 0.03 && Math.abs(steps[1].bar - 0.3) < 0.03, b.name + ': the bar shows the health left in all its pieces', steps.map(x => x.bar).join(' then '));
         // destroying all four at once leaves the last one standing: it makes its last stand (the cube group covers it in detail),
         // and the fight ends only once its glow has gone and it is destroyed
-        await smash(); await page.waitForTimeout(600);
+        for (let k = 0; k < 8; k++) { await smashGen(2); if (await page.waitForFunction(() => window.__swarmfall.bossBodies() === 1, null, { timeout: 2500 }).then(() => true, () => false)) break; } await page.waitForTimeout(600);   // shot again until it has, as above: a loaded machine can carry a piece clear of its shot
         const last = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); return { n: s.bossBodies(), fin: e && e.fin, down: s.G.bossDown, bar: +(document.querySelector('#bossbar i').style.transform.match(/[\d.]+/) || [1])[0] }; });
         check(last.n === 1 && last.fin >= 1 && !last.down && Math.abs(last.bar - 0.075) < 0.02, b.name + ': the last quarter left makes its last stand and the fight goes on, the bar at its share', JSON.stringify(last));
         await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); s.P.inv = 9; s.G.revive = 1; return !e || e.fin === 3; }, null, { timeout: 15000 }).catch(() => {});
