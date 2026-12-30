@@ -968,7 +968,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.3c0a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.8922';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -5345,6 +5345,7 @@ const finalLine = e => e.fp < 3 ? e.maxHp * FINAL.cut[e.fp - 1] : -Infinity;   /
 // Its health has fallen: at the next phase's line it stops there and breaks, so no hit (a Cluster Bomb, a burn) can skip a phase or finish it early.
 function finalCut(e) {
   if (e.fp >= 3 || e.fx > 0 || e.hp > finalLine(e)) return;
+  if (PRO.on) { e.hp = finalLine(e) + 1; return; }   // the opening tease: she never breaks, which would clear her fire and spare the ship
   e.hp = finalLine(e); finalBreak(e);
 }
 function finalBreak(e) {
@@ -5381,9 +5382,21 @@ function updateFinal(e, dt) {
     }
     return;
   }
-  if (PRO.on && PRO.queen && PRO.qt > PROLOGUE.rageAfter) dt *= PROLOGUE.rage;   // the opening tease: after five seconds she does far more of her own attacks
+  if (PRO.on && PRO.queen && PRO.qt > PROLOGUE.rageAfter) finalWall(e, dt), dt *= PROLOGUE.rage;   // the opening tease: after five seconds she does far more of her own attacks
   const lv = bossLv(e);
   if (e.fp === 1) finalArmoured(e, dt, lv); else if (e.fp === 2) finalExposed(e, dt, lv); else finalBerserk(e, dt, lv);
+}
+// The opening tease only: rows of balls burst out of her in an arc from side to side, each row in the gaps of the last, too close
+// for the ship to slip through. They are marked `doom`: no shield, dome, nova or warp stops one, and its touch ends the ship
+// (proLose). The owner: "Need to make sure they can't get past that initial wave of bullets from the queen."
+function finalWall(e, dt) {
+  const Q = PROLOGUE.wall; if (PRO.rows >= Q.rows) return;
+  if (PRO.wallT < 0) { PRO.wallT = Q.cue; SFX.charge(); ringFx(e.x, e.y, 90, 20, FINAL_HEX, Q.cue); return; }
+  PRO.wallT -= dt; if (PRO.wallT > 0) return;
+  PRO.wallT = Q.every; const n = Math.floor(Q.reach * 2 / Q.step), off = PRO.rows++ % 2 / 2; let over = G.eb.length + n - EB_MAX;
+  for (const b of G.eb) if (over > 0 && !b.dead && !b.doom) { b.dead = true; over--; }
+  for (let i = 0; i < n; i++) { const a = Math.PI / 2 - Q.reach + (i + off) * Q.step; G.eb.push({ x: e.x, y: e.y + 24, vx: Math.cos(a) * Q.speed, vy: Math.sin(a) * Q.speed, r: Q.r, kind: 0, turn: 0, doom: true, dead: false }); }
+  SFX.eshoot(); shake(6);
 }
 // Phase 1: spreads of balls and wedges of mites, by turns. Its plates fall away as the phase's health goes.
 function finalArmoured(e, dt, lv) {
@@ -5928,7 +5941,7 @@ function finaleStep(real) {
   }
   return lerp(1, FINALE.slow, smooth(Math.min(1, FIN.t / FINALE.easeIn)));
 }
-function clearShotsNear(x, y, r) { for (const a of [G.eb, G.em]) for (const b of a) if ((b.x - x) ** 2 + (b.y - y) ** 2 <= r * r) b.dead = true; }
+function clearShotsNear(x, y, r) { for (const a of [G.eb, G.em]) for (const b of a) if (!b.doom && (b.x - x) ** 2 + (b.y - y) ** 2 <= r * r) b.dead = true; }
 function clearEnemyFire() { for (const b of G.eb) b.dead = true; for (const m of G.em) m.dead = true; }
 const repair = k => { P.hp = Math.min(S.maxHp, P.hp + k); };
 // Reactive Nova. The owner: "Reactive nova is to powerful. Have it just wipe out everything around the ship. A good size circle, but
@@ -5943,7 +5956,7 @@ function novaWipe(rad) {
   }
   novaClear(G.eb, rad); novaClear(G.em, rad); novaMines(rad);
 }
-function novaClear(a, rad) { for (const b of a) if (!b.dead && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, NOVA_RGB, 2, 80, 0.3); } }   // what the wave has wiped out sparks in the wave's colour: red is only what can still hit
+function novaClear(a, rad) { for (const b of a) if (!b.dead && !b.doom && (b.x - NV.x) ** 2 + (b.y - NV.y) ** 2 < rad * rad) { b.dead = true; burst(b.x, b.y, NOVA_RGB, 2, 80, 0.3); } }   // what the wave has wiped out sparks in the wave's colour: red is only what can still hit
 function nova(d, lv = 1) {
   NV.n++; NV.x = P.x; NV.y = P.y; NV.r = NOVA.r[Math.min(NOVA.r.length, Math.max(1, lv)) - 1]; NV.d = d; NV.t = 0;
   flash(P.x, P.y, 420000); shake(8); ringFx(P.x, P.y, 10, 60, 0xc79bff, 0.3);
@@ -6266,7 +6279,7 @@ function updateRelay(dt) {
   const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r[c.lv - 1] * (1 - (1 - u) * (1 - u))); c.y = c.top + c.r;   // it opens down from its crown
   RELAYS.up += dt; if (P.y <= c.y && (P.x - c.x) ** 2 + (P.y - c.y) ** 2 < (c.r - 6) ** 2) RELAYS.inside += dt;
   for (const b of G.eb) {   // tested along the whole of its next step, so a fast one cannot cross the skin and hit in the same frame
-    if (b.dead) continue; const rr = c.r + b.r; if (segNear(b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt, c.x, c.y) >= rr * rr || SEG.y > c.y + 2) continue;   // (below its open side nothing stops)
+    if (b.dead || b.doom) continue; const rr = c.r + b.r; if (segNear(b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt, c.x, c.y) >= rr * rr || SEG.y > c.y + 2) continue;   // (below its open side nothing stops)
     const dx = SEG.x - c.x, dy = SEG.y - c.y, l = Math.hypot(b.x - c.x, b.y - c.y) || 1, out = l > c.r * 0.8;   // at the skin on the side it came from (one caught inside as the dome opens goes where it is)
     b.dead = true; RELAYS.stopped++; if (out) relayStop(b, c.x + (b.x - c.x) / l * c.r, c.y + (b.y - c.y) / l * c.r); else relayStop(b, c.x + dx, c.y + dy);
   }
@@ -7052,8 +7065,8 @@ function updateShots(dt) {
     }
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y > H + 20 || b.y < -30 || b.x < -30 || b.x > W + 30) b.dead = true;
-    else if (P.alive && shipHit(b.x, b.y, b.r - 1)) { b.dead = true; hitPlayer(); }
-    else for (const o of sats) if (o.on && (b.x - o.x) ** 2 + (b.y - o.y) ** 2 < (SENTRY.r + b.r) ** 2) { b.dead = true; satHit(o, 1); break; }   // a satellite stops the shot, and takes the damage
+    else if (P.alive && shipHit(b.x, b.y, b.r - 1)) { b.dead = true; if (b.doom) proLose(); else hitPlayer(); }
+    else if (!b.doom) for (const o of sats) if (o.on && (b.x - o.x) ** 2 + (b.y - o.y) ** 2 < (SENTRY.r + b.r) ** 2) { b.dead = true; satHit(o, 1); break; }   // a satellite stops the shot, and takes the damage
   }
   updateMissiles(dt);
   sweepDead(G.eb); sweepDead(G.em);
@@ -8137,6 +8150,7 @@ function startRun(test, drill, zone) {   // drill: a test run that goes straight
 // Every number and word here is my choice. `?prologue=on` forces it, `?prologue=off` stops it; a page opened as a file never runs it.
 const PROLOGUE = {
   wave: 72, seconds: 30, zone: 6,
+  wall: { rows: 3, every: 0.1, cue: 0.5, step: 0.05, reach: 1.05, speed: 300, r: 5 },   // then she lets go a wall of balls that nothing stops (finalWall): rows, seconds between them, the warning before, radians between two balls, how far round to each side
   queenAt: 12, rageAfter: 5, rage: 3.5,   // seconds of swarm 72 before the Queen comes (swarm 73); then her attacks run 3.5 times as fast after 5 s of fighting her
   rewind: [   // [seconds in, counter, caption, small words]
     [0, 73, 'Swarm 73', 'Every upgrade. Every booster. It was not enough.'],
@@ -8149,12 +8163,12 @@ const PROLOGUE = {
     [10.6, 1, 'First Contact', 'One hit. One ship. No upgrades.'],
   ],
 };
-const PRO = { sung: {}, preview: false, on: false, t: 0, phase: '', rt: 0, said: -1 };
+const PRO = { sung: {}, preview: false, on: false, rows: 0, wallT: -1, t: 0, phase: '', rt: 0, said: -1 };
 function proAllowed() { return !meta.prologue && (/[?&]prologue=on/.test(location.search) || (location.protocol !== 'file:' && !/[?&]prologue=off/.test(location.search))); }   // a declaration: the audio section, far above, asks as the page opens
 function startPrologue(preview) {   // preview: from the test bench: it ends at the title, and the save is not marked
   audioInit(); resetField();
   if (preview !== true) { meta.prologue = true; save(); }   // seen from the moment it starts: leaving, reloading or pausing out of it never plays it again (only Start over does)
-  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0;
+  PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0; PRO.rows = 0; PRO.wallT = -1;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
   testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
@@ -8182,8 +8196,9 @@ function proPlay(dt) {
   if (PRO.queen) PRO.qt += dt;
   G.god = !(PRO.queen && PRO.qt > PROLOGUE.rageAfter);   // the ship cannot be hit until the Queen has been fought for a few seconds: the player gets to her
   if (PRO.t < PROLOGUE.seconds) return;
-  P.shieldUp = false; P.hp = 1; P.inv = 0; G.revive = 0; hitPlayer();
+  proLose();   // should her wall ever have missed
 }
+function proLose() { if (!PRO.on) return; G.god = false; P.shieldUp = false; P.hp = 1; P.inv = 0; G.revive = 0; S.nova = 0; hitPlayer(); }   // whatever the ship still had: it is lost
 // The death scene is over: the counter runs back down over the field, then the first real swarm.
 function proRewind() {
   clearSats(); clearClouds(); clearEmps(); clearOrbs(); clearClusters(); clearToots(); clearMines(); clearHound(); simOver(); WARP.k = 0; testMods = null; LK.on = false;

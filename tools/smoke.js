@@ -2065,10 +2065,14 @@ const GROUPS = {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
     // a full wave 8 in its places, nothing diving or firing by itself; the ship holds its fire
-    const build = (w = 8) => page.evaluate(w => new Promise(done => { const s = window.__swarmfall, { G, P } = s;
+    const buildOnce = (w = 8) => page.evaluate(w => new Promise(done => { const s = window.__swarmfall, { G, P } = s;
       for (const e of G.enemies) { e.dead = true; s.scene.remove(e.g); } G.eb.length = 0; G.em.length = 0; G.wave = w - 1; s.nextWave(); G.flights = 0; for (const q of G.queue) q.fn(); G.queue.length = 0;
       (function f() { G.diveT = 99; G.shootT = 99; P.fireT = 9; P.inv = 99; for (const e of G.enemies) if (e.def.latch) e.leap = 99;
         if (G.enemies.every(e => e.dead || e.state === 'form' || e.laser)) return done(G.enemies.length); requestAnimationFrame(f); })(); }), w);
+    // The formation is random: about one swarm 8 in eight has fewer than the three mites a side a pincer needs, and rightly sends none. Build again until it has them.
+    const build = async (w = 8) => { for (let i = 0; i < 12; i++) { const n = await buildOnce(w);
+      if (await page.evaluate(() => { const { G, ATTACK } = window.__swarmfall, side = [0, 0]; for (const e of G.enemies) if (!e.dead && e.state === 'form' && e.type === 'mite' && e.c != null) side[e.c < (G.form.cols - 1) / 2 ? 0 : 1]++; return Math.min(...side) >= ATTACK.pincer.mites; })) return n; }
+      throw new Error('no swarm ' + w + ' with three mites a side in 12 tries'); };
     // ---- the roll: one of alone, escort, wedge, pincer, each from its wave; none on a boss wave; a beetle keeps its escort ----
     await build(8);
     const roll = await page.evaluate(() => { const s = window.__swarmfall, { G } = s, A = s.ATTACK, out = { table: A.wedge.from + ' ' + A.pincer.from + ' ' + A.pincer.mites + ' ' + !!A.lead.beetle + !!A.lead.mite + !!A.lead.triplet + !!A.lead.latcher + !!A.lead.lancer };
@@ -4309,6 +4313,14 @@ const GROUPS = {
     await page.tap('#btnPlay'); const third = await until(x => x.on, 5000);
     check(!over.saved && asked.join() === PRO3.join() && third.on && third.saved, 'Start over: its music is fetched and the next Launch plays it again', J({ over: over.held, asked, third: third.on }));
     await ctx.close();
+    // Her wall: no ship gets past the first volley she lets go in earnest, wherever it is and whatever protects it.
+    { const { page: q } = await open(STEPQ, PHONE, STEP); const lost = await q.evaluate(() => { const s = window.__swarmfall, { G, P, PRO, PROLOGUE, W } = s, out = {};
+        for (const [how, x] of [['left', 14], ['middle', W / 2], ['right', W - 14]]) { document.getElementById('dbgPro').onclick(); let f = 0, qt = 0, fp = 0, low = false;
+          while (PRO.phase === 'play' && f++ < 3600) { if (G.state === 'play' && P.alive) { qt = PRO.qt; P.target = x; const e = G.enemies.find(e => e.type === 'final'); if (e) { fp = Math.max(fp, e.fp); if (!low && qt > 3) { low = true; e.hp = 1; } }   // all but beaten: she still does not break, or die
+              if (PRO.rows) { P.inv = 9; P.hp = 5; P.shieldUp = true; } } __step(1); }
+          out[how] = { after: +(qt - PROLOGUE.rageAfter).toFixed(1), fp, rows: PRO.rows, end: PRO.phase }; f = 0; while (PRO.on && f++ < 1200) __step(1); }
+        return out; });
+      check(Object.values(lost).every(o => o.end === 'rewind' && o.rows === 3 && o.fp === 1 && o.after > 0.5 && o.after < 3.5), 'the Swarm Queen\'s wall ends the opening fight at once: at either edge or the middle, shielded, untouchable and with her health all but gone', JSON.stringify(lost)); await q.context().close(); }
   },
 };
 const ABOUT = {
