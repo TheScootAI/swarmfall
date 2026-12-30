@@ -968,7 +968,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.1f74';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.dca1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6475,7 +6475,7 @@ const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true,
         vec2 q = p + (wv.rg - 0.5) * vec2(0.55 + 0.6 * lo, 0.3); q.y -= lo * 0.45;   // below the middle it is bent more and stretched less: short curling licks, not long drips
         vec3 a1 = nz(vec2(q.x * 0.5 - t * 0.031, q.y * 0.16 - t * 0.37) - s2), a2 = nz(vec2(q.x * 1.05 + t * 0.053, q.y * 0.33 - t * 0.61) + s2.yx);   // two reads stretched tall, streaming up at speeds that do not keep step, drifting opposite ways
         float n = a1.r * 0.52 + (a2.g * 0.7 + (1.0 - abs(2.0 * a2.g - 1.0)) * 0.3) * 0.48 - 0.02, d = length(vec2(p.x * 1.02, yy * (yy > 0.0 ? 0.7 : 1.08)));   // the flame's value: the fine read is part ridged, which is what gives the tongues their points
-        float amp = mix(1.25, 1.85, up), f = mix(0.83, 0.72, smoothstep(-0.3, 0.5, p.y)) + (wv.r - 0.5) * 0.35 - d + (n - 0.5) * amp * (0.36 + 0.64 * smoothstep(0.2, 0.75, d)) - max(length(p) - 0.84 - 0.18 * up - (n - 0.5) * 0.7, 0.0) * 3.0 - smoothstep(0.8, 1.25, d) * 0.45 - (1.0 - op) * 0.9;   // worn away by distance from a middle set low (gently upward, steeply down), lumpy, never open in the core, and ended inside the sheet by an edge the noise breaks too; as it goes out (op) it burns down
+        float amp = mix(1.25, 1.85, up), f = mix(0.7, 0.72, smoothstep(-0.3, 0.5, p.y)) + (wv.r - 0.5) * 0.35 - d + (n - 0.5) * amp * (0.36 + 0.64 * smoothstep(0.28, 0.85, d)) - max(length(p) - 0.84 - 0.18 * up - (n - 0.5) * 0.7, 0.0) * 3.0 - smoothstep(0.8, 1.25, d) * 0.45 - (1.0 - op) * 0.9;   // worn away by distance from a middle set low (gently upward, steeply down), lumpy, never open in the core, and ended inside the sheet by an edge the noise breaks too; as it goes out (op) it burns down
         cov = smoothstep(0.0, mix(0.13, 0.04, up), f);   // sharp at the tips, softer below
         float vein = clamp(a1.b * 0.8 + a2.b * 0.6, 0.0, 1.0), in1 = smoothstep(0.0, 0.3, f), hn = smoothstep(0.27, 0.66, a2.r * 0.45 + a2.g * 0.55);
         float ht = 0.05 + in1 * (0.12 + 0.48 * hn + 0.14 * smoothstep(0.9, 0.2, d) + vein * (0.03 + 0.4 * hn));   // heat: the hot streams yellow, a little hotter at the heart, pale only along the thin threads of the tile's blue where it is already hot
