@@ -874,7 +874,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <div class="row quietrow"><button id="dbgModSave" class="btn quiet">As in my save</button><button id="dbgModNone" class="btn quiet">None</button><button id="dbgModMax" class="btn quiet">All at top level</button></div>
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
-        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgMoth" class="btn quiet">Moths: off</button></div>
+        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgMoth" class="btn quiet">Moths: off</button><button id="dbgMothStage" class="btn quiet">Moth stage: off</button></div>
         <div class="row quietrow"><button id="dbgAttack" class="btn quiet">Attack groups: usual</button><button id="dbgHard" class="btn quiet">Mode: Normal</button></div>
         <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
         <p class="fine" id="dbgPad">No controller detected</p>
@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.27b4';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.426c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1160,6 +1160,10 @@ const SFX = {
   lase() { tone('sine', 900, 620, 0.5, 0.07); tone('triangle', 300, 260, 0.6, 0.05); },   // the Laser Drone's beam: a soft falling hum
   puff() { if (limited('c', 200)) noise(0.4, 0.14, 700, 0.06); },   // a cloud leaving the ship: a soft breath
   dive() { if (limited('d', 170)) tone('sine', 860, 520, 0.16, 0.1); },
+  // The moth stage's star (a trial; nobody has heard these): it kindles on two soft rising notes; guttering, three soft falling dips in time with its light; going out, one low breath.
+  starKindle() { tone('sine', 392, 587, 0.5, 0.05, 0.9); tone('sine', 587, 880, 0.6, 0.035, 1.25); },
+  starGutter() { for (let i = 0; i < STARLET.dips; i++) tone('sine', 560 - i * 60, 400 - i * 50, 0.24, 0.05, (i + 0.4) / STARLET.dips * STARLET.gutter); },
+  starOut() { tone('sine', 200, 90, 0.6, 0.07); noise(0.5, 0.05, 500, 0.08); },
   lament() { if (!limited('lament', 900)) return; if (sting('whalesad', 0.15, 1, 0.86 + Math.random() * 0.2)) return; tone('sine', 140, 62, 1.3, 0.09); [784, 659, 523].forEach((f, i) => tone('sine', f, f * 0.985, 1.1, 0.03, 0.35 + i * 0.38)); },   // a ray dies: one long, sad, falling call (or the synth's: a long low fall, and three soft notes going down)
   // The herd calls to itself, low, as whales do (the owner: "how about some low whale like sounds?"): recorded calls, no two at quite the same pitch, and from far off another answers. The synth's notes are for a page that has no recordings.
   whale(near) {
@@ -1457,6 +1461,18 @@ function foeMat(env = 1) {
   };
   return m;
 }
+// The moth's surface: a foe's, and the light of a small star near it (the moth stage) falls on its wings: more on the side nearer the star, and more as a wing
+// tilts to face it. MOTHLIT.at: the star's place as the camera sees it, and its strength (0: none, and the moth is as any foe). No light is added to the scene.
+const MOTHLIT = { at: { value: new THREE.Vector3(0, 0, -1) }, k: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, reach: { value: 46 } };
+function mothMat(env) {
+  const m = foeMat(env), base = m.onBeforeCompile; m.onBeforeCompile = sh => { base(sh); sh.uniforms.starAt = MOTHLIT.at; sh.uniforms.starK = MOTHLIT.k; sh.uniforms.starTint = MOTHLIT.tint; sh.uniforms.starReach = MOTHLIT.reach;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCtr;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvCtr = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('uniform float rimK;', 'uniform float rimK, starReach, starK; uniform vec3 starAt, starTint; varying vec3 vCtr;').replace('#include <opaque_fragment>', `if (starK > 0.0) { vec3 sp = -vViewPosition, to = starAt - vCtr; float far = length(to.xy) / starReach, k = starK / (1.0 + far * far);
+        float t = smoothstep(-1.0, 1.0, dot(sp.xy - vCtr.xy, normalize(to.xy)) / 6.0), tilt = max(dot(normalize(normal), normalize(starAt - sp)), 0.0);   // t: 1 on the side of it that faces the star
+        float kk = min(1.0, k * 1.3); outgoingLight = mix(outgoingLight * mix(vec3(1.0), vec3(0.20, 0.13, 0.52), kk * (1.0 - t)), mix(starTint, vec3(1.0), 0.6) * (0.75 + 0.5 * tilt), kk * t * t * 0.8); }
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'moth'; return m;
+}
 // The same surface seen far down, for what swims under the ship (setDeep): its light sinks into a dark blue haze as `deep` goes to 1. One material a step, all one shader.
 const DEEP = [], DEEP_N = 24;
 function deepMat(k) {
@@ -1661,7 +1677,7 @@ const M = {
   shield: shieldMat(),
   wall: new THREE.MeshBasicMaterial({ color: 0x3a4391, transparent: true, opacity: 0.6, fog: false }),
 };
-M.beamCore.visible = false; M.flashKit.emissive.setRGB(0.40, 0.44, 0.52); M.moth = foeMat(); M.mothFlash = foeMat(1.3); M.mothFlash.emissive.setRGB(0.40, 0.44, 0.52);   // the moth's own pair: its wings beat in the model itself (mothGeo), which is another shader from M.foe's, and one material drawn both ways is looked up afresh at every change
+M.beamCore.visible = false; M.flashKit.emissive.setRGB(0.40, 0.44, 0.52); M.moth = mothMat(); M.mothFlash = mothMat(1.3); M.mothFlash.emissive.setRGB(0.40, 0.44, 0.52);   // the moth's own pair: its wings beat in the model itself (mothGeo), which is another shader from M.foe's, and one material drawn both ways is looked up afresh at every change
 M.flashSoft = foeMat(1.25); M.flashSoft.emissive.setRGB(0.1, 0.17, 0.18);   // flashSoft: the blink of something very large (the void ray): it lifts, in its own colours, and does not go white
 function part(g, m, sx, sy, sz, x = 0, y = 0, z = 0, rz = 0) {
   const mesh = new THREE.Mesh(g, m); mesh.scale.set(sx, sy, sz); mesh.position.set(x, y, z); mesh.rotation.z = rz;
@@ -1700,7 +1716,7 @@ let skySeed = 0x2f6e2b1;
 const skyRnd = (a = 1, b) => { skySeed = (skySeed + 0x6D2B79F5) | 0; let t = Math.imul(skySeed ^ (skySeed >>> 15), 1 | skySeed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return b === undefined ? t * a : a + (b - a) * t; };
 // SKY.rate: how far the sheet moves, in sheet heights a second; near: the thin gas in front of it. planet, rock: units a second at their own depth.
 const SKY = { key: '', bakes: 0, scroll: 0, rate: 0.0062, near: 0.0086, planet: 21, rock: 34, mood: 0, moods: [[1, 1, 1], [1.12, 0.86, 1.06], [0.72, 1.1, 1.02], [0.86, 0.9, 1.22]],
-  a: 1, next: 0, passes: 0, sp: 0.35, u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, hush: { value: 0 }, stretch: { value: 0 }, mote: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
+  a: 1, next: 0, passes: 0, sp: 0.35, dim: 1, tone: [1, 1, 1], u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, hush: { value: 0 }, dim: { value: 1 }, stretch: { value: 0 }, mote: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
 // Shared by everything of the sky's: the tone mapping takes the smallest of red, green and blue away from a dark colour,
 // which turns a painted dusk into black with one pure colour in it. inky() puts back what it will take, so a dark colour
 // shows as it was painted. grit(): half a step of noise where the picture goes straight to the screen (level 0).
@@ -1935,9 +1951,9 @@ const hulks = [], rockGeo = [0, 1].map(k => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(col), 1)); return g;
 });
 for (let i = 0; i < 4; i++) {
-  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
+  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { dim: SKY.u.dim, grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
     vertexShader: 'attribute float shade; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY; void main() { vN = mat3(modelMatrix) * normal; vO = normal; vP = position; vD = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
-    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform vec3 tint; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY;
+    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform vec3 tint; uniform float dim; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY;
       void main() {
         // the noise tile laid on from three sides, so it never smears: x how pale, y the pits
         vec3 l = normalize(L + vec3(0.0, 0.0, 0.30)), m = normalize(vN), w = pow(abs(vO), vec3(4.0)); w /= w.x + w.y + w.z;
@@ -1951,7 +1967,7 @@ for (let i = 0; i < 4; i++) {
         vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * (lit * lit * 0.8 + lit * 0.45 + 0.07) * vec3(1.10, 1.0, 0.95);
         c += tint * vec3(0.25, 0.42, 0.75) * pow(1.0 - max(m.z, 0.0), 3.0) * max(0.0, dot(m.xy, vec2(0.7, -0.5))) * 0.4 + vec3(0.0022, 0.0027, 0.0085);   // a breath of the sky's own light on the other edge, and distance laid over it all
         c = mix(c, vec3(0.0030, 0.0036, 0.0115), 0.62);   // far off: most of a rock is lost in the haze, so it can never be taken for something to dodge
-        c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY));
+        c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY)) * dim;
         #ifdef TONE_MAPPING
           gl_FragColor = vec4(toScreen(c), 1.0);
         #else
@@ -2647,7 +2663,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); if (typeof starSheet !== 'undefined') g.add(new THREE.Mesh(geo.plane, starSheet.material)); scene.add(g);
   // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
   for (const o of scene.children) if (o.isInstancedMesh && !o.count) o.visible = true;   // in the first picture even the empty ones are sent to the chip, so their buffers are made now (commitInst hides them after)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
@@ -3233,6 +3249,17 @@ const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], g
   face: [18, 62], turn: 9, bank: 0.42,
   fan: { first: [1.6, 4.6], every: [5, 9.5], gap: 1.1, brake: 0.3, warn: 0.85, after: 0.28, most: 2, n: 3, step: 0.26, r: 4.5, speed: 0.8, kick: 70, passes: [2, 3], bud: 0.45, glow: [5.6, 1.05] },
   rounds: 2, eyes: [[4.5, 4.2, 0.95], [5.5, -3.3, 0.45]], dust: [[26, 62, 1.15], [12, 150, 0.5], 3] };
+// The moth stage, "Drawn to the light" (a TRIAL: the bench's "Moth stage" only; see the log). A small star kindles, the moths come out of the dark and go round it;
+// it ages, gutters, falls in on itself and goes out; in the dark they come for the ship, in streams; then another star kindles elsewhere. Every number is here.
+// stars: where each is (shares of the field), its radius, how many moths its cloud is made up to, how long it burns, how many go in one stream in the dark after it (dark: at least that many come then; if fewer are left, more come out of the dark to make them up),
+// and how many of its moths may be winding up a fan at once (0: none fire). wheel: its moths go round in even rings.
+const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 9, stream: 3, dark: 6, fans: 0 }, { x: 0.36, y: 0.33, r: 12, n: 15, lit: 10, stream: 4, dark: 8, fans: 1 }, { x: 0.5, y: 0.29, r: 16, n: 21, lit: 12, stream: 5, dark: 10, fans: 1, wheel: true }],
+  hp: 0.67, fanGap: 3.2, hold: 0.4, kindle: 2.6, catch: 0.68, min: 6, gutter: 2.3, dips: 3, dip: [0.5, 0.12], fall: 0.45, sky: [0.5, 0.1], skyRate: 1.8,   // hp: a moth's health here, as a share of its own (there are more of them). sky: how much of the backdrop's light is left while a star burns, and in the dark
+  life: { hue: 0.55, swell: 1.25, from: 0.55, dim: 0.85 }, pool: 120, drift: [12, 0.21, 7, 0.33], z: -26,
+  join: 0.3, orbit: { ring: [30, 104], rate: [2.3, 0.6], speed: 150, ell: [1.12, 0.84], loose: 1.3, lost: [1.4, 0.3], bank: 0.55 },
+  wheel: { rings: [[42, 1.5, 5], [76, 0.95, 7], [110, 0.62, 9]], zig: 0.25 },   // each ring: how far out, how fast it turns, how many it holds
+  rush: { rest: 1.2, warn: 0.6, gap: 0.22, every: 1.7, past: 0.5, speed: 195, lead: 70, until: 0.5, max: 22 },
+  eye: 0.5, ship: [60, 0.3], wing: [1.0, 80, 24], amber: 2 };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
   // up to sp a second), a wide ring out to `ring`, a flash and a shake. It used to be 18 sparks, a 46-unit ring, a flash of
@@ -5690,6 +5717,7 @@ function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
   if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.thrown = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
+  STARLETS.on = false; if (starWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; starBegin(); return; }   // the bench's "Moth stage": no formation, no reinforcements, no lancers
   if (mothWave(n)) {   // the bench's "Moths": they come in over the top, one after another, in place of the usual swarm. No formation, no reinforcements, no lancers
     G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; const k = MOTH.bench[DBG.moth] || 1;
     for (let i = 0; i < k; i++) G.queue.push({ t: 0.4 + i * MOTH.gap, fn: () => mothJoin(W * (0.5 + 0.38 * Math.sin(i * 2.4)), -26, { elite: Math.random() < eliteShare(n) && eliteTier(n) }) }); return; }
@@ -5902,7 +5930,7 @@ const MOTHS = { sent: 0, fans: 0, balls: 0, most: 0, dives: 0, left: 0, openAt: 
 const LAMP = { x: 0, y: 0 };
 const mothWave = n => G.test && DBG.moth > 0 && !isBossWave(n) && !chaseWave(n);   // only a test run with the bench's "Moths" on: a real run never reads the setting
 const mothPasses = () => { const p = MOTH.fan.passes; return p[0] + Math.floor(Math.random() * (p[1] - p[0] + 1)); };
-function mothLamp() { const L = MOTH.lamp, t = G.time; LAMP.x = W * (L.x[0] + L.x[1] * Math.sin(t * L.x[2]) + L.x[3] * Math.sin(t * L.x[4] + 1.7)); LAMP.y = H * (L.y[0] + L.y[1] * Math.sin(t * L.y[2] + 0.6)); return LAMP; }
+function mothLamp() { if (STARLETS.on) { LAMP.x = STARLETS.x; LAMP.y = STARLETS.y; return LAMP; } const L = MOTH.lamp, t = G.time; LAMP.x = W * (L.x[0] + L.x[1] * Math.sin(t * L.x[2]) + L.x[3] * Math.sin(t * L.x[4] + 1.7)); LAMP.y = H * (L.y[0] + L.y[1] * Math.sin(t * L.y[2] + 0.6)); return LAMP; }
 function mothJoin(x, y, o) {
   const Q = MOTH, e = spawnEnemy('moth', null, null, { ...o, x, y }); e.state = 'dive'; e.vy = 40; MOTHS.sent++;
   e.mo = { mode: 'roam', px: x, py: y, pt: 0, oa: rand(TAU), cx: 0, cy: 50, zig: 0, zv: 0, sx: 0, sy: 0, zt: 0, side: Math.random() < 0.5 ? -1 : 1, hop: 0, ht: rand(...Q.hop.every), wp: rand(TAU), own: rand(...Q.beat.own), gl: 0, gt: rand(...Q.beat.glide.every),
@@ -5917,9 +5945,10 @@ function mothPerch(e, far) {
 }
 // May it stop and open its wings now? Never more than fan.most at once, counted afresh each time (one destroyed or knocked out mid-warning frees its turn at once).
 function mothMayOpen(e) {
-  const Q = MOTH, F = Q.fan; if (G.state !== 'play' || !P.alive || G.time - MOTHS.openAt < F.gap || e.y < Q.top - 8 || e.y > H * Q.low + 8 || e.x < 16 || e.x > W - 16) return false;
+  const Q = MOTH, F = Q.fan; if (G.state !== 'play' || !P.alive || G.time - MOTHS.openAt < (STARLETS.on ? STARLET.fanGap : F.gap) || e.y < Q.top - 8 || e.y > H * Q.low + 8 || e.x < 16 || e.x > W - 16) return false;
+  if (STARLETS.on && STARLETS.phase !== 'lit') return false;
   let n = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (!o.dead && o.mo && o.mo.mode === 'open' && o.state === 'dive') n++; }
-  return n < F.most;
+  return n < (STARLETS.on ? STARLET.stars[STARLETS.i].fans : F.most);
 }
 // Its fan: a small echo of the Queen's spread (finalSpread), from its head, aimed at the ship.
 function mothFan(e) {
@@ -5931,7 +5960,8 @@ function mothFly(e, dt) {
   const Q = MOTH, B = Q.beat, F = Q.fan, m = e.mo;
   if (e.emp > 0) {   // knocked out: no steering, no fan. A diving one keeps its heading and pace; another drifts and sinks a little
     if (m.mode === 'open') { m.mode = 'roam'; m.fanT = rand(...F.every); m.pt = 0; }
-    if (m.mode !== 'dive') { const k = Math.min(1, 2.5 * dt); m.cx -= m.cx * k; m.cy += (14 - m.cy) * k; } m.hop = 0; e.vx = m.cx; e.vy = m.cy; return;
+    if (m.mode === 'rush' && m.rt > 0) { m.mode = 'roam'; m.went = false; }   // (about to set off in a stream: its turn comes again)
+    if (m.mode !== 'dive' && m.mode !== 'rush') { const k = Math.min(1, 2.5 * dt); m.cx -= m.cx * k; m.cy += (14 - m.cy) * k; } m.hop = 0; e.vx = m.cx; e.vy = m.cy; return;
   }
   if (m.mode === 'open') {   // stopped, wings flat: the moment to hit it
     m.ot += dt; const k = Math.min(1, 9 * dt); m.cx -= m.cx * k; m.cy -= m.cy * k; m.hop = 0;
@@ -5939,24 +5969,33 @@ function mothFly(e, dt) {
     if (m.ot >= F.brake + F.warn + F.after) { m.passes--; m.fanT = rand(...F.every); m.gl = 0; if (m.passes > 0) { m.mode = 'roam'; mothPerch(e, true); m.hop = -rand(...Q.hop.lift); } else { m.mode = 'dive'; SFX.dive(); } }
     e.vx = m.cx; e.vy = m.cy; return;
   }
-  const dive = m.mode === 'dive';
+  const rush = m.mode === 'rush';
+  if (rush && m.rt > 0) {   // the moth stage's dark: it stops, wings flat, eyes alight, and then sets off for the ship
+    m.rt -= dt; m.ot += dt; const k = Math.min(1, 9 * dt); m.cx -= m.cx * k; m.cy -= m.cy * k; m.hop = 0; if (m.rt <= 0) { m.hx = 0; m.hy = 1; m.gl = 0; SFX.dive(); }
+    e.vx = m.cx; e.vy = m.cy; return;
+  }
+  const dive = m.mode === 'dive' || rush;
   if ((m.zt -= dt) <= 0) { m.zt = rand(...Q.zig.every) / m.own; m.side = -m.side; m.zig = m.side * rand(...Q.zig.side); }   // the zigzag: uneven, since both its swing and its timing are rolled afresh
   if ((m.ht -= dt) <= 0) { m.ht = rand(...Q.hop.every) / m.own; const up = Math.random() >= Q.hop.drop; m.hop = up ? -rand(...Q.hop.lift) : rand(...Q.hop.lift) * 0.7; if (up) m.gl = 0; }   // a sudden small lift, or a drop
   m.hop -= m.hop * Math.min(1, Q.hop.fade * dt);
   if ((m.gt -= dt) <= 0) { m.gt = rand(...B.glide.every) / m.own; if (m.hop > -15) m.gl = rand(...B.glide.secs); }   // a short glide, wings held up: it sinks
   if (m.gl > 0) m.gl -= dt;
   let wx, wy;
-  if (dive) {   // down at the ship as any diver, still fluttering
+  if (rush) {   // one of a stream: at where the ship was when it set off (it leans after the ship only a little, and only high up), and on past it
+    const R = STARLET.rush; if (e.y < H * R.until) m.ax += clamp(P.x - m.ax, -R.lead * dt, R.lead * dt);
+    if (e.y < P.y - 60) { const dx = m.ax - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1; m.hx = dx / d; m.hy = dy / d; }
+    const q = Math.min(1, 3 * dt); m.cx += (m.hx * R.speed - m.cx) * q; m.cy += (m.hy * R.speed - m.cy) * q;
+  } else if (dive) {   // down at the ship as any diver, still fluttering
     const sp = e.def.speed * (1 + Math.min(0.2, G.wave * 0.005)), low = e.y < H * 0.58 ? 1 : DIVE.low;
     wx = clamp((P.x - e.x) * 1.5 * low, -170 * low, 170 * low); wy = sp;
     const q = Math.min(1, 2.4 * dt); m.cx += (wx - m.cx) * q; m.cy += (wy - m.cy) * q;
   } else {
-    if ((m.pt -= dt) <= 0) mothPerch(e, false);
+    if (STARLETS.on) starOrbit(e, dt); else if ((m.pt -= dt) <= 0) mothPerch(e, false);
     if ((m.fanT -= dt) <= 0) {
       if (quietWave(G.wave)) { m.fanT = rand(...F.every); if (--m.passes <= 0) { m.mode = 'dive'; SFX.dive(); } }   // a swarm that cannot fire: the turn goes by
       else if (mothMayOpen(e)) { m.mode = 'open'; m.ot = 0; m.fired = false; MOTHS.openAt = G.time; if (limited('mo', 200)) SFX.puff(); let n = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (!o.dead && o.mo && o.mo.mode === 'open' && o.state === 'dive') n++; } if (n > MOTHS.most) MOTHS.most = n; }
     }
-    const dx = m.px - e.x, dy = m.py - e.y, d = Math.hypot(dx, dy) || 1, sp = clamp(d * Q.pull, Q.speed[0], Q.speed[1]);
+    const dx = m.px - e.x, dy = m.py - e.y, d = Math.hypot(dx, dy) || 1, sp = clamp(d * Q.pull, Q.speed[0], STARLETS.on ? STARLET.orbit.speed : Q.speed[1]);
     wx = dx / d * sp; wy = dy / d * sp;
     const q = Math.min(1, Q.quick * dt); m.cx += (wx - m.cx) * q; m.cy += (wy - m.cy) * q;
   }
@@ -5964,15 +6003,15 @@ function mothFly(e, dt) {
   for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (o === e || o.dead || !o.mo) continue; const ax = e.x - o.x, ay = e.y - o.y, a2 = ax * ax + ay * ay; if (a2 < Q.apart * Q.apart) { const a = Math.sqrt(a2) || 1, p = Q.push[0] * (1 - a / Q.apart) / a; px += ax * p; py += ay * p; } }
   const pl = Math.hypot(px, py); if (pl > Q.push[1]) { px *= Q.push[1] / pl; py *= Q.push[1] / pl; }
   m.sx += (px - m.sx) * Math.min(1, 10 * dt); m.sy += (py - m.sy) * Math.min(1, 10 * dt);
-  const cl = Math.hypot(m.cx, m.cy) || 1; m.zv += (m.zig * (dive ? Q.zig.dive : 1) - m.zv) * Math.min(1, Q.zig.snap * dt);   // the zigzag goes across its line (and mostly across the field when it is nearly still)
+  const cl = Math.hypot(m.cx, m.cy) || 1; m.zv += (m.zig * (dive ? Q.zig.dive : STARLETS.on ? STARLETS.zig : 1) - m.zv) * Math.min(1, Q.zig.snap * dt);   // the zigzag goes across its line (and mostly across the field when it is nearly still)
   const zx = m.zv * lerp(1, m.cy / cl, Math.min(1, cl / 60)) , zy = m.zv * -m.cx / cl * Math.min(1, cl / 60) * 0.6;
-  const hop = m.hop * (dive ? 0.5 : 1), glide = m.gl > 0, rate = lerp(B.rate[0], B.rate[1], clamp(-(m.cy + hop) / B.climb, 0, 1)) * m.own;   // its wings quicken on a climb
+  const hop = m.hop * (dive ? 0.5 : STARLETS.on ? STARLETS.zig : 1), glide = m.gl > 0, rate = lerp(B.rate[0], B.rate[1], clamp(-(m.cy + hop) / B.climb, 0, 1)) * m.own;   // its wings quicken on a climb
   if (!glide) m.wp += rate * dt;
   e.vx = m.cx + zx + m.sx; e.vy = m.cy + zy + m.sy + hop + (glide ? B.glide.sink : B.bob * rate * Math.cos(m.wp));   // each downstroke lifts the body a little
 }
 // Past the bottom after a dive: back to the group from the top, or, after its last dive, gone (so a swarm of them always ends).
 function mothWrap(e) {
-  const m = e.mo; MOTHS.dives++; if (--m.rounds <= 0) { despawn(e); MOTHS.left++; return; }
+  const m = e.mo; MOTHS.dives++; if (STARLETS.on) { starWrap(e); return; } if (--m.rounds <= 0) { despawn(e); MOTHS.left++; return; }
   e.y = -30; e.x = rand(40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.passes = mothPasses(); m.fanT = rand(...MOTH.fan.first); mothPerch(e, false);
 }
 // How it is drawn: which way it faces, how it rolls, where its wings are, and how bright its eye spots and the ball at its head are.
@@ -5981,28 +6020,123 @@ function mothLook(e, dt) {
   const flying = e.state === 'dive'; if (!flying && m.mode === 'open') { m.mode = 'roam'; m.fanT = rand(...F.every); }   // (turned on its own kind by a cloud: its warning is off)
   if (e.emp > 0) { m.face += (e.ph > Math.PI ? 0.9 : -0.9) * dt; m.flare = m.bud = 0; g.rotation.set(0, m.roll, m.face); return; }   // knocked out: it turns slowly, adrift, its wings as they were
   if (!flying) m.wp += B.rate[1] * m.own * dt;
-  const open = m.mode === 'open', sx = flying ? m.cx : e.vx, sy = flying ? m.cy + m.hop * 0.4 : e.vy, w = smooth(clamp((Math.hypot(sx, sy) - Q.face[0]) / (Q.face[1] - Q.face[0]), 0, 1));
+  const tense = m.mode === 'rush' && m.rt > 0, open = m.mode === 'open' || tense, sx = flying ? m.cx : e.vx, sy = flying ? m.cy + m.hop * 0.4 : e.vy, w = smooth(clamp((Math.hypot(sx, sy) - Q.face[0]) / (Q.face[1] - Q.face[0]), 0, 1));
   const want = open ? clamp(Math.atan2(P.x - e.x, P.y - e.y), -1.1, 1.1) : Math.atan2(sx * w, sy * w + 40 * (1 - w)), dz = wrapAngle(want - m.face) * Math.min(1, Q.turn * dt);   // head down when it hangs nearly still; at its fan it looks at the ship
-  m.face += dz; if (dt > 1e-4) m.turn += (dz / dt - m.turn) * Math.min(1, 6 * dt); m.roll += (clamp(m.turn * 0.17 + (flying ? m.zv * 0.0055 * Math.cos(m.face) : 0), -Q.bank, Q.bank) * (open ? 0 : 1) - m.roll) * Math.min(1, 8 * dt);
+  m.face += dz; if (dt > 1e-4) m.turn += (dz / dt - m.turn) * Math.min(1, 6 * dt); m.roll += (clamp(m.turn * 0.17 + (flying ? m.zv * 0.0055 * Math.cos(m.face) : 0), -Q.bank, Q.bank) * (open ? 0 : 1) + (STARLETS.on && m.mode === 'roam' ? starBank(e, m) : 0) - m.roll) * Math.min(1, 8 * dt);
   const flat = open ? smooth(clamp(m.ot / F.brake, 0, 1)) : 0, since = open ? m.ot - F.brake - F.warn : 0, mid = (B.up - B.down) / 2, lean = m.roll / Q.bank * 0.4;
   let a = m.gl > 0 && flying ? B.glide.hold : mid + (B.up + B.down) / 2 * Math.sin(m.wp);
   if (open) a = lerp(a, since > 0 ? -0.5 * Math.sin(Math.min(1, since / F.after) * Math.PI) : 0.03 * Math.sin(G.time * 41 + e.ph), flat);   // flat and trembling a little; one clap down as the fan leaves
   const k = Math.min(1, 34 * dt); m.wr += (a * (1 + lean) - m.wr) * k; m.wl += (a * (1 - lean) - m.wl) * k; mothWings(body, m.wr, m.wl);   // the wing on the inside of a turn beats smaller
   g.rotation.set(open ? 0 : -B.rock * Math.cos(m.wp) * (m.gl > 0 ? 0.3 : 1), m.roll, m.face);   // the body rocks against the beat
-  m.flare = open ? (since > 0 ? 1 - clamp(since / F.after, 0, 1) : smooth(clamp((m.ot - F.brake * 0.5) / F.warn, 0, 1))) : 0;
-  m.bud = open && since <= 0 ? clamp((m.ot - F.brake - F.warn * F.bud) / (F.warn * (1 - F.bud)), 0, 1) : 0;
+  m.flare = tense ? smooth(clamp(m.ot / (STARLET.rush.warn * 0.7), 0, 1)) : m.mode === 'rush' ? 1 : open ? (since > 0 ? 1 - clamp(since / F.after, 0, 1) : smooth(clamp((m.ot - F.brake * 0.5) / F.warn, 0, 1))) : 0;
+  if (STARLETS.on && m.flare < STARLETS.eye) m.flare = STARLETS.eye;   // in the stage's dark every moth's eye spots show, dimly
+  m.bud = open && !tense && since <= 0 ? clamp((m.ot - F.brake - F.warn * F.bud) / (F.warn * (1 - F.bud)), 0, 1) : 0;
 }
 // Wing dust: what a moth leaves when it is destroyed. Fine grains that hang and sink, a quicker puff, and a pale haze.
-const MOTH_DUST = [0.9, 0.8, 1], MOTH_HAZE = [0.7, 0.62, 0.86], MOTH_EYE = new THREE.Color(0xd9b8ff);
+const STAR_SHIP = new THREE.Color(0xc9d6ff), MOTH_DUST = [0.9, 0.8, 1], MOTH_HAZE = [0.7, 0.62, 0.86], MOTH_EYE = new THREE.Color(0xd9b8ff);
 function mothDust(e) {
   const D = MOTH.dust, r = e.rad; boomFx(e.x, e.y, r * 1.5, MOTH_DUST, 0.3, 0.6, 0, 1);
   for (let i = 0; i < D[0][0]; i++) mote(e.x + rand(-r, r) * 0.8, e.y + rand(-r, r) * 0.6, MOTH_DUST, D[0][1], D[0][2], -10);
   burst(e.x, e.y, MOTH_DUST, D[1][0], D[1][1], D[1][2]);
   for (let i = 0; i < D[2]; i++) smoke(e.x + rand(-r, r) * 0.6, e.y + rand(-r, r) * 0.4, MOTH_HAZE, rand(-22, 22), rand(-16, 10), 0.9, r * 1.5, 0.3);
 }
+// ---- the moth stage (numbers in STARLET; a trial, on the bench only) ----
+// STARLETS: what it is doing. phase: 'wait', 'kindle' (dust gathers and a star lights), 'lit', 'gutter' (it dims in slow dips, then falls in on itself), 'dark'
+// (the moths come for the ship in streams), 'done'. i: which star. k: its light now, 0 to 1. rad, hue: its size and how far it has turned to violet. eye: how
+// bright every moth's eye spots are (the dark). The counts are for the checks: streams sent, the most moths setting off or on their way above the ship at once.
+const STARLETS = { on: false, phase: 'done', i: 0, t: 0, x: 0, y: 0, bx: 0, by: 0, k: 0, rad: 0, hue: 0, gather: 0, eye: 0, sky: 1, zig: 1, dir: 1, come: 0, comeT: 0, seat: 0, live: 0, spin: 0, streamT: 0, side: 1, streams: 0, sent: 0, most: 0, left: 0, joined: 0, log: [], gaps: [], lastAt: 0 };
+const starWave = n => G.test && DBG.mothStage && n === DBG.wave && !isBossWave(n) && !chaseWave(n);   // only a test run with the bench's "Moth stage" on, and only the swarm chosen there: a real run never reads the setting
+function starBegin() { const Z = STARLETS; Object.assign(Z, { on: true, phase: 'wait', i: 0, t: 0, k: 0, rad: 0, hue: 0, gather: 0, eye: 0, zig: 1, come: 0, seat: 0, live: 0, streams: 0, sent: 0, most: 0, left: 0, joined: 0, lastAt: 0 }); Z.log.length = 0; Z.gaps.length = 0; G.flights = 1; }
+function starPhase(p) { const Z = STARLETS; Z.phase = p; Z.t = 0; Z.log.push(p + Z.i + '@' + G.waveT.toFixed(1)); }
+// A moth's place in the cloud round a star: how far out it goes round (m.or) and how fast (m.ow). In a wheel the rings are even and each ring turns as one.
+function starSeat(e) {
+  const T = STARLET, Z = STARLETS, D = T.stars[Z.i], m = e.mo, j = Z.seat++, O = T.orbit; m.passes = 99;
+  if (D.wheel) { const R = T.wheel.rings; let q = j % D.n, r = 0; while (r < R.length - 1 && q >= R[r][2]) q -= R[r++][2]; m.or = R[r][0]; m.ow = R[r][1]; m.oa = Z.spin * m.ow + q / R[r][2] * TAU + r * 0.4; return; }   // (Z.spin: how long this star has been there, so one that joins late takes the place that is empty)
+  const u = (j * 0.618 + 0.2) % 1; m.or = lerp(O.ring[0], O.ring[1], u); m.ow = lerp(O.rate[0], O.rate[1], Math.sqrt(u)) * rand(0.9, 1.1); m.oa = Math.atan2(e.y - Z.y, e.x - Z.x);
+}
+// Round the star: the place it makes for goes round, close ones quickly, far ones slowly; its flutter does the rest. As the star gutters the cloud loosens, and in the dark it drifts, wide and slow.
+function starOrbit(e, dt) {
+  const T = STARLET, Z = STARLETS, O = T.orbit, Q = MOTH, m = e.mo; if (m.or == null) starSeat(e);
+  const dark = Z.phase === 'dark' || Z.phase === 'done', loose = dark ? O.lost[0] : Z.phase === 'gutter' ? lerp(1, O.loose, clamp(Z.t / T.gutter, 0, 1)) : 1;
+  m.oa += m.ow * (dark ? O.lost[1] : 1) * dt * (T.stars[Z.i].wheel ? 1 : Z.dir); m.px = clamp(Z.x + Math.cos(m.oa) * m.or * loose * O.ell[0], Q.edge, W - Q.edge); m.py = clamp(Z.y + Math.sin(m.oa) * m.or * loose * O.ell[1], Q.top, H * Q.low);
+}
+function starMoth() { const Z = STARLETS, top = Z.joined % 3 === 2, side = Z.joined++ % 2 ? 1 : -1, e = mothJoin(top ? rand(40, W - 40) : W / 2 + side * (W / 2 + 26), top ? -26 : rand(30, H * 0.42), { hpMul: STARLET.hp }); starSeat(e); return e; }
+function starKindle(i) {   // a new star, elsewhere: the moths left peel away to it, and more come out of the dark to make its cloud up
+  const T = STARLET, Z = STARLETS, D = T.stars[i]; Z.i = i; Z.bx = Z.x = W * D.x; Z.by = Z.y = H * D.y; Z.dir = i % 2 ? -1 : 1; Z.seat = 0; Z.zig = D.wheel ? T.wheel.zig : 1; Z.spin = 0; starPhase('kindle'); let live = 0;
+  for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j]; if (!e.dead && e.mo) { live++; if (e.mo.mode !== 'rush') starSeat(e); else e.mo.or = null; } }
+  Z.come = Math.max(0, D.n - live); Z.comeT = T.kindle * 0.45; SFX.starKindle();
+}
+// A stream: a few moths that are near one another, from one side and then the other, each a moment behind the last. They stop and their eyes light first.
+function starStream(k) {
+  const R = STARLET.rush, Z = STARLETS, L = G.enemies; let seed = null, n = 0; Z.side = -Z.side;
+  for (let i = 0; i < L.length; i++) { const e = L[i], m = e.mo; if (e.dead || !m || m.mode !== 'roam' || m.went || e.emp > 0 || e.state !== 'dive' || e.y < 24 || e.x < 12 || e.x > W - 12) continue; if (!seed || (e.x - seed.x) * Z.side > 0) seed = e; }
+  if (!seed) return 0;
+  for (; n < k; n++) { let best = null, bd = 1e9; for (let i = 0; i < L.length; i++) { const e = L[i], m = e.mo; if (e.dead || !m || m.mode !== 'roam' || m.went || e.emp > 0 || e.state !== 'dive' || e.y < 24 || e.x < 12 || e.x > W - 12) continue; const d = (e.x - seed.x) ** 2 + (e.y - seed.y) ** 2; if (d < bd) { bd = d; best = e; } }
+    if (!best) break; const m = best.mo; m.mode = 'rush'; m.rt = R.warn + n * R.gap; m.ot = 0; m.went = true; m.ax = P.x; m.or = null; Z.sent++; }
+  if (n) { Z.streams++; if (Z.lastAt) Z.gaps.push(+(G.waveT - Z.lastAt).toFixed(2)); Z.lastAt = G.waveT; if (limited('mo', 200)) SFX.puff(); } return n;
+}
+// Past the bottom: back in from the top to wherever the light is now; after the last star there is none, and it is gone (so the stage ends even if none is shot).
+function starWrap(e) { const Z = STARLETS, m = e.mo; if (Z.i >= STARLET.stars.length - 1 && (Z.phase === 'dark' || Z.phase === 'done')) { despawn(e); Z.left++; MOTHS.left++; return; }
+  e.y = -30; e.x = clamp(Z.x + rand(-90, 90), 40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.or = null; m.fanT = rand(...MOTH.fan.first); }
+// A moth tilts its back to the light: that is why it goes round a lamp. How far it rolls for that, by which side of it the star is on.
+function starBank(e, m) { const Z = STARLETS, tx = Z.x - e.x, ty = Z.y - e.y, d = Math.hypot(tx, ty) || 1; return STARLET.orbit.bank * Z.k * (Math.sin(m.face) * ty - Math.cos(m.face) * tx) / d; }
+// The star's light, size and colour now, from its phase: it burns white, swells and turns violet as it ages, gutters in slow dips (one smooth fade with reduced motion), and falls in to a point.
+function starGlow() {
+  const T = STARLET, Z = STARLETS, D = T.stars[Z.i], A = T.life, t = Z.t; let k = 0, r = D.r, hue = 0, g = 0;
+  if (Z.phase === 'kindle') { const u = clamp(t / T.kindle, 0, 1), v = smooth(clamp((u - T.catch) / (1 - T.catch), 0, 1)); g = u < 1 ? u : 0; k = v; r = D.r * v; }
+  else if (Z.phase === 'lit') { const u = clamp(t / D.lit, 0, 1), old = smooth(clamp((u - A.from) / (1 - A.from), 0, 1)); hue = A.hue * old; r = D.r * lerp(1, A.swell, old); k = lerp(1, A.dim, old); }
+  else if (Z.phase === 'gutter') { const u = clamp(t / T.gutter, 0, 1), f = smooth(clamp((t - T.gutter) / T.fall, 0, 1)); hue = lerp(A.hue, 1, u); k = lerp(A.dim, 0.5, u); r = D.r * A.swell;
+    if (!reduceMotion) for (let j = 0; j < T.dips; j++) { const c = (j + 0.55) / T.dips * T.gutter, x = (t - c) / T.dip[1]; k *= 1 - T.dip[0] * Math.exp(-x * x); }
+    k *= 1 - f; r *= 1 - f; }
+  Z.k = k; Z.rad = r; Z.hue = hue; Z.gather = g;
+}
+// Called every frame of the stage, in place of reinforce().
+function starStep(dt) {
+  const T = STARLET, Z = STARLETS, R = T.rush, last = Z.i >= T.stars.length - 1; let D = T.stars[Z.i], live = 0, air = 0, above = 0, unsent = 0, going = 0; Z.t += dt;
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i], m = e.mo; if (e.dead || !m) continue; live++; if (m.mode === 'rush') { if (e.y < P.y + 10) { above++; going++; } if (m.rt > 0 || e.y < H * R.past) air++; } else if (!m.went) unsent++; }
+  Z.live = live; Z.spin += dt; if (going > Z.most) Z.most = going;
+  if (Z.phase !== 'wait' && Z.phase !== 'done') { const F = T.drift; Z.x = Z.bx + F[0] * Math.sin(G.time * F[1] + Z.i * 2); Z.y = Z.by + F[2] * Math.sin(G.time * F[3] + Z.i); }   // it drifts a little
+  if (Z.come > 0 && (Z.comeT -= dt) <= 0) { Z.come--; Z.comeT = T.join; starMoth(); }
+  if (Z.phase === 'wait') { if (G.waveT >= T.hold) starKindle(0); }
+  else if (Z.phase === 'kindle') { if (Z.t >= T.kindle) { starPhase('lit'); burst(Z.x, Z.y, MOTH_DUST, 10, 60, 0.7); } }
+  else if (Z.phase === 'lit') { if (Z.t >= D.lit || (Z.t >= T.min && !live && !Z.come)) { starPhase('gutter'); SFX.starGutter(); } }
+  else if (Z.phase === 'gutter') { if (Z.t >= T.gutter + T.fall) { starPhase('dark'); Z.streamT = R.rest; Z.come = Math.max(0, D.dark - live); Z.comeT = 0.2; SFX.starOut(); for (let i = 0, L = G.enemies; i < L.length; i++) { const m = L[i].mo; if (m && m.mode !== 'rush') m.went = false; } } }
+  else if (Z.phase === 'dark') {
+    Z.streamT -= dt; if (unsent && Z.streamT <= 0 && !air) { starStream(D.stream); Z.streamT = R.every; }
+    if (Z.t > R.max) { if (last) { for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.mo) { despawn(e); Z.left++; } } live = 0; } else unsent = above = 0; }   // (never held up by one that cannot go: knocked out, or turned on its own kind)
+    if (Z.t >= R.rest && !unsent && !above && !Z.come) { if (!last) starKindle(Z.i + 1); else if (!live) { starPhase('done'); G.flights = 0; if (T.amber) spawnPick('scrap', Z.x, Z.y, T.amber); } }
+  }
+  starGlow(); const eye = Z.phase === 'dark' ? T.eye : Z.phase === 'gutter' ? T.eye * clamp(Z.t / T.gutter, 0, 1) : 0; Z.eye += (eye - Z.eye) * Math.min(1, 4 * dt);
+}
+// How it is drawn: one sheet for the star (its surface, corona and the pool of light round it), the light on the moths' wings, and the backdrop's light (SKY.dim).
+// A living ball: its surface is two layers of the noise tile sliding over a sphere, the corona wisps that creep outward; nothing spins, pulses or has a ring.
+const starSheet = part(geo.plane, sheetMat({ order: FX_ORDER.cloud, depth: true, uniforms: { power: { value: 0 }, rad: { value: 10 }, hue: { value: 0 }, gather: { value: 0 }, seed: { value: 0 } }, head: '\n    uniform float power, rad, hue, gather, seed;', frag: `
+      float r = length(vP), R = max(rad, 0.01), t = fxTime, an = atan(vP.y, vP.x) / 6.2831853; if (r > vZ.x) discard;
+      vec3 hot = mix(vec3(0.60, 0.80, 1.0), vec3(0.55, 0.40, 1.0), hue), white = mix(vec3(1.0, 1.0, 1.0), vec3(0.88, 0.80, 1.0), hue);
+      vec2 q = vP / R; float z = sqrt(max(0.0, 1.0 - dot(q, q))); vec2 sp = q / (1.0 + z);
+      float gran = nz(sp * 0.42 + vec2(t * 0.012 + seed, -t * 0.008)).r * 0.6 + nz(sp * 0.9 - vec2(t * 0.02, t * 0.006 + seed)).g * 0.4, disc = 1.0 - smoothstep(R - 0.9, R, r);
+      vec3 surf = mix(mix(hot, white, 0.45), white * 1.12, smoothstep(0.3, 0.68, gran)) * (0.74 + 0.26 * z);
+      float x = max(r - R, 0.0), w1 = nz(vec2(an * 2.0 + seed + x * 0.003, x * 0.026 - t * 0.05)).r, w2 = nz(vec2(an * 3.0 + 0.4 - x * 0.002, x * 0.015 - t * 0.03 + seed)).g, edge = 1.0 - smoothstep(0.5, 1.0, r / vZ.x);
+      float cor = exp(-x / (R * 0.36)) * (0.42 + 0.62 * w1) + exp(-x / (R * 2.0)) * 0.17 * (0.4 + w2) * edge, pool = pow(max(0.0, 1.0 - r / vZ.x), 2.0) * 0.04 * edge, dust = 0.0;
+      if (gather > 0.0) {   // kindling: motes that spiral in, faster as they near, to a point that catches
+        float gg = 1.0 - gather;
+        for (int i = 0; i < 12; i++) { float fi = float(i), rr = (30.0 + 44.0 * h1(fi + 3.0)) * pow(gg, 0.7 + 0.6 * h1(fi)), aa = fi * 2.399 + seed * 9.0 + gather * (2.2 + 1.6 * h1(fi + 7.0)) / (0.3 + gg);
+          vec2 d = vP - rr * vec2(cos(aa), sin(aa)); dust += exp(-dot(d, d) / (1.6 + 2.6 * h1(fi + 5.0))) * smoothstep(0.0, 0.12, gather) * smoothstep(0.0, 0.1, gg); }
+        dust += exp(-r * r / 7.0) * smoothstep(0.55, 1.0, gather) * 1.2;
+      }
+      c = (surf * disc + hot * (cor * (1.0 - disc) * 0.85 + pool)) * power + mix(hot, vec3(1.0), 0.5) * dust; a = disc * min(1.0, power * 1.2) * 0.92; g = max(disc * 0.3, min(dust, 1.0) * 0.3);` }), 1, 1, 1);
+starSheet.visible = false; starSheet.frustumCulled = false; scene.add(starSheet);
+function starDraw(dt) {
+  const T = STARLET, Z = STARLETS, u = starSheet.material.uniforms; if (Z.on && !(G.state === 'play' || G.state === 'clear' || G.state === 'dying' || G.state === 'pause' || G.state === 'intro')) { Z.on = false; Z.eye = 0; }   // (left by any way out: never a dark title)
+  const lit = Z.on && Z.phase !== 'done' && Z.phase !== 'wait', want = !Z.on || Z.phase === 'done' ? 1 : lerp(T.sky[1], T.sky[0], Z.k); Z.sky += (want - Z.sky) * Math.min(1, T.skyRate * dt); if (!Z.on && Z.sky > 0.995) Z.sky = 1; SKY.dim = Z.sky;
+  const show = lit && (Z.k > 0.003 || Z.gather > 0); starSheet.visible = show; MOTHLIT.k.value = show ? T.wing[0] * Z.k : 0; if (!show) return;
+  const z = T.z, k = bayK(z), x = TX(Z.x) * k, y = TY(Z.y) * k; starSheet.position.set(x, y, z); starSheet.scale.set(T.pool * 2 * k, T.pool * 2 * k, 1); u.power.value = Z.k; u.rad.value = Z.rad * k; u.hue.value = Z.hue; u.gather.value = Z.gather; u.seed.value = Z.i * 0.37;
+  MOTHLIT.at.value.set(TX(Z.x) - camera.position.x, TY(Z.y) - camera.position.y, T.wing[2] - camera.position.z); MOTHLIT.reach.value = T.wing[1]; MOTHLIT.tint.value.setRGB(lerp(0.62, 0.55, Z.hue), lerp(0.80, 0.40, Z.hue), 1);
+}
 // Reinforcements: once the formation has been thinned (or is gone), the next flight sets off into its empty places.
 function reinforce(dt) {
   if (chaseWave(G.wave)) { chaseStep(dt); return; }
+  if (STARLETS.on) { starStep(dt); return; }
   if (!G.flights || G.queue.length) return;
   let held = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.c != null && !e.dead) held++; }
   if (held > G.form.size * SWARM.thin) return;
@@ -7793,12 +7927,12 @@ function skyStep(dt, sp, room) {
     if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
   }
   planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
-  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
+  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; SKY.pw = lerp(SKY.pw || 0, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1); planet.u.power.value = SKY.pw * SKY.dim * SKY.dim; u.dim.value = SKY.dim;   // bright through the station's window, dim behind the field; none in the simulation
   u.hush.value = room ? 0 : 0.42;   // the sky is held back where the swarm sits, so its darker ships stand out
   for (let i = 0; i < hulks.length; i++) { const h = hulks[i]; h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals
-  const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = nebula.mat.color, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1;
-  c.setRGB(lerp(c.r, w[0], f), lerp(c.g, w[1], f), lerp(c.b, w[2], f));
+  const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = SKY.tone, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1, d = SKY.dim;   // SKY.dim: all of the backdrop's light at once (1 as painted; the moth stage's dark)
+  c[0] = lerp(c[0], w[0], f); c[1] = lerp(c[1], w[1], f); c[2] = lerp(c[2], w[2], f); { const g = (c[0] + c[1] + c[2]) / 3; nebula.mat.color.setRGB(lerp(g * 0.7, c[0], d) * d, lerp(g * 0.92, c[1], d) * d, lerp(g * 1.3, c[2], d) * d); }   // as it darkens its colour goes too, toward blue: a night, not a dimmed day
 }
 nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
 const mineLit = m => !m.live ? 1 : m.hot ? (G.time * 4) % 1 < 0.55 ? 1 : 0 : Math.max(0, 1 - ((G.time * 0.9 + m.tx * 0.013) % 1) * 3.2);   // how bright a mine's lamp is: a slow pulse, one after another, and a quick hard blink once it is red
@@ -7890,6 +8024,7 @@ function syncFx(dt) {
     const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
     setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
   }
+  if (STARLETS.on && STARLETS.eye > 0.02 && P.alive && n < FX_MAX) { const S0 = STARLET.ship; setQuad(fx, n++, FXK.light, TX(P.x), TY(P.y), -2, 0, 1, S0[0], S0[0], 0, 0, 0, 0, S0[1] * STARLETS.eye / STARLET.eye, STAR_SHIP.r, STAR_SHIP.g, STAR_SHIP.b); }   // the moth stage's dark: the ship is the light now, in a small pale pool of its own
   if (MOTHS.live) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i], m = e.mo; if (!m || e.dead || !(m.flare > 0.02) || n + 4 > FX_MAX) continue;   // a moth's eye spots, alight before its fan (in its own pale colour: only its fire is red)
     const k = e.g.scale.x, c = Math.cos(m.face), s = Math.sin(m.face), G0 = MOTH.fan.glow, f = m.flare * (1 + 0.12 * Math.sin(G.time * 19 + e.ph));
     for (let j = 0; j < 4; j++) { const q = MOTH.eyes[j >> 1], x = (j & 1 ? -q[0] : q[0]) * k, y = q[1] * k, h = G0[0] * q[2] * k * (0.6 + 0.4 * f); setQuad(fx, n++, FXK.light, TX(e.x) + x * c - y * s, TY(e.y) + x * s + y * c, 3, 0, 1, h, h, 0, 0, 0, 0.3, G0[1] * f, MOTH_EYE.r, MOTH_EYE.g, MOTH_EYE.b); } }
@@ -8013,7 +8148,7 @@ function syncScene(dt) {
   syncShots(); syncShards(dt); syncFx(dt);
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
-  SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
+  SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); starDraw(dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
 }
 
 // ---------- docking bay ----------
@@ -9685,11 +9820,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, mothStage: false, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.mothStage = !!d.mothStage; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -9703,7 +9838,7 @@ function drawDebug() {
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
-  $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth];
+  $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth]; $('dbgMothStage').textContent = 'Moth stage: ' + (DBG.mothStage ? 'on' : 'off');
   $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal');
@@ -9789,6 +9924,7 @@ $('dbgHitTest').onclick = () => {   // every kind's hit, three taps each, named 
   next();
 };
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
+$('dbgMothStage').onclick = () => { DBG.mothStage = !DBG.mothStage; drawDebug(); };   // on: the swarm chosen above is the moth stage (a trial: stars that kindle and die, and the moths that go round them)
 $('dbgMoth').onclick = () => { DBG.moth = (DBG.moth + 1) % MOTH.bench.length; drawDebug(); };   // off, one, a few, a crowd: a test run's ordinary swarms are moths (a trial enemy that is in no real swarm), that many at once
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
 $('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
@@ -10441,7 +10577,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { parts, CX_ORDER, openDebug, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
