@@ -1636,7 +1636,7 @@ const geo = {
 };
 const M = {
   hull: pbr(0xe9ecff, 0x1a1f44, 0.6, 0.3), wing: pbr(0x5fe8ff, 0x0b3d4a, 0.5, 0.35), canopy: glowing(basic(0x9ff3ff)), flame: flameMat(),
-  foe: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
+  foe: foeMat(), foeInst: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
   film: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false }),   // a flying beetle's hind wings: no light and no halo, and how see-through is on the corners (geo.hindWings)
   holo: holoMat(0x8fdcff), holoShip: holoMat(0x8ff0ff, 1.7),   // the simulation: targets and the ship's projection, made of light. They glow: no more than sixteen targets are out at once, and each is small
   fuse: glowing(basic(ENEMY_RED)), 
@@ -2286,7 +2286,8 @@ const ebMesh = quads(EB_MAX, FX_ORDER.enemy, `
 SURF.fire = [0.15, 0.32, 1.05, 0];   // enemy fire's own surface: lacquer that also gives its own red light, so it never falls into shadow
 // Pale fins and a body a little wider than a dart, so that it never reads as one (the owner: "hard to tell a missle from a dart now. Missles need to be a bit wider", every missile, not just the rays'; and of a body 8.6 across: "a little to fat. Just a bit wider" and the fins "might be enough").
 geo.missile = turned([[0, -7.2], [2.4, -7.2], [3.1, -5.6], [3.2, 1.8], [2.6, 4.4], [1.5, 6.6], [0, 8.2]], 12); geo.shard = new THREE.TetrahedronGeometry(1, 0);
-const lit = (key, parts, max) => { const im = new THREE.InstancedMesh(kit(key, parts), M.foe, max); im.setColorAt(0, tmpC.set(0xffffff)); im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
+// They have a material of their own, the same as M.foe: one material drawn both ways makes three.js look its program up again at every change from one to the other, twice a frame.
+const lit = (key, parts, max) => { const im = new THREE.InstancedMesh(kit(key, parts), M.foeInst, max); im.setColorAt(0, tmpC.set(0xffffff)); im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
 const emMesh = lit('missile', [['missile', ENEMY_RED, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'fire'], ['cone', 0xffe3e6, 1.8, 3.6, 1.8, 0, 6.5, 0, 0, 0, 0, 'lit'], ['torus', 0x3a0d18, 2.6, 2.6, 2.6, 0, 0.8, 0, 0, 1.5708, 0, 'dark'],
   ['box', 0xffdfe4, 11.5, 4.2, 1.2, 0, -5.4, 0, 0, 0, 0, 'shell'], ['box', 0xffdfe4, 1.2, 4.2, 11.5, 0, -5.4, 0, 0, 0, 0, 'shell']], EM_MAX);
 const shardMesh = lit('shard', [['shard', 0xffffff, 1.25, 0.8, 0.45, 0, 0, 0, 0.4, 0.3, 0, 'shell']], SHARD_MAX);
