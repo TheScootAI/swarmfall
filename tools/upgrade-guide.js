@@ -1,4 +1,4 @@
-// Writes artifacts/upgrade-guide/index.html: every booster and every station module, with its numbers.
+// Writes artifacts/upgrade-guide/index.html: every booster and every ship module, with its numbers.
 //   node tools/upgrade-guide.js
 // Names, descriptions, levels, costs, the order modules are earned and the booster odds are read from the
 // tables in index.html, so the page cannot list something the game does not have. The "numbers" line under
@@ -30,7 +30,7 @@ const NOTES = {
   velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
   magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
   patch: 'Repairs 2 hull now and nothing else. Only offered while your hull is damaged. No limit on how often.',
-  twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every 2nd volley fires 1 extra. Level 3: every volley fires 1 extra, so the ship fires 2 solid shots a volley. The Split Barrel station module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
+  twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every 2nd volley fires 1 extra. Level 3: every volley fires 1 extra, so the ship fires 2 solid shots a volley. The Split Barrel ship module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
   pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
   shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
   drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 1.4 seconds for half your shot damage. Its shots fly 1.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
@@ -58,7 +58,7 @@ const NOTES = {
   over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
   slow: 'Each level slows enemy shots by 20%: 40% slower at level 2.',
   nova: 'When your hull takes a hit, time slows and a blast ring sweeps out and wipes out every enemy and every enemy shot in a circle round the ship (225 units out from the ship at level 1, 285 at level 2), ships a boss has just let loose included. A boss in the circle takes 45 damage per level. A latcher clamped onto you stays: only shaking gets it off.',
-  // station modules
+  // ship modules
   'm:dmg': '+10% damage per level: +50% with all 5.',
   'm:rate': '+6% fire rate per level: +30% with all 5.',
   'm:speed': '+8% bullet speed per level: +40% with all 5.',
@@ -128,7 +128,7 @@ const html = `<title>Swarmfall Upgrade Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
-/* Layout: one column in two halves. Boosters sit in three bands, one per rarity, coloured as their cards are in the game. Station modules hang off a rail in the order the bosses earn them. Written by tools/upgrade-guide.js: edit that, not this file. */
+/* Layout: one column in two halves. Boosters sit in three bands, one per rarity, coloured as their cards are in the game. Ship modules hang off a rail in the order the bosses earn them. Written by tools/upgrade-guide.js: edit that, not this file. */
 :root{
   --void:#080b1f; --panel:#121844; --panel-hi:#1b2260; --line:#2f3880;
   --ink:#eef0ff; --dim:#a8b0e2;
@@ -230,10 +230,10 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <header>
     <p class="eyebrow">Swarmfall · field guide</p>
     <h1>Build the <b>ship</b></h1>
-    <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} station modules, with what each one really does in numbers.</p>
+    <p class="lede">Everything that makes your ship stronger: all ${UP.length} boosters and all ${SHOP.length} ship modules, with what each one really does in numbers.</p>
     <div class="kinds">
       <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after swarms ${SHUTTLE.after.slice(0, -1).join(', ')} and ${lastSet}, then after every ${ord(SHUTTLE.every)} swarm (${lastSet + SHUTTLE.every}, ${lastSet + 2 * SHUTTLE.every} and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays ◆ ${SKIP_SCRAP}.</p><p><a href="#boosters">${UP.length} boosters</a></p></div>
-      <div class="m"><h3>Station modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with amber, at the station between runs.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
+      <div class="m"><h3>Ship modules</h3><p>Yours for good. A new ship has ${START_MODS.length}; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with amber, at the station between runs.</p><p><a href="#modules">${SHOP.length} modules</a></p></div>
     </div>
   </header>
 
@@ -257,7 +257,7 @@ ${boosters}
 
   <section class="part" id="modules" aria-labelledby="h-modules">
     <div class="part-head">
-      <h2 id="h-modules">Station modules</h2>
+      <h2 id="h-modules">Ship modules</h2>
       <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever swarm it was. Buying every level of everything costs <b>◆ ${allCost.toLocaleString('en-US')}</b>.</p>
     </div>
     <div class="timeline">${order.map(moduleCard).join('')}

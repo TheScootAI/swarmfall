@@ -115,6 +115,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   color:var(--ink);text-shadow:0 2px 1px rgba(3,5,22,.9),0 0 18px rgba(95,232,255,.5);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
 #toast.go.long{animation-duration:3.7s}   /* a new swarm's words: 2 seconds longer than the rest (the owner) */
+#toast.go.end{animation-duration:2.7s}   /* the end of a swarm: 1 second longer (the owner); must stay under CLEAR.wave, or the next message cuts it off */
 #toast.go.slow{animation-duration:3.4s}   /* words that must be read, not glanced at: a boss's name and tip as it arrives */
 /* A new enemy's introduction: the game has stopped, the field dims but for a spotlight on the enemy, and a card says
    what it is. The ring is white: a blue one would look like the halo that marks something good to grab. */
@@ -160,6 +161,9 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #simTally{position:absolute;left:0;right:0;top:calc(var(--safe-top) + var(--ftop) + 62px);text-align:center;font:700 .8rem/1 var(--display);letter-spacing:.2em;color:rgba(160,230,255,.85);font-variant-numeric:tabular-nums}
 @keyframes introGo{50%{opacity:.35}}
 #toast small{display:block;margin-top:8px;font:500 .96rem/1.25 var(--body);letter-spacing:.03em;color:#ccd2f8;text-shadow:0 1px 2px rgba(3,5,22,.95),0 0 6px rgba(3,5,22,.9);text-wrap:balance}
+#toast.light{background:none;box-shadow:none;color:rgba(238,240,255,.55);text-shadow:0 1px 2px rgba(3,5,22,.5)}   /* reinforcements: said mid-fight, with enemies behind the words, so no dark band and the words can be seen through (the owner: "It blocks the view a bit") */
+#toast.light::before{display:none}
+#toast.light small{color:rgba(204,210,248,.6);text-shadow:0 1px 2px rgba(3,5,22,.5)}
 @keyframes toast{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 @keyframes toastFade{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}   /* with "reduce motion": the same words for as long, with no movement */
 
@@ -815,7 +819,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <dl class="stats rise" id="deadStats" style="--i:1"></dl>
         <h3 class="grp">Destroyed this run</h3><div class="loadout" id="deadKills"></div>
         <h3 class="grp">Boosters <span></span></h3><div class="kit" id="deadBoost"></div>
-        <h3 class="grp">Station modules <span></span></h3><div class="kit" id="deadMods"></div>
+        <h3 class="grp">Ship modules <span></span></h3><div class="kit" id="deadMods"></div>
         <p class="lede">Amber carries over. Spend it at the station on your ship's modules before the next launch.</p></div>
         <div class="row dockbar">
           <button class="more" type="button" hidden>More below</button>
@@ -862,7 +866,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <h3 class="grp">Boosters <span>Tap to raise a level</span></h3>
         <div class="chips" id="dbgUps"></div>
         <div class="row quietrow"><button id="dbgClear" class="btn quiet">Clear boosters</button><button id="dbgAll" class="btn quiet">One of each</button></div>
-        <h3 class="grp">Station modules <span>For this test only. Tap to raise a level</span></h3>
+        <h3 class="grp">Ship modules <span>For this test only. Tap to raise a level</span></h3>
         <div class="chips" id="dbgMod"></div>
         <div class="row quietrow"><button id="dbgModSave" class="btn quiet">As in my save</button><button id="dbgModNone" class="btn quiet">None</button><button id="dbgModMax" class="btn quiet">All at top level</button></div>
         <h3 class="grp">Ship</h3>
@@ -972,7 +976,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.3890';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.8ec3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1021,7 +1025,7 @@ try {
 } catch (e) { /* storage unavailable: play without saving */ }
 if (!meta.stats) meta.stats = freshStats();
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
-let testMods = null;   // on a test run: the station module levels chosen on the test bench, used in place of the save's
+let testMods = null;   // on a test run: the ship module levels chosen on the test bench, used in place of the save's
 const mlv = id => testMods ? testMods[id] | 0 : meta.up[id] || 0, modLevel = mlv;
 
 // ---------- audio ----------
@@ -3194,7 +3198,7 @@ const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 6
   kill: { dur: 1.9, slow: 0.14, easeIn: 0.12, every: 0.2, more: 5 } };
 // The simulation: the bonus stage, after Galaga's. Once the ship has docked after a boss, the station runs a holographic
 // drill before the shop opens: lines of holograms fly set paths, nose to tail, and the player shoots as many as they
-// can. Nothing in it can hurt the ship, and only the bare ship's own guns fire (no boosters, no station modules), so
+// can. Nothing in it can hurt the ship, and only the bare ship's own guns fire (no boosters, no ship modules), so
 // a perfect score is a matter of aim. The owner: "Bonus should just be your own base ship? Maybe it happens while you
 // are docked? It is like a holographic simulation to improve your aim?"
 //   n holograms to a line, `gap` seconds apart (longer than the bare ship's time between shots, or a perfect score
@@ -3581,7 +3585,7 @@ const BOSS_MODS = 1;
 // foe: an ordinary enemy (or the elite ring), in the order they are met. where: where it sits; threat and beat: what
 // it does and what to do; scrap: words in place of the scrap chance; more: extra facts beside its health and scrap.
 // boss: hits and scrap as the guide gives them, threat as one line an attack, later: what changes on later visits.
-// up: what each booster (by id) and station module ('m:' + id) does in numbers: the upgrade guide's notes.
+// up: what each booster (by id) and ship module ('m:' + id) does in numbers: the upgrade guide's notes.
 const CODEX = {
   foe: {
     mite: { where: 'The pawns. Always the biggest group, and they hold the front two rows to screen the stronger enemies behind them.',
@@ -3650,7 +3654,7 @@ const CODEX = {
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
     magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
     patch: 'Repairs 2 hull now and nothing else. Only offered while your hull is damaged. No limit on how often.',
-    twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every 2nd volley fires 1 extra. Level 3: every volley fires 1 extra, so the ship fires 2 solid shots a volley. The Split Barrel station module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
+    twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every 2nd volley fires 1 extra. Level 3: every volley fires 1 extra, so the ship fires 2 solid shots a volley. The Split Barrel ship module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
     pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
     shield: 'The first level gives a shield that absorbs one hit and comes back after 15 seconds. Each level after that takes 3.5 seconds off, as does owning the Aegis Generator module. Recharge never drops below 4 seconds.',
     drone: 'Each level adds 1 drone, up to 3 drones counting the Drone Bay module. A drone fires every 1.4 seconds for half your shot damage. Its shots fly 1.5 times as fast as yours and leave aimed at the nearest enemy above the drone, a little ahead of where it is going (never more than about 57 degrees from straight up; straight up with nothing to aim at), and still bend gently toward an enemy just ahead of them in flight (1.4 radians a second, 1.6 and 1.8 with more drones).',
@@ -3711,7 +3715,7 @@ const shipY = () => H - 70, dockY = () => H - 79;   // the ship's flying height,
 const P = { x: W / 2, y: shipY(), dy: 0, lane: 0, ly: 0, bPhase: 0, bT: 0, bTo: 0, vx: 0, hp: 3, inv: 0, fireT: 0, volley: 0,   // dy: how far off its home row a burst has the ship (up the screen is negative); bPhase: 0 home, 1 going, 2 holding, 3 drifting back
   shieldUp: false, shieldT: 0, droneT: 0, missT: 0, arcT: 1, empT: 2.5, orbT: 2, clusterT: 3.5, mineT: 3, tootT: 1.5, target: null, alive: true };
 const S = {};   // derived player stats
-// What a level of three station modules adds. bay (Ordnance Bay): how much faster everything lobbed, thrown or called in recharges: its wait is
+// What a level of three ship modules adds. bay (Ordnance Bay): how much faster everything lobbed, thrown or called in recharges: its wait is
 // multiplied by S.ordK. charges (Blast Charges): how much wider the ship's explosions reach: their radius is multiplied by S.blastK, and nothing
 // that can hurt the ship is. mix (Incendiary Mix): how much longer what the ship set on fire burns: its seconds are multiplied by S.fireK.
 const FITTED = { bay: 0.1, charges: 0.1, mix: 0.2 };
@@ -5785,7 +5789,7 @@ function reinforce(dt) {
   let held = 0; for (const e of G.enemies) if (e.c != null && !e.dead) held++;
   if (held > G.form.size * SWARM.thin) return;
   G.flights--;
-  if (queueFlight(G.wave, G.waveT, Math.round(G.form.size * SWARM.refill))) { G.queue.sort((a, b) => a.t - b.t); toast('INCOMING', 'Reinforcements'); }   // one long word would not fit a narrow phone
+  if (queueFlight(G.wave, G.waveT, Math.round(G.form.size * SWARM.refill))) { G.queue.sort((a, b) => a.t - b.t); toast('INCOMING', 'Reinforcements', 'light'); }   // one long word would not fit a narrow phone
 }
 
 // ---- where an enemy's body is ----
@@ -7281,7 +7285,7 @@ let bossFrac = -1;   // the boss bar's last drawn fill, so it is only restyled w
 function clearedToast() {
   const left = wavesToShuttle(G.wave);
   if (G.bossDown) { if (FIN.on) FIN.toast = true; else CORE_TOAST(); }   // the words wait for the death scene to end, so the explosion plays uncluttered
-  else { if (!sting('wave')) SFX.waveUp(); /* the riff plays as a swarm is cleared (the owner: "the music for a new swarm should play when the swarm is complete versus at the start") */ toast('SWARM CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next swarm' : 'Booster shuttle arrives in ' + left + ' swarms'); }   // the owner: "Waves should be called Swarms" (to the player; the code still says wave)
+  else { if (!sting('wave')) SFX.waveUp(); /* the riff plays as a swarm is cleared (the owner: "the music for a new swarm should play when the swarm is complete versus at the start") */ toast('SWARM CLEARED', left === 0 ? 'Booster shuttle inbound' : left === 1 ? 'Booster shuttle arrives after the next swarm' : 'Booster shuttle arrives in ' + left + ' swarms', 'end'); }   // the owner: "Waves should be called Swarms" (to the player; the code still says wave)
 }
 function updateGame(dt) {
   if (G.state === 'dying') dt *= 0.45;
@@ -7969,12 +7973,12 @@ function bayStep(dt) {
 }
 
 // ---------- upgrade pictures ----------
-// A picture for every booster and station module, drawn by hand on one 48 by 48 grid and written into the page as inline
-// SVG (its styles: .upic). PICS holds the inner markup by id: a booster's is its UP id, a station module's 'm:' + its
+// A picture for every booster and ship module, drawn by hand on one 48 by 48 grid and written into the page as inline
+// SVG (its styles: .upic). PICS holds the inner markup by id: a booster's is its UP id, a ship module's 'm:' + its
 // SHOP id. The key colour is the CSS colour of whatever holds the picture (a card's rarity sets it). Classes: k the key
 // line, kh a heavy one (a shield, a magnet), kt a thin dimmer one (motion, detail), kf a solid key shape, s its shaded
 // side, d a dim solid (a ghost, a second layer); e and et are red and ONLY an enemy or its shot, g is gold and ONLY
-// scrap, r is green and ONLY the repair cross. A station module is its booster's idea drawn as the part fitted in its
+// scrap, r is green and ONLY the repair cross. A ship module is its booster's idea drawn as the part fitted in its
 // bay, inside four corner brackets (picMod, class mb: hidden at chip size). No ids, gradients, filters, masks or clip
 // paths. tools/pics-sheet.js reads this section (from its heading to PIC_GROUP) and the .upic rules for its sheets.
 // upPic(id) gives the <svg>, and is what the UI calls: a module with no picture of its own wears the booster's of the
@@ -7986,7 +7990,7 @@ const picFoe = (x, y, s = 1, a = 0) => `<g transform="translate(${x} ${y}) rotat
 const picScrap = (x, y, s = 1) => `<use href="#i-gem" x="${x - 7.5 * s}" y="${y - 7.5 * s}" width="${15 * s}" height="${15 * s}"/>`;   // a piece of amber (the code's scrap), as the HUD's
 const picDrone = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="kf s" d="M0-6.5l3 4 5.5 2v3.5L3 2.5 0 6l-3-3.5-5.5.5V-.5l5.5-2z"/><path class="kf" d="M0-6.5V6l-3-3.5-5.5.5V-.5l5.5-2z"/></g>`;   // a drone: a small craft of the ship's
 const picMissile = (x, y, s = 1, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path class="kf s" d="M0-10c2.2 2 3.2 4.5 3.2 7.5V5l3.3 3.5V12h-13V8.5L-3.2 5v-7.5c0-3 1-5.5 3.2-7.5z"/><path class="kf" d="M0-10v22h-6.5V8.5L-3.2 5v-7.5c0-3 1-5.5 3.2-7.5z"/></g>`;   // a homing missile
-const picMod = () => `<path class="k mb" d="M2.5 7.5v-5h5M40.5 2.5h5v5M45.5 40.5v5h-5M7.5 45.5h-5v-5"/>`;   // the mark of a station module: the corner brackets of its bay
+const picMod = () => `<path class="k mb" d="M2.5 7.5v-5h5M40.5 2.5h5v5M45.5 40.5v5h-5M7.5 45.5h-5v-5"/>`;   // the mark of a ship module: the corner brackets of its bay
 const PICS = {
   eagle: `<path class="kf s" d="M40 3 33 20l-4 2-9 12-3-6-6-3 12-9 2-4z"/><path class="kf" d="M40 3 17 28l-6-3 12-9 2-4z"/><path class="kt" d="M45 14 34 25M31 2 20 11"/><circle class="kf" cx="11" cy="36" r="3.4"/><circle class="d" cx="21" cy="41" r="4"/><circle class="d" cx="34" cy="38" r="5.5"/><path class="k" d="M34 29v3M42 33l-2.5 2M42.5 42.5 40 41M34 47v-2.5"/>`,   // Eagle Strike: a fighter on a slant, a line of bombs going off behind it
   rail: `${picShip(24, 39, .95)}<path class="d" d="M18.5 0h11v29h-11z"/><path class="kf" d="M21.5 0h5v29h-5z"/><path class="kt" d="M13 3c0 6 22 6 22 12.5S13 21 13 27M35 3c0 6-22 6-22 12.5S35 21 35 27"/>`,   // Rail Cannon: one great bolt from the nose, two threads winding up it
@@ -8091,8 +8095,8 @@ function show(id, focus) {
   if (focus) $(focus).focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   padShown(id);   // a controller's ring starts on the screen's main control
 }
-function toast(big, small, slow) {   // slow: it stays up twice as long
-  const t = $('toast'); t.textContent = big; t.classList.toggle('slow', slow === true); t.classList.toggle('long', slow === 'long');
+function toast(big, small, slow) {   // slow: true, it stays up twice as long; 'long', a new swarm's words; 'end', the end of a swarm; 'light', with no band and see-through
+  const t = $('toast'); t.textContent = big; t.classList.toggle('slow', slow === true); t.classList.toggle('long', slow === 'long'); t.classList.toggle('end', slow === 'end'); t.classList.toggle('light', slow === 'light');
   if (small) { const s = document.createElement('small'); s.textContent = small; t.appendChild(s); }
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
@@ -8198,7 +8202,7 @@ function startPrologue(preview) {   // preview: from the test bench: it ends at 
   PRO.on = true; PRO.preview = preview === true; PRO.t = 0; PRO.phase = 'play'; PRO.rt = 0; PRO.said = -1; PRO.queen = false; PRO.qt = 0; PRO.rows = 0; PRO.wallT = -1;
   G.zone = PROLOGUE.zone; G.hard = false; $('hardTag').textContent = '';
   G.test = true; G.god = false; G.seen = {}; IN.cool = 0.4;
-  testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every station module at its top level, for this run only
+  testMods = {}; for (const m of SHOP) testMods[m.id] = m.cost.length;   // every ship module at its top level, for this run only
   G.up = {}; for (const u of UP) if (u.id !== 'patch') G.up[u.id] = u.max;
   G.start = { i: 0, n: 0 };
   G.run = { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 }; G.wave = PROLOGUE.wave - 1; G.runStart = G.wave; G.rerolls = 0; G.revive = 0; G.time = G.time % 1000;
@@ -8364,7 +8368,7 @@ function addStats() {
 }
 function endRun() {
   if (PRO.on) { proRewind(); return; }   // the first-launch tease: no death screen, the rewind instead
-  // what the run had, read before the bench's stand-in module levels are put away: the boosters, the station modules, and what it destroyed
+  // what the run had, read before the bench's stand-in module levels are put away: the boosters, the ship modules, and what it destroyed
   const chip = (n, v) => '<span' + (v === undefined ? ' class="none"' : '') + '>' + n + (v === undefined ? '' : ' <b>' + v + '</b>') + '</span>';
   const kindsHtml = STAT_KINDS.filter(([k]) => G.run.kinds[k] > 0).map(([k, name]) => chip(name, G.run.kinds[k])).join('') + (G.run.bosses ? chip(G.run.bosses > 1 ? 'Bosses' : 'Boss', G.run.bosses) : '');
   const mods = SHOP.filter(m => mlv(m.id) > 0).map(m => ['m:' + m.id, m.n, mlv(m.id), m.cost.length, '']);
@@ -8566,7 +8570,7 @@ $('shop').onclick = e => {
 // artifacts. But only show what the user has actually seen already with the others being question marks."
 // What counts as seen, all from the save (a test run writes none of it): an enemy or boss once it has been introduced
 // (meta.seen, which introShow() writes); a booster once a card has offered it in a real run (meta.seenUp, written by
-// drawDraft()); a station module once it is fitted (meta.mods, which the shop lists) or bought. A slot not yet seen
+// drawDraft()); a ship module once it is fitted (meta.mods, which the shop lists) or bought. A slot not yet seen
 // shows "???" and nothing else: no name, no colour, no numbers, and no data attribute that could name it. Its detail
 // (CODEX) is drawn only when an entry is opened. Words come from the tables, INTRO_TEXT and CODEX.
 const CX = { tab: 'e', open: '', top: 0 };
@@ -8584,7 +8588,7 @@ function cxLists(tab) {
   }
   const boost = [0, 1, 2].map(r => [RARITY[r] + ' boosters', UP.filter(u => u.r === r).map(u => ({ key: 'b:' + u.id, seen: !!meta.seenUp[u.id], name: u.n, tag: CATEGORY[u.c], r, art: u.id }))]);
   const mods = START_MODS.concat(UNLOCK_ORDER).map((id, i) => ({ key: 'm:' + id, seen: cxModSeen(id), name: SHOPBY[id].n, tag: i < START_MODS.length ? 'New ship' : cxOrd(i - START_MODS.length + 1) + ' boss', art: 'm:' + id }));
-  return boost.concat([['Station modules', mods]]);
+  return boost.concat([['Ship modules', mods]]);
 }
 const cxChips = list => '<div class="loadout">' + list.map(t => '<span' + (t[0] === '◆' ? ' class="gold"' : '') + '>' + gem(cxEsc(t)) + '</span>').join('') + '</div>';
 const cxStage = (id, r, foot) => '<div class="stage up' + (r < 0 ? '' : ' r' + r) + '">' + upPic(id) + (upxOn(id) ? '<span class="shot" data-upx="' + id + '"></span>' : '') + foot + '</div>';   // an upgrade's picture, large, in its rarity's light; a module's level under it
@@ -8612,7 +8616,7 @@ function cxDetail(key) {
   }
   const m = SHOPBY[id], at = START_MODS.indexOf(id) >= 0 ? 'Fitted on a new ship' : 'Fitted after your ' + cxOrd(UNLOCK_ORDER.indexOf(id) + 1) + ' boss';
   const g = GROUPS.find(x => x[0] === m.g), total = m.cost.reduce((a, b) => a + b, 0);
-  return { eyebrow: 'Station module', name: m.n, html: cxStage('m:' + id, -1, lamps(meta.up[id] | 0, meta.up[id] | 0, m.cost.length, 'Level ' + (meta.up[id] | 0) + ' of ' + m.cost.length)) + '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
+  return { eyebrow: 'Ship module', name: m.n, html: cxStage('m:' + id, -1, lamps(meta.up[id] | 0, meta.up[id] | 0, m.cost.length, 'Level ' + (meta.up[id] | 0) + ' of ' + m.cost.length)) + '<p>' + cxEsc(modText(m)) + '</p>' + cxChips([g[1], at, m.cost.length === 1 ? '1 level' : m.cost.length + ' levels'].concat(m.cost.map((c, i) => '◆ ' + c + (m.cost.length > 1 ? ' for level ' + (i + 1) : '')), m.cost.length > 1 ? ['◆ ' + total + ' in all'] : [])) +
     cxPart('In numbers', '<p class="why">' + cxEsc(CODEX.up['m:' + id]) + '</p>') };
 }
 // The pictures. The owner: "show the enemies instead of just a dot. And the detail page for them." The pictures are the game's own
@@ -9232,7 +9236,7 @@ const UPSHOT = {
     K.put(K.aim(K.ship(), [0, 0.92, -0.4], [0, 0.4, 0.9]), 0, y0 + 6, 6, 1.0);
   } },
 };
-// A station module's picture: the part itself on the Upgrade bay's workbench, under its work lamp. Never the ship in flight,
+// A ship module's picture: the part itself on the Upgrade bay's workbench, under its work lamp. Never the ship in flight,
 // so that a module is not taken for a booster; one that shares a booster's idea shows the same thing as hardware.
 const upxMod = (o, build) => ({ r: 3, time: 0.5, zoom: 1.32, at: [0, 3], wide: [0, 0], hot: [0, 0.3], dir: [0, 1], lum: 0.8, warm: [4, 34, 46, 15000, 0xffe6cc, 400], cool: [-30, 6, 40, 5000, 0x8f7ae0, 300], ...o, build });
 const UPXP = (() => { const W0 = 0xf2f4ff, W1 = 0xaeb6dc, B = 0x38cfff, D = 0x232a55, V = 0x8f7ae0, OR = 0xffa04a;
@@ -9441,7 +9445,7 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: station module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
@@ -9497,7 +9501,7 @@ $('dbgUps').onclick = e => {   // each tap raises the booster a level; past its 
   const b = e.target.closest('button'); if (!b) return;
   const u = UPBY[b.dataset.id], lv = (DBG.up[u.id] | 0) + 1; if (lv > u.max) delete DBG.up[u.id]; else DBG.up[u.id] = lv; drawDebug();
 };
-$('dbgMod').onclick = e => {   // the same for station modules: these levels are for the test only and never reach the save
+$('dbgMod').onclick = e => {   // the same for ship modules: these levels are for the test only and never reach the save
   const b = e.target.closest('button'); if (!b) return;
   const x = SHOPBY[b.dataset.id], lv = (DBG.mod[x.id] | 0) + 1; if (lv > x.cost.length) delete DBG.mod[x.id]; else DBG.mod[x.id] = lv; drawDebug();
 };

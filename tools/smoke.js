@@ -94,7 +94,7 @@ const GROUPS = {
     await page.goto('file://' + GAME + '?gfx=low&intro=off&sim=off&prologue=off'); await page.waitForTimeout(600);
     check(await page.evaluate(() => !!window.__swarmfall), 'game boots');
     s = await st();
-    check(s.state === 'title' && s.mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,shield,simrate,speed', 'new save: title screen, eight station modules', JSON.stringify(s));
+    check(s.state === 'title' && s.mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,shield,simrate,speed', 'new save: title screen, eight ship modules', JSON.stringify(s));
     await shot('01-title');
 
     await page.tap('#btnPlay');
@@ -109,8 +109,9 @@ const GROUPS = {
     s = await playTo(x => x.state === 'clear' && x.wave === 1);
     check((await page.textContent('#toast')).includes('Booster shuttle inbound'), 'the shuttle is announced after wave 1');
     // the quiet after a wave lasts 3 seconds (CLEAR.wave) before the next wave, or the shuttle
-    const gap = await page.evaluate(() => { const s = window.__swarmfall; return { set: s.CLEAR.wave, left: s.G.clearT }; });
+    const gap = await page.evaluate(() => { const s = window.__swarmfall; return { set: s.CLEAR.wave, left: s.G.clearT, words: getComputedStyle(document.getElementById('toast')).animationDuration }; });
     check(gap.set === 3 && gap.left > 2.3 && gap.left <= 3, 'the gap between waves is 3 seconds', 'CLEAR.wave ' + gap.set + ', ' + gap.left.toFixed(2) + ' s left when first seen');
+    check(gap.words === '2.7s' && parseFloat(gap.words) < gap.set, '"Swarm cleared" stays up 2.7 seconds, and is gone before the next swarm', gap.words);
 
     s = await playTo(x => x.state === 'cut' && x.cut === 'shuttle'); check(s.wave === 1, 'booster shuttle arrives after wave 1', 'wave ' + s.wave);
     await page.waitForTimeout(500); await page.touchscreen.tap(100, 500); await page.waitForTimeout(100);
@@ -175,11 +176,11 @@ const GROUPS = {
     await shot('06-dead');
     { const d = await page.evaluate(() => { const g = id => document.getElementById(id).textContent, G = window.__swarmfall.G;
         return { kills: g('deadKills'), boost: g('deadBoost'), mods: g('deadMods'), up: Object.keys(G.up).length, run: G.run.kills, stats: g('deadStats') }; });
-      check(d.up > 0 && d.boost.length > 10 && !/No boosters yet/.test(d.boost) && d.mods.length > 0 && d.run > 0 && /\d/.test(d.kills) && /Accuracy/.test(d.stats), 'the death screen lists this run\'s boosters, station modules and kills by kind', JSON.stringify(d)); }
+      check(d.up > 0 && d.boost.length > 10 && !/No boosters yet/.test(d.boost) && d.mods.length > 0 && d.run > 0 && /\d/.test(d.kills) && /Accuracy/.test(d.stats), 'the death screen lists this run\'s boosters, ship modules and kills by kind', JSON.stringify(d)); }
     await page.tap('#btnDeadStation'); s = await waitFor(x => x.state === 'browse', 3000);
     check(s.state === 'browse', 'the dead screen opens the station');
     await page.reload(); await page.waitForTimeout(600);
-    check((await st()).mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,scrap,shield,simrate,speed', 'station modules survive a reload');
+    check((await st()).mods.split(',').sort().join() === 'dmg,drone,hull,lanes,rate,scrap,shield,simrate,speed', 'ship modules survive a reload');
     const life = await page.evaluate(() => window.__swarmfall.meta.stats);
     check(life.bosses === 1 && life.kills >= 1 && life.shots > 0 && life.hits <= life.shots && life.scrapTotal > 0 && life.bestKills === life.kills, 'the run\'s lifetime stats are saved: one boss beaten (the Hive Core), its kills, shots, hits and scrap', JSON.stringify(life));
     await page.tap('#btnStation'); s = await waitFor(x => x.state === 'browse', 3000);
@@ -345,7 +346,7 @@ const GROUPS = {
         if (performance.now() - t0 > 25000) { out.timeout = step; return done(out); }
         if (step === 0 && frames > 6) { out.early = G.flights !== 1 || G.queue.length > 0; gone(holders()[0]); step = 1; }
         else if (step === 1 && G.queue.length) {
-          out.left = G.flights; out.sent = G.queue.length; out.want = Math.round(size * SWARM.refill); out.toast = document.getElementById('toast').textContent; const before = new Set(G.enemies);
+          out.left = G.flights; out.sent = G.queue.length; out.want = Math.round(size * SWARM.refill); out.toast = document.getElementById('toast').textContent; out.band = getComputedStyle(document.getElementById('toast')).backgroundColor; const before = new Set(G.enemies);
           fire(); const h = holders(), fresh = h.filter(e => !before.has(e));
           out.unique = new Set(h.map(e => e.r * 16 + e.c)).size === h.length; out.frontMites = fresh.every(e => e.r < rows - 2 || e.type === 'mite'); out.state = G.state;
           // wave 14 (13 is a boss swarm): destroy everything the moment it appears, and count what the whole wave sends
@@ -361,7 +362,7 @@ const GROUPS = {
     check(JSON.stringify(rf.flights) === JSON.stringify(rf.expect) && rf.flights[1] === 0 && rf.flights[2] === 1 && rf.flights[10] === 1 && rf.flights[20] === 1 && rf.flights[7] === 0, 'reinforcement flights: none on wave 1 or a boss wave, one from wave 2 (the second only from hive 2, swarm 37)', JSON.stringify(rf.flights));
     check(rf.sizes[1].startsWith('5 2 10 10 ') && rf.sizes[2].startsWith('5 3 15 15 3 12 ') && rf.sizes[3].startsWith('5 3 15 15 3 12 ') && rf.sizes[4].startsWith('6 4 24 24 ') && Object.values(rf.sizes).every(v => v.endsWith('true')), 'swarm 3 holds 15 places (3 wasps, 12 mites, mites in the front two rows: SWARM.cols), swarms 1, 2 and 4 are unchanged (10, 15, 24)', JSON.stringify(rf.sizes));
     check(rf.built === rf.size && rf.early === false, 'no reinforcements while more than ' + '35% of the formation is left', JSON.stringify({ size: rf.size, built: rf.built, early: rf.early }));
-    check(rf.sent === rf.want && rf.left === 0 && rf.toast.includes('Reinforcements') && rf.state === 'play', 'thinned to 35%, a flight half the size of the formation sets off', JSON.stringify({ size: rf.size, sent: rf.sent, want: rf.want, left: rf.left, toast: rf.toast, timeout: rf.timeout }));
+    check(rf.sent === rf.want && rf.left === 0 && rf.toast.includes('Reinforcements') && rf.band === 'rgba(0, 0, 0, 0)' && rf.state === 'play', 'thinned to 35%, a flight half the size of the formation sets off', JSON.stringify({ size: rf.size, sent: rf.sent, want: rf.want, left: rf.left, toast: rf.toast, timeout: rf.timeout }));
     check(rf.unique === true && rf.frontMites === true, 'reinforcements take empty places only, and mites still hold the front two rows');
     check(rf.flights13 === 1 && rf.total13 === rf.size13 + Math.round(rf.size13 * 0.5) && rf.clearedEarly === false, 'wave 14 sends its formation and one flight before it counts as cleared', JSON.stringify({ size: rf.size13, total: rf.total13, timeout: rf.timeout }));
     const first = await page.evaluate(() => { const s = window.__swarmfall, first = {};
@@ -2917,11 +2918,11 @@ const GROUPS = {
     check(pic.q === 2 && pic.lit > 200 && pic.bright > 3 && pic.lit < pic.of * 0.9, 'all effects on: level 2, and a picture reaches the screen', JSON.stringify(pic));
     if (OUT) await fx.screenshot({ path: path.join(OUT, '10-effects-on.png') });
 
-    // booster pictures: every booster and every station module has one, and each is drawn without an error and is not blank
+    // booster pictures: every booster and every ship module has one, and each is drawn without an error and is not blank
     const pics = await fx.evaluate(() => { const s = window.__swarmfall, ids = [...s.UP.map(u => u.id), ...s.SHOP.map(m => 'm:' + m.id)], none = ids.filter(id => !s.UPSHOT[id]), bad = [];
       for (const id of ids) if (s.UPSHOT[id]) { const cv = document.createElement('canvas'); cv.width = cv.height = 48; try { s.upxShoot(id, cv); const d = cv.getContext('2d').getImageData(0, 0, 48, 48).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo < 120) bad.push(id + ' is blank'); } catch (e) { bad.push(id + ': ' + e.message); } }
       return { n: ids.length, none, bad, low: !s.upxOn(ids[0])}; });
-    check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and station module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
+    check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and ship module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
 
     // a purchase writes the shop afresh: its pictures must be back before the screen is painted again, not one by one (the owner saw them flash)
     const kept = await fx.evaluate(async () => { const s = window.__swarmfall, m = s.meta, old = [m.scrap, { ...m.up }], wait = async () => { for (let i = 0; i < 200 && s.UPX.want.length; i++) await new Promise(r => setTimeout(r, 50)); }, count = () => [document.querySelectorAll('#shop [data-upx]').length, document.querySelectorAll('#shop [data-upx].photo canvas').length];
@@ -2985,7 +2986,7 @@ const GROUPS = {
     if ((await page.textContent('#dbgGod')).endsWith('off')) await page.tap('#dbgGod');
     const bench = await page.evaluate(() => ({ all: window.__swarmfall.UP.filter(u => u.id !== 'patch').length, wave: document.getElementById('dbgWave').textContent, god: document.getElementById('dbgGod').textContent, on: [...document.querySelectorAll('#dbgUps .chip.on')].map(c => c.textContent), mods: [...document.querySelectorAll('#dbgMod .chip.on')].map(c => c.textContent), offered: [...document.querySelectorAll('#dbgUps .chip')].map(c => c.textContent) }));
     check(bench.wave === 'Swarm 13 · Fracture Cube' && bench.on.join() === 'Flame Cloud2,Confusion Gas1' && bench.god.endsWith('on'), 'test bench: a wave, boosters with levels and "cannot be hit" can be chosen', JSON.stringify(bench.on));
-    check(bench.mods.join() === 'Feed Mechanism2,Reinforced Hull1' && bench.offered.includes('Sentry Satellite') && bench.offered.includes('Laser Drone') && bench.offered.includes('Burst Thrusters') && bench.offered.length === bench.all, 'test bench: station modules can be chosen for the test, and every booster is offered', bench.offered.length + ' boosters · modules: ' + bench.mods.join(', '));
+    check(bench.mods.join() === 'Feed Mechanism2,Reinforced Hull1' && bench.offered.includes('Sentry Satellite') && bench.offered.includes('Laser Drone') && bench.offered.includes('Burst Thrusters') && bench.offered.length === bench.all, 'test bench: ship modules can be chosen for the test, and every booster is offered', bench.offered.length + ' boosters · modules: ' + bench.mods.join(', '));
     if (OUT) await page.screenshot({ path: path.join(OUT, '16-test-bench.png') });
     await page.tap('#dbgGo'); await waitFor(x => x.state === 'play', 15000);
     await page.waitForFunction(() => window.__swarmfall.G.boss, null, { timeout: 20000 });
@@ -2998,7 +2999,7 @@ const GROUPS = {
     await page.waitForTimeout(500);
     const hitless = await page.evaluate(() => { const s = window.__swarmfall; return s.P.alive && s.P.hp === s.S.maxHp && s.G.state === 'play'; });
     check(run.wave === 13 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
-    check(Math.abs(run.rate - 2.75 * 1.12) < 0.01 && run.maxHp === 2 && run.shield === 0, 'test run: uses the station modules chosen on the bench, not the save\'s', 'fire rate ' + run.rate.toFixed(2) + ' (Feed Mechanism 2), hull ' + run.maxHp + ', shield ' + run.shield);
+    check(Math.abs(run.rate - 2.75 * 1.12) < 0.01 && run.maxHp === 2 && run.shield === 0, 'test run: uses the ship modules chosen on the bench, not the save\'s', 'fire rate ' + run.rate.toFixed(2) + ' (Feed Mechanism 2), hull ' + run.maxHp + ', shield ' + run.shield);
     await page.evaluate(() => { window.__swarmfall.G.run.scrap += 80; });
     for (let i = 0; i < 40 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
     s = await st(); const note = await page.textContent('#stNote');
@@ -3694,7 +3695,7 @@ const GROUPS = {
     await shot('console-01-fresh');
     await page.tap('#cxTabU'); await page.waitForTimeout(150); c = await cx();
     const unseenMods = names.mod.filter(m => !['dmg', 'hull', 'shield', 'rate', 'speed', 'drone', 'simrate', 'lanes'].includes(m.id)).map(m => m.n), hidU = leaks(c.html, names.up.concat(unseenMods));
-    const upsAll = await page.evaluate(() => window.__swarmfall.UP.length + window.__swarmfall.SHOP.length);   // every booster and every station module
+    const upsAll = await page.evaluate(() => window.__swarmfall.UP.length + window.__swarmfall.SHOP.length);   // every booster and every ship module
     check(c.tab === 'u' && upsAll >= 47 && c.locked === upsAll - 8 && c.entries.join() === 'm:dmg,m:hull,m:shield,m:rate,m:speed,m:drone,m:simrate,m:lanes' && !hidU.length && c.note.includes('Logged 8 of ' + upsAll), 'fresh save: every booster is "???"; of the modules only the eight a new ship has fitted show', c.locked + ' locked · shown ' + c.entries.join() + ' · leaks: ' + hidU.join(', '));
     // ---- the tables and the Console's words cover everything, in the game's words (swarm, never wave) ----
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
@@ -4359,7 +4360,7 @@ const ABOUT = {
   bench: 'The test bench: the hit sound switch (new or classic, remembered), a table covering every enemy kind, `SFX.hit` not throwing, "Play hit sounds" naming every kind; the secret gesture, choosing a wave, boosters and modules, a test run leaving the save untouched, `?debug`. Also: a test run fits no module and sells nothing; "Test again"; "Run the simulation"; zones and hives (Zone 2\'s starting picks, the zone card, hive 2); hard mode\'s lock and switch; Booster Amp\'s starting levels.',
   intro: 'Enemy introductions: the slow-down and speed-up, the frozen game, the card staying until a fresh touch, once per kind per save, the bench\'s switch. The first scrap ring, repair cross, missile and the two lanes are introduced the same way.',
   version: 'The version check, with the repository served over http from a made-up address (`page.route`), since a page opened as a file never checks (whether the stamp is current is checked at the end of every run, whatever the groups): the same build starts at once after one look; a newer build shows the card with one button (Refresh now) and starts nothing, and Escape, P, taps on it, the feedback button and a controller\'s B leave it up; a second Launch and Fly again ask again; the station\'s Launch asks; an older stamp does not stop the run; Refresh now goes to `v=<latest>` keeping `debug`, and at a folder address (as the live site) stays on the folder; a 404, a dropped connection, a page with no stamp and a slow answer all start the run (the slow one after 2.5 s) and no card comes later; `?version=off`, a copy inside an iframe and a bench test run never look; a double press; leaving for the station while the check is out; a controller\'s A and B; the card on 320 and 390 px, Start over on the title, the stamp on the pause screen and in the bench and not on the title.',
-  says: 'The short words on booster cards and station modules: every level of every one filled in and short, the figures the ones recalc() gives (+20% → +40%, now and next), nothing changed by asking, the long text where there is no short one.',
+  says: 'The short words on booster cards and ship modules: every level of every one filled in and short, the figures the ones recalc() gives (+20% → +40%, now and next), nothing changed by asking, the long text where there is no short one.',
   stats: 'Lifetime stats: one line ("Nothing destroyed yet") on a fresh save; the panel\'s numbers from a seeded save (accuracy 25% of 1000), only met kinds named; saved and loaded; an older save without stats loads zeros; a real run\'s kills by kind, shots, hits, boss and scrap rings added in at its end and saved, the best run keeping the higher record; no shots counted while the simulation\'s bare ship fires; a bench test run adds nothing; Start over keeps them.',
   bay: 'The docking bay (the title): on a wide window (1280 by 800, 2000 by 1136) the room cut at the column\'s edges at every depth and its window frame inside the column, and on a phone uncut; "Play full screen" (at 320 by 480 and 402 by 874 with the link showing: at the right of Start over\'s row, clear of it, 44 px high, the row no taller; shown on a phone\'s browser and not when standalone by `display-mode` or `navigator.standalone`, on a computer, with `?pwa=standalone` or on a file; its card\'s steps, iPhone first on an iPhone and Android first on Android; Got it, a tap outside and Escape close it, a tap on the card does not; a controller: down from Launch to Start over, right to the link, A opens, B closes and the ring comes back); the three stations on screen, side by side, at most 166 px high and at least 88 px at 320 by 480, 120 on an iPhone SE, 150 at 375 by 667 and 390 by 664 and 160 at 390 by 844 and 402 by 874, the window band low (60 to 215 px); the deck\'s hazard stripe (projected) wholly above Start over\'s top and below the stations; the gap from the sill\'s lower edge (`BAYS.sill` below the window band) to the stations equal within 2 px to the gap from the stations to the stats panel, each 9 to 14 px; "Service record" shown with space above it (5 px at 402 by 874); which lies between them and the stripe, at least 90 px high, showing at least its first row, no row cut off, at all six sizes, and with every kind met and thousands destroyed, all eight kinds in it at every size but 320 by 480; the logo clear of the feedback button and its five taps opening the bench, Start over (44 px) at the bottom under the stations, and no build stamp on the title; a phone on its side keeps them in the bottom bar with "More below" right; nothing on the field, the room shown and the outside station hidden, the ship inside the Launch bay; a fresh save shows many kinds outside (mites among them), only ordinary kinds, never more than 8, never a boss, nothing on the field; each flight\'s shape (a V behind a wasp, weaver or splitter, a beetle\'s wall of three mites, triplets in a file, a latcher alone); nothing outside on the glow layer; a boss met still never flies past; the state lines (met count, deepest swarm, scrap) with plain button text; no tag line and no steering help; the Console and the Upgrade bay open and Back returns; the room hidden in play and on the death screen and back after Return to station; a controller\'s left, right, A and B; reduced motion: at most 3, passes only; the logo\'s entrance: when it plays and when it does not, its first and last moments, none with reduced motion.',
   small: 'A short phone (iPhone SE size): every screen keeps its main buttons on screen and says when there is more.',

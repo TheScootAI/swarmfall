@@ -24,7 +24,7 @@ For a branch, `tools/setup-worktree.sh <dir> <branch>` makes the worktree and li
 - **Enemy stats** (health, speed, scrap chance): `ET`. Behaviour is in `updateDive()`, `updateLancer()`, `updateBoss()` and `launchDive()`.
 - **Bosses:** `BOSSES` sets their order, `ET` their health, `CUBE`, `WARDEN`, `SIEGE`, `TRIAD` and `FINAL` the numbers of the five after the Hive Core. `CLAUDE.md` lists the rules a boss must follow and everything a new one needs.
 - **Boosters** (in-run picks): `UP`, plus `recalc()` for how they change stats. Any one-off effect at the moment of picking goes in `applyUpgrade()`.
-- **Station modules:** `SHOP` and `recalc()`. `UNLOCK_ORDER` sets which module each boss earns, and `START_MODS` sets what a new save starts with. Nothing is bought while docked (`MIDRUN_SHOP` is false); with it true, a module bought there applies at once in the `#shop` click handler.
+- **Ship modules:** `SHOP` and `recalc()`. `UNLOCK_ORDER` sets which module each boss earns, and `START_MODS` sets what a new save starts with. Nothing is bought while docked (`MIDRUN_SHOP` is false); with it true, a module bought there applies at once in the `#shop` click handler.
 - **Cutscene timing:** `CUTS`. Choreography is in `updateCut()`. A boss's death scene (slow motion and follow-up blasts; no camera move, at the owner's request) is `FINALE` and the `finale…` functions.
 - **Anything drawn** (models, materials, glow, lights, backdrop, effects): use the `swarmfall-graphics` skill, and read the Graphics section of `CLAUDE.md` first. `node tools/look.js <out>` takes the pictures. A three.js name missing from the bundle goes in `tools/three-entry.js`, then `node tools/build-three.js`.
 - **Sounds:** the `SFX` table. Keep them short and quiet, and call them through `limited()` if they can fire many times a second.
@@ -93,7 +93,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.
 ## 5. Keep the docs in step
 
 - `README.md` covers how a run works, the enemy list with arrival waves, and the tuning tables.
-- `artifacts/upgrade-guide/index.html` lists every booster and station module. It is written by `node tools/upgrade-guide.js` from the game's tables; the sentence of numbers under each card is in `NOTES` in that script, so update the note when you change what an upgrade does. The script stops if a booster or module has no note.
+- `artifacts/upgrade-guide/index.html` lists every booster and ship module. It is written by `node tools/upgrade-guide.js` from the game's tables; the sentence of numbers under each card is in `NOTES` in that script, so update the note when you change what an upgrade does. The script stops if a booster or module has no note.
 - `artifacts/enemy-guide/index.html` covers the timeline stops, the wave strip, hit counts and the "What hurts you" list.
   - **Hit counts:** `ceil(hp / 10)` in normal mode (no growth with the wave); in hard mode `ceil(hp × enemyGrowth(wave, 1) / 10)`, that is `ceil(hp × (1 + 0.05 × (wave − 1)) × 1.3^floor(wave / 12) / 10)`, at the wave the enemy first appears.
   - **Triplet copies:** 0.45 × the parent's health.
