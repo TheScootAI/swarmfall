@@ -46,8 +46,9 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 
 ### Colour and words
 
-- **Colours carry meaning.** All enemy fire is the same red (`ENEMY_RED`); nothing good is red; your own beams and shots are never red (the Laser Drone's beam is thin and yellow). Anything good to grab sits in a pulsing halo: gold scrap rings in a blue one, green repair crosses in a green one. So no new part is enemy red, and nothing else is gold, green or ringed in blue.
+- **Colours carry meaning.** All enemy fire is the same red (`ENEMY_RED`); nothing good is red; your own beams and shots are never red (the Laser Drone's beam is thin and yellow). Anything good to grab sits in a pulsing halo: gold amber in a blue one, green repair crosses in a green one. So no new part is enemy red, and nothing else is gold, green or ringed in blue.
 - **Toughness is shown, not hidden.** Elites wear a ring (red, then violet, then magenta: `ELITE`, `eliteTier`); the owner: "I don't like making enemies tougher as they go. I would rather introduce ones with a different ring". Ordinary enemies grow with the swarm only in hard mode. Log: **Elite tiers: a new ring instead of health that grows.**, **Hard mode.**
+- **The money is amber** to the player, shown as a lump of amber with a bug in it (`gem()`, `amberMat`); the code, tables and save still say scrap. Log: **Amber, not scrap.**
 - **Words the player sees.** "Swarm", never "wave" (the code, tables and tests say wave). A swarm that cannot fire is a "weapons malfunction", not a "quiet swarm". Swarm 1 is "First Contact". Log: **Waves are called swarms, to the player.**, **Quiet waves (shown to the player as a weapons malfunction).**, **Swarm 1 is named First Contact.**
 
 ### The run
@@ -59,7 +60,7 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 - **Station modules.** `START_MODS` are in the shop from a new save; after that, bosses fit `UNLOCK_ORDER` by how many are owned (boss n fits up to n × `BOSS_MODS`), Booster Amp last and costly. Nothing is bought while docked (`MIDRUN_SHOP`). The sentry satellite is a booster only: no module. Log: **Six modules from the start, a Training Rig, then one per boss.**, **Pacing.**, **Booster Amp.**, **The sentry satellite is a booster only.**
 - **Zones and hives** (`ZONES`): destroying bosses in a real run unlocks later zones to start from; a zone start opens on starting picks at the zone's level and pays more scrap (`ZONES.scrapOf`); hives carry the zones on after the Queen. **Hard mode** (`MODES`, `HARD`) unlocks with the Triad. Log: **Zones.**, **Hives: the zones keep going after the Queen.**, **Hard mode.**
 - **Later swarms get tougher, not fuller.** The owner: "Things get too crazy on screen and you just stare at the bottom." More enemies come as reinforcement flights, not a bigger formation (`SWARM`); from hive 2 every enemy is an elite and formations thin (`ELITE.t2`, `t3`). Log: **More enemies in a wave, as reinforcements.**, **Hive 2: every enemy is an elite, in a violet ring with twice the health, and fewer of them.**
-- **Scrap is kept scarce.** Enemies' rings are halved (`SCRAP_RATE`; never a boss's shower) and taper deep in a run (`SCRAP_FADE`). Mid-swarm an enemy that pays more drops one richer ring, not several; a boss's shower is single rings that arrive in a line. Repair crosses are rare (`ELITE.plain`, `ELITE.repair`: the owner's own 1% and 2%). Log: **Half the scrap from enemies.**, **Scrap tapers deep in a run.**, **One richer ring, not several, mid-wave.**, **A boss's scrap arrives in a line.**
+- **Amber is kept scarce.** Enemies' drops are halved (`SCRAP_RATE`; never a boss's shower) and taper deep in a run (`SCRAP_FADE`). Mid-swarm an enemy that pays more drops one richer piece, not several; a boss's shower is single pieces that arrive in a line. Repair crosses are rare (`ELITE.plain`, `ELITE.repair`: the owner's own 1% and 2%). Log: **Half the scrap from enemies.**, **Scrap tapers deep in a run.**, **One richer ring, not several, mid-wave.**, **A boss's scrap arrives in a line.**
 - **The opening tease** (`PROLOGUE`): the first Launch of a save plays it once; it is marked seen as it starts; only Start over replays it. The ship must be lost quickly, by the Queen's own attacks sped up, never by random bullets. Log: **The prologue: a tease on the very first launch.**
 - **Two lanes** (`LANE`, `laneGo`) are a station module, Lane Jets, in the shop from a new save for 300 (the owner): with it, a flick up flies the ship higher, out from under the thumb, a flick down brings it back; Burst Thrusters still works from either. Log: the entry starting **Two lanes for the ship**, and **A card teaches the two lanes.**
 - **The save's load must not read a table defined later in the script** (it throws, the load's try/catch swallows it, and every field after it silently keeps its default). Log: **The save's load stopped halfway (fixed 7 Dec 2026).**
@@ -67,7 +68,9 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 
 ### Enemies
 
-- **New enemies are introduced.** So is everything else new (`INTRO_TEXT`): the game slows to a stop, a white spotlight ring, a card that stays until a fresh touch. No "Got it" button and no timed card: both were turned down. The first scrap ring, repair cross, missile, magenta elite and the two lanes get the same card. Once per save.
+- **New enemies are introduced.** So is everything else new (`INTRO_TEXT`): the game slows to a stop, a white spotlight ring, a card that stays until a fresh touch. No "Got it" button and no timed card: both were turned down. The first amber, repair cross, missile, magenta elite and the two lanes get the same card. Once per save.
+- **Swarm 9 is the migration** (`CHASE`): no formation. Void Rays come from behind and the lower sides and swim on with their herd; they never leave it or turn to attack. Their mites do the diving (4 to 5 with a great ray, 3 to 4 with a smaller one), great rays also throw missiles, glimmers are harmless, and rays drop the good amber, the biggest two. Log: **Swarm 9: the great migration.**, **The migration: stingers, escorts, amber, and no turning on you.**
+- **Missiles must stay easy to tell from darts.** Log: **Missiles told from darts.**
 - **Mites are the pawns**: the largest group of every swarm, in the front two rows; they escort the stronger enemies when those leave (`ESCORT`) and are the pawns of the wedge and the pincer (`ATTACK`). In flight a mite fires only when it dives alone, from `UNLOCK.miteFire`; sitting in the formation it may fire like any enemy (**Who fires**). Log: **Mites are the pawns.**, **Mites escort the stronger enemies.**, **Attack groups: a wedge and a pincer.**, **Mites shoot from swarm 18, when they dive on their own.**
 - **Who fires.** Before `UNLOCK.formationFire` only wasps fire from the formation; after it any sitting enemy may, and diving weavers and splitters. Enemies flying in may fire too, never a missile. Every `QUIET_EVERY`th swarm nothing fires. Log: **Fire from the formation: wasps first, the rest from wave 7.**, **Quiet waves (shown to the player as a weapons malfunction).**, **Reactive Nova is a circle, in slow time; entering enemies fire.**
 - **The beetle** (`ET.beetle`) launches one missile, then slides aside and dives on a diagonal: it never flies over its own missile. Log: **The beetle is a threat.**, **Beetles launch ONE missile.**, **Beetles have 99 missiles a run**
@@ -88,6 +91,8 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 
 ### Boosters
 
+- **The newer boosters** (the owner's asks): one minefield at a time (`MINES.fields`), its mines opening just under the formation; the Rail Cannon sounds a cue half a second before it can fire (`RAIL.cue`); the Fire Hound is a plain drone, not a dog, works on both sides and roams a little (`HOUND`); Eagle Strike must not clear a swarm (`EAGLE`); the Shield Relay is a half dome, not a full one (`RELAY`). Log: **Eight new boosters and modules.**, **The new boosters, tuned.**
+- **The same booster again**: the chance starts at 40% (`UPAGAIN`; the owner). Log: **A booster you have comes back 40% of the time, not 50%.**
 - **After changing a booster's numbers, play swarms through the bench and count** (`ORBS`, `CLUS`, `TOOTS`, its bolts): checks that set enemies down beside the ship cannot show whether it does anything in play. The Arc Caster once never fired at all. Log: **The Arc Caster.**
 - **Clouds** are lobbed into the open lanes, never among the parked enemies. **Confusion gives no new ability**: a confused enemy rams another, it never shoots. **Flame Cloud** weakens and never finishes an enemy off. Log: **Clouds sit in the open lanes, and enemies have to fly through them.**, **Confusion gives no new ability.**, **Flame Cloud weakens and never finishes an enemy off**
 - **Volatile Payload never chains.** It goes off only some of the time (`BLAST`).
@@ -114,7 +119,7 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 
 ### Test switches in the address
 
-`?debug` (the bench), `?gfx=high|low`, `?intro=off`, `?sim=off`, `?music=off`, `?version=off`, `?prologue=on|off`, `?safe=62,34`, `?pwa=show|auto|standalone`, `?screen=402x874`, `?winh=tall`, `?lvh=754`. What each does is in the log (**A fixed playfield.**, **Play full screen.**, **The prologue: a tease on the very first launch.**) and under Testing.
+`?debug` (the bench), `?gfx=high|low`, `?intro=off`, `?sim=off`, `?music=off`, `?pics=off`, `?version=off`, `?prologue=on|off`, `?safe=62,34`, `?pwa=show|auto|standalone`, `?screen=402x874`, `?winh=tall`, `?lvh=754`. What each does is in the log (**A fixed playfield.**, **Play full screen.**, **The prologue: a tease on the very first launch.**) and under Testing.
 
 ## Where things are in `index.html`
 
@@ -126,10 +131,10 @@ The script is split into sections, each marked with a `// ---------- name ------
 | save | `meta`, everything kept in localStorage: scrap, records, `meta.stats` (`STAT_KEYS`), settings, `meta.up` and `meta.mods` (modules), `meta.seen`, `meta.seenUp` |
 | audio | `tone()`, `noise()`, `SFX`; music: `MUSIC`, `THEME`, `sting`; phone unlock in `audioInit()` |
 | three.js stage | renderer, lights and materials, effect shaders, `geo` and `kit()`, the painted sky (`skyBake`), effects (`burst`, `smoke`, `ringFx`, `zapFx`, `boomFx`, `killFx`), instanced shots, ship, station, shuttle and docking-bay (`BAY_KIT`, `BAYM`) models, `draw()`, `GFX`, `resize()` |
-| game data | every tuning table: `ET`, `UNLOCK`, `UP`, `SHOP`, `GROUPS`, `START_MODS`, `UNLOCK_ORDER`, `BOSSES`, `CODEX`, and one per system, named after it (`SWARM`, `ELITE`, `SHUTTLE`, `LATCH`, `FINAL`, `SIM`, `PAD`, `BAY`, …) |
+| game data | every tuning table: `ET`, `UNLOCK`, `UP`, `SHOP`, `GROUPS`, `START_MODS`, `UNLOCK_ORDER`, `BOSSES`, `CODEX`, `CHASE`, `MINES`, `HOUND`, `EAGLE`, `RAIL`, `RELAY`, and one per system, named after it (`SWARM`, `ELITE`, `SHUTTLE`, `LATCH`, `FINAL`, `SIM`, `PAD`, `BAY`, …) |
 | game state | `G` (the run), `P` (the ship), `S` (stats, from `recalc()`) |
-| enemies | their models (`FOE`, `BOSSKIT`, `hiveKit()`, `buildEnemy()`, `partsBuild()`, `ringFace()`; the weaver's and splitter's motion, `WYRM`, `wyrmLook()`, `coonLook()`); spawning, slots, entry paths; `queueFlight`, `reinforce`, `sendEscort`, `sendWedge`, `sendPincer`, `updateLatch`; `spawnBoss`, `updateBoss` and one per boss (`updateCore`, `updateCube`, `updateWarden`, `updateSiege`, `updateTriad`, `updateFinal`, their helpers named `cube…`, `siege…`, `triad…`, `final…`); `addBeams`; `buildWave()` |
-| player | `shipHit`, shields, shots, the helper weapons (`updateSats`, `updateLaser`, `updateArc`, `updateEmps`, `updateClusters`, `updateToots`, `updateOrbs`, `updateClouds`), lanes and the warp (`laneGo`, `sideWarp`, `burstGo`), `nova`, a boss's death scene (`finaleStart`, `finaleStep`), picking up scrap |
+| enemies | their models (`FOE`, `BOSSKIT`, `hiveKit()`, `buildEnemy()`, `partsBuild()`, `ringFace()`; the weaver's and splitter's motion, `WYRM`, `wyrmLook()`, `coonLook()`); spawning, slots, entry paths; `queueFlight`, `reinforce`, `sendEscort`, `sendWedge`, `sendPincer`, `updateLatch`; the migration (`chaseWave`, `updateCruise`, `RAYFALL`, glimmers `glimPart`, stingers `rayStart`); `spawnBoss`, `updateBoss` and one per boss (`updateCore`, `updateCube`, `updateWarden`, `updateSiege`, `updateTriad`, `updateFinal`, their helpers named `cube…`, `siege…`, `triad…`, `final…`); `addBeams`; `buildWave()` |
+| player | `shipHit`, shields, shots, the helper weapons (`updateStrats`, `updateSats`, `updateLaser`, `updateArc`, `updateEmps`, `updateClusters`, `updateToots`, `updateOrbs`, `updateClouds`), lanes and the warp (`laneGo`, `sideWarp`, `burstGo`), `nova`, a boss's death scene (`finaleStart`, `finaleStep`), picking up scrap |
 | cutscenes | `CUTS`, `startCut`, `updateCut`, docking; the simulation (`startSim`, `simStep`, `simOver`) |
 | drawing | `syncScene()`: game state into the three.js scene, once a frame |
 | docking bay | the title as the station: `bayLayout`, `bayStep`, `bayFlight` |
@@ -140,6 +145,7 @@ The script is split into sections, each marked with a `// ---------- name ------
 | the Console | `openConsole`, `drawConsole`, `cxGo`; its pictures of the enemies, drawn from their models as it runs: `CXP`, `cxPics`, `cxPose`, `cxShoot` (a new boss needs its parts' motion in `cxPose`) |
 | enemy introductions | `INTRO_TEXT`, `INTRO_NAME`, `introScan`, `introShow` |
 | test bench | `DBG`, `drawDebug`; a test run is `G.test`, `G.god` |
+| booster pictures | `UPSHOT` (a staged scene for each booster and module), `upxShoot`, `upPic` (the drawn icon); `?pics=off` |
 | feedback | the speech-bubble button (a prefilled GitHub issue); hidden for now at the owner's ask: the class `nofb` on `#ui` |
 | input | keyboard, touch, mouse; flicks (`TRAIL`, `flicked`) |
 | controller | `PADS`, `padPoll`, `padMenu`, `rumble` (numbers in `PAD`) |
