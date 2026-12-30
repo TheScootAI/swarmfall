@@ -1527,7 +1527,7 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
 // All enemy fire is this red, and nothing good is ever red: red means danger.
 const ENEMY_RED = 0xff2f45, ENEMY_RED_RGB = [1, 0.3, 0.38];
 // particle colours used every frame or on every hit, kept as constants so bursts do not allocate them
-const HIT_RGB = [0.6, 0.95, 1], CRIT_RGB = [1, 0.9, 0.4], SEEKER_RGB = [1, 0.55, 0.2], THRUST_RGB = [1, 0.7, 0.4];
+const HIT_RGB = [0.6, 0.95, 1], CRIT_RGB = [1, 0.9, 0.4], SEEKER_RGB = [1, 0.55, 0.2], THRUST_RGB = [1, 0.7, 0.4], HEAL_RGB = [0.5, 1, 0.7], AMBER_RGB = [1, 0.85, 0.35];
 // ---- the effects' shaders: what they share ----
 // Every effect (shots, sparks, blasts, beams, clouds) is a flat shape drawn by a small shader. fxMat() makes one. Its
 // `frag` works out three things: c, the light it gives off; a, how much it covers what is behind it (0 is pure light,
@@ -7115,7 +7115,7 @@ function updatePicks(dt) {
       gone = true;
       if (p.kind === 'heart') { repair(1); SFX.heal(); rumble('heal'); }
       else { const got = S.scrapMul * p.worth * (G.sim ? 1 : ZONES.scrap[(G.zone || 1) - 1]); G.run.scrap += got; if (!G.sim) G.run.got += got; SFX.pick(); rumble('pick'); gotScrap = true; }
-      burst(p.x, p.y, p.kind === 'heart' ? [0.5, 1, 0.7] : [1, 0.85, 0.35], 6, 90, 0.3);
+      burst(p.x, p.y, p.kind === 'heart' ? HEAL_RGB : AMBER_RGB, 6, 90, 0.3);
       got = true;
     }
     if (gone) { scene.remove(p.mesh); G.picks.splice(i, 1); }
@@ -7851,7 +7851,7 @@ function bayLayout() {
 // The planes that keep the room inside the column: each passes through the camera and the column's edge on screen, so it
 // cuts at that edge at every depth (the wall, and the fliers and the ring far behind it). Every frame in the room, as the camera sways.
 function bayClipAt() {
-  const [l, r] = BAYCLIP;
+  const l = BAYCLIP[0], r = BAYCLIP[1];
   if (!BAYS.clip) { l.normal.set(1, 0, 0); l.constant = 1e6; r.normal.set(-1, 0, 0); r.constant = 1e6; return; }
   const cx = camera.position.x, cz = camera.position.z, a = BAYS.colL / camBase, b = BAYS.colR / camBase;
   l.normal.set(1, 0, a); l.constant = -(cx + a * cz); l.normalize();
