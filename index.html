@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.01aa';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.9f7d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1716,7 +1716,7 @@ let skySeed = 0x2f6e2b1;
 const skyRnd = (a = 1, b) => { skySeed = (skySeed + 0x6D2B79F5) | 0; let t = Math.imul(skySeed ^ (skySeed >>> 15), 1 | skySeed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return b === undefined ? t * a : a + (b - a) * t; };
 // SKY.rate: how far the sheet moves, in sheet heights a second; near: the thin gas in front of it. planet, rock: units a second at their own depth.
 const SKY = { key: '', bakes: 0, scroll: 0, rate: 0.0062, near: 0.0086, planet: 21, rock: 34, mood: 0, moods: [[1, 1, 1], [1.12, 0.86, 1.06], [0.72, 1.1, 1.02], [0.86, 0.9, 1.22]],
-  a: 1, next: 0, passes: 0, sp: 0.35, dim: 1, tone: [1, 1, 1], u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, hush: { value: 0 }, dim: { value: 1 }, stretch: { value: 0 }, mote: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
+  a: 1, next: 0, passes: 0, sp: 0.35, dim: 1, pw: 1, tone: [1, 1, 1], u: { time: { value: 0 }, near: { value: new THREE.Vector2() }, scroll: { value: 0 }, hush: { value: 0 }, dim: { value: 1 }, stretch: { value: 0 }, mote: { value: 0 }, px: { value: 1 }, ball: { value: new THREE.Vector3(0, -9999, 1) } } };
 // Shared by everything of the sky's: the tone mapping takes the smallest of red, green and blue away from a dark colour,
 // which turns a painted dusk into black with one pure colour in it. inky() puts back what it will take, so a dark colour
 // shows as it was painted. grit(): half a step of noise where the picture goes straight to the screen (level 0).
@@ -7927,7 +7927,7 @@ function skyStep(dt, sp, room) {
     if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
   }
   planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
-  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; SKY.pw = lerp(SKY.pw || 0, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1); planet.u.power.value = SKY.pw * SKY.dim * SKY.dim; u.dim.value = SKY.dim;   // bright through the station's window, dim behind the field; none in the simulation
+  u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; SKY.pw = lerp(SKY.pw, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1); planet.u.power.value = SKY.pw * SKY.dim * SKY.dim; u.dim.value = SKY.dim;   // bright through the station's window, dim behind the field; none in the simulation
   u.hush.value = room ? 0 : 0.42;   // the sky is held back where the swarm sits, so its darker ships stand out
   for (let i = 0; i < hulks.length; i++) { const h = hulks[i]; h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals
