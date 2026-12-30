@@ -2956,6 +2956,26 @@ const GROUPS = {
   },
   // The hidden test bench and test runs.
   bench: async () => {
+    {   // the Display block's frame times: counted only in play, begun again by each run, shown on the bench alone
+      const f = await open('?gfx=low&intro=off&sim=off&prologue=off&debug'), p = f.page;
+      const read = () => p.evaluate(() => { const s = window.__swarmfall, el = document.getElementById('dbgFrames'); return { n: s.FT.n, text: el.textContent, state: s.G.state, inBench: !!el.closest('#scrDebug'), elsewhere: document.body.innerText.includes('frames a second') }; });
+      const none = await read();
+      await p.tap('#dbgGo'); const begun = await read();
+      await f.waitFor(x => x.state === 'play', 15000); await p.evaluate(() => { window.__swarmfall.G.god = true; }); await p.waitForTimeout(1200);
+      const played = await read();
+      await p.tap('#btnPause'); await p.waitForTimeout(200); const paused = await read(); await p.waitForTimeout(500); const still = await read();
+      await p.tap('#btnQuit'); await f.waitFor(x => x.state === 'dead', 5000); await p.waitForTimeout(300); const over = await read();
+      // known figures, to check the sums: 98 frames of 16 ms, 2 of 80 ms, and a gap (the page away) that is left out
+      const sums = await p.evaluate(() => { const s = window.__swarmfall; s.frameReset(); for (let i = 0; i < 98; i++) s.frameNote(16); s.frameNote(80); s.frameNote(80); s.frameNote(5000); return s.FT.n; });
+      await p.reload(); await p.waitForTimeout(600);
+      await p.evaluate(() => { const s = window.__swarmfall; for (let i = 0; i < 98; i++) s.frameNote(16); s.frameNote(80); s.frameNote(80); s.frameNote(5000); });
+      await p.tap('#dbgClear'); const shown = await read();   // any tap on the bench draws it again
+      await p.tap('#dbgGo'); const again = await read();
+      check(none.text === 'Last run: no frames yet' && none.inBench && !none.elsewhere && begun.n === 0 && played.n > 0 && still.n === paused.n && over.n === paused.n && sums === 100 && again.n === 0
+        && /average 58 frames a second\nslowest 1 in 100: 80 ms\nover 50 ms: 2 frames\neffects level 0 of 2 · low/.test(shown.text),
+        'test bench: the Display block gives the last run\'s frame times (counted only in play, not while paused or after it, begun again by the next run, a gap left out)', JSON.stringify({ none: none.text, begun: begun.n, played: played.n, paused: [paused.n, still.n, over.n], sums, shown: shown.text, again: again.n }));
+      await p.context().close();
+    }
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     // ---- the hidden test bench ----
     // some scrap in the save, so that the station's buy buttons are live and "nothing can be bought on a test run" means something
