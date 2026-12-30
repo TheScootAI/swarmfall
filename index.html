@@ -1469,6 +1469,17 @@ const STAR = {
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // the lit side of the planet and rocks, and of amber: x is swung with the star
 const STARS = { on: false, x: 0, y: 0, tw: 1, run: null, col: new THREE.Color(), to: new THREE.Color(), still: 0, sun0: null,
   u: { starP: { value: new THREE.Vector3() }, starC: { value: new THREE.Color(0) }, skyL: { value: new THREE.Vector3(-STAR.sky[0], STAR.sky[1], STAR.sky[2]) }, ambL: { value: new THREE.Vector3(-0.62, 0.66, 0.42) }, ambO: { value: new THREE.Vector3(0.5, -0.56, 0.66) } } };
+// PROTOTYPE (?sun=a|b): the star as a sun. a: a large disc in a top corner, partly off the field. b: a sun breaking the
+// limb of a planet that fills the top of the field. One light for the whole field (a sun is far away): every hull is lit
+// on the same side, the far side falls to SUN.far of its brightness on screen, and a hot rim runs along the facing edge.
+const SUN = { v: (/[?&]sun=([ab])\b/.exec(location.search) || [])[1] || '',
+  R: { a: 110, b: 58 }, reach: { a: 3.2, b: 4.6 },   // the disc's radius (game units) and how many radii the sheet reaches (its corona and spill)
+  x: { a: [0.10, 0.90], b: [0.20, 0.80] }, y: { a: [20, -28], b: [52, 86] },   // its middle, as STAR.x and y
+  ball: [0.62, -560, 640], air: [1.0, 0.82, 0.62], pw: 1.0, back: -2.4,   // b: the planet's middle (x of the width, y) and radius; its air's colour near the sun; its strength; how far behind it the sun stands (the crescent)
+  tints: [0xfff3df, 0xdfeaff, 0xffe9c8, 0xf4f6ff],
+  wide: 14.0, far: 0.32, lit: 0.28, rich: 0.55, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // wide: the sideways way to the sun counts for more; far: the far side on screen (0.40 is 40%); lit, rich: the sun side; term: where a hull divides
+  rim: 3.2, band: [0.50, 0.80], near: 0.20, reachLit: 620, blue: 1.7 };   // the hot rim: strength, and the outer band of a model it sits in; near: how much brighter beside the sun, fading over reachLit; blue: the cool rim on the far edge
+if (SUN.v) { STAR.tints = SUN.tints; STAR.x = SUN.x[SUN.v]; STAR.y = SUN.y[SUN.v]; STAR.boss = 0; STAR.half = SUN.R[SUN.v] * SUN.reach[SUN.v]; STAR.gleam = SUN.rim; STAR.tintKey = 0.6; }
 // starP: where the star seems to stand in the plane of play, from the eye's own place (xy), and how much of its light there
 // is (z: 0 none, 1 all). With z at 0 every line below gives back exactly what it was given. sD: the way to the star across
 // the screen, from this very spot, so hulls left and right of it are lit on the sides that face each other.
@@ -1486,6 +1497,17 @@ const STAR_GLSL = `
           outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, 1.0 + ${STAR.rich.toFixed(3)} * sL) * (1.0 + ${STAR.lit.toFixed(3)} * sL)
             + starC * mix(vec3(1.0), diffuseColor.rgb * 1.5, 0.5) * pow(sK, ${STAR.hard.toFixed(1)}) * smoothstep(-0.2, 0.4, sA) * (1.0 - roughnessFactor) * (0.5 + 0.5 * metalnessFactor); }
         #include <opaque_fragment>`;
+const SUN_RIM = `
+        vec2 sD = starP.xy * vec2(${SUN.wide.toFixed(2)}, 1.0); sD /= max(length(sD), 1.0); vec2 rimD = mix(vec2(0.7, -0.55), sD * -1.0, starP.z);`;
+const SUN_GLSL = `
+        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sF = dot(normal.xy, sD) * ${SUN.face.toFixed(3)} + dot(vLean, sD) * ${SUN.side.toFixed(3)}, sLit = smoothstep(${SUN.term[0].toFixed(3)}, ${SUN.term[1].toFixed(3)}, sF);
+          float sLen = length(vLean), sNear = 1.0 + ${SUN.near.toFixed(3)} * clamp(1.0 - length(starP.xy + vViewPosition.xy) / ${SUN.reachLit.toFixed(1)}, 0.0, 1.0);
+          float sRim = smoothstep(${SUN.band[0].toFixed(3)}, ${SUN.band[1].toFixed(3)}, sLen) * smoothstep(0.1, 0.65, dot(vLean / max(sLen, 0.001), sD)) + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0) * smoothstep(0.0, 0.5, dot(normal.xy, sD)) * 1.5;
+          vec3 sB = outgoingLight / max(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * 0.8);
+          vec3 sDark = sB * vec3(${SUN.cool.map(c => (c * Math.pow(SUN.far, 2.2)).toFixed(4)).join(', ')});
+          vec3 sWarm = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, ${(1 + SUN.rich).toFixed(3)}) * ${(1 + SUN.lit).toFixed(3)} * sNear * mix(vec3(1.0), starC / max(starC.r, 0.001), 0.6);
+          outgoingLight = mix(outgoingLight, mix(sDark, sWarm, sLit), own) + own * starC * mix(vec3(1.0), diffuseColor.rgb * 1.6, 0.3) * min(sRim, 1.0) * sNear * (0.25 + 0.75 * smoothstep(0.02, 0.25, dot(sB, vec3(0.3, 0.6, 0.1)))); ${/sdbg/.test(location.search) ? 'outgoingLight = vec3(sLit, min(sRim, 1.0), 0.5 + 0.5 * dot(vLean, sD));' : ''} }
+        #include <opaque_fragment>`;
 function foeMat(env = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
   m.onBeforeCompile = sh => {
@@ -1494,11 +1516,11 @@ function foeMat(env = 1) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;' + (STAR.off ? '' : '\nuniform vec3 starP, starC; varying vec2 vLean;'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurf.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${STAR.off ? '' : STAR_RIM}
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${STAR.off ? '' : SUN.v ? SUN_RIM : STAR_RIM}
         float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.55)) * 1.15, vSurf.w * (1.0 - nv) * 0.8);
-        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.off ? 'vec2(0.7, -0.55)' : 'rimD'}) + 0.35);`);
-    if (!STAR.off) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', STAR_GLSL);
+        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * ${SUN.v && !STAR.off ? '(1.0 + ' + (SUN.blue - 1).toFixed(2) + ' * starP.z) * ' : ''}smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.off ? 'vec2(0.7, -0.55)' : 'rimD'}) + 0.35);`);
+    if (!STAR.off) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SUN.v ? SUN_GLSL : STAR_GLSL);
   };
   return m;
 }
@@ -1966,8 +1988,22 @@ const planet = (() => {
 // The zone's star itself (see STAR): one sheet far behind the field, added to the sky before the planet is drawn, so a
 // planet passes in front of it. A small heart, four short rays (none of them long or upright: a line down the field is a
 // beam), and a wide, faint pool of light that says where the light comes from. Dimmer than any shot, and no halo of its own.
+const SUN_FRAG = !SUN.v ? '' : `
+      float R = ${SUN.R[SUN.v].toFixed(1)}, H = ${STAR.half.toFixed(1)}; vec2 p = vQ * H; float r = length(p), t = fxTime, x = max(r - R, 0.0), an = atan(p.y, p.x);
+      vec2 q = p / R; float mu = sqrt(max(0.0, 1.0 - dot(q, q))); vec2 sp = q / (1.0 + mu);
+      float g1 = nz(sp * 0.55 + vec2(t * 0.0030, -t * 0.0020)).r, g2 = nz(sp * 2.3 - vec2(t * 0.0050, t * 0.0016) + 0.37).g, g3 = nz(mat2(0.8, 0.6, -0.6, 0.8) * sp * 5.7 + vec2(-t * 0.004, t * 0.007)).r, th = nz(sp * 1.3 + vec2(t * 0.002, 0.2)).b;
+      float gran = g2 * 0.45 + g3 * 0.55, cell = smoothstep(0.22, 0.68, gran), spot = smoothstep(0.26, 0.12, g1) * 0.35, limb = pow(mu, 0.5), disc = 1.0 - smoothstep(R - 1.2, R + 0.4, r);
+      vec3 hot = vec3(1.0, 0.95, 0.78), mid = vec3(1.0, 0.70, 0.26), rimC = vec3(1.0, 0.50, 0.13);
+      vec3 surf = mix(rimC * 0.80, mix(mid * 1.5, hot * (1.5 + 1.5 * limb * limb), 0.4 + 0.6 * cell), smoothstep(0.0, 1.0, mu * 1.15)) * (1.0 - spot * (1.0 - limb * 0.4)) * (1.0 + th * 0.5 * limb);
+      float w1 = nz(vec2(an / 6.2831853 * 3.0 + 0.11, x * 0.004 - t * 0.006)).r, w2 = nz(vec2(an / 6.2831853 * 2.0 + 0.6, x * 0.002 - t * 0.004)).g, edge = 1.0 - smoothstep(0.55, 1.0, r / H), prom = 0.0;
+      for (int i = 0; i < 5; i++) { float fi = float(i), a0 = h1(fi + 1.7) * 6.2831853, dA = abs(mod(an - a0 + 3.14159265, 6.2831853) - 3.14159265) * R, wd = R * (0.07 + 0.09 * h1(fi + 4.1)), hg = R * (0.07 + 0.10 * h1(fi + 9.3)), u = dA / wd;
+        float arch = hg * (1.0 - u * u), loop = exp(-pow((x - arch * 0.8) / (R * 0.014 + arch * 0.10), 2.0)) * step(u, 1.0) * smoothstep(1.0, 0.8, u) + exp(-x / (hg * 0.16)) * exp(-u * u * 2.5) * 0.35;
+        prom += loop * (0.55 + 0.6 * nz(vec2(an * 2.0 + fi, x * 0.02 - t * 0.02)).b); }
+      float cor = exp(-x / (R * 0.16)) * (0.50 + 0.45 * w1) + exp(-x / (R * 0.42)) * 0.15 * (0.55 + 0.75 * w2) + exp(-x / (R * 0.9)) * 0.028, pool = pow(max(0.0, 1.0 - r / H), 3.0) * 0.02;
+      vec3 air = (vec3(1.0, 0.74, 0.36) * cor + vec3(1.0, 0.62, 0.30) * pool + vec3(1.0, 0.55, 0.20) * min(prom, 1.4) * 0.9) * edge * (1.0 - disc);
+      c = (surf * disc + air) * tint * power;`;
 const zstarSheet = STAR.off ? null : (() => {
-  const mat = sheetMat({ glow: false, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 } }, head: `\n    uniform vec3 tint; uniform float power;`, frag: `
+  const mat = sheetMat({ glow: false, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 } }, head: `\n    uniform vec3 tint; uniform float power;`, frag: SUN.v ? SUN_FRAG : `
       vec2 p = vQ * ${STAR.half.toFixed(1)}; float r = length(p), ax = abs(p.x), ay = abs(p.y), R = ${STAR.half.toFixed(1)}; vec2 dq = abs(vec2(p.x + p.y, p.x - p.y)) * 0.7071;
       float heart = exp(-r * r / ${(STAR.heart * STAR.heart).toFixed(2)}), near = exp(-r / ${(STAR.heart * 2.4).toFixed(2)}) * 0.30, pool = pow(max(1.0 - r / R, 0.0), 3.0) * 0.055;
       float ray = exp(-ay * ay / 0.9) * pow(max(1.0 - ax / ${STAR.ray.toFixed(1)}, 0.0), 2.0) + exp(-ax * ax / 0.9) * pow(max(1.0 - ay / ${(STAR.ray * 0.7).toFixed(1)}, 0.0), 2.0) + 0.45 * (exp(-dq.y * dq.y / 0.7) * pow(max(1.0 - dq.x / ${(STAR.ray * 0.5).toFixed(1)}, 0.0), 2.0) + exp(-dq.x * dq.x / 0.7) * pow(max(1.0 - dq.y / ${(STAR.ray * 0.5).toFixed(1)}, 0.0), 2.0));
@@ -1978,6 +2014,7 @@ const zstarSheet = STAR.off ? null : (() => {
 const zstarZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
 function zstarPlace(w, to) {   // where the star hangs for swarm w, and its colour
   const q = zstarZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)) + (isBossWave(w) ? STAR.boss : 0); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
+  if (SUN.v === 'b') STARS.ty = SUN.ball[1] + Math.sqrt(Math.max(0, SUN.ball[2] * SUN.ball[2] - (STARS.tx - SUN.ball[0] * W) ** 2)) - 6;   // on the planet's edge
 }
 // Everything the star lights, set from where it stands now (STARS.x, y, col). k: 0 puts every number back to what it was
 // before there was a star (the docking bay, the simulation, the bench's switch, and while a picture is taken).
@@ -1990,6 +2027,14 @@ function zstarSet(k) {
   sun.position.set(ax * STAR.swing, S0.pos.y, S0.pos.z); sun.intensity = STAR.key; sun.color.copy(S0.col).lerp(S.col, STAR.tintKey);
   scene.environmentRotation.z = wrapAngle(Math.atan2(S0.pos.y, ax * STAR.swing) - S0.ang) * STAR.turn;
   u.skyL.value.set(lerp(-1, STAR.skyMax, (ax + 1) / 2) * STAR.sky[0], STAR.sky[1], STAR.sky[2]).setLength(Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2])); u.ambL.value.set(ax * STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(-ax * 0.5, -0.56, 0.66);
+  if (SUN.v) { const p = u.starP.value, n = Math.hypot(p.x, p.y) || 1, dx = p.x / n, dy = p.y / n, len = Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2]);
+    if (SUN.v === 'b') u.skyL.value.set(TX(S.x) - TX(SUN.ball[0] * W), TY(S.y) - TY(SUN.ball[1]), 0).setLength(1).setZ(SUN.back).setLength(len); else u.skyL.value.set(dx, dy, 0.22).setLength(len);
+    u.ambL.value.set(dx * 0.75, dy * 0.75, 0.42); u.ambO.value.set(-dx * 0.6, -dy * 0.6, 0.66); }
+}
+function sunBall() {   // b: the planet stays where it is, across the top of the field, and the sun stands on its edge
+  const S = STARS, k = (camBase + 1650) / camBase, cx = camera.position.x, cy = camera.position.y, m = planet.m, b = SKY.u.ball.value, r = SUN.ball[2] * k;
+  if (S.ballRun !== G.run) { S.ballRun = G.run; planetSet(0, r, 0, 0); const a = planet.u.air.value; a.setRGB(lerp(a.r, SUN.air[0], 0.35), lerp(a.g, SUN.air[1], 0.35), lerp(a.b, SUN.air[2], 0.35)); }
+  m.scale.setScalar(r * 2.7); m.position.x = b.x = cx + (TX(SUN.ball[0] * W) - cx) * k; m.position.y = b.y = cy + (TY(SUN.ball[1]) - cy) * k; b.z = r; planet.u.power.value = SUN.pw * SKY.dim * SKY.dim;
 }
 function zstarDraw() {   // the sheet, where the eye sees the star
   const S = STARS, m = zstarSheet, z = m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = m.material.uniforms;
@@ -2006,6 +2051,7 @@ function zstarStep(dt, room) {
   if (!S.on || S.run !== G.run) { S.on = true; S.run = G.run; S.x = S.tx; S.y = S.ty; S.col.copy(S.to); S.still = 0; }
   else if ((st !== 'play' || G.waveT < 0) && !reduceMotion) { const k = 1 - Math.exp(-STAR.ease * dt); S.x += (S.tx - S.x) * k; S.y += (S.ty - S.y) * k; S.col.lerp(S.to, k); }
   else if (st !== 'play' || G.waveT < 0) { S.x = S.tx; S.y = S.ty; S.col.copy(S.to); }   // asked for less motion: it is in its new place when the swarm arrives
+  if (SUN.v === 'b') sunBall();
   zstarSet(1); zstarDraw();
   if (!GFX.q && Math.abs(S.x - S.still) > 4 && Math.abs(S.tx - S.x) < 1) { S.still = S.x; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the star has come to rest
 }
@@ -10670,7 +10716,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { STAR, STARS, zstarStep, zstarSet, showTitle, ZONES, zstarPlace, zstarZone, zstarSheet, sun, parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { SUN, STAR, STARS, zstarStep, zstarSet, showTitle, ZONES, zstarPlace, zstarZone, zstarSheet, sun, parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
