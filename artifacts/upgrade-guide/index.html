@@ -107,7 +107,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <p class="lede">Everything that makes your ship stronger: all 35 boosters and all 20 ship modules, with what each one really does in numbers.</p>
     <div class="kinds">
       <div class="b"><h3>Boosters</h3><p>Last for one run. A shuttle brings a choice of three after swarms 1 and 4, then after every 6th swarm (10, 16 and so on), and you get a stronger choice each time you leave the station after a boss. Passing on all three pays <svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>10.</p><p><a href="#boosters">35 boosters</a></p></div>
-      <div class="m"><h3>Ship modules</h3><p>Yours for good. A new ship has 8; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with amber, at the station between runs.</p><p><a href="#modules">20 modules</a></p></div>
+      <div class="m"><h3>Ship modules</h3><p>Yours for good. A new ship has 10; each boss you destroy for the first time has the next one fitted (beating it again fits nothing). You raise their levels with amber, at the station between runs.</p><p><a href="#modules">20 modules</a></p></div>
     </div>
   </header>
 
@@ -364,7 +364,7 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <section class="part" id="modules" aria-labelledby="h-modules">
     <div class="part-head">
       <h2 id="h-modules">Ship modules</h2>
-      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever swarm it was. Buying every level of everything costs <b><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>14,495</b>.</p>
+      <p class="note">In the order you get them. Bosses count across all your runs: the first one you ever destroy fits the first module, whichever boss and whichever swarm it was. Buying every level of everything costs <b><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>14,725</b>.</p>
     </div>
     <div class="timeline">
       <div class="stop start">
@@ -463,6 +463,30 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
           </article>
         </div>
       </div>
+      <div class="stop start">
+        <div class="rail"><div class="mark"><small>FROM THE</small>Start</div></div>
+        <div class="body">
+          <article class="item module" id="module-reroll">
+            <div class="top"><h4>Reroll Chips</h4><span class="tag">Salvage</span></div>
+            <p class="says">+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.</p>
+            <div class="stats"><span>Fitted on a <b>new ship</b></span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>460</b> in all</span></div>
+            <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>60</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>140</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>260</li></ol>
+            <p class="detail">Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to 75%, then 90% on a second reroll of the same offer.</p>
+          </article>
+        </div>
+      </div>
+      <div class="stop start">
+        <div class="rail"><div class="mark"><small>FROM THE</small>Start</div></div>
+        <div class="body">
+          <article class="item module" id="module-mix">
+            <div class="top"><h4>Incendiary Mix</h4><span class="tag">Weapons</span></div>
+            <p class="says">Level 1: Anything you set on fire burns 20% longer than the base. Level 2: Anything you set on fire burns 40% longer than the base. Level 3: Anything you set on fire burns 60% longer than the base.</p>
+            <div class="stats"><span>Fitted on a <b>new ship</b></span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>585</b> in all</span></div>
+            <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>60</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>150</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>375</li></ol>
+            <p class="detail">Fires last 20%, 40% and 60% longer at levels 1, 2 and 3. It covers the Fire Drone, the Flame Cloud and the Laser Drone. The Flame Cloud still never finishes an enemy off.</p>
+          </article>
+        </div>
+      </div>
       <div class="stop">
         <div class="rail"><div class="mark"><small>BOSS</small>1</div></div>
         <div class="body">
@@ -526,82 +550,58 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <div class="stop">
         <div class="rail"><div class="mark"><small>BOSS</small>6</div></div>
         <div class="body">
-          <article class="item module" id="module-reroll">
-            <div class="top"><h4>Reroll Chips</h4><span class="tag">Salvage</span></div>
-            <p class="says">+1 booster reroll each run. A reroll is likelier to offer an upgrade to a booster you have.</p>
-            <div class="stats"><span>Fitted after your <b>6th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>230</b> in all</span></div>
-            <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>30</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>70</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>130</li></ol>
-            <p class="detail">Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to 75%, then 90% on a second reroll of the same offer.</p>
-          </article>
-        </div>
-      </div>
-      <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>7</div></div>
-        <div class="body">
           <article class="item module" id="module-head">
             <div class="top"><h4>Head Start</h4><span class="tag">Salvage</span></div>
             <p class="says">Pick a free booster before leaving the station.</p>
-            <div class="stats"><span>Fitted after your <b>7th</b> boss</span><span><b>1</b> level</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>300</b></span></div>
+            <div class="stats"><span>Fitted after your <b>6th</b> boss</span><span><b>1</b> level</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>300</b></span></div>
             
             <p class="detail">A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.</p>
           </article>
         </div>
       </div>
       <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>8</div></div>
+        <div class="rail"><div class="mark"><small>BOSS</small>7</div></div>
         <div class="body">
           <article class="item module" id="module-revive">
             <div class="top"><h4>Emergency Reboot</h4><span class="tag">Armor</span></div>
             <p class="says">Once per run, survive a killing blow.</p>
-            <div class="stats"><span>Fitted after your <b>8th</b> boss</span><span><b>1</b> level</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>300</b></span></div>
+            <div class="stats"><span>Fitted after your <b>7th</b> boss</span><span><b>1</b> level</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>300</b></span></div>
             
             <p class="detail">The blow that would end the run leaves you on 1 hull instead, untouchable for 2.5 seconds, and clears a circle round the ship (285 units): enemies and shots in it are destroyed, and a boss in it takes 80 damage.</p>
           </article>
         </div>
       </div>
       <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>9</div></div>
+        <div class="rail"><div class="mark"><small>BOSS</small>8</div></div>
         <div class="body">
           <article class="item module" id="module-bay">
             <div class="top"><h4>Ordnance Bay</h4><span class="tag">Specials</span></div>
             <p class="says">Level 1: Bombs, clouds and mines recharge 10% faster than the base. Level 2: Bombs, clouds and mines recharge 20% faster than the base. Level 3: Bombs, clouds and mines recharge 30% faster than the base.</p>
-            <div class="stats"><span>Fitted after your <b>9th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>975</b> in all</span></div>
+            <div class="stats"><span>Fitted after your <b>8th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>975</b> in all</span></div>
             <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>100</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>250</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>625</li></ol>
             <p class="detail">The wait for the next one is 9%, 17% and 23% shorter at levels 1, 2 and 3 (10%, 20% and 30% faster). It covers the EMP Bomb, Cluster Bomb, Eagle Strike, Minefield, Ball Lightning, Flame Cloud, Confusion Gas, Toxic Toot and Sentry Satellite. Not your guns, drones, Seeker Pod or thrusters.</p>
           </article>
         </div>
       </div>
       <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>10</div></div>
+        <div class="rail"><div class="mark"><small>BOSS</small>9</div></div>
         <div class="body">
           <article class="item module" id="module-charges">
             <div class="top"><h4>Blast Charges</h4><span class="tag">Weapons</span></div>
             <p class="says">Level 1: Your explosions reach 10% wider than the base. Level 2: Your explosions reach 20% wider than the base. Level 3: Your explosions reach 30% wider than the base.</p>
-            <div class="stats"><span>Fitted after your <b>10th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>780</b> in all</span></div>
+            <div class="stats"><span>Fitted after your <b>9th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>780</b> in all</span></div>
             <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>80</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>200</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>500</li></ol>
             <p class="detail">Blasts reach 10%, 20% and 30% further at levels 1, 2 and 3; their damage stays the same. It covers the Cluster Bomb and its small bombs, Eagle Strike's bombs, mines, Volatile Payload, Seeker Pod's missiles and the EMP Bomb's ring. Nothing that can hurt you grows: a red mine is no easier to touch.</p>
           </article>
         </div>
       </div>
       <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>11</div></div>
-        <div class="body">
-          <article class="item module" id="module-mix">
-            <div class="top"><h4>Incendiary Mix</h4><span class="tag">Weapons</span></div>
-            <p class="says">Level 1: Anything you set on fire burns 20% longer than the base. Level 2: Anything you set on fire burns 40% longer than the base. Level 3: Anything you set on fire burns 60% longer than the base.</p>
-            <div class="stats"><span>Fitted after your <b>11th</b> boss</span><span><b>3</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>585</b> in all</span></div>
-            <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>60</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>150</li><li><small>Level 3</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>375</li></ol>
-            <p class="detail">Fires last 20%, 40% and 60% longer at levels 1, 2 and 3. It covers the Fire Drone, the Flame Cloud and the Laser Drone. The Flame Cloud still never finishes an enemy off.</p>
-          </article>
-        </div>
-      </div>
-      <div class="stop">
-        <div class="rail"><div class="mark"><small>BOSS</small>12</div></div>
+        <div class="rail"><div class="mark"><small>BOSS</small>10</div></div>
         <div class="body">
           <article class="item module" id="module-amp">
             <div class="top"><h4>Booster Amp</h4><span class="tag">Salvage</span></div>
             <p class="says">Level 1: Boosters start at level 2. Level 2: Boosters start at level 3.</p>
-            <div class="stats"><span>Fitted after your <b>12th</b> boss</span><span><b>2</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>1800</b> in all</span></div>
+            <div class="stats"><span>Fitted after your <b>10th</b> boss</span><span><b>2</b> levels</span><span class="gold"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b>1800</b> in all</span></div>
             <ol class="levels" aria-label="Cost of each level"><li><small>Level 1</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>600</li><li><small>Level 2</small><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>1200</li></ol>
             <p class="detail">A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone's starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.</p>
           </article>

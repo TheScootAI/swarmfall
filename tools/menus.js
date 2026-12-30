@@ -47,7 +47,7 @@ const INIT = `(() => {
     has(id, ...w) { const e = $(id) || document.querySelector(id), x = e ? e.textContent.toLowerCase() : ''; return M.vis(id) && w.every(v => x.includes(String(v).toLowerCase())); },
     // The saves. rich: a pilot well into hive 1 (the Triad beaten, five modules earned), some of the Console still unknown.
     rich(more) { const s = S(), m = s.meta, up = { dmg: 3, hull: 1, shield: 1, rate: 2, speed: 1, simrate: 1, drone: 1, scrap: 2, twin: 1, reroll: 2 };
-      Object.assign(m, { scrap: 1234, best: 32, runs: 37, zone: 3, lastZone: 2, bossBeaten: 5, prologue: true, up, mods: [...m.mods, 'scrap', 'charge', 'twin', 'magnet', 'missile', 'reroll'] });
+      Object.assign(m, { scrap: 1234, best: 32, runs: 37, zone: 3, lastZone: 2, bossBeaten: 5, prologue: true, up, mods: [...m.mods, 'scrap', 'charge', 'twin', 'magnet', 'missile'] });
       for (const k in s.INTRO_TEXT) if (!['elite3', 'final', 'lancer'].includes(k)) m.seen[k] = true;
       s.UP.forEach((u, i) => { if (i % 4 !== 3) m.seenUp[u.id] = true; });
       Object.assign(m.stats, { kills: 4821, bosses: 21, shots: 61234, hits: 38720, bestKills: 612, bestScrap: 318, scrapTotal: 5410, kinds: { mite: 2410, wasp: 801, weaver: 402, splitter: 333, triplet: 290, beetle: 120, latcher: 61 } });
