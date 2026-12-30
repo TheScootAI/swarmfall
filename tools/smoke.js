@@ -2923,6 +2923,12 @@ const GROUPS = {
       return { n: ids.length, none, bad, low: !s.upxOn(ids[0])}; });
     check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and station module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
 
+    // a purchase writes the shop afresh: its pictures must be back before the screen is painted again, not one by one (the owner saw them flash)
+    const kept = await fx.evaluate(async () => { const s = window.__swarmfall, m = s.meta, old = [m.scrap, { ...m.up }], wait = async () => { for (let i = 0; i < 200 && s.UPX.want.length; i++) await new Promise(r => setTimeout(r, 50)); }, count = () => [document.querySelectorAll('#shop [data-upx]').length, document.querySelectorAll('#shop [data-upx].photo canvas').length];
+      m.scrap = 9999; s.openStation(); await wait(); const first = count(), shots = s.UPX.shots; document.querySelector('#shop .item.buy').click(); const bought = count(); document.getElementById('btnStationBack').click(); s.openStation(); const again = count(), more = s.UPX.shots - shots;
+      document.getElementById('btnStationBack').click(); m.scrap = old[0]; m.up = old[1]; return { first, bought, again, more }; });
+    check(kept.first[0] > 3 && [kept.first, kept.bought, kept.again].every(c => c[0] === c[1]) && kept.more === 0, 'the Upgrade bay\'s pictures stay up through a purchase and are there at once when it is opened again', JSON.stringify(kept));
+
     // Behind a nearly solid screen the field is drawn less often; its time goes by as before, and it is live again the moment the screen goes.
     // (Software rendering may not reach the real rate, so the count is taken at 4 a second, without the effects.)
     const drawn = id => fx.evaluate(id => new Promise(res => { const s = window.__swarmfall, B = s.BEHIND, d0 = B.draws, g0 = s.G.time, t0 = performance.now(); let n = 0, last = t0, long = 0;

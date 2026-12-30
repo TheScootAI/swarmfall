@@ -327,6 +327,10 @@ div.card{cursor:default}
 .stage>.shot{position:absolute;inset:0}
 .art.photo{position:relative;padding:0;overflow:hidden}
 .photo canvas{display:block;width:100%;height:100%}
+.photo canvas.new{animation:upxIn .2s ease-out}
+@keyframes upxIn{from{opacity:0}}
+[data-upx]:not(.photo)>.upic{animation:upxWait 1.2s step-end}   /* its picture is on the way: the well stays dark and the picture fades in, not a flat icon first and then a swap; the icon shows if none has come by then */
+@keyframes upxWait{from{opacity:0}}
 .photo::after{content:"";position:absolute;inset:0;border-radius:3px;pointer-events:none;box-shadow:inset 0 2px 0 rgba(var(--rgb,226,231,255),.85),inset 0 7px 9px -4px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6)}
 /* An upgrade's picture (upPic): one 48 grid, a key colour (currentColor, set by what holds it) and at most one colour
    that means something: e an enemy or its shot, g amber, r the repair cross. The classes are listed with PICS. */
@@ -968,7 +972,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.e06b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.cbb6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1247,7 +1251,7 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.11, whale2: 0.13, whalesad: 0.15 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.13, whale2: 0.155, whalesad: 0.175 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
 const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {}, pro: false };   // pro: the prologue's files are wanted
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
@@ -8023,7 +8027,7 @@ function show(id, focus) {
   for (const s of screens) $(s).hidden = s !== id;
   if (id) $(id).scrollTop = 0;
   if (id === 'scrTitle') bayRefresh();   // the stations' state lines and the fliers follow the save
-  fitScreens();
+  fitScreens(); upxBack();
   if (focus) $(focus).focus({ preventScroll: true }); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   padShown(id);   // a controller's ring starts on the screen's main control
 }
@@ -8863,6 +8867,7 @@ function upxShoot(id, cv) {
 function upxAsk(box, more) {
   if (!more) UPX.want.length = 0; if (UPX.off || GFX.q === 0 || !box) return;
   for (const el of box.querySelectorAll('[data-upx]')) if (UPSHOT[el.dataset.upx]) UPX.want.push({ id: el.dataset.upx, el, tries: 0 });
+  upxBack();
 }
 const upxTag = id => upxOn(id) ? ' data-upx="' + id + '"' : '';   // for a well's tag: it asks for the picture of `id`, if there is one
 // What a phone pays. A picture is drawn only when a well on screen asks for it, one a frame, on a frame the game draws
@@ -8879,14 +8884,22 @@ function upxKeep(name, cv) {
 }
 function upxLost() { if (UPX.rt) { UPX.rt.dispose(); UPX.glow.dispose(); UPX.rt = UPX.glow = null; } }   // the graphics chip's memory went: the buffers are made again by the next picture
 function upxPrime() { UPX.primed = true; if (UPX.off || GFX.q === 0 || UPX.shots) return; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; upxShoot('rapid', cv); } catch (e) { } }
+// A picture already drawn goes back into its well at once, before the screen is next painted: a screen is written afresh at
+// every purchase, and its pictures came back one by one, as if they were loading again (the owner: "the images flash a lot").
+// Called when a screen asks (upxAsk) and when it is shown (show: until then its wells have no size). Only new ones wait.
+function upxBack() { if (UPX.want.length && GFX.q > 0) UPX.want = UPX.want.filter(a => { const n = upxSize(a), cv = n && upxKept(n.name, a.el); if (cv) { cv.className = ''; upxSet(a.el, cv); } return !cv; }); }
+function upxSize(a) {   // the canvas a well needs, and the name it is kept under; null while its screen is not up
+  const key = GFX.q + ' ' + dpr(); if (key !== UPX.key) { UPX.key = key; UPX.got = {}; UPX.bytes = 0; }
+  const cw = a.el.clientWidth, ch = a.el.clientHeight, k = Math.min(3, Math.max(2, dpr()), canvas.width / (cw || 1), canvas.height / (ch || 1)), w = Math.floor(cw * k), h = Math.floor(ch * k);
+  return w && h ? { w, h, name: a.id + ' ' + w + ' ' + h } : null;
+}
+function upxKept(name, el) { const cv = UPX.got[name]; if (!cv || (cv.isConnected && cv.parentNode !== el)) return null; cv.upxAt = ++UPX.tick; return cv; }   // one canvas cannot be in two wells
+function upxSet(el, cv) { el.replaceChildren(cv); el.classList.add('photo'); }
 // From frame(), just before the frame is drawn: the next well gets its picture, the kept one if there is one of its size.
 function upxStep() {
   const a = UPX.want.shift(), el = a.el; if (!el.isConnected || GFX.q === 0 || renderer.getContext().isContextLost()) return;
-  const key = GFX.q + ' ' + dpr(); if (key !== UPX.key) { UPX.key = key; UPX.got = {}; UPX.bytes = 0; }
-  const cw = el.clientWidth, ch = el.clientHeight, k = Math.min(3, Math.max(2, dpr()), canvas.width / (cw || 1), canvas.height / (ch || 1)), w = Math.floor(cw * k), h = Math.floor(ch * k), name = a.id + ' ' + w + ' ' + h;
-  if (!w || !h) { if (++a.tries < 40) UPX.want.push(a); return; }   // its screen is not up yet
-  let cv = UPX.got[name]; if (cv && cv.isConnected && cv.parentNode !== el) cv = null;   // one canvas cannot be in two wells
-  try { if (!cv) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; upxShoot(a.id, cv); if (w * h <= UPX.keep) upxKeep(name, cv); } else cv.upxAt = ++UPX.tick; el.replaceChildren(cv); el.classList.add('photo'); }   // a card's is kept; a Console page's, which is large, is drawn each time
+  const n = upxSize(a); if (!n) { if (++a.tries < 40) UPX.want.push(a); return; }
+  try { let cv = upxKept(n.name, el); if (!cv) { cv = document.createElement('canvas'); cv.width = n.w; cv.height = n.h; cv.className = 'new'; upxShoot(a.id, cv); if (n.w * n.h <= UPX.keep) upxKeep(n.name, cv); } upxSet(el, cv); }   // a card's is kept; a Console page's, which is large, is drawn each time
   catch (e) { console.warn('booster picture', e); }   // the flat picture stays
   if (!UPX.want.length && UPX.rt) { UPX.rt.setSize(4, 4); UPX.glow.setSize(4, 4); }   // done: give the buffers' memory back
 }
@@ -10016,10 +10029,10 @@ function frame(now) {
   }
   // Every other screen but the title lies over the field at 88% and hides nearly all of it: drawing the field sixty times a
   // second there only warmed the phone. It is drawn BEHIND.rate times a second instead, with the time that has gone by, so
-  // it moves at its own pace; at once when a screen has just come or gone; and a paused frame is drawn once, as ever.
+  // it moves at its own pace; at once when a screen has just come or gone, or while its pictures are being drawn (one a frame, upxStep); and a paused frame is drawn once, as ever.
   if (!paused) {
     BEHIND.dt += dt; BEHIND.real += real;
-    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
+    if (screenUp && screenUp !== 'scrTitle' && screenUp === BEHIND.id && !UPX.want.length && now - BEHIND.at < 1000 / BEHIND.rate - 4) return;   // 4 ms short of it, or a frame that comes a hair early would wait for the next
     realDt = BEHIND.real;
   }
   if (screenUp === 'scrConsole') cxPics(BEHIND.real);   // before the frame, which paints over what it leaves on the canvas
