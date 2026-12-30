@@ -972,7 +972,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.aee1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.b10d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6465,38 +6465,55 @@ function updateLaser(dt) {
 // Their sparks are motes (mote()): round glowing dots that twinkle, and in the fire rise as embers.
 // (The fire was first five drawn tongues standing in a glowing bed, which read as a burning bowl: the owner's pictures
 // showed a smooth arc below with a pale crescent lying in it, and flat cut-out tongues. Commit 8f60011.)
+// WORK IN PROGRESS: the owner said of the ball of flame "It is just a flame": it must read as a CLOUD first, burning second.
+// Three to choose from, by the temporary FIRE_STYLE (?fire=a|b|c): A an ember puff (the Toot's billows, lit in their folds),
+// B burning gas (the gas's body with fire rolling inside), C a rolling fireball. The lines above about the flame are stale
+// until one is picked; the ball of flame is commit a099354. The owner, then: "Make it a bit brighter" (fireRamp's yellows).
 // (The gas was first tried as a whirl with two winding arms: the easiest to tell at a glance, but a spiral again, as the
 // torn gas was. It is in the branch's history, commit 19d2f09.)
 // (Before: glowing puffs with a lobed outline and rings of light, which looked flat and like a flower over the painted
 // sky; then torn sheets of smoke, of which the owner said "I like the older ones a bit better actually".)
-const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 } }, head: `
-    uniform vec3 color; uniform float opacity, time, kind, seed;`, frag: `
+const FIRE_STYLE = ({ b: 1, c: 2 })[new URLSearchParams(location.search).get('fire')] || 0;   // TEMPORARY, while the owner chooses a Flame Cloud: ?fire=a (the default), b or c
+const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 }, style: { value: FIRE_STYLE } }, head: `
+    uniform vec3 color; uniform float opacity, time, kind, seed, style;
+    vec3 fireRamp(float h, float sh, vec3 color) { vec3 c = mix(color * vec3(1.0, 1.16, 0.8) * sh, vec3(1.76, 1.2, 0.26), smoothstep(0.19, 0.68, h)); return mix(c, vec3(1.85, 1.62, 1.0), smoothstep(0.75, 1.12, h)); }   // deep orange (shaded), yellow, pale: never toward red`, frag: `
       float R = length(vQ); if (R > 1.0) discard;
       vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4), hc = color;
-      if (kind > 0.5 && kind < 1.5) {
-        vec2 s2 = vec2(seed, seed * 1.7); float yy = p.y + 0.14, up = smoothstep(-0.5, 0.7, p.y), lo = max(-yy, 0.0), op = clamp(opacity * 2.0, 0.0, 1.0);
-        vec3 wv = nz(vec2(p.x * 0.21 + t * 0.043, p.y * 0.13 - t * 0.19) + s2);   // one slow read, drifting sideways as it rises: it bends the lookups of the other two, so the columns wander, join and part
-        vec2 q = p + (wv.rg - 0.5) * vec2(0.55 + 0.6 * lo, 0.3); q.y -= lo * 0.45;   // below the middle it is bent more and stretched less: short curling licks, not long drips
-        vec3 a1 = nz(vec2(q.x * 0.5 - t * 0.031, q.y * 0.16 - t * 0.37) - s2), a2 = nz(vec2(q.x * 1.05 + t * 0.053, q.y * 0.33 - t * 0.61) + s2.yx);   // two reads stretched tall, streaming up at speeds that do not keep step, drifting opposite ways
-        float n = a1.r * 0.52 + (a2.g * 0.7 + (1.0 - abs(2.0 * a2.g - 1.0)) * 0.3) * 0.48 - 0.02, d = length(vec2(p.x * 1.02, yy * (yy > 0.0 ? 0.7 : 1.08)));   // the flame's value: the fine read is part ridged, which is what gives the tongues their points
-        float amp = mix(1.25, 1.85, up), f = mix(0.7, 0.72, smoothstep(-0.3, 0.5, p.y)) + (wv.r - 0.5) * 0.35 - d + (n - 0.5) * amp * (0.36 + 0.64 * smoothstep(0.28, 0.85, d)) - max(length(p) - 0.84 - 0.18 * up - (n - 0.5) * 0.7, 0.0) * 3.0 - smoothstep(0.8, 1.25, d) * 0.45 - (1.0 - op) * 0.9;   // worn away by distance from a middle set low (gently upward, steeply down), lumpy, never open in the core, and ended inside the sheet by an edge the noise breaks too; as it goes out (op) it burns down
-        cov = smoothstep(0.0, mix(0.13, 0.04, up), f);   // sharp at the tips, softer below
-        float vein = clamp(a1.b * 0.8 + a2.b * 0.6, 0.0, 1.0), in1 = smoothstep(0.0, 0.3, f), hn = smoothstep(0.27, 0.66, a2.r * 0.45 + a2.g * 0.55);
-        float ht = 0.05 + in1 * (0.12 + 0.48 * hn + 0.14 * smoothstep(0.9, 0.2, d) + vein * (0.03 + 0.4 * hn));   // heat: the hot streams yellow, a little hotter at the heart, pale only along the thin threads of the tile's blue where it is already hot
-        halo = exp(min(f, 0.0) * 8.0) * 0.4; cover = 0.12; hc = color * vec3(1.0, 1.3, 1.0);   // the glow keeps to the flame's own outline: a round one showed as a disc
-        col = mix(color * vec3(1.05, 1.22, 0.9), color * 1.15 + vec3(0.35, 0.48, 0.05), smoothstep(0.08, 0.56, ht)); col = mix(col, vec3(1.6, 1.4, 0.95), smoothstep(0.62, 1.0, ht)); col /= max(op, 0.45);   // orange (leaning to yellow, so a thin edge is never rust or red), yellow, pale
+      bool fire = kind > 0.5 && kind < 1.5;
+      if (fire && style > 1.5) {   // C, the rolling fireball: billows are born hot at the middle, roll outward growing and cooling, and sink back into the body at the rim; a loop, with no start
+        float E = 0.0, E2 = 0.0, em = 0.0, K = 12.0, H = 0.0; vec2 gs = vec2(0.0);
+        for (int i = 0; i < 10; i++) {
+          float fi = float(i), ph = fract(t * 0.21 + fi * 0.618 + seed), a = fi * 2.39996 + floor(t * 0.21 + fi * 0.618 + seed) * 1.7 + 0.5 * ph, d = 0.64 * ph, s = 0.22 + 0.2 * ph, w = smoothstep(0.0, 0.2, ph) * smoothstep(1.0, 0.7, ph), ht = 1.0 - ph;
+          if (i == 9) { d = 0.0; s = 0.72; w = 1.0; ht = 0.42; }
+          vec2 dd = p - d * vec2(cos(a), sin(a)); float e = w * exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s; H += e * ht; e = sqrt(e); em = max(em, e); E2 += e;
+        }
+        float z = log(max(E, 1e-4)) / K, lit = clamp(0.5 + 0.8 * dot(gs / max(E, 1e-4), vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0), hh = H / max(E, 1e-4);
+        cov = smoothstep(-0.04, 0.16, z); halo = pow(clamp(E, 0.0, 1.0), 0.3) * 0.8; cover = 0.2; hc = color * vec3(1.0, 1.2, 0.9);
+        col = fireRamp(hh * (0.35 + 0.5 * deep) + smoothstep(0.25, 0.75, 1.0 - em / max(E2, 1e-4)) * 0.4 * deep + exp(-dot(p, p) * 6.0) * 0.22, 0.6 + 0.55 * lit, color);
       } else {
-        bool gas = kind < 0.5; float E = 0.0, K = gas ? 8.0 : 13.0, sq = gas ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
+        bool gas = kind < 0.5 || (fire && style > 0.5); float E = 0.0, E2 = 0.0, em = 0.0, hp = 0.0, K = gas ? 8.0 : 13.0, sq = gas || fire ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
         for (int i = 0; i < 7; i++) {   // six billows round one: e is how far inside each, and they are joined softly, so E is the whole and gs the way its surface leans
           float fi = float(i), a, d, s; vec2 o = vec2(0.0);
           if (gas) { a = fi * 1.0472 + t * 0.6 + 0.3 * sin(t * 0.5 + fi * 2.1); d = 0.54 + 0.06 * sin(t * 0.9 + fi * 2.4); s = 0.27 + 0.09 * cos(fi * 3.14159) + 0.04 * sin(t * 1.3 + fi * 1.7); o = 0.12 * vec2(cos(t * 0.9), sin(t * 0.9)); }   // the gas's go round, each at its own size, and its middle goes round a little too
-          else { float pop = pow(0.5 + 0.5 * sin(t * 2.6 - fi * 2.2), 4.0); a = fi * 1.0472 + 0.4; d = 0.5 + 0.1 * pop; s = 0.38 + 0.1 * pop + 0.04 * h1(fi); }   // the Toot's stay put and swell in turn
+          else { float pop = pow(0.5 + 0.5 * sin(t * (fire ? 1.3 : 2.6) - fi * 2.2), fire ? 2.0 : 4.0); a = fi * 1.0472 + 0.4 + (fire ? t * 0.22 : 0.0); d = 0.5 + 0.1 * pop; s = 0.38 + 0.1 * pop + 0.04 * h1(fi) + (fire ? 0.09 * h1(fi + 7.0) - 0.05 : 0.0); }   // the Toot's stay put and swell in turn (the ember puff's too, slower, and they drift round)
           if (i == 6) { d = 0.0; s = gas ? 0.64 : 0.56; }
-          vec2 dd = pp - o - d * vec2(cos(a), sin(a) * (gas ? 1.0 : 0.8)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
+          vec2 dd = pp - o - d * vec2(cos(a), sin(a) * (gas || fire ? 1.0 : 0.8)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
+          hp += e * (0.5 + 0.5 * sin(t * 1.7 + fi * 2.4)); e = sqrt(e); em = max(em, e); E2 += e;
         }
         float z = log(E) / K, lit = clamp(0.5 + 0.8 * dot(gs / E, vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0);
         cov = smoothstep(-0.04, 0.16, z); halo = pow(clamp(E, 0.0, 1.0), 0.3);
-        if (gas) {
+        if (fire && !gas) {   // A, the ember puff: orange on the outside of each billow, the light in the folds between them and at the heart, breathing from billow to billow
+          float fold = clamp(1.0 - em / E2, 0.0, 1.0), br = hp / E;
+          cover = 0.2; halo *= 0.8; hc = color * vec3(1.0, 1.2, 0.9);
+          col = fireRamp(deep * (0.15 + 0.62 * smoothstep(0.25, 0.75, fold) * (0.55 + 0.6 * br) + 0.3 * br) + exp(-dot(p - 0.22 * vec2(cos(t * 0.7), sin(t * 0.7)), p - 0.22 * vec2(cos(t * 0.7), sin(t * 0.7))) * 7.0) * (0.22 + 0.08 * sin(t * 1.3)), 0.66 + 0.48 * lit, color);
+        } else if (fire) {   // B, the burning gas: the gas's round body, with fire rolling about inside it, kept well within its edge
+          vec3 wv = nz(vec2(p.x * 0.2 + t * 0.04, p.y * 0.14 - t * 0.12) + seed); vec2 q = p + (wv.rg - 0.5) * 0.6;
+          vec3 a1 = nz(vec2(q.x * 0.36 - t * 0.04, q.y * 0.32 - t * 0.14) - seed * 1.7);
+          float n = a1.r * 0.6 + a1.g * 0.4, in1 = smoothstep(0.05, 0.5, z);
+          z += (wv.g - 0.45) * 0.1 * smoothstep(0.2, 0.8, p.y); cov = smoothstep(-0.04, 0.16, z);   // the top edge just stirs
+          cover = 0.2; halo *= 0.8; hc = color * vec3(1.0, 1.2, 0.9);
+          col = fireRamp(in1 * (0.1 + 0.95 * smoothstep(0.2, 0.7, n)) + 0.12 * deep, 0.72 + 0.4 * lit, color);
+        } else if (gas) {
           vec2 ey = pp - 0.24 * vec2(cos(t * 0.9), sin(t * 0.9)); float rd = length(ey), ph = rd * 11.0 - t * 2.4, ring = 0.5 + 0.5 * sin(ph), in1 = smoothstep(0.1, 0.3, rd) * deep;   // rings of gas drift out from an eye that wanders round the middle, each lit on its upper left as a ridge would be
           lit = clamp(lit - 0.65 * cos(ph) * dot(ey / max(rd, 0.01), vec2(-0.68, 0.73)) * in1, 0.0, 1.0);
           cov *= 1.0 - 0.55 * (1.0 - ring) * in1; cover = 0.22;
