@@ -493,7 +493,7 @@ const GROUPS = {
         check(Math.abs(steps[0].bar - 0.6) < 0.03 && Math.abs(steps[1].bar - 0.3) < 0.03, b.name + ': the bar shows the health left in all its pieces', steps.map(x => x.bar).join(' then '));
         // destroying all four at once leaves the last one standing: it makes its last stand (the cube group covers it in detail),
         // and the fight ends only once its glow has gone and it is destroyed
-        await smash(); await page.waitForTimeout(600);
+        for (let k = 0; k < 8; k++) { await smashGen(2); if (await page.waitForFunction(() => window.__swarmfall.bossBodies() === 1, null, { timeout: 2500 }).then(() => true, () => false)) break; } await page.waitForTimeout(600);   // shot again until it has, as above: a loaded machine can carry a piece clear of its shot
         const last = await page.evaluate(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); return { n: s.bossBodies(), fin: e && e.fin, down: s.G.bossDown, bar: +(document.querySelector('#bossbar i').style.transform.match(/[\d.]+/) || [1])[0] }; });
         check(last.n === 1 && last.fin >= 1 && !last.down && Math.abs(last.bar - 0.075) < 0.02, b.name + ': the last quarter left makes its last stand and the fight goes on, the bar at its share', JSON.stringify(last));
         await page.waitForFunction(() => { const s = window.__swarmfall, e = s.G.enemies.find(o => !o.dead && o.def.boss); s.P.inv = 9; s.G.revive = 1; return !e || e.fin === 3; }, null, { timeout: 15000 }).catch(() => {});
@@ -2922,6 +2922,12 @@ const GROUPS = {
       for (const id of ids) if (s.UPSHOT[id]) { const cv = document.createElement('canvas'); cv.width = cv.height = 48; try { s.upxShoot(id, cv); const d = cv.getContext('2d').getImageData(0, 0, 48, 48).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo < 120) bad.push(id + ' is blank'); } catch (e) { bad.push(id + ': ' + e.message); } }
       return { n: ids.length, none, bad, low: !s.upxOn(ids[0])}; });
     check(pics.n > 50 && !pics.none.length && !pics.bad.length && !pics.low, 'every booster and station module has a picture of the game\'s own models, and each is drawn without an error', JSON.stringify(pics).slice(0, 300));
+
+    // a purchase writes the shop afresh: its pictures must be back before the screen is painted again, not one by one (the owner saw them flash)
+    const kept = await fx.evaluate(async () => { const s = window.__swarmfall, m = s.meta, old = [m.scrap, { ...m.up }], wait = async () => { for (let i = 0; i < 200 && s.UPX.want.length; i++) await new Promise(r => setTimeout(r, 50)); }, count = () => [document.querySelectorAll('#shop [data-upx]').length, document.querySelectorAll('#shop [data-upx].photo canvas').length];
+      m.scrap = 9999; s.openStation(); await wait(); const first = count(), shots = s.UPX.shots; document.querySelector('#shop .item.buy').click(); const bought = count(); document.getElementById('btnStationBack').click(); s.openStation(); const again = count(), more = s.UPX.shots - shots;
+      document.getElementById('btnStationBack').click(); m.scrap = old[0]; m.up = old[1]; return { first, bought, again, more }; });
+    check(kept.first[0] > 3 && [kept.first, kept.bought, kept.again].every(c => c[0] === c[1]) && kept.more === 0, 'the Upgrade bay\'s pictures stay up through a purchase and are there at once when it is opened again', JSON.stringify(kept));
 
     // Behind a nearly solid screen the field is drawn less often; its time goes by as before, and it is live again the moment the screen goes.
     // (Software rendering may not reach the real rate, so the count is taken at 4 a second, without the effects.)
