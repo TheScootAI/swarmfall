@@ -972,7 +972,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.e7dc';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.fc5f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6446,74 +6446,57 @@ function updateLaser(dt) {
 }
 
 // ---- clouds (Confusion Gas and Flame Cloud) ----
-// A cloud is one soft, lit shape drawn by a small shader, and each kind has a shape and a motion of its own, to be told by
-// those alone (kind: 0 gas, 1 flame, 2 the Toxic Toot):
+// A cloud is drawn by a small shader, and each kind has a shape and a motion of its own (kind: 0 gas, 1 flame, 2 the
+// Toxic Toot):
 //   the Confusion Gas is a round puff with smaller ones going round it, and rings of lighter gas drifting out from a
 //   bright eye that wanders round its middle;
-//   the Flame Cloud is a floating ball of flame with nothing under it: the noise tile, stretched tall and streaming up,
-//   is worn away by a threshold that rises with the distance from a middle set a little low, so the outline comes from
-//   the noise itself: long tongues that taper above, short curling licks below, gaps toward the edge and no clean arc
-//   anywhere. The same value is its heat: orange at the edges, yellow where it runs hot, pale along a few climbing veins;
-//   at the end it burns down to nothing and does not just dim;
-//   the Toxic Toot is a comic puff: seven round billows that swell in turn, with three wavy lines of smell rising off it.
-// They are lit from the upper left, as the models are, so they have a bright side and a dull one, and each ends in a soft
-// glow of its own colour that is painted here (the sheet is on no glow layer: a shape this big would flood the screen).
-// The body covers a little of what is behind it, so it keeps its colour over a bright planet; the rest is light added.
-// It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. The working radius is at 0.8 of
-// the sheet (p = 1), and everything but the glow and the tips of the flames and the smell stays inside it. seed: so that
-// two clouds out together do not move in step. The fire reads the noise tile three times (one slow read bends the other two); the other two read nothing.
+//   the Toxic Toot is a comic puff: seven round billows that swell in turn, with three wavy lines of smell rising off it;
+//   the Flame Cloud is a burning cloud: a round, puffy body like the gas's with its billows evened out, a vivid orange,
+//   with fire rolling about inside it (yellow where it is hottest) that never goes out and never reaches the edge.
+// All three are lit from the upper left, as the models are, and each ends in a soft glow of its own colour that
+// is painted here (the sheet is on no glow layer: a shape this big would flood the screen). The body covers a little of
+// what is behind it, so it keeps its colour over a bright planet; the rest is light added. All hang just behind the
+// enemies (cloudPut), so they and their fire stay plain in them. The working radius is at 0.8 of the sheet (p = 1), and
+// everything of the two but the glow and the smell stays inside it. seed: so that two out together do not move in step.
 // Their sparks are motes (mote()): round glowing dots that twinkle, and in the fire rise as embers.
-// (The fire was first five drawn tongues standing in a glowing bed, which read as a burning bowl: the owner's pictures
-// showed a smooth arc below with a pale crescent lying in it, and flat cut-out tongues. Commit 8f60011.)
-// WORK IN PROGRESS: the owner said of the ball of flame "It is just a flame": it must read as a CLOUD first, burning second.
-// Three to choose from, by the temporary FIRE_STYLE (?fire=a|b|c): A an ember puff (the Toot's billows, lit in their folds),
-// B burning gas (the gas's body with fire rolling inside), C a rolling fireball. The lines above about the flame are stale
-// until one is picked; the ball of flame is commit a099354. The owner, then: "Make it a bit brighter", "Brighter orange" (fireRamp: the light is in the orange, yellow only where hottest, pale hardly at all).
+// (The Flame Cloud was, in turn: torn burning gas; five drawn tongues in a glowing bed, "a burning bowl"; a ball of flame cut
+// from the noise, of which the owner said "It is just a flame" (look-cloud, a099354); then three clouds to choose from, an
+// ember puff, this one and a rolling fireball (9e39362): the owner chose this.)
 // (The gas was first tried as a whirl with two winding arms: the easiest to tell at a glance, but a spiral again, as the
-// torn gas was. It is in the branch's history, commit 19d2f09.)
-// (Before: glowing puffs with a lobed outline and rings of light, which looked flat and like a flower over the painted
-// sky; then torn sheets of smoke, of which the owner said "I like the older ones a bit better actually".)
-const FIRE_STYLE = ({ b: 1, c: 2 })[new URLSearchParams(location.search).get('fire')] || 0;   // TEMPORARY, while the owner chooses a Flame Cloud: ?fire=a (the default), b or c
-const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 }, style: { value: FIRE_STYLE } }, head: `
-    uniform vec3 color; uniform float opacity, time, kind, seed, style;
-    vec3 fireRamp(float h, float sh, vec3 color) { vec3 c = mix(color * vec3(1.42, 1.6, 0.7) * sh, vec3(1.85, 1.12, 0.2), smoothstep(0.3, 0.85, h)); return mix(c, vec3(1.9, 1.55, 0.8), smoothstep(0.95, 1.3, h)); }   // deep orange (shaded), yellow, pale: never toward red`, frag: `
+// torn gas was. It is in the branch look-cloud's history, commit 19d2f09.)
+const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 } }, head: `
+    uniform vec3 color; uniform float opacity, time, kind, seed;`, frag: `
       float R = length(vQ); if (R > 1.0) discard;
-      vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4), hc = color;
-      bool fire = kind > 0.5 && kind < 1.5;
-      if (fire && style > 1.5) {   // C, the rolling fireball: billows are born hot at the middle, roll outward growing and cooling, and sink back into the body at the rim; a loop, with no start
-        float E = 0.0, E2 = 0.0, em = 0.0, K = 12.0, H = 0.0; vec2 gs = vec2(0.0);
-        for (int i = 0; i < 10; i++) {
-          float fi = float(i), ph = fract(t * 0.21 + fi * 0.618 + seed), a = fi * 2.39996 + floor(t * 0.21 + fi * 0.618 + seed) * 1.7 + 0.5 * ph, d = 0.64 * ph, s = 0.22 + 0.2 * ph, w = smoothstep(0.0, 0.2, ph) * smoothstep(1.0, 0.7, ph), ht = 1.0 - ph;
-          if (i == 9) { d = 0.0; s = 0.72; w = 1.0; ht = 0.42; }
-          vec2 dd = p - d * vec2(cos(a), sin(a)); float e = w * exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s; H += e * ht; e = sqrt(e); em = max(em, e); E2 += e;
+      vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4);
+      if (kind > 0.5 && kind < 1.5) {   // the fire: a burning cloud. The gas's kind of body, its billows evened out so the whole stays round, with fire rolling about inside it
+        float E = 0.0, E2 = 0.0, em = 0.0, K = 8.0; vec2 gs = vec2(0.0);
+        for (int i = 0; i < 7; i++) {   // six even billows going slowly round one
+          float fi = float(i), an = fi * 1.0472 + t * 0.32 + 0.2 * sin(t * 0.5 + fi * 2.1), d = 0.54 + 0.035 * sin(t * 0.9 + fi * 2.4), s = 0.33 + 0.03 * sin(t * 1.1 + fi * 1.7);
+          if (i == 6) { d = 0.0; s = 0.68; }
+          vec2 dd = p - d * vec2(cos(an), sin(an)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s; e = sqrt(e); em = max(em, e); E2 += e;
         }
-        float z = log(max(E, 1e-4)) / K, lit = clamp(0.5 + 0.8 * dot(gs / max(E, 1e-4), vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0), hh = H / max(E, 1e-4);
-        cov = smoothstep(-0.04, 0.16, z); halo = pow(clamp(E, 0.0, 1.0), 0.3) * 0.8; cover = 0.2; hc = color * vec3(1.3, 1.5, 0.8);
-        col = fireRamp(hh * (0.35 + 0.5 * deep) + smoothstep(0.25, 0.75, 1.0 - em / max(E2, 1e-4)) * 0.4 * deep + exp(-dot(p, p) * 6.0) * 0.22, 0.78 + 0.32 * lit, color);
+        float z = log(E) / K, lit = clamp(0.5 + 0.8 * dot(gs / E, vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0), fold = smoothstep(0.3, 0.8, 1.0 - em / E2), in1 = smoothstep(0.06, 0.42, z);
+        vec2 s2 = vec2(seed, seed * 1.7); vec3 wv = nz(vec2(p.x * 0.2 + t * 0.05, p.y * 0.16 - t * 0.11) + s2); vec2 q = p + (wv.rg - 0.5) * 0.6;   // one slow read bends the other two, which roll through the cloud at two sizes and two paces, rising: so there is always fire somewhere, and never one patch
+        float n = nz(vec2(q.x * 0.3 - t * 0.05, q.y * 0.27 - t * 0.17) - s2).r * 0.42 + nz(vec2(q.x * 0.74 + t * 0.06, q.y * 0.6 - t * 0.26) + s2.yx).g * 0.58;
+        vec2 h1p = p - 0.34 * vec2(cos(t * 0.8), sin(t * 1.1)), h2p = p + 0.3 * vec2(cos(t * 0.6 + 2.0), sin(t * 0.9));   // and two warm places that wander, so it can never go out
+        n += 0.12 * (exp(-dot(h1p, h1p) * 7.0) + exp(-dot(h2p, h2p) * 7.0));
+        float h = in1 * (0.12 + 1.05 * smoothstep(0.4, 0.8, n)) + 0.1 * deep, sh = (0.66 + 0.5 * lit) * (1.0 - 0.2 * fold * (1.0 - in1 * 0.5));   // soft light and shade between the billows, as the gas and the Toot have
+        col = mix(color * vec3(1.42, 1.6, 0.7) * sh, vec3(1.85, 1.12, 0.2), smoothstep(0.3, 0.85, h)); col = mix(col, vec3(1.9, 1.55, 0.8), smoothstep(0.95, 1.3, h));   // a vivid orange (leaning a little to yellow: never rust, never red), yellow only where it is hottest, pale hardly at all
+        float op = clamp(opacity * 2.0, 0.0, 1.0); col *= mix(vec3(1.0, 1.3, 1.0), vec3(1.0), op) / max(op, 0.55);   // going out, it keeps its light until late and leans to yellow, so it never fades through rust
+        cov = smoothstep(-0.04, 0.16, z);
+        a = cov * fade * opacity * 0.2; c = (col * cov * 1.15 + color * vec3(1.3, 1.5, 0.8) * pow(clamp(E, 0.0, 1.0), 0.3) * 0.8 * (1.0 - cov) * 0.5) * fade * opacity;
       } else {
-        bool gas = kind < 0.5 || (fire && style > 0.5); float E = 0.0, E2 = 0.0, em = 0.0, hp = 0.0, K = gas ? 8.0 : 13.0, sq = gas || fire ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
+        bool gas = kind < 0.5; float E = 0.0, K = gas ? 8.0 : 13.0, sq = gas ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
         for (int i = 0; i < 7; i++) {   // six billows round one: e is how far inside each, and they are joined softly, so E is the whole and gs the way its surface leans
           float fi = float(i), a, d, s; vec2 o = vec2(0.0);
           if (gas) { a = fi * 1.0472 + t * 0.6 + 0.3 * sin(t * 0.5 + fi * 2.1); d = 0.54 + 0.06 * sin(t * 0.9 + fi * 2.4); s = 0.27 + 0.09 * cos(fi * 3.14159) + 0.04 * sin(t * 1.3 + fi * 1.7); o = 0.12 * vec2(cos(t * 0.9), sin(t * 0.9)); }   // the gas's go round, each at its own size, and its middle goes round a little too
-          else { float pop = pow(0.5 + 0.5 * sin(t * (fire ? 1.3 : 2.6) - fi * 2.2), fire ? 2.0 : 4.0); a = fi * 1.0472 + 0.4 + (fire ? t * 0.22 : 0.0); d = 0.5 + 0.1 * pop; s = 0.38 + 0.1 * pop + 0.04 * h1(fi) + (fire ? 0.09 * h1(fi + 7.0) - 0.05 : 0.0); }   // the Toot's stay put and swell in turn (the ember puff's too, slower, and they drift round)
+          else { float pop = pow(0.5 + 0.5 * sin(t * 2.6 - fi * 2.2), 4.0); a = fi * 1.0472 + 0.4; d = 0.5 + 0.1 * pop; s = 0.38 + 0.1 * pop + 0.04 * h1(fi); }   // the Toot's stay put and swell in turn
           if (i == 6) { d = 0.0; s = gas ? 0.64 : 0.56; }
-          vec2 dd = pp - o - d * vec2(cos(a), sin(a) * (gas || fire ? 1.0 : 0.8)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
-          hp += e * (0.5 + 0.5 * sin(t * 1.7 + fi * 2.4)); e = sqrt(e); em = max(em, e); E2 += e;
+          vec2 dd = pp - o - d * vec2(cos(a), sin(a) * (gas ? 1.0 : 0.8)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
         }
         float z = log(E) / K, lit = clamp(0.5 + 0.8 * dot(gs / E, vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0);
         cov = smoothstep(-0.04, 0.16, z); halo = pow(clamp(E, 0.0, 1.0), 0.3);
-        if (fire && !gas) {   // A, the ember puff: orange on the outside of each billow, the light in the folds between them and at the heart, breathing from billow to billow
-          float fold = clamp(1.0 - em / E2, 0.0, 1.0), br = hp / E;
-          cover = 0.2; halo *= 0.8; hc = color * vec3(1.3, 1.5, 0.8);
-          col = fireRamp(deep * (0.15 + 0.62 * smoothstep(0.25, 0.75, fold) * (0.55 + 0.6 * br) + 0.3 * br) + exp(-dot(p - 0.22 * vec2(cos(t * 0.7), sin(t * 0.7)), p - 0.22 * vec2(cos(t * 0.7), sin(t * 0.7))) * 7.0) * (0.22 + 0.08 * sin(t * 1.3)), 0.78 + 0.32 * lit, color);
-        } else if (fire) {   // B, the burning gas: the gas's round body, with fire rolling about inside it, kept well within its edge
-          vec3 wv = nz(vec2(p.x * 0.2 + t * 0.04, p.y * 0.14 - t * 0.12) + seed); vec2 q = p + (wv.rg - 0.5) * 0.6;
-          vec3 a1 = nz(vec2(q.x * 0.36 - t * 0.04, q.y * 0.32 - t * 0.14) - seed * 1.7);
-          float n = a1.r * 0.6 + a1.g * 0.4, in1 = smoothstep(0.05, 0.5, z);
-          z += (wv.g - 0.45) * 0.1 * smoothstep(0.2, 0.8, p.y); cov = smoothstep(-0.04, 0.16, z);   // the top edge just stirs
-          cover = 0.2; halo *= 0.8; hc = color * vec3(1.3, 1.5, 0.8);
-          col = fireRamp(in1 * (0.1 + 0.95 * smoothstep(0.2, 0.7, n)) + 0.12 * deep, 0.78 + 0.32 * lit, color);
-        } else if (gas) {
+        if (gas) {
           vec2 ey = pp - 0.24 * vec2(cos(t * 0.9), sin(t * 0.9)); float rd = length(ey), ph = rd * 11.0 - t * 2.4, ring = 0.5 + 0.5 * sin(ph), in1 = smoothstep(0.1, 0.3, rd) * deep;   // rings of gas drift out from an eye that wanders round the middle, each lit on its upper left as a ridge would be
           lit = clamp(lit - 0.65 * cos(ph) * dot(ey / max(rd, 0.01), vec2(-0.68, 0.73)) * in1, 0.0, 1.0);
           cov *= 1.0 - 0.55 * (1.0 - ring) * in1; cover = 0.22;
@@ -6523,8 +6506,8 @@ const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true,
           cov = max(cov, ln * 0.6); cover = 0.3;
           col = mix(color * (0.36 + 0.62 * smoothstep(0.2, 0.8, lit) + 0.1 * deep) + pale * 0.35 * smoothstep(0.7, 0.97, lit) * (1.0 - deep * 0.5), pale * 1.1, ln * 0.55);
         }
-      }
-      a = cov * fade * opacity * cover; c = (col * cov * 1.15 + hc * halo * (1.0 - cov) * 0.5) * fade * opacity;` });
+        a = cov * fade * opacity * cover; c = (col * cov * 1.15 + color * halo * (1.0 - cov) * 0.5) * fade * opacity;
+      }` });
 const CLOUD_Z = -20, cloudPut = c => { const k = bayK(CLOUD_Z); c.mesh.position.set(TX(c.x) * k, TY(c.y) * k, CLOUD_Z); c.mesh.scale.set(c.r * 2.5 * k, c.r * 2.5 * k, 1); };   // behind the enemies, and that much further out and larger, so it is seen exactly where it works
 const CLOUD_COL = [0x9bff2e, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas (a sharp chartreuse, well away from the repair cross's green), 1 is flame
 const clouds = [];
