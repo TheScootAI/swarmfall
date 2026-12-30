@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.0d6f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.01aa';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3253,12 +3253,12 @@ const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], g
 // it ages, gutters, falls in on itself and goes out; in the dark they come for the ship, in streams; then another star kindles elsewhere. Every number is here.
 // stars: where each is (shares of the field), its radius, how many moths its cloud is made up to, how long it burns, how many go in one stream in the dark after it (dark: at least that many come then; if fewer are left, more come out of the dark to make them up),
 // and how many of its moths may be winding up a fan at once (0: none fire). wheel: its moths go round in even rings.
-const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 9, stream: 3, dark: 6, fans: 0 }, { x: 0.36, y: 0.33, r: 12, n: 15, lit: 10, stream: 4, dark: 8, fans: 1 }, { x: 0.5, y: 0.29, r: 16, n: 21, lit: 12, stream: 5, dark: 10, fans: 1, wheel: true }],
-  hp: 0.67, fanGap: 3.2, hold: 0.4, kindle: 2.6, catch: 0.68, min: 6, gutter: 2.3, dips: 3, dip: [0.5, 0.12], fall: 0.45, sky: [0.5, 0.1], skyRate: 1.8,   // hp: a moth's health here, as a share of its own (there are more of them). sky: how much of the backdrop's light is left while a star burns, and in the dark
+const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 8, stream: 3, dark: 6, fans: 0 }, { x: 0.36, y: 0.33, r: 12, n: 15, lit: 9, stream: 4, dark: 8, fans: 1 }, { x: 0.5, y: 0.29, r: 16, n: 21, lit: 11, stream: 5, dark: 10, fans: 1, wheel: true }],
+  hp: 0.66, fanGap: 3.2, fanFar: 50, hold: 0.4, kindle: 2.6, catch: 0.68, min: 6, gutter: 2.3, dips: 3, dip: [0.5, 0.12], fall: 0.45, sky: [0.5, 0.1], skyRate: 1.8,   // hp: a moth's health here, as a share of its own (there are more of them). sky: how much of the backdrop's light is left while a star burns, and in the dark
   life: { hue: 0.55, swell: 1.25, from: 0.55, dim: 0.85 }, pool: 120, drift: [12, 0.21, 7, 0.33], z: -26,
   join: 0.3, orbit: { ring: [30, 104], rate: [2.3, 0.6], speed: 150, ell: [1.12, 0.84], loose: 1.3, lost: [1.4, 0.3], bank: 0.55 },
   wheel: { rings: [[42, 1.5, 5], [76, 0.95, 7], [110, 0.62, 9]], zig: 0.25 },   // each ring: how far out, how fast it turns, how many it holds
-  rush: { rest: 1.2, warn: 0.6, gap: 0.22, every: 1.7, past: 0.5, speed: 195, lead: 70, until: 0.5, max: 22 },
+  rush: { rest: 1.2, warn: 0.8, gap: 0.22, every: 1.7, past: 0.62, speed: 195, lead: 30, until: 0.5, edge: 0.3, slant: 0.42, lock: 190, max: 22 },
   eye: 0.5, ship: [60, 0.3], wing: [1.0, 80, 24], amber: 2 };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
@@ -5946,7 +5946,7 @@ function mothPerch(e, far) {
 // May it stop and open its wings now? Never more than fan.most at once, counted afresh each time (one destroyed or knocked out mid-warning frees its turn at once).
 function mothMayOpen(e) {
   const Q = MOTH, F = Q.fan; if (G.state !== 'play' || !P.alive || G.time - MOTHS.openAt < (STARLETS.on ? STARLET.fanGap : F.gap) || e.y < Q.top - 8 || e.y > H * Q.low + 8 || e.x < 16 || e.x > W - 16) return false;
-  if (STARLETS.on && STARLETS.phase !== 'lit') return false;
+  if (STARLETS.on && (STARLETS.phase !== 'lit' || e.y < STARLETS.y + STARLET.fanFar)) return false;   // only a moth on the ship's side of the star, clear of its glow: red fire is never born in the light
   let n = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (!o.dead && o.mo && o.mo.mode === 'open' && o.state === 'dive') n++; }
   return n < (STARLETS.on ? STARLET.stars[STARLETS.i].fans : F.most);
 }
@@ -5983,7 +5983,7 @@ function mothFly(e, dt) {
   let wx, wy;
   if (rush) {   // one of a stream: at where the ship was when it set off (it leans after the ship only a little, and only high up), and on past it
     const R = STARLET.rush; if (e.y < H * R.until) m.ax += clamp(P.x - m.ax, -R.lead * dt, R.lead * dt);
-    if (e.y < P.y - 60) { const dx = m.ax - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1; m.hx = dx / d; m.hy = dy / d; }
+    if (e.y < P.y - R.lock) { const dx = m.ax - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1; m.hx = clamp(dx / d, -R.slant, R.slant); m.hy = Math.sqrt(1 - m.hx * m.hx); }   // never a steep slant, and its line is set well above the ship: nothing sweeps along the ship's row
     const q = Math.min(1, 3 * dt); m.cx += (m.hx * R.speed - m.cx) * q; m.cy += (m.hy * R.speed - m.cy) * q;
   } else if (dive) {   // down at the ship as any diver, still fluttering
     const sp = e.def.speed * (1 + Math.min(0.2, G.wave * 0.005)), low = e.y < H * 0.58 ? 1 : DIVE.low;
@@ -6068,7 +6068,7 @@ function starKindle(i) {   // a new star, elsewhere: the moths left peel away to
 }
 // A stream: a few moths that are near one another, from one side and then the other, each a moment behind the last. They stop and their eyes light first.
 function starStream(k) {
-  const R = STARLET.rush, Z = STARLETS, L = G.enemies; let seed = null, n = 0; Z.side = -Z.side;
+  const R = STARLET.rush, Z = STARLETS, L = G.enemies; let seed = null, n = 0; Z.side = P.x > W * (1 - R.edge) ? 1 : P.x < W * R.edge ? -1 : -Z.side;   // from one side and then the other; but a ship near an edge gets the moths of its own side, which come nearly straight down, never a slanting line that walls it into the corner
   for (let i = 0; i < L.length; i++) { const e = L[i], m = e.mo; if (e.dead || !m || m.mode !== 'roam' || m.went || e.emp > 0 || e.state !== 'dive' || e.y < 24 || e.x < 12 || e.x > W - 12) continue; if (!seed || (e.x - seed.x) * Z.side > 0) seed = e; }
   if (!seed) return 0;
   for (; n < k; n++) { let best = null, bd = 1e9; for (let i = 0; i < L.length; i++) { const e = L[i], m = e.mo; if (e.dead || !m || m.mode !== 'roam' || m.went || e.emp > 0 || e.state !== 'dive' || e.y < 24 || e.x < 12 || e.x > W - 12) continue; const d = (e.x - seed.x) ** 2 + (e.y - seed.y) ** 2; if (d < bd) { bd = d; best = e; } }
