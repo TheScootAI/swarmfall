@@ -2693,6 +2693,71 @@ const GROUPS = {
     check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 5 && later.lancers === 3, 'on swarm 73, its second visit: six balls a spread, five mites a wedge, up to three lancers', JSON.stringify(later));
     await page.context().close();
   },
+  // The moth: a trial enemy, on the bench only ("Moths: off / one / a few / a crowd"). Its look and feel, and a first attack.
+  moth: async () => {
+    const { page } = await open(STEPQ, PHONE, STEP);
+    // 1. off means off: the bench says so by default, a swarm has no moth in it, and a real run never reads the setting
+    const off = await page.evaluate(() => { const s = window.__swarmfall, out = {}; s.openDebug(); out.label = document.getElementById('dbgMoth').textContent; out.saved = s.DBG.moth;
+      const kinds = () => { const k = {}; for (const e of s.G.enemies) if (!e.dead) k[e.type] = (k[e.type] || 0) + 1; return k; };
+      __go(3); __step(600); out.kinds = kinds(); out.sent = s.MOTHS.sent;
+      s.DBG.moth = 2; out.boss = s.mothWave([...Array(30).keys()].find(n => s.isBossWave(n))); out.chase = s.mothWave(s.CHASE.on[0]); out.plain = s.mothWave(3); s.G.test = false; out.real = s.mothWave(3); s.G.test = true;
+      out.console = !!(s.CODEX.foe.moth || (s.CX_ORDER && JSON.stringify(s.CX_ORDER).includes('moth')) || s.BAY.types.moth || s.INTRO_TEXT.moth || s.INTRO_NAME.moth); out.trial = s.ET.moth.trial === true; return out; });
+    check(off.label === 'Moths: off' && off.saved === 0 && !off.kinds.moth && off.kinds.mite > 0 && off.sent === 0, 'moths: off by default, and then a swarm is the usual one with no moth in it', JSON.stringify(off));
+    check(off.plain && !off.boss && !off.chase && !off.real, 'moths: the bench setting fills an ordinary swarm of a test run only: never a boss swarm, the migration or a real run', JSON.stringify(off));
+    check(off.trial && !off.console, 'moths: a trial enemy, with no Console entry, introduction or place at the title windows', JSON.stringify(off));
+    // 2. the bench's button cycles off, one, a few, a crowd, and is remembered; each setting sends that many
+    const bench = await page.evaluate(() => { const s = window.__swarmfall, b = document.getElementById('dbgMoth'), out = { says: [], n: [] }; s.G.state = 'title'; s.DBG.moth = 0; s.openDebug();
+      for (let i = 0; i < 4; i++) { b.click(); out.says.push(b.textContent); } out.stored = JSON.parse(localStorage.getItem('swarmfall.debug') || '{}').moth;
+      for (const k of [1, 2, 3]) { s.DBG.moth = k; s.MOTHS.sent = 0; __go(3); s.G.god = true; __step(420, () => { s.P.fireT = 9; }); out.n.push(s.G.enemies.filter(e => !e.dead && e.type === 'moth').length + '/' + s.G.enemies.filter(e => !e.dead).length); } return out; });
+    check(bench.says.join() === 'Moths: one,Moths: a few,Moths: a crowd,Moths: off' && bench.stored === 0 && bench.n.join() === '1/1,5/5,14/14', 'moths: the bench button cycles one, a few, a crowd, off, is remembered, and sends 1, 5 or 14 with nothing else in the swarm', JSON.stringify(bench));
+    // 3. a few of them, twenty seconds: they flutter (the climb and fall keeps turning over, the wings beat and pause), stay on the
+    //    field above the ship's rows, never sit on top of each other, and each warns before it fires, standing still, wings open
+    const fly = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTH, MOTHS, W } = s, F = MOTH.fan, out = { bad: [], flips: 0, beats: 0, glides: 0, near: 1e9, fast: 0, fans: 0, lo: 1e9, hi: -1e9, minX: 1e9, maxX: -1e9, warned: 1e9, moved: 0, open: 0 };
+      s.DBG.moth = 2; Object.assign(MOTHS, { sent: 0, fans: 0, balls: 0, most: 0, dives: 0, left: 0 }); __go(3); G.god = true; __step(240, () => { P.fireT = 9; });
+      const M = G.enemies.filter(e => e.type === 'moth'), last = new Map(); let eb0 = G.eb.length, fans0 = MOTHS.fans;
+      for (let i = 0; i < 1200; i++) { for (const e of M) if (!e.dead) { const m = e.mo, l = last.get(e) || { y: e.y, x: e.x, vs: 0, wp: m.wp, ox: e.x, oy: e.y, ot: 0 };
+          if (m.mode === 'roam') { const vy = e.y - l.y; if (vy * l.vs < 0) out.flips++; if (vy) l.vs = vy; if (m.wp === l.wp) out.glides++; else out.beats++; out.fast = Math.max(out.fast, Math.hypot(e.x - l.x, e.y - l.y) * 60);
+            out.lo = Math.min(out.lo, e.y); out.hi = Math.max(out.hi, e.y); out.minX = Math.min(out.minX, e.x); out.maxX = Math.max(out.maxX, e.x); }
+          if (m.mode === 'open') { if (m.ot <= F.brake) { l.ox = e.x; l.oy = e.y; } if (m.ot > F.brake && !m.fired) out.moved = Math.max(out.moved, Math.hypot(e.x - l.ox, e.y - l.oy)); if (m.fired && !l.fired) out.warned = Math.min(out.warned, m.ot); if (m.ot > F.brake && m.ot < F.brake + F.warn && !(m.flare > 0)) out.bad.push('no glow while it warns'); }
+          l.ot = m.mode === 'open' ? m.ot : 0; l.fired = m.mode === 'open' && m.fired; l.x = e.x; l.y = e.y; l.wp = m.wp; last.set(e, l); }
+        const op = M.filter(e => !e.dead && e.mo.mode === 'open').length; out.open = Math.max(out.open, op);
+        for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) if (!M[a].dead && !M[b].dead) out.near = Math.min(out.near, Math.hypot(M[a].x - M[b].x, M[a].y - M[b].y));
+        if (G.eb.length > eb0 && MOTHS.fans === fans0) out.bad.push('a ball with no fan'); if (MOTHS.fans > fans0 && G.eb.length - eb0 !== F.n * (MOTHS.fans - fans0)) out.bad.push('a fan of ' + (G.eb.length - eb0)); fans0 = MOTHS.fans;
+        G.eb.length = 0; eb0 = 0; P.fireT = 9; for (const e of M) if (e.mo.mode === 'dive') { e.mo.mode = 'roam'; e.mo.passes = 3; }   // (this check keeps them roaming; their dive is checked below)
+        __step(1); }
+      out.fans = MOTHS.fans; out.most = MOTHS.most; out.shipY = P.y; out.low = s.H * MOTH.low; out.live = M.filter(e => !e.dead).length; out.bad = [...new Set(out.bad)]; return out; });
+    check(fly.live === 5 && fly.flips > 150 && fly.glides > 20 && fly.beats > fly.glides * 3, 'moths flutter: their climb and fall keeps turning over, and their wing beats pause in short glides', JSON.stringify({ flips: fly.flips, beats: fly.beats, glides: fly.glides }));
+    check(fly.minX > 0 && fly.maxX < 360 && fly.lo > -40 && fly.hi < fly.shipY - 150 && fly.fast < 330, 'moths stay on the field and above the ship\'s rows, at a pace the ship can answer', JSON.stringify({ x: [Math.round(fly.minX), Math.round(fly.maxX)], y: [Math.round(fly.lo), Math.round(fly.hi)], shipY: fly.shipY, fastest: Math.round(fly.fast) }));
+    check(fly.near > 9, 'moths hang together loosely and are never on top of each other', 'nearest pair ' + fly.near.toFixed(1));
+    const F = await page.evaluate(() => window.__swarmfall.MOTH.fan);
+    check(fly.fans >= 4 && !fly.bad.length && fly.warned >= F.brake + F.warn - 0.02 && fly.moved < 6, 'a moth warns before it fires: it stops, its wings open and its eye spots glow for ' + F.warn + ' s, then a fan of ' + F.n + ' balls', JSON.stringify({ fans: fly.fans, warned: +fly.warned.toFixed(2), moved: +fly.moved.toFixed(1), bad: fly.bad }));
+    // 4. a crowd: never more than two winding up at once
+    const crowd = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s; s.DBG.moth = 3; Object.assign(MOTHS, { sent: 0, fans: 0, most: 0 }); __go(3); G.god = true; let most = 0;
+      for (let i = 0; i < 1500; i++) { P.fireT = 9; G.eb.length = 0; most = Math.max(most, G.enemies.filter(e => !e.dead && e.mo && e.mo.mode === 'open').length); __step(1); } return { most, counted: MOTHS.most, fans: MOTHS.fans, cap: s.MOTH.fan.most }; });
+    check(crowd.fans >= 6 && crowd.most <= crowd.cap && crowd.most >= 1 && crowd.counted <= crowd.cap, 'a crowd of moths: never more than ' + crowd.cap + ' winding up at once', JSON.stringify(crowd));
+    // 5. shots hit it where it is drawn, it can be destroyed, it counts as a kill and leaves its dust; an elite one wears its ring
+    const hit = await page.evaluate(() => { const s = window.__swarmfall, { G, P } = s, out = {}; s.DBG.moth = 1; __go(3); G.god = true; __step(200, () => { P.fireT = 9; }); const e = G.enemies.find(e => e.type === 'moth'); out.hp0 = e.hp; out.r = e.rad;
+      const shoot = (dx) => G.pb.push({ x: e.x + dx, y: e.y + 30, vx: 0, vy: -600, dmg: 5, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
+      P.fireT = 9; G.pb.length = 0; shoot(0); for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); } out.after = e.hp; G.pb.length = 0; shoot(60); for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); } out.miss = e.hp;
+      const k0 = G.run.kills, p0 = s.parts ? s.parts.length : -1; e.hp = 1; shoot(0); for (let i = 0; i < 12 && !e.dead; i++) { P.fireT = 9; __step(1); } out.dead = e.dead; out.kills = G.run.kills - k0; out.dust = s.parts ? s.parts.length - p0 : null;
+      const el = s.mothJoin(180, 200, { elite: true }); __step(3); out.elite = !!el.elite && el.maxHp > out.hp0; out.meshes = el.meshes.length; out.inside = true; el.dead = true; return out; });
+    check(hit.after < hit.hp0 && hit.miss === hit.after && hit.dead && hit.kills === 1 && (hit.dust === null || hit.dust > 10), 'a moth can be hit (and missed) and destroyed: a kill, in a puff of wing dust', JSON.stringify(hit));
+    check(hit.elite, 'an elite moth has an elite\'s health', JSON.stringify(hit));
+    const reach = await page.evaluate(() => { const s = window.__swarmfall, p = s.mothGeo(s.MOTH.look).attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getY(i))); return { reach: +r.toFixed(2), r: s.ET.moth.r, tris: Math.round((s.mothGeo(s.MOTH.look).index ? s.mothGeo(s.MOTH.look).index.count : p.count) / 3) }; });
+    check(reach.reach <= reach.r + 0.01, 'the moth\'s model, wings flat open, stays inside its hit circle', JSON.stringify(reach));
+    // 6. a swarm of them ends by itself: after their passes they dive, and after their last dive they leave (the ship keeps out from under the one diving)
+    const end = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s; s.DBG.moth = 2; Object.assign(MOTHS, { sent: 0, fans: 0, dives: 0, left: 0 }); __go(3); let n = 0;
+      while (n < 60 * 240 && G.state === 'play' && G.wave === 3) { P.fireT = 9; P.inv = 9; let low = null; for (const e of G.enemies) if (!e.dead && e.mo && e.mo.mode === 'dive' && (!low || e.y > low.y)) low = e; if (low) P.x = P.target = low.x < 180 ? 335 : 25; __step(1); n++; } return { secs: Math.round(n / 60), state: G.state, wave: G.wave, fans: MOTHS.fans, dives: MOTHS.dives, left: MOTHS.left, live: G.enemies.filter(e => !e.dead).length }; });
+    check(end.state !== 'play' && end.left === 5 && end.dives >= 5 && end.fans >= 5, 'a swarm of moths that is never shot at still ends: they fan, dive and at last leave', JSON.stringify(end));
+    // 7. every booster at once against a crowd, twice: nothing throws, and a knocked-out moth neither steers nor fires
+    const all = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s, out = { kills: 0, emp: 0, firedOut: 0 }; const up = {}; for (const u of s.UP) if (u.id !== 'patch') up[u.id] = u.max;
+      for (let r = 0; r < 2; r++) { s.DBG.moth = 3; __go(3, up); G.god = true; const k0 = G.run.kills; let n = 0;
+        while (n++ < 60 * 25 && G.state === 'play') { if (n === 200) for (const e of G.enemies) if (e.mo && !e.dead) { e.emp = 1.5; out.emp++; if (e.mo.mode === 'open') e.mo.t = 0; }
+          if (n > 200 && n < 260) { const f0 = MOTHS.fans; __step(1); if (MOTHS.fans > f0) out.firedOut++; } else __step(1); }
+        out.kills += G.run.kills - k0; } out.state = G.state; return out; });
+    check(all.kills >= 20 && all.emp > 0 && all.firedOut === 0, 'every booster at once against a crowd of moths: they are destroyed, nothing throws, and a knocked-out moth does not fire', JSON.stringify(all));
+    await page.context().close();
+  },
   latcher: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
@@ -3721,7 +3786,7 @@ const GROUPS = {
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
       for (const b of s.BOSSES) if (!C.boss[b.type] || !s.INTRO_TEXT[b.type]) miss.push('boss ' + b.type);
-      for (const k in s.ET) if (!s.ET[k].boss && !C.foe[k]) miss.push('enemy ' + k); return miss; });
+      for (const k in s.ET) if (!s.ET[k].boss && !s.ET[k].trial && !C.foe[k]) miss.push('enemy ' + k); return miss; });   // trial: an enemy on the bench only, with no Console entry yet (the moth)
     check(!cover.length, 'every enemy, boss, booster and module has its Console words (CODEX), so a new one cannot be left out', cover.join(', '));
     // ---- seen: an enemy and a boss show their words; the rest stay hidden ----
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.cube = true; s.save(); s.CX.tab = 'e'; s.drawConsole(); });
@@ -3753,7 +3818,7 @@ const GROUPS = {
       s.openConsole();
       for (const tab of ['e', 'u']) { s.CX.tab = tab; s.CX.open = ''; s.drawConsole();
         const keys = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); shown.push(keys.length);
-        if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
+        if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss && !s.ET[k].trial).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
     { const w = await page.evaluate(async () => { const s = window.__swarmfall, out = {}; s.CX.tab = 'e'; s.CX.open = 'e:beetle'; s.drawConsole(); const L = s.CXP.live, F = s.CXP.fly, pace = s.CXP.pace, at = async t => { s.CXP.t = t; const n = s.CXP.shots; while (s.CXP.shots < n + 1) await new Promise(r => requestAnimationFrame(r)); return [L.g.userData.wings.visible, L.g.userData.shut.visible]; };
@@ -4374,6 +4439,7 @@ const ABOUT = {
   burst: 'Burst Thrusters, the two lanes and the warp. Burst: nothing without the booster or in a cutscene; a slanted drag, the latcher shake and a slow slide do not set it off; a flick up goes forward and drifts home, a flick down drops back; the ship is hit where it is; a second burst waits; the keys; none in the simulation; a restart mid-burst starts at home. Lanes: one without Lane Jets, a flick up and down with it, Burst from either. Warp: a quick sideways flick with Side Thrusters (an ordinary drag only steers), its reach, the untouchable moment and recharge, Burst\'s too; a flick counts whenever it starts',
   attack: 'Attack groups: the roll and its waves (a wedge from 3, a pincer from 5, none on a boss wave, a beetle keeps its escort); the wedge, a V of mites ahead of its leader; the pincer, two files out and down the edges and then cutting in with a gap for the ship; fire on the line; EMP; the bench switch. Only wasps, weavers and splitters lead a group.',
   siege: 'the Siege Beetle: it fires nothing itself, every missile is one of its beetles\'; a slam lets two beetles out (never more than two out) with two mites and no latcher (never more than 4 mites alive, nor past 18 on the field, the mites cut first; the mites spread across the field and drop nothing; all die with it); they pop up out of its back, never into its own column, fly down, off the bottom and back in at the top in varied lanes with room for the ship, stopping to launch missiles, none while it is mad or charging; gas and an EMP leave no stale state; it climbs straight back up, slower than a shot; no lane lines; it shakes (harder as the charge nears) and smokes, holds still, then drifts at most 34 as it comes down; its core shows only while mad or open, and a core hit is told from a shell hit; slow: a dodger out of the charge from five places, and the whole fight (reported)',
+  moth: 'The moth, a trial enemy on the bench only ("Moths: off / one / a few / a crowd"): off means no moth and the usual swarm, never a real run, a boss swarm or the migration, and no Console entry; the button cycles and is remembered; they flutter, stay on the field, keep apart; a fan of three is warned (stopped, wings open, eye spots lit) and at most two wind up at once; it can be hit and destroyed; a swarm of them ends by itself.',
   latcher: 'The latcher: it leaps by itself, clamps on without a hit, goes off after 1.5 seconds for one hit (or the shield\'s), is thrown off by flicks or by a slam into the edge, never hurts by touch, and a ship pinned at the edge shakes nothing off; its blast is big (over 60 sparks, a ring of 100 or more) and a shield-taken blast does not slow time; a killer blow slows game time below 0.3, says LATCHER, then the death screen at normal speed after about two real seconds, the run ending once. Also: a swarm cleared with two missiles in flight pops both. It comes in from the side; two are shaken off one after the other.',
   stress: 'Volatile Payload in a full formation (never much of it) and its 1 in 4 chance; Reactive Nova\'s circle; how often an offer holds an upgrade to a booster you have, more after each reroll; two hull upgrades at the most; Split Barrel\'s shots at each level, the station\'s and the booster\'s levels added, capped at 3; every booster at once on late waves; pause; the Graphics button',
   gfx: 'Every effect on and a real picture on screen; `auto` steps down on a slow device. It remembers the step.',
@@ -4405,7 +4471,7 @@ const EST = {
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 }, final: { s: 200 },
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, ordnance: { s: 45 }, stratagem: { s: 60 }, orb: { s: 60 }, arc: { s: 20 },
-  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
+  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, moth: { s: 10 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
   says: { s: 8 }, stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 175 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU

@@ -37,6 +37,7 @@ const RULES = [
   [/\bET\b|\bSCRAP_FADE\b|scrapFade|\bBOSSES\b|const (CUBE|WARDEN|SIEGE|TRIAD|FINAL) /, ['console']],   // the bosses' written hits and scrap are checked there against these tables
   [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
+  [/\bMOTHS?\b|\bMOTH_|[mM]oth[A-Z]|\bmoth\b|\.mo\b|dbgMoth/, ['moth']],   // the trial enemy on the bench
   [/\bCHASES?\b|chase[A-Z]|\bray[A-Z]|\bRAY\b|\bRAY_SIZE\b|canSting|sting[A-Z]|barbQuad|\bherd[A-Z]|\bglim[A-Z]|\bGLIM\b|FARHERD|RAYFALL|deepAt|setDeep|[cC]ruise|bodyD2|sweptD2|bodyHitsShip|\breinforce\b|\bET\b|\bry[A-Z]|\bRY[A-Z]+\b/, ['chase']],
   [/\bHITSND\b|hitVoice/, ['bench']],
   [/\bATTACK\b|attackKind|[wW]edge|[pP]incer|freeMites/, ['attack']],
