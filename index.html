@@ -2652,6 +2652,9 @@ try {
   glowRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   bloom = new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), 1, 0, 0);
   bloom.compositeMaterial.uniforms.bloomFactors.value = [1.0, 0.55, 0.16, 0.025, 0.0];   // weight of each blur level, tight to wide: nearly all tight, so no light tints the whole screen
+  // The pass's work that no picture shows is left out: its fifth, widest blur (its weight is 0; the sum reads the fourth in
+  // its place), and its last step, which adds the halos onto glowRT, where nothing looks for them (the final pass does that).
+  bloom.nMips = 4; bloom.compositeMaterial.uniforms.blurTexture5.value = bloom.renderTargetsVertical[3].texture; bloom.blendMaterial.visible = false;
   mixPass.uniforms.tGlow.value = bloom.renderTargetsHorizontal[0].texture;   // the blurred halos alone, before the pass adds them to its input
 } catch (e) { composer = null; }
 // ?gfx=high or ?gfx=low in the address pins the level (the tests use it). Otherwise the saved setting decides:
