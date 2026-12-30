@@ -1473,11 +1473,11 @@ const STARS = { on: false, x: 0, y: 0, tw: 1, run: null, col: new THREE.Color(),
 // limb of a planet that fills the top of the field. One light for the whole field (a sun is far away): every hull is lit
 // on the same side, the far side falls to SUN.far of its brightness on screen, and a hot rim runs along the facing edge.
 const SUN = { v: (/[?&]sun=([ab])\b/.exec(location.search) || [])[1] || '',
-  R: { a: 110, b: 58 }, reach: { a: 3.2, b: 4.6 },   // the disc's radius (game units) and how many radii the sheet reaches (its corona and spill)
-  x: { a: [0.10, 0.90], b: [0.20, 0.80] }, y: { a: [20, -28], b: [52, 86] },   // its middle, as STAR.x and y
+  R: { a: 110, b: 44 }, reach: { a: 3.2, b: 5.0 }, rise: [0.14, 1.72], glow: [0.75, 1.0],   // rise: how much of the disc's radius stands clear of the planet's edge at a zone's first swarm, and at its boss; glow: its strength then   // the disc's radius (game units) and how many radii the sheet reaches (its corona and spill)
+  x: { a: [0.10, 0.90], b: [0.135, 0.135] }, y: { a: [20, -28], b: [52, 86] },   // its middle, as STAR.x and y
   ball: [0.62, -560, 640], air: [1.0, 0.82, 0.62], pw: 1.0, back: -2.4,   // b: the planet's middle (x of the width, y) and radius; its air's colour near the sun; its strength; how far behind it the sun stands (the crescent)
   tints: [0xfff3df, 0xdfeaff, 0xffe9c8, 0xf4f6ff],
-  wide: 14.0, far: 0.32, lit: 0.28, rich: 0.55, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // wide: the sideways way to the sun counts for more; far: the far side on screen (0.40 is 40%); lit, rich: the sun side; term: where a hull divides
+  wide: 14.0, far: 0.42, lit: 0.28, rich: 0.55, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // wide: the sideways way to the sun counts for more; far: the far side on screen (0.40 is 40%); lit, rich: the sun side; term: where a hull divides
   rim: 3.2, band: [0.50, 0.80], near: 0.20, reachLit: 620, blue: 1.7 };   // the hot rim: strength, and the outer band of a model it sits in; near: how much brighter beside the sun, fading over reachLit; blue: the cool rim on the far edge
 if (SUN.v) { STAR.tints = SUN.tints; STAR.x = SUN.x[SUN.v]; STAR.y = SUN.y[SUN.v]; STAR.boss = 0; STAR.half = SUN.R[SUN.v] * SUN.reach[SUN.v]; STAR.gleam = SUN.rim; STAR.tintKey = 0.6; }
 // starP: where the star seems to stand in the plane of play, from the eye's own place (xy), and how much of its light there
@@ -1502,7 +1502,7 @@ const SUN_RIM = `
 const SUN_GLSL = `
         { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sF = dot(normal.xy, sD) * ${SUN.face.toFixed(3)} + dot(vLean, sD) * ${SUN.side.toFixed(3)}, sLit = smoothstep(${SUN.term[0].toFixed(3)}, ${SUN.term[1].toFixed(3)}, sF);
           float sLen = length(vLean), sNear = 1.0 + ${SUN.near.toFixed(3)} * clamp(1.0 - length(starP.xy + vViewPosition.xy) / ${SUN.reachLit.toFixed(1)}, 0.0, 1.0);
-          float sRim = smoothstep(${SUN.band[0].toFixed(3)}, ${SUN.band[1].toFixed(3)}, sLen) * smoothstep(0.1, 0.65, dot(vLean / max(sLen, 0.001), sD)) + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0) * smoothstep(0.0, 0.5, dot(normal.xy, sD)) * 1.5;
+          float sRim = smoothstep(${SUN.band[0].toFixed(3)}, ${SUN.band[1].toFixed(3)}, sLen) * smoothstep(0.1, 0.65, dot(vLean / max(sLen, 0.001), sD)) + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0) * smoothstep(0.0, 0.5, dot(normal.xy, sD)) * 0.8; sRim *= sLit;
           vec3 sB = outgoingLight / max(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * 0.8);
           vec3 sDark = sB * vec3(${SUN.cool.map(c => (c * Math.pow(SUN.far, 2.2)).toFixed(4)).join(', ')});
           vec3 sWarm = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, ${(1 + SUN.rich).toFixed(3)}) * ${(1 + SUN.lit).toFixed(3)} * sNear * mix(vec3(1.0), starC / max(starC.r, 0.001), 0.6);
@@ -1994,7 +1994,7 @@ const SUN_FRAG = !SUN.v ? '' : `
       float g1 = nz(sp * 0.55 + vec2(t * 0.0030, -t * 0.0020)).r, g2 = nz(sp * 2.3 - vec2(t * 0.0050, t * 0.0016) + 0.37).g, g3 = nz(mat2(0.8, 0.6, -0.6, 0.8) * sp * 5.7 + vec2(-t * 0.004, t * 0.007)).r, th = nz(sp * 1.3 + vec2(t * 0.002, 0.2)).b;
       float gran = g2 * 0.45 + g3 * 0.55, cell = smoothstep(0.22, 0.68, gran), spot = smoothstep(0.26, 0.12, g1) * 0.35, limb = pow(mu, 0.5), disc = 1.0 - smoothstep(R - 1.2, R + 0.4, r);
       vec3 hot = vec3(1.0, 0.95, 0.78), mid = vec3(1.0, 0.70, 0.26), rimC = vec3(1.0, 0.50, 0.13);
-      vec3 surf = mix(rimC * 0.80, mix(mid * 1.5, hot * (1.5 + 1.5 * limb * limb), 0.4 + 0.6 * cell), smoothstep(0.0, 1.0, mu * 1.15)) * (1.0 - spot * (1.0 - limb * 0.4)) * (1.0 + th * 0.5 * limb);
+      vec3 surf = mix(rimC * 0.80, mix(mid * 1.5, hot * (1.5 + 1.5 * limb * limb), 0.4 + 0.6 * cell), smoothstep(0.0, 1.0, mu * 0.92)) * (1.0 - spot * (1.0 - limb * 0.4)) * (1.0 + th * 0.5 * limb);
       float w1 = nz(vec2(an / 6.2831853 * 3.0 + 0.11, x * 0.004 - t * 0.006)).r, w2 = nz(vec2(an / 6.2831853 * 2.0 + 0.6, x * 0.002 - t * 0.004)).g, edge = 1.0 - smoothstep(0.55, 1.0, r / H), prom = 0.0;
       for (int i = 0; i < 5; i++) { float fi = float(i), a0 = h1(fi + 1.7) * 6.2831853, dA = abs(mod(an - a0 + 3.14159265, 6.2831853) - 3.14159265) * R, wd = R * (0.07 + 0.09 * h1(fi + 4.1)), hg = R * (0.07 + 0.10 * h1(fi + 9.3)), u = dA / wd;
         float arch = hg * (1.0 - u * u), loop = exp(-pow((x - arch * 0.8) / (R * 0.014 + arch * 0.10), 2.0)) * step(u, 1.0) * smoothstep(1.0, 0.8, u) + exp(-x / (hg * 0.16)) * exp(-u * u * 2.5) * 0.35;
@@ -2014,7 +2014,7 @@ const zstarSheet = STAR.off ? null : (() => {
 const zstarZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
 function zstarPlace(w, to) {   // where the star hangs for swarm w, and its colour
   const q = zstarZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)) + (isBossWave(w) ? STAR.boss : 0); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
-  if (SUN.v === 'b') STARS.ty = SUN.ball[1] + Math.sqrt(Math.max(0, SUN.ball[2] * SUN.ball[2] - (STARS.tx - SUN.ball[0] * W) ** 2)) - 6;   // on the planet's edge
+  if (SUN.v === 'b') { const q2 = zstarZone(w); STARS.ty = SUN.ball[1] + Math.sqrt(Math.max(0, SUN.ball[2] * SUN.ball[2] - (STARS.tx - SUN.ball[0] * W) ** 2)) + SUN.R.b * (lerp(SUN.rise[0], SUN.rise[1], q2) - 1); STARS.pw = lerp(SUN.glow[0], SUN.glow[1], q2); }   // on the planet's edge
 }
 // Everything the star lights, set from where it stands now (STARS.x, y, col). k: 0 puts every number back to what it was
 // before there was a star (the docking bay, the simulation, the bench's switch, and while a picture is taken).
@@ -2038,7 +2038,7 @@ function sunBall() {   // b: the planet stays where it is, across the top of the
 }
 function zstarDraw() {   // the sheet, where the eye sees the star
   const S = STARS, m = zstarSheet, z = m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = m.material.uniforms;
-  m.visible = true; m.position.x = cx + (TX(S.x) - cx) * k; m.position.y = cy + (TY(S.y) - cy) * k; m.scale.setScalar(2 * STAR.half * k); u.tint.value.copy(S.col); u.power.value = SKY.dim * SKY.dim;
+  m.visible = true; m.position.x = cx + (TX(S.x) - cx) * k; m.position.y = cy + (TY(S.y) - cy) * k; m.scale.setScalar(2 * STAR.half * k); u.tint.value.copy(S.col); u.power.value = SKY.dim * SKY.dim * (SUN.v === 'b' ? S.pw || 1 : 1);
 }
 // Once a frame. The star goes to its new place only while nothing is coming at the ship: after a swarm is cleared, in
 // the cutscenes, and in the hold before a swarm flies in. It is simply there, with no move, at the start of a run and
