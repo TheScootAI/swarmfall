@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.9f7d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.2454';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3252,9 +3252,9 @@ const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], g
 // The moth stage, "Drawn to the light" (a TRIAL: the bench's "Moth stage" only; see the log). A small star kindles, the moths come out of the dark and go round it;
 // it ages, gutters, falls in on itself and goes out; in the dark they come for the ship, in streams; then another star kindles elsewhere. Every number is here.
 // stars: where each is (shares of the field), its radius, how many moths its cloud is made up to, how long it burns, how many go in one stream in the dark after it (dark: at least that many come then; if fewer are left, more come out of the dark to make them up),
-// and how many of its moths may be winding up a fan at once (0: none fire). wheel: its moths go round in even rings.
-const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 8, stream: 3, dark: 6, fans: 0 }, { x: 0.36, y: 0.33, r: 12, n: 15, lit: 9, stream: 4, dark: 8, fans: 1 }, { x: 0.5, y: 0.29, r: 16, n: 21, lit: 11, stream: 5, dark: 10, fans: 1, wheel: true }],
-  hp: 0.66, fanGap: 3.2, fanFar: 50, hold: 0.4, kindle: 2.6, catch: 0.68, min: 6, gutter: 2.3, dips: 3, dip: [0.5, 0.12], fall: 0.45, sky: [0.5, 0.1], skyRate: 1.8,   // hp: a moth's health here, as a share of its own (there are more of them). sky: how much of the backdrop's light is left while a star burns, and in the dark
+// and its fire: fans while it burns, night in the dark after it: [how many moths may be winding up a fan at once, the least seconds between two of them]. (The owner, of the first try: "They dis not shoot much at all".) wheel: its moths go round in even rings.
+const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 8, stream: 3, dark: 6, fans: [1, 1.5], night: [1, 2.2] }, { x: 0.36, y: 0.33, r: 12, n: 15, lit: 9, stream: 4, dark: 8, fans: [2, 0.95], night: [1, 1.7] }, { x: 0.5, y: 0.29, r: 16, n: 21, lit: 11, stream: 5, dark: 10, fans: [3, 0.7], night: [2, 1.3], wheel: true }],
+  hp: 0.66, fanFar: 50, fanFirst: [0.4, 2.2], fanEvery: [2, 4.5], hold: 0.4, kindle: 2.6, catch: 0.68, min: 6, gutter: 2.3, dips: 3, dip: [0.5, 0.12], fall: 0.45, sky: [0.5, 0.1], skyRate: 1.8,   // fanFar: while a star burns only a moth this far below it, or this far to its side, fires. fanFirst, fanEvery: a moth's own wait before its first fan and between fans. hp: a moth's health here, as a share of its own (there are more of them). sky: how much of the backdrop's light is left while a star burns, and in the dark
   life: { hue: 0.55, swell: 1.25, from: 0.55, dim: 0.85 }, pool: 120, drift: [12, 0.21, 7, 0.33], z: -26,
   join: 0.3, orbit: { ring: [30, 104], rate: [2.3, 0.6], speed: 150, ell: [1.12, 0.84], loose: 1.3, lost: [1.4, 0.3], bank: 0.55 },
   wheel: { rings: [[42, 1.5, 5], [76, 0.95, 7], [110, 0.62, 9]], zig: 0.25 },   // each ring: how far out, how fast it turns, how many it holds
@@ -5944,11 +5944,13 @@ function mothPerch(e, far) {
   m.pt = rand(...Q.perch) / m.own;
 }
 // May it stop and open its wings now? Never more than fan.most at once, counted afresh each time (one destroyed or knocked out mid-warning frees its turn at once).
+const mothWait = first => STARLETS.on ? rand(...(first ? STARLET.fanFirst : STARLET.fanEvery)) : rand(...(first ? MOTH.fan.first : MOTH.fan.every));   // how long before its next fan
+const starFire = () => STARLET.stars[STARLETS.i][STARLETS.phase === 'dark' ? 'night' : 'fans'];
 function mothMayOpen(e) {
-  const Q = MOTH, F = Q.fan; if (G.state !== 'play' || !P.alive || G.time - MOTHS.openAt < (STARLETS.on ? STARLET.fanGap : F.gap) || e.y < Q.top - 8 || e.y > H * Q.low + 8 || e.x < 16 || e.x > W - 16) return false;
-  if (STARLETS.on && (STARLETS.phase !== 'lit' || e.y < STARLETS.y + STARLET.fanFar)) return false;   // only a moth on the ship's side of the star, clear of its glow: red fire is never born in the light
+  const Q = MOTH, F = Q.fan; if (G.state !== 'play' || !P.alive || G.time - MOTHS.openAt < (STARLETS.on ? starFire()[1] : F.gap) || e.y < Q.top - 8 || e.y > H * Q.low + 8 || e.x < 16 || e.x > W - 16) return false;
+  if (STARLETS.on && !(STARLETS.phase === 'dark' || STARLETS.phase === 'lit' && (e.y >= STARLETS.y + STARLET.fanFar || (e.y > STARLETS.y - 40 && Math.abs(e.x - STARLETS.x) > STARLET.fanFar)))) return false;   // only a moth below the star or out to its side, clear of its glow: red fire is never born in the light
   let n = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (!o.dead && o.mo && o.mo.mode === 'open' && o.state === 'dive') n++; }
-  return n < (STARLETS.on ? STARLET.stars[STARLETS.i].fans : F.most);
+  return n < (STARLETS.on ? starFire()[0] : F.most);
 }
 // Its fan: a small echo of the Queen's spread (finalSpread), from its head, aimed at the ship.
 function mothFan(e) {
@@ -5959,14 +5961,14 @@ function mothFan(e) {
 function mothFly(e, dt) {
   const Q = MOTH, B = Q.beat, F = Q.fan, m = e.mo;
   if (e.emp > 0) {   // knocked out: no steering, no fan. A diving one keeps its heading and pace; another drifts and sinks a little
-    if (m.mode === 'open') { m.mode = 'roam'; m.fanT = rand(...F.every); m.pt = 0; }
+    if (m.mode === 'open') { m.mode = 'roam'; m.fanT = mothWait(); m.pt = 0; }
     if (m.mode === 'rush' && m.rt > 0) { m.mode = 'roam'; m.went = false; }   // (about to set off in a stream: its turn comes again)
     if (m.mode !== 'dive' && m.mode !== 'rush') { const k = Math.min(1, 2.5 * dt); m.cx -= m.cx * k; m.cy += (14 - m.cy) * k; } m.hop = 0; e.vx = m.cx; e.vy = m.cy; return;
   }
   if (m.mode === 'open') {   // stopped, wings flat: the moment to hit it
     m.ot += dt; const k = Math.min(1, 9 * dt); m.cx -= m.cx * k; m.cy -= m.cy * k; m.hop = 0;
     if (!m.fired && m.ot >= F.brake + F.warn) { m.fired = true; mothFan(e); }
-    if (m.ot >= F.brake + F.warn + F.after) { m.passes--; m.fanT = rand(...F.every); m.gl = 0; if (m.passes > 0) { m.mode = 'roam'; mothPerch(e, true); m.hop = -rand(...Q.hop.lift); } else { m.mode = 'dive'; SFX.dive(); } }
+    if (m.ot >= F.brake + F.warn + F.after) { m.passes--; m.fanT = mothWait(); m.gl = 0; if (m.passes > 0) { m.mode = 'roam'; mothPerch(e, true); m.hop = -rand(...Q.hop.lift); } else { m.mode = 'dive'; SFX.dive(); } }
     e.vx = m.cx; e.vy = m.cy; return;
   }
   const rush = m.mode === 'rush';
@@ -5992,7 +5994,7 @@ function mothFly(e, dt) {
   } else {
     if (STARLETS.on) starOrbit(e, dt); else if ((m.pt -= dt) <= 0) mothPerch(e, false);
     if ((m.fanT -= dt) <= 0) {
-      if (quietWave(G.wave)) { m.fanT = rand(...F.every); if (--m.passes <= 0) { m.mode = 'dive'; SFX.dive(); } }   // a swarm that cannot fire: the turn goes by
+      if (quietWave(G.wave)) { m.fanT = mothWait(); if (--m.passes <= 0) { m.mode = 'dive'; SFX.dive(); } }   // a swarm that cannot fire: the turn goes by
       else if (mothMayOpen(e)) { m.mode = 'open'; m.ot = 0; m.fired = false; MOTHS.openAt = G.time; if (limited('mo', 200)) SFX.puff(); let n = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (!o.dead && o.mo && o.mo.mode === 'open' && o.state === 'dive') n++; } if (n > MOTHS.most) MOTHS.most = n; }
     }
     const dx = m.px - e.x, dy = m.py - e.y, d = Math.hypot(dx, dy) || 1, sp = clamp(d * Q.pull, Q.speed[0], STARLETS.on ? STARLET.orbit.speed : Q.speed[1]);
@@ -6012,7 +6014,7 @@ function mothFly(e, dt) {
 // Past the bottom after a dive: back to the group from the top, or, after its last dive, gone (so a swarm of them always ends).
 function mothWrap(e) {
   const m = e.mo; MOTHS.dives++; if (STARLETS.on) { starWrap(e); return; } if (--m.rounds <= 0) { despawn(e); MOTHS.left++; return; }
-  e.y = -30; e.x = rand(40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.passes = mothPasses(); m.fanT = rand(...MOTH.fan.first); mothPerch(e, false);
+  e.y = -30; e.x = rand(40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.passes = mothPasses(); m.fanT = mothWait(true); mothPerch(e, false);
 }
 // How it is drawn: which way it faces, how it rolls, where its wings are, and how bright its eye spots and the ball at its head are.
 function mothLook(e, dt) {
@@ -6060,7 +6062,7 @@ function starOrbit(e, dt) {
   const dark = Z.phase === 'dark' || Z.phase === 'done', loose = dark ? O.lost[0] : Z.phase === 'gutter' ? lerp(1, O.loose, clamp(Z.t / T.gutter, 0, 1)) : 1;
   m.oa += m.ow * (dark ? O.lost[1] : 1) * dt * (T.stars[Z.i].wheel ? 1 : Z.dir); m.px = clamp(Z.x + Math.cos(m.oa) * m.or * loose * O.ell[0], Q.edge, W - Q.edge); m.py = clamp(Z.y + Math.sin(m.oa) * m.or * loose * O.ell[1], Q.top, H * Q.low);
 }
-function starMoth() { const Z = STARLETS, top = Z.joined % 3 === 2, side = Z.joined++ % 2 ? 1 : -1, e = mothJoin(top ? rand(40, W - 40) : W / 2 + side * (W / 2 + 26), top ? -26 : rand(30, H * 0.42), { hpMul: STARLET.hp }); starSeat(e); return e; }
+function starMoth() { const Z = STARLETS, top = Z.joined % 3 === 2, side = Z.joined++ % 2 ? 1 : -1, e = mothJoin(top ? rand(40, W - 40) : W / 2 + side * (W / 2 + 26), top ? -26 : rand(30, H * 0.42), { hpMul: STARLET.hp }); starSeat(e); e.mo.fanT = mothWait(true); return e; }
 function starKindle(i) {   // a new star, elsewhere: the moths left peel away to it, and more come out of the dark to make its cloud up
   const T = STARLET, Z = STARLETS, D = T.stars[i]; Z.i = i; Z.bx = Z.x = W * D.x; Z.by = Z.y = H * D.y; Z.dir = i % 2 ? -1 : 1; Z.seat = 0; Z.zig = D.wheel ? T.wheel.zig : 1; Z.spin = 0; starPhase('kindle'); let live = 0;
   for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j]; if (!e.dead && e.mo) { live++; if (e.mo.mode !== 'rush') starSeat(e); else e.mo.or = null; } }
@@ -6077,7 +6079,7 @@ function starStream(k) {
 }
 // Past the bottom: back in from the top to wherever the light is now; after the last star there is none, and it is gone (so the stage ends even if none is shot).
 function starWrap(e) { const Z = STARLETS, m = e.mo; if (Z.i >= STARLET.stars.length - 1 && (Z.phase === 'dark' || Z.phase === 'done')) { despawn(e); Z.left++; MOTHS.left++; return; }
-  e.y = -30; e.x = clamp(Z.x + rand(-90, 90), 40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.or = null; m.fanT = rand(...MOTH.fan.first); }
+  e.y = -30; e.x = clamp(Z.x + rand(-90, 90), 40, W - 40); e.t = 0; m.mode = 'roam'; m.cx = 0; m.cy = 50; m.hop = 0; m.or = null; m.fanT = mothWait(true); }
 // A moth tilts its back to the light: that is why it goes round a lamp. How far it rolls for that, by which side of it the star is on.
 function starBank(e, m) { const Z = STARLETS, tx = Z.x - e.x, ty = Z.y - e.y, d = Math.hypot(tx, ty) || 1; return STARLET.orbit.bank * Z.k * (Math.sin(m.face) * ty - Math.cos(m.face) * tx) / d; }
 // The star's light, size and colour now, from its phase: it burns white, swells and turns violet as it ages, gutters in slow dips (one smooth fade with reduced motion), and falls in to a point.
