@@ -111,7 +111,7 @@ const VIEWS = [
   // The newest boosters, new and a level up, and every module fitted (the shop's bottom half).
   { on: 'offer', pics: [['draft-strike', () => { __m.rich(); __m.cards('eagle', 'rail', 'mine'); __m.draft(10, { rapid: 1 }); }, () => __m.has('cards', 'Eagle Strike', 'Rail Cannon', 'Minefield') && __m.fits()]] },
   { on: 'offer', pics: [['draft-strike-up', () => { __m.rich(); __m.cards('eagle', 'rail', 'mine'); __m.draft(10, { rapid: 1, eagle: 1, rail: 1, mine: 1 }); }, () => __m.has('cards', 'Level 1 → 2') && __m.fits()]] },
-  { on: 'offer', pics: [['draft-guard', () => { __m.rich(); __m.cards('relay', 'hound', 'beam'); __m.draft(10, { rapid: 1 }); }, () => __m.has('cards', 'Shield Relay', 'Fire Hound') && __m.fits()]] },
+  { on: 'offer', pics: [['draft-guard', () => { __m.rich(); __m.cards('relay', 'hound', 'beam'); __m.draft(10, { rapid: 1 }); }, () => __m.has('cards', 'Shield Relay', 'Fire Drone') && __m.fits()]] },
   { on: 'offer', pics: [['draft-guard-up', () => { __m.rich(); __m.cards('relay', 'hound', 'thrust'); __m.draft(10, { rapid: 1, relay: 1, hound: 1, thrust: 1 }); }, () => __m.has('cards', 'Level 1 → 2') && __m.fits()]] },
   { on: 'offer', pics: [['draft-mid', () => { __m.rich(); __m.cards('rapid', 'toot', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Level 1 → 2', 'Common', 'Rare', 'Prototype') && __m.has('btnReroll', '2 left')],
     ['draft-mid-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.has('draftLoadout', 'Rapid Feed')]] },

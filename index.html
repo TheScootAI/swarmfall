@@ -976,7 +976,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.916d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.80cf';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1221,7 +1221,7 @@ const SFX = {
   mineOut(k) { tone('triangle', 520 + 40 * k, 300 + 24 * k, 0.08, 0.075); },
   mineArm() { if (limited('mk', 60)) tone('sine', 1850, 1850, 0.028, 0.05); },
   mineBlast() { if (limited('mb', 60)) { noise(0.26, 0.27, 1050, 0.004); tone('sine', 165, 36, 0.32, 0.32); tone('square', 420, 90, 0.05, 0.06); } },
-  // The Fire Hound's breath: one low, soft rush as a breath starts, nothing while it goes on, so it cannot wear on the ear.
+  // The Fire Drone's breath: one low, soft rush as a breath starts, nothing while it goes on, so it cannot wear on the ear.
   flame() { if (limited('fl', 900)) { noise(0.95, 0.085, 520, 0.16); tone('sine', 92, 58, 0.5, 0.05, 0.03); } },
   toot() { for (let i = 0; i < 6; i++) tone('sawtooth', 104 - i * 7, 62 - i * 3, 0.05, 0.17, i * 0.042); noise(0.3, 0.06, 500, 0.04); },   // the Toxic Toot: six quick low buzzes, falling, a third of a second in all. Uncle Bob's
   emp() { tone('sine', 190, 42, 0.7, 0.3); noise(0.5, 0.18, 2600, 0.008); tone('square', 1500, 160, 0.4, 0.06, 0.02); },   // the EMP Bomb going off: a low thump and a falling fizz
@@ -2573,7 +2573,7 @@ const LASER_KIT = [['pod', 0xc7b0ff, 2.6, 5, 2.6, 0, -1.6, 0, 0, 0, 0, 'shell'],
 const laserDrone = new THREE.Group(); laserDrone.name = 'laserDrone'; laserDrone.add(kitMesh('laserDrone', LASER_KIT, M.craft, 0));
 const laserBeam = part(geo.plane, M.laserOn, 1, 1, 1);
 laserDrone.visible = laserBeam.visible = false; scene.add(laserDrone, laserBeam);
-// The Fire Hound: a flame drone, seen from above (it was a little dog; the owner: "The fire hound should not look like a dog, that is strange. It should just
+// The Fire Drone: a flame drone, seen from above (it was a little dog; the owner: "The fire hound should not look like a dog, that is strange. It should just
 // be a drone"). Four rotors in rings on crossed arms, a white hull like the ship's with a pale lens, and a long orange burner with a flared mouth. It points
 // along +y. The blades are a mesh for each rotor's own spin.
 const HOUND_AT = [[5.6, 4.2], [-5.6, 4.2], [5.6, -5], [-5.6, -5]];
@@ -3322,7 +3322,7 @@ const CLUSTER = { every: [10, 9, 8], speed: 110, fuse: 16, clear: 50, r: 55, dmg
 // warn: a mine turns red, and only then can hurt, this far above the highest place the ship can touch one (mineLine).
 const MINES = { every: [14, 12, 10], fields: 1, n: [5, 6, 7], r: [46, 51, 56], dmg: [4, 4.5, 5], near: 14, climb: 0.75, under: 26, open: 290, spin: 0.55, turn: 13, gap: 0.13,
   rx: 78, ry: 50, glide: 0.55, arm: 0.2, drift: 19, size: 8, warn: 34, fizz: 0.4 };
-// The Fire Hound. The owner: "a drone that breaths fire on ships that get close. Does ok damage with direct flame but then they are
+// The Fire Drone. The owner: "a drone that breaths fire on ships that get close. Does ok damage with direct flame but then they are
 // on fire. Need to balance that so it is not just killing everything that gets close instantly". reach: how far its flame goes, from its
 // muzzle, by level. dps: what the flame itself does a second, × a shot's damage. burn: what being on fire does a second, by level, for `last` seconds
 // after the flame has left it (touched again, the clock starts again; it never stacks). boss: the share of both a boss takes. breath, rest:
@@ -3333,7 +3333,7 @@ const MINES = { every: [14, 12, 10], fields: 1, n: [5, 6, 7], r: [46, 51, 56], d
 // thin: how solid they are, by level (only how it looks: the wider flame is thinner, so that an enemy inside it is still plain to see).
 // roam: how far it may leave its berth to get at its prey (the owner: "The fire hound can move a little from the ship to attack as well. It stays close but has a
 // little room to roam"); stand: how near it goes; dart: how quickly it goes out and comes back.
-const HOUND = { roam: 44, stand: 46, dart: 5, reach: [100, 108, 116], dps: 0.6, burn: [0.9, 1.35, 1.8], last: [3, 3.25, 3.5], boss: 0.5, breath: 2, rest: [2, 1.6, 1.2], turn: 9, side: 27, back: 13, cone: [0.34, 0.5, 0.68], puffs: [95, 112, 130], thin: [0.72, 0.52, 0.38], at: [0.2, 0.33, 0.53, 0.8] };
+const HOUND = { roam: 44, stand: 46, dart: 5, reach: [100, 108, 116], dps: 0.6, burn: [0.9, 1.35, 1.8], last: [3, 3.25, 3.5], boss: 0.5, breath: 2, rest: [2, 1.6, 1.2], turn: 9, side: 27, back: 13, cone: [0.34, 0.5, 0.68], puffs: [95, 112, 130], thin: [0.72, 0.52, 0.38], at: [0.2, 0.33, 0.53, 0.8] };   // shown to the player as the Fire Drone (the owner: "Call the fire hound just a fire drone")
 // The Toxic Toot, by level. The owner: "It is a gas cloud that comes out the back of your ship and then drifts down
 // causing toxic damage. Like something your Uncle Bob would do." It floats down off the bottom of the screen, comes
 // back in at the top and floats down the whole field: the first version only hung behind the ship, and the owner said
@@ -3498,7 +3498,7 @@ const UP = [
     s: 'A slow bomb that bursts into # small ones.', f: s => '' + CLUSTER.lets[s.cluster - 1] },
   { id: 'mine', c: 'w', n: 'Minefield', r: 2, max: 3, d: 'A pod spins out a ring of powerful mines. They drift down slowly, and the ones that turn red can hurt you too. More levels: more mines, a bigger bang, more often.',
     s: 'Lays # mines ahead. The *red* ones can hurt you too.', f: s => '' + MINES.n[s.mine - 1] },
-  { id: 'hound', c: 's', n: 'Fire Hound', r: 1, max: 3, d: 'A drone that breathes fire on enemies that come close, on either side. They keep burning after. More levels: a wider flame, a hotter burn, less rest.',
+  { id: 'hound', c: 's', n: 'Fire Drone', r: 1, max: 3, d: 'A drone that breathes fire on enemies that come close, on either side. They keep burning after. More levels: a wider flame, a hotter burn, less rest.',
     s: ['A drone that *breathes fire* on enemies that come close.', 'Its fire burns # of a shot a second.'], f: s => pc(HOUND.burn[s.hound - 1]) },
   { id: 'toot', c: 's', n: 'Toxic Toot', r: 1, max: 3, d: 'A foul cloud puffs out the back of your ship, floats off the bottom and comes back down from the top. Whatever it touches is poisoned for a while. Blame Uncle Bob.',
     s: ['A foul cloud that *poisons* all it meets. Blame Uncle Bob.', 'Stronger poison: # of a shot a second.'], f: s => pc(TOOT.dps[s.toot - 1]) },
@@ -3699,7 +3699,7 @@ const CODEX = {
     'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
     'm:head': 'A free booster before the first swarm. 70% of the cards are common and 30% rare; never a prototype.',
     'm:charges': 'Blasts reach 10%, 20% and 30% further at levels 1, 2 and 3; their damage stays the same. It covers the Cluster Bomb and its small bombs, Eagle Strike\'s bombs, mines, Volatile Payload, Seeker Pod\'s missiles and the EMP Bomb\'s ring. Nothing that can hurt you grows: a red mine is no easier to touch.',
-    'm:mix': 'Fires last 20%, 40% and 60% longer at levels 1, 2 and 3. It covers the Fire Hound, the Flame Cloud and the Laser Drone. The Flame Cloud still never finishes an enemy off.',
+    'm:mix': 'Fires last 20%, 40% and 60% longer at levels 1, 2 and 3. It covers the Fire Drone, the Flame Cloud and the Laser Drone. The Flame Cloud still never finishes an enemy off.',
     'm:bay': 'The wait for the next one is 9%, 17% and 23% shorter at levels 1, 2 and 3 (10%, 20% and 30% faster). It covers the EMP Bomb, Cluster Bomb, Eagle Strike, Minefield, Ball Lightning, Flame Cloud, Confusion Gas, Toxic Toot and Sentry Satellite. Not your guns, drones, Seeker Pod or thrusters.',
     'm:amp': 'A booster you pick for the first time in a run goes in at level 2, or level 3 with both levels, never past its top level. Picking it again adds 1 as usual. Every pick counts: the shuttle, the rare booster after a boss, Head Start and a zone\'s starting picks (which take the higher of the two). Hull Plate still stops at 2 hull upgrades. The last module the station fits, and the dearest.',
   },
@@ -4625,7 +4625,7 @@ function latchOn(e) {
   let side = e.x < P.x ? -1 : 1;
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) { side = -side; break; }
   for (const o of G.enemies) if (!o.dead && o.state === 'latch' && o.side === side) return false;
-  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.hold = 0; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0; e.sear = 0;   // and any fire the Laser Drone or the Fire Hound had set on it, or poison, goes out: once it is on the ship it has to be shaken off
+  e.state = 'latch'; e.side = side; e.fuse = LATCH.fuse; e.hold = 0; e.tick = 0; e.z = 0; e.lead = null; e.ahead = null; e.pin = null; e.lit = 0; e.tox = 0; e.sear = 0;   // and any fire the Laser Drone or the Fire Drone had set on it, or poison, goes out: once it is on the ship it has to be shaken off
   if (sting('latch')) tone('sawtooth', 880, 620, 0.12, 0.16, 0.1); else SFX.latch();   // the recorded clamp, then the synth's falling warning note
   rumble('latch'); toast('SHAKE IT OFF', PADS.used ? 'Flick the stick left and right, or hit the edge' : finePointer ? 'Flick left and right, or hit the edge' : 'Flick left and right, or slam the edge');
   return true;
@@ -6805,7 +6805,7 @@ function updateMines(dt) {
     }
   }
 }
-// ---- the Fire Hound (numbers in HOUND) ----
+// ---- the Fire Drone (numbers in HOUND) ----
 // A drone that keeps to the ship's side. When prey comes within its reach it turns to face it and breathes a short tongue of
 // fire at it, a breath at a time with a rest between. The flame does a little; what it touches is then on fire (e.sear, seconds left) and goes
 // on burning after it has left. This is its own fire: not the Flame Cloud's (e.burn, a share of health that never kills)
@@ -7624,7 +7624,7 @@ function syncScene(dt) {
       laserBeam.scale.set(w, len, 1); laserBeam.position.set((lx + tx) / 2, (ly + ty) / 2, 0); laserBeam.rotation.z = a;
     }
   }
-  // the Fire Hound
+  // the Fire Drone
   houndMesh.visible = P.alive && S.hound > 0 && !room;
   if (houndMesh.visible) {
     if (!inPlay() && G.state !== 'dying') houndFollow(dt);
@@ -7736,7 +7736,7 @@ function syncScene(dt) {
   for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
   for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
   for (const f of fields) for (const m of f.mines) if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); }
-  // the Fire Hound: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
+  // the Fire Drone: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
   const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
   for (const f of tongues) {
     if (f.t <= 0) continue;
@@ -7996,7 +7996,7 @@ const PICS = {
   rail: `${picShip(24, 39, .95)}<path class="d" d="M18.5 0h11v29h-11z"/><path class="kf" d="M21.5 0h5v29h-5z"/><path class="kt" d="M13 3c0 6 22 6 22 12.5S13 21 13 27M35 3c0 6-22 6-22 12.5S35 21 35 27"/>`,   // Rail Cannon: one great bolt from the nose, two threads winding up it
   relay: `<path class="kh" d="M5 34 9 18l9-10h12l9 10 4 16"/><path class="kt" d="M18 8l-2 11 8 6 8-6-2-11M9 18h7M39 18h-7M24 25v6"/>${picShip(24, 38, .85)}<path class="kf" d="M9 41h7l2 4H7zM32 41h7l2 4H30z"/>`,   // Shield Relay: a dome of hexagons standing over the ship
   mine: `${[[24, 13, 1.25], [10, 34, 1], [38, 34, 1]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path class="k" d="M0-10v20M-10 0h20M-7-7 7 7M7-7-7 7"/><circle class="kf s" r="6"/><path class="kf" d="M0-6v12A6 6 0 0 1 0-6z"/><circle class="d" r="2"/></g>`).join('')}`,   // Minefield: three spiked mines
-  hound: `${picDrone(13, 36, 1.5)}<path class="d" d="M17 28C20 17 28 8 45 3c-3 6-1 10-3 15-3 7-11 12-20 14z"/><path class="kf" d="M19 27c4-7 9-12 18-16-1 4-1 7-3 10-3 4-7 6-13 8z"/>`,   // Fire Hound: a small drone breathing a cone of flame
+  hound: `${picDrone(13, 36, 1.5)}<path class="d" d="M17 28C20 17 28 8 45 3c-3 6-1 10-3 15-3 7-11 12-20 14z"/><path class="kf" d="M19 27c4-7 9-12 18-16-1 4-1 7-3 10-3 4-7 6-13 8z"/>`,   // Fire Drone: a small drone breathing a cone of flame
   'm:bay': `${picMod()}<path class="kh" d="M36 15a15 15 0 1 0 3 9"/><path class="kf" d="M41 7v11H30z"/>${picMissile(24, 24, .85)}`,   // Ordnance Bay: a bomb, and the arrow of its next one coming round
   'm:charges': `${picMod()}<circle class="kt" cx="24" cy="24" r="17"/><path class="k" d="M24 4v5M24 39v5M4 24h5M39 24h5"/><path class="kf s" d="M24 11l3.5 7.5 8-3-3 8 7.5 3.5-7.5 3 1 7.5-7-3.5-5 6-2-7.5-8 1 3.5-7-6-4.5 7.5-2z"/>`,   // Blast Charges: a burst, and the wider ring it now reaches
   'm:mix': `${picMod()}<path class="kf s" d="M17 7h14v4h-3v6l8 16c2 4 0 7-4 7H16c-4 0-6-3-4-7l8-16v-6h-3z"/><path class="d" d="M24 37c-5 0-7-3-6-7 1-3 4-4 5-9 5 3 8 7 8 11 0 3-3 5-7 5z"/>`,   // Incendiary Mix: a flask of fire
@@ -9168,7 +9168,7 @@ const UPSHOT = {
     for (let i = 0; i < 6; i++) { const a = 0.3 + i * TAU / 6; if (i === 3) continue; const q = K.put(K.mine(), px + Math.cos(a) * 27, py + Math.sin(a) * 27, -30, 0.8); q.rotation.set(-0.9, a, a); K.light(px + Math.cos(a) * 27, py + Math.sin(a) * 27, -22, 9, MINE_RGB, 0.45); }
     K.ring(px, py, -30, 27, MINE_RGB, 0.25, 0.4, 0.3, true);
   } },
-  // Fire Hound: the four-rotor drone at the ship's side, its burner laying a cone of fire over an enemy.
+  // Fire Drone: the four-rotor drone at the ship's side, its burner laying a cone of fire over an enemy.
   hound: { r: 1, time: 0.9, wide: [2, 2], hot: [0.15, 0.2], dir: [0.6, 0.8], lum: 0.5, warm: [4, 4, 26, 9000, 0xff9a40, 300], cool: [-30, -20, 40, 7000, 0xdfe4ff, 300], build(K) {
     const nose = [0.66, 0.7, -0.26], pos = [-13, -13, 4], tip = K.along(pos, nose, 17);
     K.put(K.aim(K.hound(), nose, [-0.42, 0.2, 0.88]), pos[0], pos[1], pos[2], 1.8);
