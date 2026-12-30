@@ -854,6 +854,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <h3 class="grp">Display</h3>
         <p class="dbgdisp" id="dbgFrames"></p>
         <p class="dbgdisp" id="dbgDisplay"></p>
+        <div class="row quietrow"><button id="dbgStar" class="btn quiet">Zone star: on</button></div>
         <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
           <button class="btn" data-d="-6" aria-label="6 swarms earlier">−6</button><button class="btn" data-d="-1" aria-label="1 swarm earlier">−1</button>
@@ -980,7 +981,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.7c6d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.f41c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1442,36 +1443,58 @@ const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
 // model still has an outline against space.
 const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0], gem: [0.1, 0.14, 0.2, 0.6], gold: [0.85, 0.3, 0.4, 0] };
 const RIM = { value: 1 };
-// ---- a concept, to be judged from pictures: stars whose light the hulls catch (?stars=a|b|c). With no switch STAR.mode is
-// '' and nothing below changes a shader, a light or a draw: the page is as it was. No light is added (that would recompile
-// every material): the one `sun`, the mirrored room (scene.environmentRotation, one uniform) and the cool rim are turned to
-// face a star that is a sheet far behind the field, and a few lines in the hulls' own shader (STAR_GLSL) give each hull a
-// glint on the edge that faces a star near it, in that star's colour. a: one great star that crosses and sets. b: three
-// small ones of different colours, crossing at their own paces. c: each zone has its own star, hung high, that creeps across
-// the top as the zone goes on. Its own clock (STAR.t) and no chance: nothing here calls Math.random.
-const STAR = { mode: (/[?&]stars=([abc])\b/.exec(location.search) || [])[1] || '', t: 0, hold: false, at: [], sun: null, cx: null, cy: 0, u: { starP: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, starC: { value: [new THREE.Color(0), new THREE.Color(0), new THREE.Color(0)] }, starRim: { value: new THREE.Vector2(0.7, -0.55) } } };
-STAR.n = STAR.mode === 'b' ? 3 : 1;
-// For each star: where it seems to stand in the plane of play (xy, as the eye sees it; z: how far its light reaches). Its
-// light comes almost along the screen, so a face has to lean toward the star to catch it: bevels and edges do, flat tops do
-// not. With the star right behind a hull the hull is lit from behind, a thin line all round it.
+// ---- the zone's star ----
+// The owner: "What if there were stars that shined light that reflected off of the surfaces of everything?", and of three
+// trials, "go woth c": each zone has a star of its own. It hangs high, above the swarm, and goes one step across with each
+// swarm, there over the zone's first six and back over its last six, so every swarm is lit from a little further round; the
+// next zone's star is another colour. The light on the hulls is the feature, the star only explains it: the side of every
+// hull that leans toward the star is brighter, in the hull's own colour, the side that leans away falls into a cooler
+// shade, and a small hard highlight sits where a face mirrors the star (STAR_GLSL, a few lines in the hulls' own shader:
+// no light is added, which would recompile every material). The one `sun`, the room the metal mirrors
+// (scene.environmentRotation, one uniform) and the cool rim turn with it, and the planet, the rocks and amber take their
+// lit side from it too. It moves only in the gap between swarms. `?stars=off` leaves all of it out of the page, shaders
+// included; the bench's "Zone star" switch turns it off in a running page (every number back to what it was).
+const STAR = {
+  off: /[?&]stars=off\b/.test(location.search),
+  tints: [0xfff0dc, 0xcfe2ff, 0xd0f3ff, 0xf3f5ff],   // a zone's star: pale warm, blue-white, ice, white. Never violet (an elite's ring), gold, green or red
+  x: [0.13, 0.80], y: [42, 38],   // where it hangs: from x[0] to x[1] of the field's width (short of the pause button), at y[0] at the ends of its way and y[1] in the middle: above the top row, never behind the swarm
+  half: 105, heart: 2.6, ray: 17,   // the sheet's half size, the heart's and its four short rays' (game units)
+  wide: 2.4, lit: 1.1, rich: 0.45, shade: 0.76, dusk: 0.1, cool: [0.80, 0.86, 1.0], face: 0.9, side: 1.15, gleam: 3.2, hard: 26, up: 0.6,   // the hulls: how much the sideways way to the star counts over the upward one (wide: the star is always above, and without it every swarm looks lit the same), how much brighter and richer toward it, how much darker away and in what colour, the highlight's strength and tightness, how high the light stands off the screen (0 to 1)
+  key: 3.2, swing: 0.72, turn: 0.4, skyMax: -0.45,   // the sun: its strength, how far it leans with the star (today's -0.72 at the far left), and how much of that turn the mirrored room makes; skyMax: the furthest right the planet's and rocks' lit side goes (further, and the whole planet goes dark)
+  tintKey: 0.35, ease: 1.3,   // how much of the star's colour the sun takes; how fast it goes to its new place in the gap (per second)
+  sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // the lit side of the planet and rocks, and of amber: x is swung with the star
+const STARS = { on: false, x: 0, y: 0, tw: 1, run: null, col: new THREE.Color(), to: new THREE.Color(), still: 0, sun0: null,
+  u: { starP: { value: new THREE.Vector3() }, starC: { value: new THREE.Color(0) }, skyL: { value: new THREE.Vector3(-STAR.sky[0], STAR.sky[1], STAR.sky[2]) }, ambL: { value: new THREE.Vector3(-0.62, 0.66, 0.42) }, ambO: { value: new THREE.Vector3(0.5, -0.56, 0.66) } } };
+// starP: where the star seems to stand in the plane of play, from the eye's own place (xy), and how much of its light there
+// is (z: 0 none, 1 all). With z at 0 every line below gives back exactly what it was given. sD: the way to the star across
+// the screen, from this very spot, so hulls left and right of it are lit on the sides that face each other.
+const STAR_RIM = `
+        vec2 sD = starP.xy + vViewPosition.xy; sD.x *= ${STAR.wide.toFixed(2)}; sD /= max(length(sD), 1.0); vec2 rimD = mix(vec2(0.7, -0.55), sD * -0.89, starP.z);`;
+// sA: how much this spot faces the star, -1 to 1, from two things: which way the face itself leans across the screen
+// (normal.xy), and where on the model it is (vLean: the star's side of a hull against its far side, which is what shows on
+// a small hull seen from above, whose faces nearly all look at the eye). Toward the star it is brighter and a little
+// richer in its own colour; away from it darker and cooler. The hard highlight is where a face mirrors the star, which
+// stands a little off the screen toward the eye (STAR.up).
 const STAR_GLSL = `
-        { vec3 sv = normalize(vViewPosition), fp = -vViewPosition; float gloss = (1.0 - roughnessFactor) * (0.45 + 0.55 * metalnessFactor);
-          for (int i = 0; i < ${STAR.n}; i++) { vec2 d = starP[i].xy - fp.xy; float far = length(d), at = (0.45 + 0.55 * smoothstep(0.0, 70.0, far)) / (1.0 + far * far / (starP[i].z * starP[i].z)), behind = 1.0 - smoothstep(8.0, 46.0, far);
-            vec3 sl = normalize(vec3(d, 0.34 * far + 14.0)); float face = mix(smoothstep(-0.25, 0.75, dot(normal, sl)), 1.0, behind);
-            float sp = pow(max(dot(normal, normalize(sl + sv)), 0.0), 34.0) * (1.0 - behind);
-            totalEmissiveRadiance += starC[i] * mix(vec3(1.0), vColor.rgb * 1.5, 0.55) * at * (sp * (0.25 + 1.4 * gloss) + pow(1.0 - nv, 3.0) * face * (0.55 + 0.25 * behind)); } }`;
+        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sA = clamp(dot(normal.xy, sD) * ${STAR.face.toFixed(3)} + dot(vLean, sD) * ${STAR.side.toFixed(3)}, -1.0, 1.0), sL = own * max(sA, 0.0);
+          float sK = max(dot(normal, normalize(vec3(sD * ${Math.sqrt(1 - STAR.up * STAR.up).toFixed(3)}, ${STAR.up.toFixed(3)}) + normalize(vViewPosition))), 0.0);
+          outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(1.0)) * vec3(${STAR.cool.map(c => (c * (1 - STAR.shade)).toFixed(3)).join(', ')}), own * clamp(${STAR.dusk.toFixed(3)} - sA * ${(1 + STAR.dusk).toFixed(3)}, 0.0, 1.0));
+          outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, 1.0 + ${STAR.rich.toFixed(3)} * sL) * (1.0 + ${STAR.lit.toFixed(3)} * sL)
+            + starC * mix(vec3(1.0), diffuseColor.rgb * 1.5, 0.5) * pow(sK, ${STAR.hard.toFixed(1)}) * (1.0 - roughnessFactor) * (0.5 + 0.5 * metalnessFactor); }
+        #include <opaque_fragment>`;
 function foeMat(env = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
   m.onBeforeCompile = sh => {
-    sh.uniforms.rimK = RIM; if (STAR.mode) Object.assign(sh.uniforms, STAR.u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;' + (STAR.mode ? `\nuniform vec3 starP[${STAR.n}], starC[${STAR.n}]; uniform vec2 starRim;` : ''))
+    sh.uniforms.rimK = RIM; if (!STAR.off) { sh.uniforms.starP = STARS.u.starP; sh.uniforms.starC = STARS.u.starC; }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;' + (STAR.off ? '' : ' attribute vec2 lean; varying vec2 vLean;')).replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;' + (STAR.off ? '' : '\n#ifdef USE_INSTANCING\n\tvLean = (mat3(modelMatrix) * (mat3(instanceMatrix) * vec3(lean, 0.0))).xy / (length(modelMatrix[0].xyz) * length(instanceMatrix[0].xyz));\n#else\n\tvLean = (mat3(modelMatrix) * vec3(lean, 0.0)).xy / length(modelMatrix[0].xyz);\n#endif'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;' + (STAR.off ? '' : '\nuniform vec3 starP, starC; varying vec2 vLean;'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurf.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${STAR.off ? '' : STAR_RIM}
         float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.55)) * 1.15, vSurf.w * (1.0 - nv) * 0.8);
-        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.mode ? 'starRim' : 'vec2(0.7, -0.55)'}) + 0.35);` + (STAR.mode ? STAR_GLSL : ''));
+        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.off ? 'vec2(0.7, -0.55)' : 'rimD'}) + 0.35);`);
+    if (!STAR.off) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', STAR_GLSL);
   };
   return m;
 }
@@ -1512,10 +1535,10 @@ const holoMat = (c, bands = 2.4) => glowing(new THREE.ShaderMaterial({
 // it: no model, but a few rounded shapes the eye's ray is tested against inside the lump (a body, a head, four wings in a V, so that it is never edge-on
 // as the lump turns), bent as it goes in, as resin bends light. It has no halo of its own: glow would show through the bug and wash it out.
 const amberMat = () => new THREE.ShaderMaterial({ fog: false,
-  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xc06a08) }, deep: { value: new THREE.Color(0x9a4a06) }, bug: { value: new THREE.Color(0x1c0b02) } },
+  uniforms: { ambL: STARS.u.ambL, ambO: STARS.u.ambO, heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xc06a08) }, deep: { value: new THREE.Color(0x9a4a06) }, bug: { value: new THREE.Color(0x1c0b02) } },
   vertexShader: `attribute vec2 amb; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vB = normalMatrix * normalize(position); vNo = normal; vV = -mv.xyz; vO = position; vE = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vAmb = amb; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
+  fragmentShader: (STAR.off ? '' : 'uniform vec3 ambL, ambO;\n') + `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     // how nearly the ray (from o, along d) passes through the middle of a rounded shape of half-sizes r set at the origin: 1 through its middle, 0 at its edge
     float ell(vec3 o, vec3 d, vec3 r) { o /= r; d /= r; float a = dot(d, d), b = dot(o, d); return b < 0.0 ? 1.0 - (dot(o, o) - b * b / a) : -1.0; }
     vec3 rz(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); }
@@ -1523,7 +1546,7 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
     float wing(vec3 o, vec3 d, float side, vec3 c, vec3 r, float up, float dih) { o -= c * vec3(side, 1.0, 1.0); return ell(ry(rz(o, side * up), side * dih), ry(rz(d, side * up), side * dih), r); }
     void main() {
       vec3 n = normalize(vN), v = normalize(vV); float nv = clamp(dot(n, v), 0.0, 1.0);
-      vec3 L = normalize(vec3(-0.62, 0.66, 0.42)), O = normalize(vec3(0.5, -0.56, 0.66));   // the star, up and to the left as everywhere; and where its light comes out of the lump again
+      vec3 L = normalize(${STAR.off ? 'vec3(-0.62, 0.66, 0.42)' : 'ambL'}), O = normalize(${STAR.off ? 'vec3(0.5, -0.56, 0.66)' : 'ambO'});   // the star, up and to the left as everywhere; and where its light comes out of the lump again
       vec3 d = normalize(vO - vE); d = normalize(mix(d, refract(d, normalize(vNo), 0.65), 0.3));   // the eye's ray, bent as it goes in
       float t = dot(n, O) * 0.5 + 0.5, in_ = smoothstep(0.0, 0.95, ell(vO, d, vec3(vAmb.y)));   // t: 0 on the star's side, 1 where its light comes out; in_: the ray passes through the lump's heart
       vec3 c = mix(honey, gold, smoothstep(0.58, 1.0, t));
@@ -1861,7 +1884,7 @@ const gridMat = new THREE.ShaderMaterial({
 });
 // The star that lights everything stands high on the left; from out here its light comes a little from behind, so a
 // planet or a rock shows a lit edge up there and a long dark side.
-const SKY_L = 'const vec3 L = vec3(-0.70, 0.69, 0.18);\n';
+const SKY_L = STAR.off ? 'const vec3 L = vec3(-0.70, 0.69, 0.18);\n' : 'uniform vec3 skyL;\n#define L skyL\n';
 // A planet, one quad: the ball is worked out in the shader (its face from the noise tile, so it can turn), with a thin
 // lit skin of air. One at a time: over the docking bay's window on the title, left behind at launch, and now and then
 // another drifts down behind the field, each of the PLANETS in turn. kind: 0 a banded giant, 1 a cratered moon, 2 cloud over sea.
@@ -1871,7 +1894,7 @@ const PLANETS = [
   { kind: 0, r: [420, 620], a: [0.030, 0.018, 0.100], b: [0.120, 0.082, 0.235], air: [0.30, 0.24, 0.75] },
   { kind: 1, r: [150, 240], a: [0.020, 0.055, 0.075], b: [0.075, 0.140, 0.175], air: [0.06, 0.18, 0.26] }];
 const planet = (() => {
-  const u = { grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
+  const u = { skyL: STARS.u.skyL, grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
   const over = { depthTest: false, depthWrite: false, fog: false, blending: 5, blendSrc: 201, blendDst: 205 };   // 5, 201, 205: CustomBlending, OneFactor, OneMinusSrcAlphaFactor: it hides the sheet behind it and adds its air
   const live = new THREE.ShaderMaterial({ ...over, uniforms: u,
     vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
@@ -1924,55 +1947,54 @@ const planet = (() => {
   const m = new THREE.Mesh(geo.plane, live);
   m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
-// The stars of the concept (see STAR): each a sheet far behind the field, added to the sky: a small white-hot heart, a dim
-// wide corona and thin spikes (so it is never a ball like a shot, nor ringed like a pickup), fading out before the rows
-// where the ship flies (`low`). No halo of its own: the corona is painted, so the glow pass draws nothing more.
-const starMat = () => sheetMat({ glow: false, depth: true, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 }, low: { value: -9 }, core: { value: 900 } }, head: '\n    uniform vec3 tint; uniform float power, low, core;', frag: `
-      float r = length(vQ), ax = abs(vQ.x), ay = abs(vQ.y); vec2 dq = vec2(vQ.x + vQ.y, vQ.x - vQ.y) * 0.7071;
-      float heart = exp(-r * r * core), ring = exp(-r * r * core * 0.16) * 0.2, halo = 0.0075 / (r * r * 5.0 + 0.035) * pow(max(1.0 - r, 0.0), 2.0);
-      float sp = exp(-ay * ay * 26000.0) * pow(max(1.0 - ax, 0.0), 3.0) * 0.55 + exp(-ax * ax * 26000.0) * pow(max(1.0 - ay * 1.5, 0.0), 3.0) * 0.5;
-      float sd = (exp(-dq.y * dq.y * 30000.0) * pow(max(1.0 - abs(dq.x) * 2.4, 0.0), 3.0) + exp(-dq.x * dq.x * 30000.0) * pow(max(1.0 - abs(dq.y) * 2.4, 0.0), 3.0)) * 0.2;
-      c = (tint * (ring + halo + sp + sd) + vec3(1.0, 0.99, 0.97) * heart * 1.9) * power * 0.88 * (0.965 + 0.035 * sin(fxTime * 1.3 + tint.b * 40.0)) * smoothstep(low - 0.15, low + 0.75, vQ.y);` });
-if (STAR.mode) for (let i = 0; i < STAR.n; i++) { const m = new THREE.Mesh(geo.plane, starMat()); m.name = 'star' + i; m.position.z = -1600; m.renderOrder = -8; m.frustumCulled = false; m.visible = false; scene.add(m); STAR.at.push({ m, u: m.material.uniforms, x: 0, y: 0, k: 0 }); }
-const STARS = {
-  a: { period: 64, pass: 0.72, half: 230, core: 1500, tint: 0xf3f1ff, light: 1.5, reach: 300, y: [350, 135], key: [2.9, 3.9] },
-  b: [{ period: 46, off: 9, half: 80, core: 700, tint: 0xc4b0ff, light: 0.95, reach: 105, slope: 60 }, { period: 31, off: 20, half: 110, core: 800, tint: 0xb4d2ff, light: 1.0, reach: 125, slope: -45 }, { period: 23, off: 3, half: 140, core: 900, tint: 0xf2f5ff, light: 1.0, reach: 150, slope: 85 }],
-  c: { half: 230, core: 1500, tints: [0xfff4e8, 0xc9deff, 0xd9c8ff, 0xf4f7ff], light: 1.35, reach: 330, y: [150, 92], key: 3.4, ease: 0.22 },
-  low: 0.66 };   // low: no star's light is drawn below this share of the field's height
-const starHash = (n, i) => { const v = Math.sin(n * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
-function starPut(i, x, y, half, core, tint, power, light, reach) {   // star i at (x, y) of the field; power: how much of it shows (0 to 1)
-  const a = STAR.at[i], z = a.m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = a.u; a.x = x; a.y = y; a.k = power;
-  a.m.visible = power > 0.003; a.m.position.x = cx + (TX(x) - cx) * k; a.m.position.y = cy + (TY(y) - cy) * k; a.m.scale.setScalar(2 * half * k);
-  u.tint.value.setHex(tint); u.power.value = power; u.core.value = core; u.low.value = (y - STARS.low * H) / half;
-  STAR.u.starP.value[i].set(TX(x) - cx, TY(y) - cy, reach); STAR.u.starC.value[i].setHex(tint).multiplyScalar(light * power * clamp((STARS.low * H + 40 - y) / 120, 0, 1));
+// The zone's star itself (see STAR): one sheet far behind the field, added to the sky before the planet is drawn, so a
+// planet passes in front of it. A small heart, four short rays (none of them long or upright: a line down the field is a
+// beam), and a wide, faint pool of light that says where the light comes from. Dimmer than any shot, and no halo of its own.
+const starSheet = STAR.off ? null : (() => {
+  const mat = sheetMat({ glow: false, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 } }, head: `\n    uniform vec3 tint; uniform float power;`, frag: `
+      vec2 p = vQ * ${STAR.half.toFixed(1)}; float r = length(p), ax = abs(p.x), ay = abs(p.y), R = ${STAR.half.toFixed(1)}; vec2 dq = abs(vec2(p.x + p.y, p.x - p.y)) * 0.7071;
+      float heart = exp(-r * r / ${(STAR.heart * STAR.heart).toFixed(2)}), near = exp(-r / ${(STAR.heart * 2.4).toFixed(2)}) * 0.30, pool = pow(max(1.0 - r / R, 0.0), 3.0) * 0.055;
+      float ray = exp(-ay * ay / 0.9) * pow(max(1.0 - ax / ${STAR.ray.toFixed(1)}, 0.0), 2.0) + exp(-ax * ax / 0.9) * pow(max(1.0 - ay / ${(STAR.ray * 0.7).toFixed(1)}, 0.0), 2.0) + 0.45 * (exp(-dq.y * dq.y / 0.7) * pow(max(1.0 - dq.x / ${(STAR.ray * 0.5).toFixed(1)}, 0.0), 2.0) + exp(-dq.x * dq.x / 0.7) * pow(max(1.0 - dq.y / ${(STAR.ray * 0.5).toFixed(1)}, 0.0), 2.0));
+      c = (tint * (near + pool + ray * 0.34) + vec3(0.62) * heart) * power;` });
+  mat.transparent = false; mat.blending = 5; mat.blendSrc = 201; mat.blendDst = 201;   // 5, 201, 201: its light is added, and it is drawn with the sky, before the planet (which hides what is behind it)
+  const m = new THREE.Mesh(geo.plane, mat); m.name = 'star'; m.position.z = -1680; m.renderOrder = -9.5; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
+})();
+const starZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
+function starPlace(w, to) {   // where the star hangs for swarm w, and its colour
+  const q = starZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
 }
-// The light rig turns with the star: the key comes from where the star stands, the room the metal mirrors turns about the
-// eye's line with it, and so does the cool rim on the far edge. (ax, ay): the star's place, -1 to 1 across and 0 to 1 up.
-function starRig(ax, ay, key, tint, mix) {
-  const S0 = STAR.sun, x = ax * 0.95, y = 0.16 + ay * 0.74, n = Math.hypot(x, y, 0.62) / S0.len, turn = wrapAngle(Math.atan2(y, x) - S0.ang), c = Math.cos(turn), s = Math.sin(turn);
-  sun.position.set(x / n, y / n, 0.62 / n); sun.intensity = key; sun.color.setHex(tint).lerp(S0.col, 1 - mix);
-  scene.environmentRotation.z = STAR.envSign * turn; STAR.u.starRim.value.set(0.7 * c + 0.55 * s, 0.7 * s - 0.55 * c);
+// Everything the star lights, set from where it stands now (STARS.x, y, col). k: 0 puts every number back to what it was
+// before there was a star (the docking bay, the simulation, the bench's switch, and while a picture is taken).
+function starSet(k) {
+  const S = STARS, u = S.u, S0 = S.sun0 || (S.sun0 = { pos: sun.position.clone(), col: sun.color.clone(), k: sun.intensity, ang: Math.atan2(sun.position.y, sun.position.x) });
+  if (!k) { u.starP.value.z = 0; u.starC.value.setRGB(0, 0, 0); sun.position.copy(S0.pos); sun.color.copy(S0.col); sun.intensity = S0.k; scene.environmentRotation.z = 0;
+    u.skyL.value.set(-STAR.sky[0], STAR.sky[1], STAR.sky[2]); u.ambL.value.set(-STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(0.5, -0.56, 0.66); return; }
+  const ax = clamp((S.x / W - 0.5) / (0.5 - STAR.x[0]), -1, 1), cx = camera.position.x, cy = camera.position.y;   // -1 with the star at the far left, where the light has always come from
+  u.starP.value.set(TX(S.x) - cx, TY(S.y) - cy, 1); u.starC.value.copy(S.col).multiplyScalar(STAR.gleam);
+  sun.position.set(ax * STAR.swing, S0.pos.y, S0.pos.z); sun.intensity = STAR.key; sun.color.copy(S0.col).lerp(S.col, STAR.tintKey);
+  scene.environmentRotation.z = wrapAngle(Math.atan2(S0.pos.y, ax * STAR.swing) - S0.ang) * STAR.turn;
+  u.skyL.value.set(lerp(-1, STAR.skyMax, (ax + 1) / 2) * STAR.sky[0], STAR.sky[1], STAR.sky[2]).setLength(Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2])); u.ambL.value.set(ax * STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(-ax * 0.5, -0.56, 0.66);
 }
+function starDraw() {   // the sheet, where the eye sees the star
+  const S = STARS, m = starSheet, z = m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = m.material.uniforms;
+  m.visible = true; m.position.x = cx + (TX(S.x) - cx) * k; m.position.y = cy + (TY(S.y) - cy) * k; m.scale.setScalar(2 * STAR.half * k); u.tint.value.copy(S.col); u.power.value = 1;
+}
+// Once a frame. The star goes to its new place only while nothing is coming at the ship: after a swarm is cleared, in
+// the cutscenes, and in the hold before a swarm flies in. It is simply there, with no move, at the start of a run and
+// when the docking bay or the simulation is left.
 function starStep(dt, room) {
-  if (!STAR.sun) { STAR.sun = { pos: sun.position.clone(), col: sun.color.clone(), k: sun.intensity, len: sun.position.length(), ang: Math.atan2(sun.position.y, sun.position.x) }; STAR.envSign = STAR.envSign || 1; }
-  const S0 = STAR.sun, Z = STARS[STAR.mode], out = room || SIMS.on;   // not in the docking bay (its pictures and the Console's are lit as ever), nor in the simulation's hall
-  if (!STAR.hold && !reduceMotion) STAR.t += dt;
-  if (out) { for (const a of STAR.at) a.m.visible = false; for (const c of STAR.u.starC.value) c.setRGB(0, 0, 0); sun.position.copy(S0.pos); sun.color.copy(S0.col); sun.intensity = S0.k; scene.environmentRotation.z = 0; STAR.u.starRim.value.set(0.7, -0.55); STAR.cx = null; return; }
-  if (STAR.mode === 'a') {   // one pass in each period, there and then back the other way, so the light never has to jump home
-    const t = reduceMotion ? Z.period * 0.2 : STAR.t, n = Math.floor(t / Z.period), p = Math.min(1, (t / Z.period - n) / Z.pass), dir = n % 2 ? -1 : 1, e = smooth(p);
-    const x = W / 2 + dir * lerp(-0.78, 0.78, lerp(p, e, 0.35)) * W, y = lerp(Z.y[0], Z.y[1], Math.sin(Math.PI * p)), show = smooth(clamp(Math.min(p, 1 - p) / 0.1, 0, 1));
-    starPut(0, x, y, Z.half, Z.core, Z.tint, show, Z.light, Z.reach);
-    starRig(clamp((x - W / 2) / (0.6 * W), -1.15, 1.15), clamp((520 - y) / 400, 0, 1), lerp(Z.key[0], Z.key[1], show * Math.sin(Math.PI * p)), Z.tint, 1);
-  } else if (STAR.mode === 'b') {   // three, each crossing on its own line; the key light stays where it always was
-    for (let i = 0; i < 3; i++) { const z = Z[i], t = (reduceMotion ? 11 : STAR.t) + z.off, n = Math.floor(t / z.period), p = t / z.period - n, dir = (n + i) % 2 ? -1 : 1, h = starHash(n, i);
-      starPut(i, W / 2 + dir * (p - 0.5) * (W + z.half * 1.1), lerp(80, 370, h) + (p - 0.5) * z.slope, z.half, z.core, z.tint, smooth(clamp(Math.min(p, 1 - p) / 0.08, 0, 1)), z.light, z.reach); }
-  } else {   // the zone's own star: further across the top with each swarm of the zone, the next zone's from the other side and of another colour
-    const zi = bossNo(G.wave) - 1, q = G.wave < 2 ? 0 : ((G.wave - 2) % BOSS_EVERY) / (BOSS_EVERY - 1), tx = lerp(0.13, 0.87, zi % 2 ? 1 - q : q) * W, ty = lerp(Z.y[0], Z.y[1], Math.sin(Math.PI * q)), tint = Z.tints[zi % Z.tints.length];
-    if (STAR.cx === null || STAR.hold) { STAR.cx = tx; STAR.cy = ty; } else { const k = Math.min(1, Z.ease * dt); STAR.cx += (tx - STAR.cx) * k; STAR.cy += (ty - STAR.cy) * k; }
-    starPut(0, STAR.cx, STAR.cy, Z.half, Z.core, tint, 1, Z.light, Z.reach);
-    starRig(clamp((STAR.cx - W / 2) / (0.6 * W), -1.15, 1.15), clamp((520 - STAR.cy) / 400, 0, 1), Z.key, tint, 0.55);
-  }
+  const S = STARS, st = G.state, on = !room && !SIMS.on && DBG.star;
+  if (!on) { if (S.on) { S.on = false; starSheet.visible = false; starSet(0); if (!GFX.q) planet.stale = true; } return; }
+  if (st === 'play') S.tw = G.wave; else if (st === 'clear' || st === 'cut' || st === 'draft' || st === 'station' || st === 'sim') S.tw = G.wave + 1;   // in a gap, where the next swarm will want it
+  starPlace(Math.max(1, S.tw), S.to);
+  if (!S.on || S.run !== G.run) { S.on = true; S.run = G.run; S.x = S.tx; S.y = S.ty; S.col.copy(S.to); S.still = 0; }
+  else if ((st !== 'play' || G.waveT < 0) && !reduceMotion) { const k = 1 - Math.exp(-STAR.ease * dt); S.x += (S.tx - S.x) * k; S.y += (S.ty - S.y) * k; S.col.lerp(S.to, k); }
+  else if (st !== 'play' || G.waveT < 0) { S.x = S.tx; S.y = S.ty; S.col.copy(S.to); }   // asked for less motion: it is in its new place when the swarm arrives
+  starSet(1); starDraw();
+  if (!GFX.q && Math.abs(S.x - S.still) > 4 && Math.abs(S.tx - S.x) < 1) { S.still = S.x; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the star has come to rest
 }
+// While a picture is taken (the Console's, a booster's), the light is as it was before there was a star.
+function starHush(h) { if (!STAR.off && STARS.on) { starSet(h ? 0 : 1); starSheet.visible = !h; } }
 function planetSet(i, r, x, y) {
   const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
   u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
@@ -2002,7 +2024,7 @@ const hulks = [], rockGeo = [0, 1].map(k => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(col), 1)); return g;
 });
 for (let i = 0; i < 4; i++) {
-  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
+  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { skyL: STARS.u.skyL, grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
     vertexShader: 'attribute float shade; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY; void main() { vN = mat3(modelMatrix) * normal; vO = normal; vP = position; vD = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
     fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform vec3 tint; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY;
       void main() {
@@ -2318,14 +2340,14 @@ function kit(key, parts, ao = 1) {
   const gs = parts.map(p => { const cut = p[0] === 'box', src = cut ? cutBox(p[2], p[3], p[4]) : geo[p[0] === 'slab' ? 'box' : p[0]], g = src.index ? src.toNonIndexed() : cut ? src : src.clone();
     if (cut) kitAt.scale.set(1, 1, 1); else kitAt.scale.set(p[2], p[3], p[4]); kitAt.position.set(p[5] || 0, p[6] || 0, p[7] || 0); kitAt.rotation.set(p[9] || 0, p[10] || 0, p[8] || 0); kitAt.updateMatrix();
     g.applyMatrix4(kitAt.matrix); n += g.attributes.position.count; return g; });
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4); let o = 0, lo = 1e9, hi = -1e9;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4), lean = STAR.off ? null : new Float32Array(n * 2); let o = 0, lo = 1e9, hi = -1e9;
   let far = 1e-6; for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; far = Math.max(far, Math.hypot(a[k - 2], a[k - 1], a[k])); } }
   if (ao.length) { lo = ao[0]; hi = ao[1]; }
   gs.forEach((g, i) => { const a = g.attributes.position.array, q = SURF[parts[i][11] || 'std']; pos.set(a, o); nor.set(g.attributes.normal.array, o); kitCol.set(parts[i][1]);
     for (let k = 0; k < a.length; k += 3) { const v = ao === 2 ? lerp(0.5, 1, smooth(clamp(Math.hypot(a[k], a[k + 1], a[k + 2]) / far * 1.3, 0, 1))) : ao ? lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1))) : 1;   // what lies deep in the model is darker: light does not reach it
-      col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); }
+      col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); if (lean) { const j = (o + k) / 3 * 2; lean[j] = a[k] / far; lean[j + 1] = a[k + 1] / far; } }   // lean: how far out from the model's middle this corner is, for the star's light (STAR_GLSL)
     o += a.length; g.dispose(); });
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); out.computeBoundingSphere();
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); if (lean) out.setAttribute('lean', new THREE.BufferAttribute(lean, 2)); out.computeBoundingSphere();
   return kits[key] = out;
 }
 const kitMesh = (key, parts, mat, ao) => { const m = new THREE.Mesh(kit(key, parts, ao), mat); if (mat.userData.glow) m.layers.enable(GLOW); return m; };
@@ -2714,7 +2736,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [...(starSheet ? [starSheet.material] : []), M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); scene.add(g);
   // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
   for (const o of scene.children) if (o.isInstancedMesh && !o.count) o.visible = true;   // in the first picture even the empty ones are sent to the chip, so their buffers are made now (commitInst hides them after)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
@@ -8081,7 +8103,7 @@ function syncScene(dt) {
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
-  if (STAR.mode) starStep(dt, room);
+  if (!STAR.off) starStep(dt, room);
 }
 
 // ---------- docking bay ----------
@@ -9013,7 +9035,7 @@ function cxFit(m, t0, n, live, fill) {
 function cxShoot(m, cv, over) {
   const px = cv.width, most = Math.min(canvas.width, canvas.height), pr = renderer.getPixelRatio(), hi = GFX.q > 0, d = Math.min(most, hi ? px : px * 2);
   renderer.getClearColor(picCol); const alpha = renderer.getClearAlpha(); renderer.getSize(picSize);
-  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0);
+  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0); starHush(true);
   try {
     if (hi) {
       if (!CXP.rt) { const gl = renderer.getContext(); CXP.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;   // not every chip smooths the edges of a high-range buffer: there it is drawn larger instead
@@ -9024,7 +9046,7 @@ function cxShoot(m, cv, over) {
       renderer.setViewport(0, 0, d / pr, d / pr); bakeSheet.material = CXP.mat; renderer.render(bakeScene, camera);
     } else { renderer.setRenderTarget(null); renderer.setViewport(0, 0, d / pr, d / pr); renderer.render(scene, picCam); }
     const g = cv.getContext('2d'); g.clearRect(0, 0, px, px); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, canvas.height - d, d, d, 0, 0, px, px);
-  } finally { scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
+  } finally { starHush(false); scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
   CXP.shots++;
 }
 const cxPx = el => Math.round(el.clientWidth * Math.min(3, Math.max(2, dpr())));
@@ -9219,7 +9241,7 @@ function upxShoot(id, cv) {
   renderer.getClearColor(UPX.col); const alpha = renderer.getClearAlpha(), time = FXU.fxTime.value, sl = [shipLight.intensity, shipLight.color.getHex(), shipLight.distance], fl = [flashLight.intensity, flashLight.color.getHex(), flashLight.distance], sp = shipLight.position.clone(), fp = flashLight.position.clone(); renderer.getSize(UPX.size);
   const over = UPX.aa ? 1 : 1.5, lit = (L, a) => { if (a) { L.position.set(a[0], a[1], a[2]); L.intensity = a[3]; L.color.setHex(a[4]); L.distance = a[5] || 400; } else L.intensity = 0; };
   try {
-    shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
+    starHush(true); shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
     const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
     const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55) * (U.zoom || 1), at = U.at || UPX.at0; cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
     cam.position.set((wide ? wide[0] : 0) + at[0], (wide ? wide[1] : 0) + at[1], UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
@@ -9230,7 +9252,7 @@ function upxShoot(id, cv) {
     FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, w / pr, h / pr); bakeSheet.material = UPX.mat; renderer.render(bakeScene, camera);
     const g = cv.getContext('2d'); g.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
-  } finally { scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
+  } finally { starHush(false); scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
     shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
   UPX.shots++; UPX.ms = performance.now() - t0;
 }
@@ -9753,11 +9775,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, attack: '', mod: null, zone: 1, hard: false, simStage: 0, star: true };   // star: the zone's star and its light (STAR); off draws as before there was one   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.star = d.star !== false; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -9774,7 +9796,7 @@ function drawDebug() {
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth];
   $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
-  $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal');
+  $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal'); $('dbgStar').textContent = 'Zone star: ' + (STAR.off ? 'off (in the address)' : DBG.star ? 'on' : 'off');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').innerHTML = gem('<span>Add ◆ 1000 (you have ' + meta.scrap + ')</span>');
   dbgField();
@@ -9859,6 +9881,7 @@ $('dbgHitTest').onclick = () => {   // every kind's hit, three taps each, named 
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgMoth').onclick = () => { DBG.moth = (DBG.moth + 1) % MOTH.bench.length; drawDebug(); };   // off, one, a few, a crowd: a test run's ordinary swarms are moths (a trial enemy that is in no real swarm), that many at once
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
+$('dbgStar').onclick = () => { DBG.star = !DBG.star; drawDebug(); };   // the zone's star and its light on the hulls, for a look with and without
 $('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
@@ -10509,7 +10532,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { STAR, STARS, starStep, sun, parts, CX_ORDER, openDebug, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { STAR, STARS, starStep, starSet, showTitle, slotPos, ZONES, W, starPlace, starZone, starSheet, sun, parts, CX_ORDER, openDebug, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
