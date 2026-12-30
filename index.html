@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.18ed';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.9175';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1441,18 +1441,36 @@ const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
 // model still has an outline against space.
 const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0], gem: [0.1, 0.14, 0.2, 0.6], gold: [0.85, 0.3, 0.4, 0] };
 const RIM = { value: 1 };
+// ---- a concept, to be judged from pictures: stars whose light the hulls catch (?stars=a|b|c). With no switch STAR.mode is
+// '' and nothing below changes a shader, a light or a draw: the page is as it was. No light is added (that would recompile
+// every material): the one `sun`, the mirrored room (scene.environmentRotation, one uniform) and the cool rim are turned to
+// face a star that is a sheet far behind the field, and a few lines in the hulls' own shader (STAR_GLSL) give each hull a
+// glint on the edge that faces a star near it, in that star's colour. a: one great star that crosses and sets. b: three
+// small ones of different colours, crossing at their own paces. c: each zone has its own star, hung high, that creeps across
+// the top as the zone goes on. Its own clock (STAR.t) and no chance: nothing here calls Math.random.
+const STAR = { mode: (/[?&]stars=([abc])\b/.exec(location.search) || [])[1] || '', t: 0, hold: false, at: [], sun: null, cx: null, cy: 0, u: { starP: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, starC: { value: [new THREE.Color(0), new THREE.Color(0), new THREE.Color(0)] }, starRim: { value: new THREE.Vector2(0.7, -0.55) } } };
+STAR.n = STAR.mode === 'b' ? 3 : 1;
+// For each star: where it seems to stand in the plane of play (xy, as the eye sees it; z: how far its light reaches). Its
+// light comes almost along the screen, so a face has to lean toward the star to catch it: bevels and edges do, flat tops do
+// not. With the star right behind a hull the hull is lit from behind, a thin line all round it.
+const STAR_GLSL = `
+        { vec3 sv = normalize(vViewPosition), fp = -vViewPosition; float gloss = (1.0 - roughnessFactor) * (0.45 + 0.55 * metalnessFactor);
+          for (int i = 0; i < ${STAR.n}; i++) { vec2 d = starP[i].xy - fp.xy; float far = length(d), at = (0.45 + 0.55 * smoothstep(0.0, 70.0, far)) / (1.0 + far * far / (starP[i].z * starP[i].z)), behind = 1.0 - smoothstep(8.0, 46.0, far);
+            vec3 sl = normalize(vec3(d, 0.34 * far + 14.0)); float face = mix(smoothstep(-0.25, 0.75, dot(normal, sl)), 1.0, behind);
+            float sp = pow(max(dot(normal, normalize(sl + sv)), 0.0), 34.0) * (1.0 - behind);
+            totalEmissiveRadiance += starC[i] * mix(vec3(1.0), vColor.rgb * 1.5, 0.55) * at * (sp * (0.25 + 1.4 * gloss) + pow(1.0 - nv, 3.0) * face * (0.55 + 0.25 * behind)); } }`;
 function foeMat(env = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
   m.onBeforeCompile = sh => {
-    sh.uniforms.rimK = RIM;
+    sh.uniforms.rimK = RIM; if (STAR.mode) Object.assign(sh.uniforms, STAR.u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;' + (STAR.mode ? `\nuniform vec3 starP[${STAR.n}], starC[${STAR.n}]; uniform vec2 starRim;` : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurf.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.55)) * 1.15, vSurf.w * (1.0 - nv) * 0.8);
-        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, vec2(0.7, -0.55)) + 0.35);`);
+        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.mode ? 'starRim' : 'vec2(0.7, -0.55)'}) + 0.35);` + (STAR.mode ? STAR_GLSL : ''));
   };
   return m;
 }
@@ -1904,6 +1922,55 @@ const planet = (() => {
   const m = new THREE.Mesh(geo.plane, live);
   m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
+// The stars of the concept (see STAR): each a sheet far behind the field, added to the sky: a small white-hot heart, a dim
+// wide corona and thin spikes (so it is never a ball like a shot, nor ringed like a pickup), fading out before the rows
+// where the ship flies (`low`). No halo of its own: the corona is painted, so the glow pass draws nothing more.
+const starMat = () => sheetMat({ glow: false, depth: true, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 }, low: { value: -9 }, core: { value: 900 } }, head: '\n    uniform vec3 tint; uniform float power, low, core;', frag: `
+      float r = length(vQ), ax = abs(vQ.x), ay = abs(vQ.y); vec2 dq = vec2(vQ.x + vQ.y, vQ.x - vQ.y) * 0.7071;
+      float heart = exp(-r * r * core), ring = exp(-r * r * core * 0.16) * 0.2, halo = 0.0075 / (r * r * 5.0 + 0.035) * pow(max(1.0 - r, 0.0), 2.0);
+      float sp = exp(-ay * ay * 26000.0) * pow(max(1.0 - ax, 0.0), 3.0) * 0.55 + exp(-ax * ax * 26000.0) * pow(max(1.0 - ay * 1.5, 0.0), 3.0) * 0.5;
+      float sd = (exp(-dq.y * dq.y * 30000.0) * pow(max(1.0 - abs(dq.x) * 2.4, 0.0), 3.0) + exp(-dq.x * dq.x * 30000.0) * pow(max(1.0 - abs(dq.y) * 2.4, 0.0), 3.0)) * 0.2;
+      c = (tint * (ring + halo + sp + sd) + vec3(1.0, 0.99, 0.97) * heart * 1.9) * power * 0.88 * (0.965 + 0.035 * sin(fxTime * 1.3 + tint.b * 40.0)) * smoothstep(low - 0.15, low + 0.75, vQ.y);` });
+if (STAR.mode) for (let i = 0; i < STAR.n; i++) { const m = new THREE.Mesh(geo.plane, starMat()); m.name = 'star' + i; m.position.z = -1600; m.renderOrder = -8; m.frustumCulled = false; m.visible = false; scene.add(m); STAR.at.push({ m, u: m.material.uniforms, x: 0, y: 0, k: 0 }); }
+const STARS = {
+  a: { period: 64, pass: 0.72, half: 230, core: 1500, tint: 0xf3f1ff, light: 1.5, reach: 300, y: [350, 135], key: [2.9, 3.9] },
+  b: [{ period: 46, off: 9, half: 80, core: 700, tint: 0xc4b0ff, light: 0.95, reach: 105, slope: 60 }, { period: 31, off: 20, half: 110, core: 800, tint: 0xb4d2ff, light: 1.0, reach: 125, slope: -45 }, { period: 23, off: 3, half: 140, core: 900, tint: 0xf2f5ff, light: 1.0, reach: 150, slope: 85 }],
+  c: { half: 230, core: 1500, tints: [0xfff4e8, 0xc9deff, 0xd9c8ff, 0xf4f7ff], light: 1.35, reach: 330, y: [150, 92], key: 3.4, ease: 0.22 },
+  low: 0.66 };   // low: no star's light is drawn below this share of the field's height
+const starHash = (n, i) => { const v = Math.sin(n * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+function starPut(i, x, y, half, core, tint, power, light, reach) {   // star i at (x, y) of the field; power: how much of it shows (0 to 1)
+  const a = STAR.at[i], z = a.m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = a.u; a.x = x; a.y = y; a.k = power;
+  a.m.visible = power > 0.003; a.m.position.x = cx + (TX(x) - cx) * k; a.m.position.y = cy + (TY(y) - cy) * k; a.m.scale.setScalar(2 * half * k);
+  u.tint.value.setHex(tint); u.power.value = power; u.core.value = core; u.low.value = (y - STARS.low * H) / half;
+  STAR.u.starP.value[i].set(TX(x) - cx, TY(y) - cy, reach); STAR.u.starC.value[i].setHex(tint).multiplyScalar(light * power * clamp((STARS.low * H + 40 - y) / 120, 0, 1));
+}
+// The light rig turns with the star: the key comes from where the star stands, the room the metal mirrors turns about the
+// eye's line with it, and so does the cool rim on the far edge. (ax, ay): the star's place, -1 to 1 across and 0 to 1 up.
+function starRig(ax, ay, key, tint, mix) {
+  const S0 = STAR.sun, x = ax * 0.95, y = 0.16 + ay * 0.74, n = Math.hypot(x, y, 0.62) / S0.len, turn = wrapAngle(Math.atan2(y, x) - S0.ang), c = Math.cos(turn), s = Math.sin(turn);
+  sun.position.set(x / n, y / n, 0.62 / n); sun.intensity = key; sun.color.setHex(tint).lerp(S0.col, 1 - mix);
+  scene.environmentRotation.z = STAR.envSign * turn; STAR.u.starRim.value.set(0.7 * c + 0.55 * s, 0.7 * s - 0.55 * c);
+}
+function starStep(dt, room) {
+  if (!STAR.sun) { STAR.sun = { pos: sun.position.clone(), col: sun.color.clone(), k: sun.intensity, len: sun.position.length(), ang: Math.atan2(sun.position.y, sun.position.x) }; STAR.envSign = STAR.envSign || 1; }
+  const S0 = STAR.sun, Z = STARS[STAR.mode], out = room || SIMS.on;   // not in the docking bay (its pictures and the Console's are lit as ever), nor in the simulation's hall
+  if (!STAR.hold && !reduceMotion) STAR.t += dt;
+  if (out) { for (const a of STAR.at) a.m.visible = false; for (const c of STAR.u.starC.value) c.setRGB(0, 0, 0); sun.position.copy(S0.pos); sun.color.copy(S0.col); sun.intensity = S0.k; scene.environmentRotation.z = 0; STAR.u.starRim.value.set(0.7, -0.55); STAR.cx = null; return; }
+  if (STAR.mode === 'a') {   // one pass in each period, there and then back the other way, so the light never has to jump home
+    const t = reduceMotion ? Z.period * 0.2 : STAR.t, n = Math.floor(t / Z.period), p = Math.min(1, (t / Z.period - n) / Z.pass), dir = n % 2 ? -1 : 1, e = smooth(p);
+    const x = W / 2 + dir * lerp(-0.78, 0.78, lerp(p, e, 0.35)) * W, y = lerp(Z.y[0], Z.y[1], Math.sin(Math.PI * p)), show = smooth(clamp(Math.min(p, 1 - p) / 0.1, 0, 1));
+    starPut(0, x, y, Z.half, Z.core, Z.tint, show, Z.light, Z.reach);
+    starRig(clamp((x - W / 2) / (0.6 * W), -1.15, 1.15), clamp((520 - y) / 400, 0, 1), lerp(Z.key[0], Z.key[1], show * Math.sin(Math.PI * p)), Z.tint, 1);
+  } else if (STAR.mode === 'b') {   // three, each crossing on its own line; the key light stays where it always was
+    for (let i = 0; i < 3; i++) { const z = Z[i], t = (reduceMotion ? 11 : STAR.t) + z.off, n = Math.floor(t / z.period), p = t / z.period - n, dir = (n + i) % 2 ? -1 : 1, h = starHash(n, i);
+      starPut(i, W / 2 + dir * (p - 0.5) * (W + z.half * 1.1), lerp(80, 370, h) + (p - 0.5) * z.slope, z.half, z.core, z.tint, smooth(clamp(Math.min(p, 1 - p) / 0.08, 0, 1)), z.light, z.reach); }
+  } else {   // the zone's own star: further across the top with each swarm of the zone, the next zone's from the other side and of another colour
+    const zi = bossNo(G.wave) - 1, q = G.wave < 2 ? 0 : ((G.wave - 2) % BOSS_EVERY) / (BOSS_EVERY - 1), tx = lerp(0.13, 0.87, zi % 2 ? 1 - q : q) * W, ty = lerp(Z.y[0], Z.y[1], Math.sin(Math.PI * q)), tint = Z.tints[zi % Z.tints.length];
+    if (STAR.cx === null || STAR.hold) { STAR.cx = tx; STAR.cy = ty; } else { const k = Math.min(1, Z.ease * dt); STAR.cx += (tx - STAR.cx) * k; STAR.cy += (ty - STAR.cy) * k; }
+    starPut(0, STAR.cx, STAR.cy, Z.half, Z.core, tint, 1, Z.light, Z.reach);
+    starRig(clamp((STAR.cx - W / 2) / (0.6 * W), -1.15, 1.15), clamp((520 - STAR.cy) / 400, 0, 1), Z.key, tint, 0.55);
+  }
+}
 function planetSet(i, r, x, y) {
   const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
   u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
@@ -7806,6 +7873,7 @@ function syncScene(dt) {
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
+  if (STAR.mode) starStep(dt, room);
 }
 
 // ---------- docking bay ----------
@@ -10232,7 +10300,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { STAR, STARS, starStep, sun, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
