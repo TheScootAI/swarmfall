@@ -981,7 +981,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.f41c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.6c51';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1456,10 +1456,10 @@ const RIM = { value: 1 };
 // included; the bench's "Zone star" switch turns it off in a running page (every number back to what it was).
 const STAR = {
   off: /[?&]stars=off\b/.test(location.search),
-  tints: [0xfff0dc, 0xcfe2ff, 0xd0f3ff, 0xf3f5ff],   // a zone's star: pale warm, blue-white, ice, white. Never violet (an elite's ring), gold, green or red
-  x: [0.13, 0.80], y: [42, 38],   // where it hangs: from x[0] to x[1] of the field's width (short of the pause button), at y[0] at the ends of its way and y[1] in the middle: above the top row, never behind the swarm
+  tints: [0xfff5ea, 0xcfe2ff, 0xd0f3ff, 0xf3f5ff],   // a zone's star: pale warm, blue-white, ice, white. Never violet (an elite's ring), gold, green or red
+  x: [0.13, 0.80], y: [42, 38], boss: 18,   // where it hangs: from x[0] to x[1] of the field's width (short of the pause button), at y[0] at the ends of its way and y[1] in the middle: above the top row, never behind the swarm; boss: that much lower at a boss, clear of its health bar
   half: 105, heart: 2.6, ray: 17,   // the sheet's half size, the heart's and its four short rays' (game units)
-  wide: 2.4, lit: 1.1, rich: 0.45, shade: 0.76, dusk: 0.1, cool: [0.80, 0.86, 1.0], face: 0.9, side: 1.15, gleam: 3.2, hard: 26, up: 0.6,   // the hulls: how much the sideways way to the star counts over the upward one (wide: the star is always above, and without it every swarm looks lit the same), how much brighter and richer toward it, how much darker away and in what colour, the highlight's strength and tightness, how high the light stands off the screen (0 to 1)
+  wide: 2.4, edge: 2.2, lit: 0.85, rich: 0.45, shade: 0.64, dusk: 0.0, cool: [0.92, 0.94, 1.0], face: 0.9, side: 1.15, gleam: 3.6, hard: 40, up: 0.6,   // the hulls: how much the sideways way to the star counts over the upward one (wide: the star is always above, and without it every swarm looks lit the same), how sharply a hull divides into a lit half and a shaded one (edge: a soft ramp across a 25 px hull does not show), how much brighter and richer toward it, how much darker away and in what colour, the highlight's strength and tightness, how high the light stands off the screen (0 to 1)
   key: 3.2, swing: 0.72, turn: 0.4, skyMax: -0.45,   // the sun: its strength, how far it leans with the star (today's -0.72 at the far left), and how much of that turn the mirrored room makes; skyMax: the furthest right the planet's and rocks' lit side goes (further, and the whole planet goes dark)
   tintKey: 0.35, ease: 1.3,   // how much of the star's colour the sun takes; how fast it goes to its new place in the gap (per second)
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // the lit side of the planet and rocks, and of amber: x is swung with the star
@@ -1476,11 +1476,11 @@ const STAR_RIM = `
 // richer in its own colour; away from it darker and cooler. The hard highlight is where a face mirrors the star, which
 // stands a little off the screen toward the eye (STAR.up).
 const STAR_GLSL = `
-        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sA = clamp(dot(normal.xy, sD) * ${STAR.face.toFixed(3)} + dot(vLean, sD) * ${STAR.side.toFixed(3)}, -1.0, 1.0), sL = own * max(sA, 0.0);
+        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sA = clamp((dot(normal.xy, sD) * ${STAR.face.toFixed(3)} + dot(vLean, sD) * ${STAR.side.toFixed(3)}) * ${STAR.edge.toFixed(2)}, -1.0, 1.0), sL = own * max(sA, 0.0);
           float sK = max(dot(normal, normalize(vec3(sD * ${Math.sqrt(1 - STAR.up * STAR.up).toFixed(3)}, ${STAR.up.toFixed(3)}) + normalize(vViewPosition))), 0.0);
-          outgoingLight = mix(outgoingLight, min(outgoingLight, vec3(1.0)) * vec3(${STAR.cool.map(c => (c * (1 - STAR.shade)).toFixed(3)).join(', ')}), own * clamp(${STAR.dusk.toFixed(3)} - sA * ${(1 + STAR.dusk).toFixed(3)}, 0.0, 1.0));
+          outgoingLight = mix(outgoingLight, outgoingLight / max(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b))) * vec3(${STAR.cool.map(c => (c * (1 - STAR.shade)).toFixed(3)).join(', ')}), own * clamp(${STAR.dusk.toFixed(3)} - sA * ${(1 + STAR.dusk).toFixed(3)}, 0.0, 1.0));
           outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, 1.0 + ${STAR.rich.toFixed(3)} * sL) * (1.0 + ${STAR.lit.toFixed(3)} * sL)
-            + starC * mix(vec3(1.0), diffuseColor.rgb * 1.5, 0.5) * pow(sK, ${STAR.hard.toFixed(1)}) * (1.0 - roughnessFactor) * (0.5 + 0.5 * metalnessFactor); }
+            + starC * mix(vec3(1.0), diffuseColor.rgb * 1.5, 0.5) * pow(sK, ${STAR.hard.toFixed(1)}) * smoothstep(-0.2, 0.4, sA) * (1.0 - roughnessFactor) * (0.5 + 0.5 * metalnessFactor); }
         #include <opaque_fragment>`;
 function foeMat(env = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
@@ -1961,7 +1961,7 @@ const starSheet = STAR.off ? null : (() => {
 })();
 const starZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
 function starPlace(w, to) {   // where the star hangs for swarm w, and its colour
-  const q = starZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
+  const q = starZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)) + (isBossWave(w) ? STAR.boss : 0); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
 }
 // Everything the star lights, set from where it stands now (STARS.x, y, col). k: 0 puts every number back to what it was
 // before there was a star (the docking bay, the simulation, the bench's switch, and while a picture is taken).

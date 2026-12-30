@@ -2748,8 +2748,11 @@ const GROUPS = {
       const shot = id => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; s.upxShoot(id, cv); return cv.toDataURL(); }, ids = [s.UP[0].id, s.UP[5].id, 'm:' + s.SHOP[0].id];
       DBG.wave = 6; DBG.star = true; s.startRun(true); for (let i = 0; i < 400 && G.state !== 'play'; i++) await frames(1); await frames(6); out.q = s.GFX.q; out.on = STARS.on; out.right = STARS.x > s.W * 0.6;
       const lit = ids.map(shot); out.after = [STARS.u.starP.value.z, s.starSheet.visible]; DBG.star = false; await frames(3); out.offNow = !STARS.on; const plain = ids.map(shot); DBG.star = true; await frames(3);
+      const ext = s.renderer.getContext().getExtension('WEBGL_lose_context'); if (ext) { ext.loseContext(); await new Promise(r => setTimeout(r, 300)); ext.restoreContext(); await new Promise(r => setTimeout(r, 900)); await frames(4); }
+      out.restored = [!!ext, STARS.on, STARS.u.starP.value.z, s.starSheet.visible, s.sun.intensity === s.STAR.key];
       out.same = lit.map((d, i) => d === plain[i]); out.blank = lit.map(d => d.length < 2000); out.programs = s.renderer.info.programs.length; return out; });
     check(pics.q === 2 && pics.on && pics.right && pics.offNow && pics.same.every(Boolean) && !pics.blank.some(Boolean) && pics.after[0] === 1 && pics.after[1] === true, 'a booster\'s picture taken in mid-run, the star far to the right, is the very picture taken with the star off, and the star is lit again after it', JSON.stringify(pics));
+    check(!pics.restored[0] || (pics.restored[1] && pics.restored[2] === 1 && pics.restored[3] && pics.restored[4]), 'after the graphics chip loses its memory and gets it back, the star is still lit and in place', JSON.stringify(pics.restored));
     await fx.context().close();
   },
   moth: async () => {
