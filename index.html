@@ -2680,12 +2680,13 @@ function gfxWatch(ms) {   // called with each frame's real duration while playin
 function draw(dt) {
   warm(GFX.q > 0 ? 1 : 0); warmNext(); FXU.plain.value = GFX.q > 0 ? 0 : 1;
   if (GFX.q > 0) {
-    FXU.glowPass.value = 1; camera.layers.set(GLOW); renderer.setClearColor(0x000000); renderer.setRenderTarget(glowRT); renderer.render(scene, camera);
+    scene.matrixWorldAutoUpdate = true; FXU.glowPass.value = 1; camera.layers.set(GLOW); renderer.setClearColor(0x000000); renderer.setRenderTarget(glowRT); renderer.render(scene, camera);
+    scene.matrixWorldAutoUpdate = false;   // nothing has moved since: the second look at the scene (composer.render) uses the places the first worked out
     FXU.glowPass.value = 0; camera.layers.set(0); renderer.setClearColor(0x080b1f); mixPass.uniforms.aspect.value = camera.aspect;
     bloom.render(renderer, null, glowRT, dt, false);
     mixPass.uniforms.fringe.value = 0.0010 + shakeAmt * 0.0006;
     mixPass.uniforms.wave.value = reduceMotion ? 0 : smooth(WARP.k); mixPass.uniforms.time.value = G.time;
-    renderer.setRenderTarget(null); composer.render(dt);
+    renderer.setRenderTarget(null); composer.render(dt); scene.matrixWorldAutoUpdate = true;
   } else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
   // With the effects off, or for a player who has asked for less motion, the wave is a plain fade through pale blue.
   if (WARP.k !== WARP.was) { WARP.was = WARP.k; const el = $('simWipe'), plain = GFX.q === 0 || reduceMotion; el.hidden = !plain || WARP.k <= 0; if (plain) el.style.opacity = smooth(WARP.k); }
