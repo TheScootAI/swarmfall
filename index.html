@@ -968,7 +968,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.804c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.3c0a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6419,7 +6419,8 @@ function updateLaser(dt) {
 // ---- clouds (Confusion Gas and Flame Cloud) ----
 // A cloud is one soft, lit shape drawn by a small shader, and each kind has a shape and a motion of its own, to be told by
 // those alone (kind: 0 gas, 1 flame, 2 the Toxic Toot):
-//   the Confusion Gas is a whirl: a round puff whose two arms of lighter gas wind slowly round a bright eye;
+//   the Confusion Gas is a round puff with smaller ones going round it, and rings of lighter gas drifting out from a
+//   bright eye that wanders round its middle;
 //   the Flame Cloud is a fire: three tongues that sway and leap, deep orange outside, a pale heart in the middle one;
 //   the Toxic Toot is a comic puff: seven round billows that swell in turn, with three wavy lines of smell rising off it.
 // They are lit from the upper left, as the models are, so they have a bright side and a dull one, and each ends in a soft
@@ -6428,38 +6429,44 @@ function updateLaser(dt) {
 // It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. The working radius is at 0.8 of
 // the sheet (p = 1), and everything but the glow and the tips of the flames and the smell stays inside it. seed: so that
 // two clouds out together do not move in step. The fire reads the noise tile once; the other two read nothing.
+// (The gas was first tried as a whirl with two winding arms: the easiest to tell at a glance, but a spiral again, as the
+// torn gas was. It is in the branch's history, commit 19d2f09.)
 // (Before: glowing puffs with a lobed outline and rings of light, which looked flat and like a flower over the painted
 // sky; then torn sheets of smoke, of which the owner said "I like the older ones a bit better actually".)
 const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 } }, head: `
     uniform vec3 color; uniform float opacity, time, kind, seed;
-    // the whirl: x is how far inside its outline (1 at the middle, 0 on the edge), y how high its two winding arms stand there (0 to 1)
-    vec2 whirl(vec2 g, float w) { float r = length(g), ridge = 0.5 + 0.5 * sin(2.0 * atan(g.y, g.x) + r * 8.0 - w), e = 0.76 + 0.22 * ridge * smoothstep(0.3, 0.8, r); return vec2(1.0 - r * r / (e * e), mix(1.0, 0.2 + 0.8 * ridge, smoothstep(0.0, 0.35, r))); }
-    float tear(vec2 q) { return 1.0 - length(vec2(q.x * (1.0 + 1.5 * smoothstep(-0.35, 1.0, q.y)), (q.y + 0.22) * 0.8)) / 0.84; }   // a teardrop: 1 at its heart, 0 on its edge`, frag: `
+    float tear(vec2 q) { return 1.0 - length(vec2(q.x * (1.18 + 1.4 * smoothstep(-0.35, 1.0, q.y)), (q.y - 0.05) * 0.84)) / 0.84; }   // a teardrop: 1 at its heart, 0 on its edge`, frag: `
       float R = length(vQ); if (R > 1.0) discard;
       vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4);
-      if (kind < 0.5) {   // lit by how its height changes toward the light
-        vec2 g = p * (1.0 + 0.04 * sin(t * 1.3)); float w = t * 1.5 + 0.5 * sin(t * 0.6), r = length(g), eye = exp(-r * r * 9.0);
-        vec2 h = whirl(g, w), h2 = whirl(g + vec2(-0.041, 0.044), w); float lit = clamp(0.5 - (h2.x * h2.y - h.x * h.y) * 5.0, 0.0, 1.0);
-        cov = smoothstep(-0.1, 0.3, h.x) * (0.32 + 0.68 * h.y); halo = smoothstep(-1.1, 0.0, h.x); cover = 0.22;
-        col = color * (0.2 + 0.42 * lit + 0.42 * h.y * clamp(h.x * 1.5, 0.0, 1.0)) + pale * (eye * 0.85 + 0.34 * lit * lit * lit);
-      } else if (kind < 1.5) {
+      if (kind > 0.5 && kind < 1.5) {
         vec2 w = nz(vec2(p.x * 0.1 + seed, p.y * 0.06 - t * 0.2)).rg - 0.5; float up = smoothstep(-0.6, 0.9, p.y);   // it bends more the higher it is
         vec2 q = vec2(p.x - (sin(p.y * 3.6 - t * 5.5) * 0.09 + w.x * 0.6) * up - sin(t * 2.1) * 0.04 * (p.y + 0.6), p.y + w.y * 0.14 * up);
         float f = tear(q), ht = f;   // the middle tongue, and a smaller one each side of it that leans out, each leaping to its own beat. They are cooler: only the middle one has the pale heart
-        for (int i = 0; i < 2; i++) { float sd = float(i) * 2.0 - 1.0, k = 0.5 + 0.5 * sin(t * (3.1 + 0.9 * sd) + sd * 1.3 + seed * 9.0), hi = 0.55 + 0.3 * k * k; vec2 d = (q - vec2(sd * (0.34 + 0.04 * k), -0.1)) / 0.66; d.x -= sd * 0.22 * max(d.y, 0.0) / hi; d.y /= hi; float sf = tear(d); f = max(f, sf * 0.8); ht = max(ht, sf * 0.5); }
+        for (int i = 0; i < 2; i++) { float sd = float(i) * 2.0 - 1.0, k = 0.5 + 0.5 * sin(t * (3.1 + 0.9 * sd) + sd * 1.3 + seed * 9.0), hi = 0.55 + 0.3 * k * k; vec2 d = (q - vec2(sd * (0.3 + 0.04 * k), -0.12)) / 0.64; d.x -= sd * 0.22 * max(d.y, 0.0) / hi; d.y /= hi; float sf = tear(d); f = max(f, sf * 0.8); ht = max(ht, sf * 0.5); }
         ht += 0.03 * sin(t * 11.0) + 0.02 * sin(t * 17.3) + w.y * 0.22 * up;   // the heat flickers
         cov = smoothstep(0.0, 0.16, f); halo = smoothstep(-0.45, 0.0, f); cover = 0.1;
-        col = mix(color * vec3(0.62, 0.42, 0.22), color * 1.05, smoothstep(0.02, 0.3, f)); col = mix(col, color * 1.25 + vec3(0.25, 0.22, 0.02), smoothstep(0.28, 0.48, ht)); col = mix(col, vec3(1.5, 1.28, 0.85), smoothstep(0.6, 0.9, ht - 0.15 * q.y));   // dull orange, orange, yellow, a pale heart: never toward red
+        col = mix(color * vec3(0.55, 0.52, 0.45), color * 1.05, smoothstep(0.02, 0.3, f)); col = mix(col, color * 1.25 + vec3(0.25, 0.22, 0.02), smoothstep(0.28, 0.48, ht)); col = mix(col, vec3(1.5, 1.28, 0.85), smoothstep(0.6, 0.9, ht - 0.25 * q.y));   // dull orange, orange, yellow, a pale heart: never toward red
       } else {
-        float E = 0.0, sq = 0.05 * sin(t * 3.1), ln = 0.0; vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // it squashes and stretches
+        bool gas = kind < 0.5; float E = 0.0, K = gas ? 8.0 : 13.0, sq = gas ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
         for (int i = 0; i < 7; i++) {   // six billows round one: e is how far inside each, and they are joined softly, so E is the whole and gs the way its surface leans
-          float fi = float(i), pop = pow(0.5 + 0.5 * sin(t * 2.6 - fi * 2.2), 4.0), a = fi * 1.0472 + 0.4, d = i == 6 ? 0.0 : 0.5 + 0.1 * pop, s = i == 6 ? 0.56 : 0.38 + 0.1 * pop + 0.04 * h1(fi);
-          vec2 dd = pp - d * vec2(cos(a), sin(a) * 0.8); float e = exp(13.0 * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
+          float fi = float(i), a, d, s; vec2 o = vec2(0.0);
+          if (gas) { a = fi * 1.0472 + t * 0.6 + 0.3 * sin(t * 0.5 + fi * 2.1); d = 0.54 + 0.06 * sin(t * 0.9 + fi * 2.4); s = 0.27 + 0.09 * cos(fi * 3.14159) + 0.04 * sin(t * 1.3 + fi * 1.7); o = 0.12 * vec2(cos(t * 0.9), sin(t * 0.9)); }   // the gas's go round, each at its own size, and its middle goes round a little too
+          else { float pop = pow(0.5 + 0.5 * sin(t * 2.6 - fi * 2.2), 4.0); a = fi * 1.0472 + 0.4; d = 0.5 + 0.1 * pop; s = 0.38 + 0.1 * pop + 0.04 * h1(fi); }   // the Toot's stay put and swell in turn
+          if (i == 6) { d = 0.0; s = gas ? 0.64 : 0.56; }
+          vec2 dd = pp - o - d * vec2(cos(a), sin(a) * (gas ? 1.0 : 0.8)); float e = exp(K * s * (1.0 - dot(dd, dd) / (s * s))); E += e; gs += e * dd / s;
         }
-        for (int i = 0; i < 3; i++) { float fi = float(i), x = (fi - 1.0) * 0.4 + 0.06 * sin(p.y * 8.0 - t * 4.0 + fi * 2.0), y0 = 0.62 + 0.1 * h1(fi + 2.0) + 0.08 * sin(t * 1.7 + fi * 2.0); ln += smoothstep(0.04, 0.012, abs(p.x - x)) * smoothstep(0.42, 0.1, abs(p.y - y0)); }   // the smell
-        float z = log(E) / 13.0, lit = clamp(0.5 + 0.8 * dot(gs / E, vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0);
-        cov = max(smoothstep(-0.04, 0.16, z), ln * 0.6); halo = pow(clamp(E, 0.0, 1.0), 0.3); cover = 0.3;
-        col = mix(color * (0.36 + 0.62 * smoothstep(0.2, 0.8, lit) + 0.1 * deep) + pale * 0.35 * smoothstep(0.7, 0.97, lit) * (1.0 - deep * 0.5), pale * 1.1, ln * 0.55);
+        float z = log(E) / K, lit = clamp(0.5 + 0.8 * dot(gs / E, vec2(-0.68, 0.73)), 0.0, 1.0), deep = clamp(z * 2.4, 0.0, 1.0);
+        cov = smoothstep(-0.04, 0.16, z); halo = pow(clamp(E, 0.0, 1.0), 0.3);
+        if (gas) {
+          vec2 ey = pp - 0.24 * vec2(cos(t * 0.9), sin(t * 0.9)); float rd = length(ey), ph = rd * 11.0 - t * 2.4, ring = 0.5 + 0.5 * sin(ph), in1 = smoothstep(0.1, 0.3, rd) * deep;   // rings of gas drift out from an eye that wanders round the middle, each lit on its upper left as a ridge would be
+          lit = clamp(lit - 0.65 * cos(ph) * dot(ey / max(rd, 0.01), vec2(-0.68, 0.73)) * in1, 0.0, 1.0);
+          cov *= 1.0 - 0.55 * (1.0 - ring) * in1; cover = 0.22;
+          col = color * (0.2 + 0.5 * lit + 0.25 * ring * in1) + pale * (exp(-rd * rd * 10.0) * 0.85 + 0.3 * lit * lit * lit);
+        } else {
+          float ln = 0.0; for (int i = 0; i < 3; i++) { float fi = float(i), x = (fi - 1.0) * 0.4 + 0.06 * sin(p.y * 8.0 - t * 4.0 + fi * 2.0), y0 = 0.62 + 0.1 * h1(fi + 2.0) + 0.08 * sin(t * 1.7 + fi * 2.0); ln += smoothstep(0.04, 0.012, abs(p.x - x)) * smoothstep(0.42, 0.1, abs(p.y - y0)); }   // the smell
+          cov = max(cov, ln * 0.6); cover = 0.3;
+          col = mix(color * (0.36 + 0.62 * smoothstep(0.2, 0.8, lit) + 0.1 * deep) + pale * 0.35 * smoothstep(0.7, 0.97, lit) * (1.0 - deep * 0.5), pale * 1.1, ln * 0.55);
+        }
       }
       a = cov * fade * opacity * cover; c = (col * cov * 1.15 + color * halo * (1.0 - cov) * 0.5) * fade * opacity;` });
 const CLOUD_Z = -20, cloudPut = c => { const k = bayK(CLOUD_Z); c.mesh.position.set(TX(c.x) * k, TY(c.y) * k, CLOUD_Z); c.mesh.scale.set(c.r * 2.5 * k, c.r * 2.5 * k, 1); };   // behind the enemies, and that much further out and larger, so it is seen exactly where it works
