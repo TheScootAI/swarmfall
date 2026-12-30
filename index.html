@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.426c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.0d6f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1161,7 +1161,7 @@ const SFX = {
   puff() { if (limited('c', 200)) noise(0.4, 0.14, 700, 0.06); },   // a cloud leaving the ship: a soft breath
   dive() { if (limited('d', 170)) tone('sine', 860, 520, 0.16, 0.1); },
   // The moth stage's star (a trial; nobody has heard these): it kindles on two soft rising notes; guttering, three soft falling dips in time with its light; going out, one low breath.
-  starKindle() { tone('sine', 392, 587, 0.5, 0.05, 0.9); tone('sine', 587, 880, 0.6, 0.035, 1.25); },
+  starKindle() { tone('sine', 392, 587, 0.5, 0.05, STARLET.kindle * STARLET.catch); tone('sine', 587, 880, 0.6, 0.035, STARLET.kindle * STARLET.catch + 0.35); },
   starGutter() { for (let i = 0; i < STARLET.dips; i++) tone('sine', 560 - i * 60, 400 - i * 50, 0.24, 0.05, (i + 0.4) / STARLET.dips * STARLET.gutter); },
   starOut() { tone('sine', 200, 90, 0.6, 0.07); noise(0.5, 0.05, 500, 0.08); },
   lament() { if (!limited('lament', 900)) return; if (sting('whalesad', 0.15, 1, 0.86 + Math.random() * 0.2)) return; tone('sine', 140, 62, 1.3, 0.09); [784, 659, 523].forEach((f, i) => tone('sine', f, f * 0.985, 1.1, 0.03, 0.35 + i * 0.38)); },   // a ray dies: one long, sad, falling call (or the synth's: a long low fall, and three soft notes going down)
@@ -7931,7 +7931,7 @@ function skyStep(dt, sp, room) {
   u.hush.value = room ? 0 : 0.42;   // the sky is held back where the swarm sits, so its darker ships stand out
   for (let i = 0; i < hulks.length; i++) { const h = hulks[i]; h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals
-  const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = SKY.tone, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1, d = SKY.dim;   // SKY.dim: all of the backdrop's light at once (1 as painted; the moth stage's dark)
+  const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = SKY.tone, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1, d = GFX.q ? SKY.dim : SKY.dim * SKY.dim;   // SKY.dim: all of the backdrop's light at once (1 as painted; the moth stage's dark)
   c[0] = lerp(c[0], w[0], f); c[1] = lerp(c[1], w[1], f); c[2] = lerp(c[2], w[2], f); { const g = (c[0] + c[1] + c[2]) / 3; nebula.mat.color.setRGB(lerp(g * 0.7, c[0], d) * d, lerp(g * 0.92, c[1], d) * d, lerp(g * 1.3, c[2], d) * d); }   // as it darkens its colour goes too, toward blue: a night, not a dimmed day
 }
 nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, renderer };   // for the pictures (tools/look.js)
