@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.d848';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.266e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -2768,7 +2768,7 @@ const ET = {
   ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
   // The moth, a small sister of the Swarm Queen. A TRIAL: it is in no swarm, the Console, guide or title; only the bench's "Moths" setting sends it (MOTH).
   // trial: true keeps it out of everything that lists the enemies a player can meet. Its colour is its wing dust.
-  moth: { hp: 20, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1], trial: true },
+  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1], trial: true },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -3227,11 +3227,11 @@ const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.
 //   passes: how many fans before it dives; bud: the share of the warning after which the red ball grows at its head; glow: its eye spots' light [size, brightness].
 // rounds: how many times it dives; one that passes the bottom comes back to the group, and after its last dive it is gone. eyes: where its eye spots are on the model.
 // dust: the wing dust when it is destroyed: [grains, speed, seconds] twice (fine and slow, then a quicker puff), and how many puffs of haze.
-const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], gap: 0.3, lamp: { x: [0.5, 0.17, 0.19, 0.07, 0.43], y: [0.27, 0.06, 0.13] }, ring: [26, 104], breath: [0.28, 0.37], perch: [1.3, 3.1], top: 52, low: 0.5, edge: 24,
+const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], gap: 0.3, lamp: { x: [0.5, 0.24, 0.31, 0.07, 0.53], y: [0.27, 0.06, 0.13] }, ring: [26, 104], breath: [0.28, 0.37], perch: [1.3, 3.1], top: 52, low: 0.5, edge: 24,
   speed: [22, 100], pull: 1.5, quick: 4.2, zig: { every: [0.16, 0.44], side: [38, 96], snap: 13, dive: 0.7 }, hop: { every: [0.4, 1.15], lift: [45, 118], drop: 0.38, fade: 4 }, apart: 38, push: [640, 210],
   beat: { rate: [27, 46], climb: 80, up: 0.92, down: 0.5, glide: { every: [0.8, 2.1], secs: [0.13, 0.3], hold: 0.5, sink: 34 }, bob: 1.5, rock: 0.2, own: [0.84, 1.2] },
   face: [18, 62], turn: 9, bank: 0.42,
-  fan: { first: [3.5, 8], every: [5, 9.5], gap: 1.1, brake: 0.3, warn: 0.85, after: 0.28, most: 2, n: 3, step: 0.26, r: 4.5, speed: 0.8, kick: 70, passes: [2, 3], bud: 0.45, glow: [5.6, 1.05] },
+  fan: { first: [1.6, 4.6], every: [5, 9.5], gap: 1.1, brake: 0.3, warn: 0.85, after: 0.28, most: 2, n: 3, step: 0.26, r: 4.5, speed: 0.8, kick: 70, passes: [2, 3], bud: 0.45, glow: [5.6, 1.05] },
   rounds: 2, eyes: [[4.5, 4.2, 0.95], [5.5, -3.3, 0.45]], dust: [[26, 62, 1.15], [12, 150, 0.5], 3] };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
@@ -3919,7 +3919,7 @@ function mothKit(look) {
     for (const sd of [-1, 1]) { const a = dir + sd * 0.95, bx = Math.sin(a), by = -Math.cos(a); comb.push(['chip', i % 2 ? AN : PF, 0.34, l, 1, q[0] + bx * l / 2, q[1] + by * l / 2, 1.3, a, 0, 0, 'matte']); } }
   const body = [['pod', FUR, 2.4, 3, 2.2, 0, -1.5, 0.9, 0, 0, 0, 'matte'], ...[-1.7, -0.6, 0.6, 1.7].map(x => ['ico', PF, 1.15, 0.95, 0.9, x, -4 + Math.abs(x) * 0.3, 2.2 - Math.abs(x) * 0.45, 0, 0, 0, 'matte']), ['ico', PF, 1.3, 1, 1, 0, -3.6, 2.7, 0, 0, 0, 'matte'],
     ['oct', DK, 1.6, 1.5, 1.3, 0, -5.5, 0.9, 0, 0, 0, 'dark'], ...both(['oct', EW, 0.6, 0.6, 0.5, 0.95, -6, 1.5, 0, 0, 0, 'lit'], ['ico', PF, 1.25, 1.7, 0.9, 2, -2, 1.8, 0, 0, 0, 'matte'], ...comb),
-    ['drop', PF, 1.95, 4, 1.7, 0, 4.7, 0.7, 0, 0, 0, 'paint'], ...[[2.6, 2.02], [4.6, 1.92], [6.5, 1.5]].map(([y, r]) => ['collar', FUR, r, 0.75, r * 0.9, 0, y, 0.7, 0, 0, 0, 'matte'])];
+    ['drop', PF, 1.8, 3.5, 1.5, 0, 4.3, 0.7, 0, 0, 0, 'matte'], ...[[2.5, 1.88], [4.1, 1.8], [5.7, 1.42]].map(([y, r]) => ['collar', FUR, r, 0.75, r * 0.9, 0, y, 0.7, 0, 0, 0, 'matte'])];
   return { body, wingR: wing, wingL: wing.map(mir) };
 }
 // The three joined into one model, so a moth is one thing to draw. Its wings turn about a hinge along the body, and that is put into the model itself as four moves
