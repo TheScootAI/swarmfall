@@ -108,10 +108,10 @@ const GROUPS = {
     check(tch.first === false && tch.second === true && tch.button === false && tch.later === false && tch.busy === true, 'only the second tap of a double tap on the playfield refuses the phone\'s own gesture, even when a busy page hears it late; a first tap, a later tap and a button keep theirs', JSON.stringify(tch));
     s = await playTo(x => x.state === 'clear' && x.wave === 1);
     check((await page.textContent('#toast')).includes('Booster shuttle inbound'), 'the shuttle is announced after wave 1');
-    // the quiet after a wave lasts 3 seconds (CLEAR.wave) before the next wave, or the shuttle
+    // the quiet after a wave lasts 4 seconds (CLEAR.wave) before the next wave, or the shuttle
     const gap = await page.evaluate(() => { const s = window.__swarmfall; return { set: s.CLEAR.wave, left: s.G.clearT, words: getComputedStyle(document.getElementById('toast')).animationDuration }; });
-    check(gap.set === 3 && gap.left > 2.3 && gap.left <= 3, 'the gap between waves is 3 seconds', 'CLEAR.wave ' + gap.set + ', ' + gap.left.toFixed(2) + ' s left when first seen');
-    check(gap.words === '2.7s' && parseFloat(gap.words) < gap.set, '"Swarm cleared" stays up 2.7 seconds, and is gone before the next swarm', gap.words);
+    check(gap.set === 4 && gap.left > 3.3 && gap.left <= 4, 'the gap between waves is 4 seconds', 'CLEAR.wave ' + gap.set + ', ' + gap.left.toFixed(2) + ' s left when first seen');
+    check(gap.words === '3.7s' && parseFloat(gap.words) < gap.set, '"Swarm cleared" stays up 3.7 seconds, and is gone before the next swarm', gap.words);
 
     s = await playTo(x => x.state === 'cut' && x.cut === 'shuttle'); check(s.wave === 1, 'booster shuttle arrives after wave 1', 'wave ' + s.wave);
     await page.waitForTimeout(500); await page.touchscreen.tap(100, 500); await page.waitForTimeout(100);

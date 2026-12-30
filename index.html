@@ -115,7 +115,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
   color:var(--ink);text-shadow:0 2px 1px rgba(3,5,22,.9),0 0 18px rgba(95,232,255,.5);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
 #toast.go.long{animation-duration:3.7s}   /* a new swarm's words: 2 seconds longer than the rest (the owner) */
-#toast.go.end{animation-duration:2.7s}   /* the end of a swarm: 1 second longer (the owner); must stay under CLEAR.wave, or the next message cuts it off */
+#toast.go.end{animation-duration:3.7s}   /* the end of a swarm: 1 second longer, then another (the owner); must stay under CLEAR.wave, or the next message cuts it off */
 #toast.go.slow{animation-duration:3.4s}   /* words that must be read, not glanced at: a boss's name and tip as it arrives */
 /* A new enemy's introduction: the game has stopped, the field dims but for a spotlight on the enemy, and a card says
    what it is. The ring is white: a blue one would look like the halo that marks something good to grab. */
@@ -976,7 +976,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.8ec3';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.916d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3270,7 +3270,7 @@ const DIVE = { low: 0.5 };
 // How a weaver slithers as it dives (the owner: "I thought the worms would slither more" side to side, and "If you have to change its flight pattern a bit that is fine"). rate: how fast it swings (radians a second);
 // across: its greatest speed sideways, so it swings across / rate (80) to each side of its line; pulse: how much slower it falls while it sweeps across, and quicker as it comes round a bend, which rounds the bends (the same pace on the whole).
 const WEAVE = { rate: 4, across: 320, pulse: 0.25 };
-const CLEAR = { wave: 3, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss
+const CLEAR = { wave: 4, boss: 2 };   // seconds of quiet after a wave's last enemy goes, and after a boss. wave: 3 until the "Swarm cleared" words grew to 3.7 seconds (#toast.go.end), which must fit in it
 const ENTER = { faster: 0.01, max: 1.5 };
 // Darts bend a little toward the ship as they fly, so they do not always come straight down. rate: radians a
 // second (a missile turns some thirty times as fast). total: all the turning one dart may ever do, about 6 degrees,
