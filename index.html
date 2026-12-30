@@ -966,20 +966,21 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 (function () {
   var msgs = [];
   window.addEventListener('error', function (e) { msgs.push((e.message || 'error') + (e.lineno ? ' @' + e.lineno : '') + (e.filename && !/swarmfall|index/.test(e.filename) ? ' ' + String(e.filename).slice(-30) : '')); });
-  setTimeout(function () {
+  // Four seconds after everything has arrived, not after the page opened: on a slow connection the game may still be on its way.
+  window.addEventListener('load', function () { setTimeout(function () {
     if (window.__swarmfall) return;
     var d = document.createElement('div');
     d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;padding:10px 12px;background:#300;color:#fdd;font:12px/1.4 monospace;word-break:break-word;pointer-events:none';
     d.textContent = 'Swarmfall did not start. ' + (msgs.length ? msgs.slice(0, 3).join(' | ') : 'No error was reported' + (typeof THREE === 'undefined' ? '; THREE is missing' : '') + '.');
     document.body.appendChild(d);
-  }, 4000);
+  }, 4000); });
 })();
 </script>
 <script src="vendor/three.min.js"></script>
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.c34e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.347b';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
