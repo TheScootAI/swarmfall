@@ -981,7 +981,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.6c51';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.ab60';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1950,7 +1950,7 @@ const planet = (() => {
 // The zone's star itself (see STAR): one sheet far behind the field, added to the sky before the planet is drawn, so a
 // planet passes in front of it. A small heart, four short rays (none of them long or upright: a line down the field is a
 // beam), and a wide, faint pool of light that says where the light comes from. Dimmer than any shot, and no halo of its own.
-const starSheet = STAR.off ? null : (() => {
+const zstarSheet = STAR.off ? null : (() => {
   const mat = sheetMat({ glow: false, uniforms: { tint: { value: new THREE.Color() }, power: { value: 0 } }, head: `\n    uniform vec3 tint; uniform float power;`, frag: `
       vec2 p = vQ * ${STAR.half.toFixed(1)}; float r = length(p), ax = abs(p.x), ay = abs(p.y), R = ${STAR.half.toFixed(1)}; vec2 dq = abs(vec2(p.x + p.y, p.x - p.y)) * 0.7071;
       float heart = exp(-r * r / ${(STAR.heart * STAR.heart).toFixed(2)}), near = exp(-r / ${(STAR.heart * 2.4).toFixed(2)}) * 0.30, pool = pow(max(1.0 - r / R, 0.0), 3.0) * 0.055;
@@ -1959,13 +1959,13 @@ const starSheet = STAR.off ? null : (() => {
   mat.transparent = false; mat.blending = 5; mat.blendSrc = 201; mat.blendDst = 201;   // 5, 201, 201: its light is added, and it is drawn with the sky, before the planet (which hides what is behind it)
   const m = new THREE.Mesh(geo.plane, mat); m.name = 'star'; m.position.z = -1680; m.renderOrder = -9.5; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
-const starZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
-function starPlace(w, to) {   // where the star hangs for swarm w, and its colour
-  const q = starZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)) + (isBossWave(w) ? STAR.boss : 0); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
+const zstarZone = w => { const z = zoneOf(w), a = ZONES.start[z - 1], n = Math.max(0, w - a); return n <= BOSS_EVERY ? n / BOSS_EVERY : Math.max(0, 2 - n / BOSS_EVERY); };   // 0 at the zone's first swarm, 1 at its first boss, 0 again at its second
+function zstarPlace(w, to) {   // where the star hangs for swarm w, and its colour
+  const q = zstarZone(w); STARS.tx = lerp(STAR.x[0], STAR.x[1], q) * W; STARS.ty = lerp(STAR.y[0], STAR.y[1], Math.sin(Math.PI * q)) + (isBossWave(w) ? STAR.boss : 0); to.setHex(STAR.tints[(zoneOf(w) - 1) % STAR.tints.length]);
 }
 // Everything the star lights, set from where it stands now (STARS.x, y, col). k: 0 puts every number back to what it was
 // before there was a star (the docking bay, the simulation, the bench's switch, and while a picture is taken).
-function starSet(k) {
+function zstarSet(k) {
   const S = STARS, u = S.u, S0 = S.sun0 || (S.sun0 = { pos: sun.position.clone(), col: sun.color.clone(), k: sun.intensity, ang: Math.atan2(sun.position.y, sun.position.x) });
   if (!k) { u.starP.value.z = 0; u.starC.value.setRGB(0, 0, 0); sun.position.copy(S0.pos); sun.color.copy(S0.col); sun.intensity = S0.k; scene.environmentRotation.z = 0;
     u.skyL.value.set(-STAR.sky[0], STAR.sky[1], STAR.sky[2]); u.ambL.value.set(-STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(0.5, -0.56, 0.66); return; }
@@ -1975,26 +1975,26 @@ function starSet(k) {
   scene.environmentRotation.z = wrapAngle(Math.atan2(S0.pos.y, ax * STAR.swing) - S0.ang) * STAR.turn;
   u.skyL.value.set(lerp(-1, STAR.skyMax, (ax + 1) / 2) * STAR.sky[0], STAR.sky[1], STAR.sky[2]).setLength(Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2])); u.ambL.value.set(ax * STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(-ax * 0.5, -0.56, 0.66);
 }
-function starDraw() {   // the sheet, where the eye sees the star
-  const S = STARS, m = starSheet, z = m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = m.material.uniforms;
+function zstarDraw() {   // the sheet, where the eye sees the star
+  const S = STARS, m = zstarSheet, z = m.position.z, k = (camBase - z) / camBase, cx = camera.position.x, cy = camera.position.y, u = m.material.uniforms;
   m.visible = true; m.position.x = cx + (TX(S.x) - cx) * k; m.position.y = cy + (TY(S.y) - cy) * k; m.scale.setScalar(2 * STAR.half * k); u.tint.value.copy(S.col); u.power.value = 1;
 }
 // Once a frame. The star goes to its new place only while nothing is coming at the ship: after a swarm is cleared, in
 // the cutscenes, and in the hold before a swarm flies in. It is simply there, with no move, at the start of a run and
 // when the docking bay or the simulation is left.
-function starStep(dt, room) {
+function zstarStep(dt, room) {
   const S = STARS, st = G.state, on = !room && !SIMS.on && DBG.star;
-  if (!on) { if (S.on) { S.on = false; starSheet.visible = false; starSet(0); if (!GFX.q) planet.stale = true; } return; }
+  if (!on) { if (S.on) { S.on = false; zstarSheet.visible = false; zstarSet(0); if (!GFX.q) planet.stale = true; } return; }
   if (st === 'play') S.tw = G.wave; else if (st === 'clear' || st === 'cut' || st === 'draft' || st === 'station' || st === 'sim') S.tw = G.wave + 1;   // in a gap, where the next swarm will want it
-  starPlace(Math.max(1, S.tw), S.to);
+  zstarPlace(Math.max(1, S.tw), S.to);
   if (!S.on || S.run !== G.run) { S.on = true; S.run = G.run; S.x = S.tx; S.y = S.ty; S.col.copy(S.to); S.still = 0; }
   else if ((st !== 'play' || G.waveT < 0) && !reduceMotion) { const k = 1 - Math.exp(-STAR.ease * dt); S.x += (S.tx - S.x) * k; S.y += (S.ty - S.y) * k; S.col.lerp(S.to, k); }
   else if (st !== 'play' || G.waveT < 0) { S.x = S.tx; S.y = S.ty; S.col.copy(S.to); }   // asked for less motion: it is in its new place when the swarm arrives
-  starSet(1); starDraw();
+  zstarSet(1); zstarDraw();
   if (!GFX.q && Math.abs(S.x - S.still) > 4 && Math.abs(S.tx - S.x) < 1) { S.still = S.x; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the star has come to rest
 }
 // While a picture is taken (the Console's, a booster's), the light is as it was before there was a star.
-function starHush(h) { if (!STAR.off && STARS.on) { starSet(h ? 0 : 1); starSheet.visible = !h; } }
+function zstarHush(h) { if (!STAR.off && STARS.on) { zstarSet(h ? 0 : 1); zstarSheet.visible = !h; } }
 function planetSet(i, r, x, y) {
   const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
   u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
@@ -2736,7 +2736,7 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [...(starSheet ? [starSheet.material] : []), M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); scene.add(g);
+  const g = new THREE.Group(); g.visible = false; for (const m of [...(zstarSheet ? [zstarSheet.material] : []), M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); scene.add(g);
   // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
   for (const o of scene.children) if (o.isInstancedMesh && !o.count) o.visible = true;   // in the first picture even the empty ones are sent to the chip, so their buffers are made now (commitInst hides them after)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
@@ -8103,7 +8103,7 @@ function syncScene(dt) {
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
-  if (!STAR.off) starStep(dt, room);
+  if (!STAR.off) zstarStep(dt, room);
 }
 
 // ---------- docking bay ----------
@@ -9035,7 +9035,7 @@ function cxFit(m, t0, n, live, fill) {
 function cxShoot(m, cv, over) {
   const px = cv.width, most = Math.min(canvas.width, canvas.height), pr = renderer.getPixelRatio(), hi = GFX.q > 0, d = Math.min(most, hi ? px : px * 2);
   renderer.getClearColor(picCol); const alpha = renderer.getClearAlpha(); renderer.getSize(picSize);
-  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0); starHush(true);
+  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0); zstarHush(true);
   try {
     if (hi) {
       if (!CXP.rt) { const gl = renderer.getContext(); CXP.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;   // not every chip smooths the edges of a high-range buffer: there it is drawn larger instead
@@ -9046,7 +9046,7 @@ function cxShoot(m, cv, over) {
       renderer.setViewport(0, 0, d / pr, d / pr); bakeSheet.material = CXP.mat; renderer.render(bakeScene, camera);
     } else { renderer.setRenderTarget(null); renderer.setViewport(0, 0, d / pr, d / pr); renderer.render(scene, picCam); }
     const g = cv.getContext('2d'); g.clearRect(0, 0, px, px); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, canvas.height - d, d, d, 0, 0, px, px);
-  } finally { starHush(false); scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
+  } finally { zstarHush(false); scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
   CXP.shots++;
 }
 const cxPx = el => Math.round(el.clientWidth * Math.min(3, Math.max(2, dpr())));
@@ -9241,7 +9241,7 @@ function upxShoot(id, cv) {
   renderer.getClearColor(UPX.col); const alpha = renderer.getClearAlpha(), time = FXU.fxTime.value, sl = [shipLight.intensity, shipLight.color.getHex(), shipLight.distance], fl = [flashLight.intensity, flashLight.color.getHex(), flashLight.distance], sp = shipLight.position.clone(), fp = flashLight.position.clone(); renderer.getSize(UPX.size);
   const over = UPX.aa ? 1 : 1.5, lit = (L, a) => { if (a) { L.position.set(a[0], a[1], a[2]); L.intensity = a[3]; L.color.setHex(a[4]); L.distance = a[5] || 400; } else L.intensity = 0; };
   try {
-    starHush(true); shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
+    zstarHush(true); shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
     const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
     const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55) * (U.zoom || 1), at = U.at || UPX.at0; cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
     cam.position.set((wide ? wide[0] : 0) + at[0], (wide ? wide[1] : 0) + at[1], UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
@@ -9252,7 +9252,7 @@ function upxShoot(id, cv) {
     FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, w / pr, h / pr); bakeSheet.material = UPX.mat; renderer.render(bakeScene, camera);
     const g = cv.getContext('2d'); g.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
-  } finally { starHush(false); scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
+  } finally { zstarHush(false); scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
     shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
   UPX.shots++; UPX.ms = performance.now() - t0;
 }
@@ -10532,7 +10532,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { STAR, STARS, starStep, starSet, showTitle, slotPos, ZONES, W, starPlace, starZone, starSheet, sun, parts, CX_ORDER, openDebug, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { STAR, STARS, zstarStep, zstarSet, showTitle, slotPos, ZONES, W, zstarPlace, zstarZone, zstarSheet, sun, parts, CX_ORDER, openDebug, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });

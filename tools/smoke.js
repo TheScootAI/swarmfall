@@ -2697,7 +2697,7 @@ const GROUPS = {
   star: async () => {
     const { page } = await open(STEPQ + '&debug', PHONE, STEP);
     // 1. where a zone and a swarm put the star, and in what colour: no page needed for the rule itself
-    const place = await page.evaluate(() => { const s = window.__swarmfall, { STAR, STARS, W } = s, c = new THREE.Color(), at = w => { s.starPlace(w, c); return [Math.round(STARS.tx), Math.round(STARS.ty), c.getHex()]; }, z2 = s.ZONES.start[1];
+    const place = await page.evaluate(() => { const s = window.__swarmfall, { STAR, STARS, W } = s, c = new THREE.Color(), at = w => { s.zstarPlace(w, c); return [Math.round(STARS.tx), Math.round(STARS.ty), c.getHex()]; }, z2 = s.ZONES.start[1];
       return { w1: at(1), w4: at(4), w7: at(7), w10: at(10), w13: at(13), z2: at(z2), z2b: at(z2 + 6), x: STAR.x.map(v => Math.round(v * W)), y: STAR.y, tints: STAR.tints, top: Math.min(...[1, 4, 7, 10, 13].map(w => at(w)[1])), rows: s.slotPos ? 1 : 0,
         steps: [1, 2, 3, 4, 5, 6, 7].map(w => at(w)[0]), back: [7, 8, 9, 10, 11, 12, 13].map(w => at(w)[0]), red: STAR.tints.map(t => { c.setHex(t); return [c.r, c.g, c.b]; }) }; });
     check(place.w1[0] === place.x[0] && place.w7[0] === place.x[1] && place.w13[0] === place.x[0] && place.z2[0] === place.x[0] && place.z2b[0] === place.x[1] && place.steps.every((v, i, a) => !i || v > a[i - 1]) && place.back.every((v, i, a) => !i || v < a[i - 1]),
@@ -2707,8 +2707,8 @@ const GROUPS = {
 
     // 2. in play it is on, its numbers in the uniforms; it does not move while a swarm is on screen, and goes to its new place in the gap
     const run = await page.evaluate(() => { const s = window.__swarmfall, { G, STARS, sun } = s, u = STARS.u, out = {}, near = (a, b) => Math.abs(a - b) < 0.6;
-      out.title = { on: STARS.on, z: u.starP.value.z, sheet: s.starSheet.visible, sun: sun.position.x };
-      __go(1); G.god = true; __step(30); out.on = STARS.on; out.z = u.starP.value.z; out.sheet = s.starSheet.visible; out.atStart = near(STARS.x, STARS.tx); out.sunMoved = sun.position.x; out.turn = s.scene.environmentRotation.z;
+      out.title = { on: STARS.on, z: u.starP.value.z, sheet: s.zstarSheet.visible, sun: sun.position.x };
+      __go(1); G.god = true; __step(30); out.on = STARS.on; out.z = u.starP.value.z; out.sheet = s.zstarSheet.visible; out.atStart = near(STARS.x, STARS.tx); out.sunMoved = sun.position.x; out.turn = s.scene.environmentRotation.z;
       __go(4); G.god = true; __step(5); const x4 = STARS.x; out.snap = near(x4, STARS.tx) && STARS.tx > s.STAR.x[0] * s.W + 30;   // a run that starts further on: there at once
       __step(200, () => { if (G.state !== 'play') return true; G.waveT = Math.max(G.waveT, 1); }); G.wave = 6; __step(120, () => { G.state = 'play'; G.waveT = 5; }); out.heldInPlay = near(STARS.x, x4); out.wants = STARS.tx - x4;   // the swarm number changed under it, mid-fight: it stays put
       G.waveT = -1.5; __step(1, () => { G.waveT = -1.5; }); const a = STARS.x; for (let i = 0; i < 300; i++) { G.state = 'play'; G.waveT = -1.5; __step(1); } out.moved = STARS.x - x4; out.first = a - x4; out.arrived = near(STARS.x, STARS.tx);   // in the hold before a swarm it eases over
@@ -2721,7 +2721,7 @@ const GROUPS = {
     check(run.moved > 20 && run.first > 0 && run.first < run.moved * 0.2 && run.arrived && run.clearAims, 'in the gap it eases to the next swarm\'s place (not at once), and after a cleared swarm it aims for the swarm to come', JSON.stringify(run));
 
     // 3. off is off: the bench's switch, the docking bay, the simulation; and nothing piles up over many zones and runs
-    const off = await page.evaluate(() => { const s = window.__swarmfall, { G, STARS, sun, DBG } = s, u = STARS.u, out = {}, state = () => [STARS.on, u.starP.value.z, u.starC.value.r, s.starSheet.visible, +sun.position.x.toFixed(4), sun.intensity, s.scene.environmentRotation.z, +u.skyL.value.x.toFixed(4), +u.ambL.value.x.toFixed(4)];
+    const off = await page.evaluate(() => { const s = window.__swarmfall, { G, STARS, sun, DBG } = s, u = STARS.u, out = {}, state = () => [STARS.on, u.starP.value.z, u.starC.value.r, s.zstarSheet.visible, +sun.position.x.toFixed(4), sun.intensity, s.scene.environmentRotation.z, +u.skyL.value.x.toFixed(4), +u.ambL.value.x.toFixed(4)];
       __go(10); G.god = true; __step(10); out.lit = state(); s.openDebug(); out.label = document.getElementById('dbgStar').textContent; document.getElementById('dbgStar').click(); out.label2 = document.getElementById('dbgStar').textContent; out.saved = JSON.parse(localStorage.getItem('swarmfall.debug')).star;
       __step(2); out.off = state(); document.getElementById('dbgStar').click(); __step(2); out.back = state();
       const I = () => { const r = s.renderer.info; return [r.memory.geometries, r.memory.textures, r.programs.length]; }; __step(30); const i0 = I();
@@ -2735,7 +2735,7 @@ const GROUPS = {
 
     // 4. ?stars=off leaves it out of the page, and the bench says so
     const gone = await open(STEPQ + '&debug&stars=off', PHONE, STEP);
-    const none = await gone.page.evaluate(() => { const s = window.__swarmfall; __go(10); __step(600, () => s.G.enemies.length > 3); s.openDebug(); return { off: s.STAR.off, sheet: s.starSheet, on: s.STARS.on, z: s.STARS.u.starP.value.z, sun: s.sun.position.x, turn: s.scene.environmentRotation.z, label: document.getElementById('dbgStar').textContent, lean: !!s.G.enemies[0].meshes[0].geometry.attributes.lean }; });
+    const none = await gone.page.evaluate(() => { const s = window.__swarmfall; __go(10); __step(600, () => s.G.enemies.length > 3); s.openDebug(); return { off: s.STAR.off, sheet: s.zstarSheet, on: s.STARS.on, z: s.STARS.u.starP.value.z, sun: s.sun.position.x, turn: s.scene.environmentRotation.z, label: document.getElementById('dbgStar').textContent, lean: !!s.G.enemies[0].meshes[0].geometry.attributes.lean }; });
     check(none.off && none.sheet === null && !none.on && none.z === 0 && none.sun === -0.72 && none.turn === 0 && !none.lean && /off \(in the address\)/.test(none.label), '?stars=off: no star, no sheet, nothing moved, and the bench says why', JSON.stringify(none));
     await gone.page.context().close();
 
@@ -2747,9 +2747,9 @@ const GROUPS = {
     const pics = await fx.evaluate(async () => { const s = window.__swarmfall, { G, STARS, DBG } = s, out = {}, frames = n => new Promise(r => { (function f() { G.god = true; if (--n < 0) return r(); requestAnimationFrame(f); })(); });
       const shot = id => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; s.upxShoot(id, cv); return cv.toDataURL(); }, ids = [s.UP[0].id, s.UP[5].id, 'm:' + s.SHOP[0].id];
       DBG.wave = 6; DBG.star = true; s.startRun(true); for (let i = 0; i < 400 && G.state !== 'play'; i++) await frames(1); await frames(6); out.q = s.GFX.q; out.on = STARS.on; out.right = STARS.x > s.W * 0.6;
-      const lit = ids.map(shot); out.after = [STARS.u.starP.value.z, s.starSheet.visible]; DBG.star = false; await frames(3); out.offNow = !STARS.on; const plain = ids.map(shot); DBG.star = true; await frames(3);
+      const lit = ids.map(shot); out.after = [STARS.u.starP.value.z, s.zstarSheet.visible]; DBG.star = false; await frames(3); out.offNow = !STARS.on; const plain = ids.map(shot); DBG.star = true; await frames(3);
       const ext = s.renderer.getContext().getExtension('WEBGL_lose_context'); if (ext) { ext.loseContext(); await new Promise(r => setTimeout(r, 300)); ext.restoreContext(); await new Promise(r => setTimeout(r, 900)); await frames(4); }
-      out.restored = [!!ext, STARS.on, STARS.u.starP.value.z, s.starSheet.visible, s.sun.intensity === s.STAR.key];
+      out.restored = [!!ext, STARS.on, STARS.u.starP.value.z, s.zstarSheet.visible, s.sun.intensity === s.STAR.key];
       out.same = lit.map((d, i) => d === plain[i]); out.blank = lit.map(d => d.length < 2000); out.programs = s.renderer.info.programs.length; return out; });
     check(pics.q === 2 && pics.on && pics.right && pics.offNow && pics.same.every(Boolean) && !pics.blank.some(Boolean) && pics.after[0] === 1 && pics.after[1] === true, 'a booster\'s picture taken in mid-run, the star far to the right, is the very picture taken with the star off, and the star is lit again after it', JSON.stringify(pics));
     check(!pics.restored[0] || (pics.restored[1] && pics.restored[2] === 1 && pics.restored[3] && pics.restored[4]), 'after the graphics chip loses its memory and gets it back, the star is still lit and in place', JSON.stringify(pics.restored));
