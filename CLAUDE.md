@@ -9,6 +9,8 @@ A roguelite swarm shooter played mostly on phones. The whole game is `index.html
 - **Repo:** `TheScootAI/swarmfall`. `main` is the live game, and ordinary changes go straight onto it.
 - **Staging artifact:** https://claude.ai/artifact/BwZkY8Trx8TtgSZc2LDNt8. For a big change the owner should try before it goes live (the graphics upgrade was one), work on a branch, build with `node tools/artifact.js <out.html> "Swarmfall Staging"` and publish there. Merge into `main` only when the owner says so.
 
+Before any work on this game, even one line or a quick question, open the `great-game-v2` skill (the owner's own rules for making games) and follow it. If it isn't available, say so before you start.
+
 The `swarmfall-dev` skill (`.claude/skills/swarmfall-dev/`) has the step-by-step workflow for a change. Use it. For anything about the look (models, materials, light, effects, sky, docking bay) also use `swarmfall-graphics` (`.claude/skills/swarmfall-graphics/`). For a promo or trailer video, use the `swarmfall-promo` skill (`.claude/skills/swarmfall-promo/`).
 
 ## Working with subagents
