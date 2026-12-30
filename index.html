@@ -2162,9 +2162,9 @@ function killFx(x, y, c, rad, big) {
 const dummy = new THREE.Object3D(), tmpC = new THREE.Color();
 // send only the first `count` values of a buffer to the graphics card
 function uploadFirst(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, count); attr.needsUpdate = true; }
-// upload only the instances in use this frame
+// upload only the instances in use this frame; with none, the mesh is hidden, or three.js would set up a draw of nothing (twice, with the halos)
 function commitInst(im, n) {
-  im.count = n; if (!n) return;
+  im.count = n; im.visible = n > 0; if (!n) return;
   uploadFirst(im.instanceMatrix, n * 16); if (im.instanceColor) uploadFirst(im.instanceColor, n * 3);
 }
 // A model (an ordinary enemy, the ship, the station) is a kit of plain shapes. Its fixed parts are merged, once, into
@@ -2642,6 +2642,7 @@ function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
   const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); scene.add(g);
   // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
+  for (const o of scene.children) if (o.isInstancedMesh && !o.count) o.visible = true;   // in the first picture even the empty ones are sent to the chip, so their buffers are made now (commitInst hides them after)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
 // compile() only starts them: three.js asks each for its inputs when something is first drawn with it, and that waits for
