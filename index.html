@@ -6417,30 +6417,25 @@ function updateLaser(dt) {
 }
 
 // ---- clouds (Confusion Gas and Flame Cloud) ----
-// A cloud is a sheet of drifting noise drawn by a small shader: a thin body with a torn, brighter edge and wisps curling in
-// it, never a solid smudge. It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. It has no
-// halo: a shape this big would flood the screen. Four are kept ready and reused. twist: how far its wisps wind round its
-// middle (the Confusion Gas's alone, which tells it from the Toxic Toot).
-const cloudMat = (c, twist = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, hot: { value: 0 }, twist: { value: twist } }, head: '\n    uniform vec3 color; uniform float opacity, time, hot, twist;', frag: `
-      float r = length(vQ), t = time * (0.05 + 0.09 * hot); if (r > 1.0) discard;
-      float tw = twist * (1.0 - hot) * ((1.0 - r) * 3.4 + time * 0.5), sn = sin(tw), cs = cos(tw); vec2 q = mat2(cs, sn, -sn, cs) * vP * 0.0065;
-      vec2 wp = nz(q * 0.8 + vec2(t * 0.6, -t)).rg - 0.5; q += wp * 0.22 - vec2(0.0, t * hot);
-      float big = nz(q + vec2(0.0, -t)).r, n = big * 0.62 + nz(q * 2.1 + vec2(t, 0.4)).g * 0.38;
-      float d = (1.0 - r) * 1.25 + (n - 0.5) * 1.5 - 0.12; if (d <= 0.0) discard;   // nothing to see there: no need to work out the rest
-      float slope = big - nz(q + vec2(-0.04, 0.04 - t)).r, body = smoothstep(0.0, 0.24, d) * smoothstep(1.0, 0.80, r), edge = body * (1.0 - smoothstep(0.12, 0.40, d));   // d: how far inside its torn edge. slope: how the gas leans to the light, from its large billows alone
-      float wisp = smoothstep(0.42, 0.95, nz(vec2(q.x * 0.9 + q.y * 0.5, q.y * 2.6 - q.x * 1.4) + wp * 0.5 + 0.17).g) * body * smoothstep(1.0, 0.45, r), light = clamp(0.6 + slope * 2.4 + (vQ.y - vQ.x) * 0.16, 0.2, 1.4);
-      float dens = body * (0.10 + 0.34 * smoothstep(0.35, 0.8, n)) + edge * 0.18 + wisp * 0.34;
-      vec3 gas = mix(color * light, mix(color, vec3(1.0), 0.12) * 1.1, clamp(edge * 0.3 + wisp * 0.6, 0.0, 1.0)), fl = mix(color * vec3(0.6, 0.24, 0.12), color * 1.2, smoothstep(0.42, 0.62, n)); fl = mix(fl, vec3(1.3, 0.9, 0.42), clamp(smoothstep(0.66, 0.82, n) * body + wisp * 0.3, 0.0, 1.0));
-      a = dens * opacity * 0.4; c = mix(gas, fl, hot) * dens * opacity * 1.7;` });
+// A cloud is one soft glowing puff drawn by a small shader: a wobbling, lobed outline, and slow rings of light drifting out
+// through it. (For a day they were torn sheets of smoke; the owner: "I like the older ones a bit better actually".) It is light
+// added to what is behind it, and hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. It has no
+// halo: a shape this big would flood the screen. Four are kept ready and reused.
+const cloudMat = c => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 } }, head: '\n    uniform vec3 color; uniform float opacity, time;', frag: `
+      float r = length(vQ); if (r > 1.0) discard;
+      float k = atan(vQ.y, vQ.x), edge = 0.8 + 0.1 * sin(k * 5.0 + time * 1.7) + 0.06 * sin(k * 9.0 - time * 2.3);
+      float m = smoothstep(edge, edge - 0.55, r) * (0.75 + 0.25 * sin(r * 9.0 - time * 3.0));
+      float mid = exp(-r * r * 7.0), soft = exp(-r * r * 3.2) * smoothstep(1.0, 0.7, r);   // a hot middle, and a faint glow past the lobes
+      a = 0.0; c = (color * (m * 1.15 + soft * 0.3) + mix(color, vec3(1.0), 0.35) * mid * 0.55) * opacity;` });
 const CLOUD_Z = -20, cloudPut = c => { const k = bayK(CLOUD_Z); c.mesh.position.set(TX(c.x) * k, TY(c.y) * k, CLOUD_Z); c.mesh.scale.set(c.r * 2.5 * k, c.r * 2.5 * k, 1); };   // behind the enemies, and that much further out and larger, so it is seen exactly where it works
 const CLOUD_COL = [0x9bff2e, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas (a sharp chartreuse, well away from the repair cross's green), 1 is flame
 const clouds = [];
-for (let i = 0; i < 4; i++) { const mesh = part(geo.plane, cloudMat(0xffffff, 1), 1, 1, 1); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); clouds.push({ on: false, kind: 0, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, r: 0, mesh }); }
+for (let i = 0; i < 4; i++) { const mesh = part(geo.plane, cloudMat(0xffffff), 1, 1, 1); mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); clouds.push({ on: false, kind: 0, lv: 1, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, t: 0, r: 0, mesh }); }
 function launchCloud(kind, tx, ty, lv) {
   let c = null; for (const o of clouds) if (!o.on) { c = o; break; }
   if (!c) return false;
   c.on = true; c.kind = kind; c.lv = lv; c.x = c.x0 = P.x; c.y = c.y0 = P.y - 20; c.tx = tx; c.ty = ty; c.t = 0; c.r = 0;
-  c.mesh.material.uniforms.color.value.set(CLOUD_COL[kind]); c.mesh.material.uniforms.hot.value = kind; c.mesh.visible = true; SFX.puff();
+  c.mesh.material.uniforms.color.value.set(CLOUD_COL[kind]); c.mesh.visible = true; SFX.puff();
   return true;
 }
 // The ship lobs each kind of cloud it has, on that kind's own timer, into the open lanes above it.
@@ -8759,7 +8754,7 @@ function upxStage(id) {
     // A kit of this picture's own (a part on the bench, a plate): parts as in any kit, kept under its key.
     kit(key, parts, mat = M.craft) { return kitMesh('upx-' + key, parts, mat, 0); },
     // A cloud as the game's (kind 1 flame, 0 gas; col its colour), r across, o how thick.
-    cloud(x, y, z, r, col, kind, o, back) { const m = UPX.clouds[clouds] || (UPX.clouds[clouds] = part(geo.plane, cloudMat(0xffffff, 1), 1, 1, 1)), u = m.material.uniforms; clouds++; u.color.value.set(col); u.hot.value = kind; u.opacity.value = o; u.time.value = U.time || 0; m.scale.set(r * 2, r * 2, 1); m.frustumCulled = false; return K.put(m, x, y, z, 1, back); },
+    cloud(x, y, z, r, col, kind, o, back) { const m = UPX.clouds[clouds] || (UPX.clouds[clouds] = part(geo.plane, cloudMat(0xffffff), 1, 1, 1)), u = m.material.uniforms; clouds++; u.color.value.set(col); u.opacity.value = o; u.time.value = U.time || 0; m.scale.set(r * 2, r * 2, 1); m.frustumCulled = false; return K.put(m, x, y, z, 1, back); },
     // The Laser Drone's beam from p0 to p1, w wide.
     beam(p0, p1, w) { const zc = (p0[2] + p1[2]) / 2, f0 = (D - zc) / (D - p0[2]), f1 = (D - zc) / (D - p1[2]), x0 = p0[0] * f0, y0 = p0[1] * f0, x1 = p1[0] * f1, y1 = p1[1] * f1, m = part(geo.plane, M.laserOn, w, Math.hypot(x1 - x0, y1 - y0), 1); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2; return K.put(m, (x0 + x1) / 2, (y0 + y1) / 2, zc); },
     // Enemy fire: a ball of radius r.
