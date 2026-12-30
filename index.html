@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.7212';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.c0c8';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1466,7 +1466,7 @@ function deepMat(k) {
 for (let i = 1; i <= DEEP_N; i++) DEEP[i] = deepMat(i / DEEP_N);
 function setDeep(e, d) {   // d: 0 in the plane of play, 1 far under it. Its lights, and an elite's ring, come on as it rises
   const k = Math.ceil(d * DEEP_N); if (k === (e.deepAt | 0)) return; e.deepAt = k;
-  for (const m of e.meshes) { if (m.userData.foe === undefined) m.userData.foe = m.userData.base === M.foe; if (m.userData.foe) m.material = m.userData.base = k ? DEEP[k] : M.foe; else m.visible = k < 5 && !(e.emp > 0 && m.userData.base.userData.glow); }
+  for (let i = 0, L = e.meshes; i < L.length; i++) { const m = L[i]; if (m.userData.foe === undefined) m.userData.foe = m.userData.base === M.foe; if (m.userData.foe) m.material = m.userData.base = k ? DEEP[k] : M.foe; else m.visible = k < 5 && !(e.emp > 0 && m.userData.base.userData.glow); }
 }
 const addMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });   // adds its light to what is behind it
 const glowMat = (c, o = 1) => glowing(addMat(c, o));   // the same, with a halo
@@ -1532,7 +1532,7 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
 // All enemy fire is this red, and nothing good is ever red: red means danger.
 const ENEMY_RED = 0xff2f45, ENEMY_RED_RGB = [1, 0.3, 0.38];
 // particle colours used every frame or on every hit, kept as constants so bursts do not allocate them
-const HIT_RGB = [0.6, 0.95, 1], CRIT_RGB = [1, 0.9, 0.4], SEEKER_RGB = [1, 0.55, 0.2], THRUST_RGB = [1, 0.7, 0.4];
+const HIT_RGB = [0.6, 0.95, 1], CRIT_RGB = [1, 0.9, 0.4], SEEKER_RGB = [1, 0.55, 0.2], THRUST_RGB = [1, 0.7, 0.4], HEAL_RGB = [0.5, 1, 0.7], AMBER_RGB = [1, 0.85, 0.35];
 // ---- the effects' shaders: what they share ----
 // Every effect (shots, sparks, blasts, beams, clouds) is a flat shape drawn by a small shader. fxMat() makes one. Its
 // `frag` works out three things: c, the light it gives off; a, how much it covers what is behind it (0 is pure light,
@@ -1641,7 +1641,7 @@ const geo = {
 };
 const M = {
   hull: pbr(0xe9ecff, 0x1a1f44, 0.6, 0.3), wing: pbr(0x5fe8ff, 0x0b3d4a, 0.5, 0.35), canopy: glowing(basic(0x9ff3ff)), flame: flameMat(),
-  foe: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
+  foe: foeMat(), foeInst: foeMat(), craft: foeMat(1.1), foeGlow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),   // every ordinary enemy's body and its lights: the colours are on the model's corners (see kit())
   film: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false }),   // a flying beetle's hind wings: no light and no halo, and how see-through is on the corners (geo.hindWings)
   holo: holoMat(0x8fdcff), holoShip: holoMat(0x8ff0ff, 1.7),   // the simulation: targets and the ship's projection, made of light. They glow: no more than sixteen targets are out at once, and each is small
   fuse: glowing(basic(ENEMY_RED)), 
@@ -2112,7 +2112,7 @@ function smoke(x, y, c, vx, vy, life, size, a = 0.7) {
 const rings = [], zaps = [];
 for (let i = 0; i < 24; i++) rings.push({ t: 0, max: 1, x: 0, y: 0, r0: 0, r1: 0, r: 1, g: 1, b: 1, sd: 0, soft: 0 });
 const boltsDrawn = () => { let k = 0; for (let i = 0; i < fx.count; i++) if (fx.instanceMatrix.array[i * 16 + 3] === FXK.bolt) k++; return k; };   // for the tests: how many lengths of lightning are in the picture just drawn
-const idleOrOldest = pool => { let best = pool[0]; for (const q of pool) { if (q.t <= 0) return q; if (q.t < best.t) best = q; } return best; };
+const idleOrOldest = pool => { let best = pool[0]; for (let i = 0; i < pool.length; i++) { const q = pool[i]; if (q.t <= 0) return q; if (q.t < best.t) best = q; } return best; };
 const ringCol = new THREE.Color();
 function ringFx(x, y, r0, r1, color, ttl = 0.35, soft = clamp((r1 - 40) / 18, 0, 1)) {   // color: a number, or an rgb constant such as HIT_RGB. soft: 0 a thin sharp line, 1 a broad soft wave, as the large ones are
   const r = idleOrOldest(rings); if (color.length === 3) ringCol.setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace); else ringCol.set(color); r.x = x; r.y = y; r.r0 = r0; r.r1 = r1; r.t = r.max = ttl; r.r = ringCol.r; r.g = ringCol.g; r.b = ringCol.b; r.soft = soft; r.sd = fxr();
@@ -2291,7 +2291,8 @@ const ebMesh = quads(EB_MAX, FX_ORDER.enemy, `
 SURF.fire = [0.15, 0.32, 1.05, 0];   // enemy fire's own surface: lacquer that also gives its own red light, so it never falls into shadow
 // Pale fins and a body a little wider than a dart, so that it never reads as one (the owner: "hard to tell a missle from a dart now. Missles need to be a bit wider", every missile, not just the rays'; and of a body 8.6 across: "a little to fat. Just a bit wider" and the fins "might be enough").
 geo.missile = turned([[0, -7.2], [2.4, -7.2], [3.1, -5.6], [3.2, 1.8], [2.6, 4.4], [1.5, 6.6], [0, 8.2]], 12); geo.shard = new THREE.TetrahedronGeometry(1, 0);
-const lit = (key, parts, max) => { const im = new THREE.InstancedMesh(kit(key, parts), M.foe, max); im.setColorAt(0, tmpC.set(0xffffff)); im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
+// They have a material of their own, the same as M.foe: one material drawn both ways makes three.js look its program up again at every change from one to the other, twice a frame.
+const lit = (key, parts, max) => { const im = new THREE.InstancedMesh(kit(key, parts), M.foeInst, max); im.setColorAt(0, tmpC.set(0xffffff)); im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
 const emMesh = lit('missile', [['missile', ENEMY_RED, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'fire'], ['cone', 0xffe3e6, 1.8, 3.6, 1.8, 0, 6.5, 0, 0, 0, 0, 'lit'], ['torus', 0x3a0d18, 2.6, 2.6, 2.6, 0, 0.8, 0, 0, 1.5708, 0, 'dark'],
   ['box', 0xffdfe4, 11.5, 4.2, 1.2, 0, -5.4, 0, 0, 0, 0, 'shell'], ['box', 0xffdfe4, 1.2, 4.2, 11.5, 0, -5.4, 0, 0, 0, 0, 'shell']], EM_MAX);
 const shardMesh = lit('shard', [['shard', 0xffffff, 1.25, 0.8, 0.45, 0, 0, 0, 0.4, 0.3, 0, 'shell']], SHARD_MAX);
@@ -3767,7 +3768,7 @@ const turnToward = (cur, want, maxStep) => cur + clamp(wrapAngle(want - cur), -m
 // Removes items flagged dead from an array, in place. Things are only ever flagged during a frame and swept
 // here afterwards, so code that runs mid-loop (a hit clearing nearby shots, a boss taking its swarm with it)
 // never pulls an array out from under the loop that called it.
-function sweepDead(a) { let j = 0; for (const x of a) if (!x.dead) a[j++] = x; a.length = j; }
+function sweepDead(a) { let j = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (!x.dead) a[j++] = x; } a.length = j; }
 const FORM_DX = 38, FORM_DY = 34;   // formation spacing between columns and rows
 const WARDEN_EYE = 26;              // how far below the Beam Warden's centre its beams start
 const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Fracture Cube's faces)
@@ -4486,9 +4487,9 @@ function popAllMissiles() {
 function popMissile(m, big) { if (m.wide > 0) return; m.dead = true; boomFx(m.x, m.y, big ? 20 : 14, SEEKER_RGB, 0.32, 0.7); burst(m.x, m.y, ENEMY_RED_RGB, big ? 12 : 8, big ? 150 : 90, big ? 0.4 : 0.35); }
 function updateMissiles(dt) {
   // warning beeps while a missile is still homing in: the closer the nearest one, the faster they come
-  let near = 1e9; for (const m of G.em) if (!m.dead && m.y < P.y) near = Math.min(near, Math.hypot(m.x - P.x, m.y - P.y));
+  let near = 1e9; for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i]; if (!m.dead && m.y < P.y) near = Math.min(near, Math.hypot(m.x - P.x, m.y - P.y)); }
   if (near < 1e9 && P.alive && inPlay()) { G.alarmT -= dt; if (G.alarmT <= 0) { SFX.alarm(); rumble('alarm'); G.alarmT = clamp(near / 700, 0.14, 0.55); } } else G.alarmT = 0;
-  for (const m of G.em) {
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i];
     if (m.dead) continue;
     m.t += dt;
     if (m.wide > 0) {   // thrown out wide: straight on, untouchable, pale sparks; it turns down when the time is up
@@ -4743,7 +4744,7 @@ function addBeams(e) {
   e.bm = { phase: 'idle', t: 0, n: 0, again: false, busyAt: -1e9, aim: 0, cx: 180, kind: 'pen', ang: [0, 0], tan: [0, 0], cos: [1, 1] }; e.beams = [];
   for (let i = 0; i < 2; i++) { const a = part(geo.plane, M.beamAim, 1, 1, 1), c = part(geo.plane, M.beamCore, 1, 1, 1); a.visible = c.visible = false; e.g.add(a, c); e.beams.push({ a, c }); }
 }
-function bossLeft() { let h = 0; for (const e of G.enemies) if (!e.dead && e.def.boss && !e.def.guard) h += Math.max(0, e.hp) + (e.after || 0); return h; }
+function bossLeft() { let h = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.def.boss && !e.def.guard) h += Math.max(0, e.hp) + (e.after || 0); } return h; }
 // Behind the death screen the swarm still drifts, but it is only a backdrop: nothing attacks, fires, lets anything loose or makes a
 // sound. standDown (endRun) drops whatever was under way; after it a boss only sways (bossIdle), and no diver has shots to fire.
 const shipLost = () => G.state === 'dead';
@@ -5642,7 +5643,7 @@ function herdRay(up) {
 function chaseStep(dt) {
   const C = CHASE; const Q = C.sting; let rays = 0, up = 0, at = 0, next = null, best = -1;
   CHASES.diving = 0; if (CHASES.gapT > 0) CHASES.gapT -= dt;
-  for (const e of G.enemies) { if (e.dead) continue; if (e.type !== 'ray') { if (e.state === 'dive') CHASES.diving++; continue; } rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.dead) continue; if (e.type !== 'ray') { if (e.state === 'dive') CHASES.diving++; continue; } rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
     if (c.st > 0) at++; else if (canSting(e)) { const q = c.sore === 1 ? 9 : 1 - ((e.ph * 7.3 + CHASES.stings * 0.618) % 1); if (q > best) { best = q; next = e; } } }   // (whose turn it is goes round, one that is hurt first)
   CHASES.up = up;
   if (G.flights) { if (CHASES.sent >= C.lead.length && G.waveT > C.secs) G.flights = 0; else if ((CHASES.nextT -= dt) <= 0 && rays < C.most + 4) { herdRay(0); CHASES.nextT = rand(...C.every); } }
@@ -5682,7 +5683,7 @@ function cruiseRay(e, dt) {
     // with the herd: up the field, swaying, and giving its neighbours' wings room; what startled it (herdShy) carries it aside and lets it back
     const mum = c.mum && !c.mum.dead ? c.mum : null, wait = !mum && c.deep > 0.5 && CHASES.up + 1 + c.kid > C.most;   // wait: the plane of play is full
     let pace = 1 + C.below * c.deep; c.t += dt; c.k += c.fast * dt; if (worn > 0.35 && c.deep < 0.02 && Math.random() < 5 * worn * dt) burst(e.x + rand(-26, 26) * e.sz, e.y + 10, MOTE_RGB, 1, 14, 1.6); if (c.low > 0 && !wait && !c.tight) c.low = Math.max(0, c.low - dt / C.side.rise); if (wait && c.deep < 0.85) pace = 0.25; c.tight = false;   // tight: another is right above it, so it stays under until there is room
-    for (const o of G.enemies) { if (o === e || o.dead || o.type !== 'ray' || o.cr.mode !== 'swim' || o === mum || o.cr.mum === e) continue; const w = (e.sz + o.sz) / 2, dx = e.x - o.x, dy = e.y - o.y, ax = Math.abs(dx) / (C.room[0] * w), ay = Math.abs(dy) / (C.room[1] * w); if (ax < 1 && ay < 1.3) { if (ax < 0.8 && ay < 0.7) c.tight = true; if (ay < 1) c.hx += (dx < 0 || (dx === 0 && e.ph < o.ph) ? -1 : 1) * 48 * (1 - ax) * dt; if (dy > 0) pace -= 0.5 * (1 - ax) * (1.3 - ay); } }
+    for (let i = 0, L = G.enemies; i < L.length; i++) { const o = L[i]; if (o === e || o.dead || o.type !== 'ray' || o.cr.mode !== 'swim' || o === mum || o.cr.mum === e) continue; const w = (e.sz + o.sz) / 2, dx = e.x - o.x, dy = e.y - o.y, ax = Math.abs(dx) / (C.room[0] * w), ay = Math.abs(dy) / (C.room[1] * w); if (ax < 1 && ay < 1.3) { if (ax < 0.8 && ay < 0.7) c.tight = true; if (ay < 1) c.hx += (dx < 0 || (dx === 0 && e.ph < o.ph) ? -1 : 1) * 48 * (1 - ax) * dt; if (dy > 0) pace -= 0.5 * (1 - ax) * (1.3 - ay); } }
     if (mum) { const Y = C.young; if ((mum.x + c.at * Y.x - W / 2) * c.at > W / 2 - 30) c.at = -c.at; c.hx += (mum.x + c.at * Y.x - c.hx) * Math.min(1, 1.5 * dt); pace = clamp(pace + (e.y - mum.y - Y.y) * 0.03, 0.2, 2.6); }
     else { c.hx += c.veer * dt; if (c.hx < C.edge || c.hx > W - C.edge) c.veer = Math.abs(c.veer) * (c.hx < W / 2 ? 1 : -1); }
     c.hx = clamp(c.hx, C.edge * e.sz, W - C.edge * e.sz); c.ov += (-1.3 * c.ox - 1.5 * c.ov) * dt; c.ox += c.ov * dt;
@@ -5746,7 +5747,7 @@ function glimSpot(q) {   // a place along the edges of its wings or on its shoul
   let best = -1, bx = 0, by = 0;
   for (let i = 0; i < 4; i++) {
     const x = Math.random() < 0.3 ? rand(4, 12) : rand(12, 48), front = Math.random() < 0.6, sx = Math.random() < 0.5 ? -x : x, sy = front ? RYS.lead(x) + rand(-2, 3) : RYS.trail(x) + rand(-2, 3); let d = 1e9;
-    for (const o of GLIM.list) if (o !== q && o.m === 1 && !o.go && o.e === q.e) d = Math.min(d, (o.sx - sx) ** 2 + (o.sy - sy) ** 2);
+    for (let j = 0, L = GLIM.list; j < L.length; j++) { const o = L[j]; if (o !== q && o.m === 1 && !o.go && o.e === q.e) d = Math.min(d, (o.sx - sx) ** 2 + (o.sy - sy) ** 2); }
     if (d > best) { best = d; bx = sx; by = sy; }
   }
   q.sx = bx; q.sy = by;
@@ -5769,7 +5770,7 @@ function glimPart(e) {
 }
 function glimStep(dt) {
   const L = GLIM.list, T = CHASE.glim; let n = 0;
-  if (G.state === 'title' || G.state === 'browse' || SIMS.on) { if (GLIM.on) for (const q of L) { q.m = 0; q.e = null; } GLIM.on = 0; commitInst(GLIM.mesh, 0); return; }
+  if (G.state === 'title' || G.state === 'browse' || SIMS.on) { if (GLIM.on) for (let i = 0; i < L.length; i++) { const q = L[i]; q.m = 0; q.e = null; } GLIM.on = 0; commitInst(GLIM.mesh, 0); return; }
   for (let i = 0; i < L.length; i++) {
     const q = L[i]; if (!q.m) continue;
     let beat = 7, droop = 0, fade = 1, tx, ty, k, d; q.ph += dt * (reduceMotion ? 0.5 : 1);
@@ -5777,7 +5778,7 @@ function glimStep(dt) {
       const e = q.e; if (e.dead) { q.e = null; if (q.y < -14) { q.m = 0; q.e = null; } else glimOff(q, -Math.PI / 2 + rand(-0.5, 0.5), 34); continue; }   // its ray has swum away: those still in sight swim after it until their light is gone
       const c = e.cr, wild = clamp((1 - e.hp / e.maxHp - 0.45) * 3, 0, 1), wing = Math.cos(c.bank) * (0.95 - 0.06 * Math.sin(rayClock(e) * RAY.rate)) * e.sz, cs = Math.cos(e.head), sn = Math.sin(e.head), calm = reduceMotion ? 0.3 : 1;
       if ((q.hop -= dt * (1 + 3 * wild)) <= 0) {   // it moves: along the wing, off into the water or back; now and then to another ray that is near. A neighbour or two lift off with it
-        q.hop = rand(...T.hop); q.up = 1; if (q.go) for (const o of G.enemies) if (o !== e && o.type === 'ray' && !o.dead && Math.abs(o.cr.deep - c.deep) < 0.1 && (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < (e.x - q.x) ** 2 + (e.y - q.y) ** 2) { q.e = o; break; }
+        q.hop = rand(...T.hop); q.up = 1; if (q.go) for (let ii = 0, A = G.enemies; ii < A.length; ii++) { const o = A[ii]; if (o !== e && o.type === 'ray' && !o.dead && Math.abs(o.cr.deep - c.deep) < 0.1 && (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < (e.x - q.x) ** 2 + (e.y - q.y) ** 2) { q.e = o; break; } }
         glimMove(q, T.loose); if (!q.go) for (let j = i + 1; j < L.length && j < i + 3; j++) if (L[j].m === 1 && L[j].e === e && Math.random() < 0.5) L[j].hop = Math.min(L[j].hop, 0.12 * (j - i) + 0.05);
         if (q.e !== e) continue;
       }
@@ -5803,7 +5804,7 @@ function glimStep(dt) {
 function reinforce(dt) {
   if (chaseWave(G.wave)) { chaseStep(dt); return; }
   if (!G.flights || G.queue.length) return;
-  let held = 0; for (const e of G.enemies) if (e.c != null && !e.dead) held++;
+  let held = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.c != null && !e.dead) held++; }
   if (held > G.form.size * SWARM.thin) return;
   G.flights--;
   if (queueFlight(G.wave, G.waveT, Math.round(G.form.size * SWARM.refill))) { G.queue.sort((a, b) => a.t - b.t); toast('INCOMING', 'Reinforcements', 'light'); }   // one long word would not fit a narrow phone
@@ -5841,7 +5842,7 @@ function bodyHitsShip(e, slack) {
 }
 
 function rayWorn(e) { const k = 1 - e.hp / e.maxHp; if (e.hp > 0 && k - (e.hurtAt || 0) > 0.05) { e.hurtAt = k; rayHurt(e.g, k); } if (e.cr && k >= CHASE.sting.sore && !e.cr.sore) e.cr.sore = 1; }   // a Void Ray's shoulder plates come away as it is hurt
-function restoreMats(e) { for (const m of e.meshes) m.material = m.userData.base; }
+function restoreMats(e) { for (let i = 0, L = e.meshes; i < L.length; i++) { const m = L[i]; m.material = m.userData.base; } }
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud. wipe: a Reactive Nova, which nothing but a boss's own guard stands up to
@@ -5949,7 +5950,7 @@ function killEnemy(e) {
 }
 function nearest(x, y, skip, maxD) {
   let best = null, bd = maxD * maxD;
-  for (const e of G.enemies) {
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];
     if (e.dead || e.z < -60 || e.state === 'latch' || (skip && skip.includes(e))) continue;   // skip: enemies already hit. Never a latcher clamped onto the ship: that one has to be shaken off
     const d = bodyD2(e, x, y); if (d < bd) { bd = d; best = e; }
   }
@@ -6035,7 +6036,7 @@ function hitPlayer() {
   }
   drawHud();
 }
-function podOut() { for (const b of G.pb) if (b.kind === 1 && !b.dead) return true; return false; }   // a Seeker Pod missile is still in the air
+function podOut() { for (let i = 0, L = G.pb; i < L.length; i++) { const b = L[i]; if (b.kind === 1 && !b.dead) return true; } return false; }   // a Seeker Pod missile is still in the air
 function shot(x, y, ang, kind, dmgMul) {
   if (G.pb.length >= PB_MAX) return null;
   if (!G.sim) G.run.shots++;   // the stats panel's shots fired (the bare ship in the simulation does not count)
@@ -6158,16 +6159,16 @@ const eagBombs = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, x0: 0
 const eagOk = e => stratOk(e) && !(e.def.boss && (e.mode === 'aim' || e.mode === 'charge' || e.fm === 'aim' || e.fm === 'charge')), eagY = e => e.def.boss && (e.mode === 'back' || e.fm === 'back') ? Math.max(140, e.y - SIEGE.back * EAGLE.climb) : e.y;
 function eagleAim(n) {
   const Q = EAGLE, low = P.y - Q.clear, len = (n - 1) * Q.gap, reach = Q.r * S.blastK * 0.8, L = EAG_LINE; L.w = 0;
-  for (const a of G.enemies) {
+  for (let i = 0, A = G.enemies; i < A.length; i++) { const a = A[i];
     const ay = eagY(a); if (!eagOk(a) || ay > low || ay < 8) continue;
     for (let s = -1; s < 2; s += 2) {
       const m = s * Q.lean, y0 = ay - m * a.x; if (y0 + m * W / 2 > low) continue;
-      for (const f of G.enemies) for (let mid = 0; mid < 2; mid++) {   // the row of bombs starting under this one, or with its middle there
+      for (let j = 0, T = G.enemies; j < T.length; j++) { const f = T[j]; for (let mid = 0; mid < 2; mid++) {   // the row of bombs starting under this one, or with its middle there
         if (!eagOk(f) || Math.abs(eagY(f) - y0 - m * f.x) > reach + f.rad) continue;
         const x = clamp(f.x - mid * len / 2, 16, W - 16 - len); let w = mid * 0.01;
-        for (const e of G.enemies) if (eagOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(eagY(e) - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1;
+        for (let k = 0, Z = G.enemies; k < Z.length; k++) { const e = Z[k]; if (eagOk(e) && e.x > x - reach && e.x < x + len + reach && Math.abs(eagY(e) - y0 - m * e.x) < reach + (e.def.boss ? e.rad * 0.5 : 0)) w += e.def.boss ? Q.boss : e.state === 'dive' || e.state === 'ram' ? Q.flying : 1; }
         if (w > L.w) { L.w = w; L.y = y0; L.m = m; L.x = x; }
-      }
+      } }
     }
   }
   return L.w > 0;
@@ -6189,20 +6190,20 @@ function updateEagle(dt) {
     g.x += g.dir * Q.speed * dt; g.y = g.y0 + g.m * g.x; g.k = clamp((g.dir > 0 ? g.x + Q.out : W + Q.out - g.x) / (W + 2 * Q.out), 0, 1);
     while (g.next < g.n) {   // over the next bomb's place, less its lead: let it go
       const i = g.dir > 0 ? g.next : g.n - 1 - g.next, x = g.first + i * Q.gap; if ((g.x - (x - g.dir * Q.lead)) * g.dir < 0) break;
-      g.next++; let b = null; for (const o of eagBombs) if (!o.on) { b = o; break; } if (!b) continue;
+      g.next++; let b = null; for (let j = 0; j < eagBombs.length; j++) { const o = eagBombs[j]; if (!o.on) { b = o; break; } } if (!b) continue;
       b.on = true; b.t = 0; b.x0 = g.x; b.y0 = g.y; b.x = x; b.y = g.y0 + g.m * x + rand(-Q.stray, Q.stray); EAGLES.bombs++;
     }
     if (g.k >= 1) g.on = false;
   } else if (g.fade > 0) g.fade = Math.max(0, g.fade - dt / 0.45);
-  for (const b of eagBombs) {
+  for (let i = 0; i < eagBombs.length; i++) { const b = eagBombs[i];
     if (!b.on) continue; b.t += dt; if (b.t < Q.fall) continue;
     b.on = false; const d = S.dmg * Q.dmg[g.lv - 1], R = Q.r * S.blastK;
-    for (const e of G.enemies) {
+    for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j];
       if (!stratAt(e) || stratD2(e, b.x, b.y) >= (R + e.rad) ** 2) continue;
       if (e.eagId !== g.id) { e.eagId = g.id; e.eagN = 0; } if (e.eagN >= Q.most) continue;
       const h = e.hp; e.eagN++; damageEnemy(e, d); if (e.hp < h) { EAGLES.hits++; EAGLES.dmg += Math.min(h, h - e.hp); } if (e.dead) EAGLES.kills++;
     }
-    for (const m of G.em) if (!m.dead && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < R * R) popMissile(m, true);
+    for (let j = 0, L = G.em; j < L.length; j++) { const m = L[j]; if (!m.dead && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < R * R) popMissile(m, true); }
     boomFx(b.x, b.y, R * 0.95, SEEKER_RGB, 0.46, 1.1); ringFx(b.x, b.y, 5, R, 0xff9a4d, 0.3); burst(b.x, b.y, SEEKER_RGB, 12, 190, 0.38); flash(b.x, b.y, 130000); shake(2); SFX.bomb(rand(0.8, 1.25));
   }
 }
@@ -6242,7 +6243,7 @@ function railFire(lv) {
   railMesh.visible = true; railMesh.scale.set(Q.half * 2, y - top, 1); railMesh.position.set(TX(x), TY((y + top) / 2), 1); RLC.fade = Q.life; RLC.kick = 1; railMesh.material.uniforms.age.value = 0;
   burst(x, y - 4, RAIL_RGB, 14, 200, 0.3); flash(x, y - 30, 240000); shake(3); SFX.rail();
 }
-function railReady(lv) { for (const e of G.enemies) if (stratOk(e) && e.y > 6 && e.y < P.y - 24 && railMeets(e, P.x, Math.max(0, RAIL.half - e.rad * (1 - RAIL.aim)))) return true; return false; }
+function railReady(lv) { for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (stratOk(e) && e.y > 6 && e.y < P.y - 24 && railMeets(e, P.x, Math.max(0, RAIL.half - e.rad * (1 - RAIL.aim)))) return true; } return false; }
 function updateRail(dt) {
   const lv = Math.min(3, S.rail), c = RLC;
   if (c.fade > 0) { c.fade = Math.max(0, c.fade - dt); railMesh.material.uniforms.age.value = 1 - c.fade / RAIL.life; railMesh.visible = c.fade > 0; }
@@ -6315,12 +6316,12 @@ function updateRelay(dt) {
   if (c.r === 0) SFX.relay();
   const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r[c.lv - 1] * (1 - (1 - u) * (1 - u))); c.y = c.top + c.r;   // it opens down from its crown
   RELAYS.up += dt; if (P.y <= c.y && (P.x - c.x) ** 2 + (P.y - c.y) ** 2 < (c.r - 6) ** 2) RELAYS.inside += dt;
-  for (const b of G.eb) {   // tested along the whole of its next step, so a fast one cannot cross the skin and hit in the same frame
+  for (let i = 0, L = G.eb; i < L.length; i++) { const b = L[i];   // tested along the whole of its next step, so a fast one cannot cross the skin and hit in the same frame
     if (b.dead || b.doom) continue; const rr = c.r + b.r; if (segNear(b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt, c.x, c.y) >= rr * rr || SEG.y > c.y + 2) continue;   // (below its open side nothing stops)
     const dx = SEG.x - c.x, dy = SEG.y - c.y, l = Math.hypot(b.x - c.x, b.y - c.y) || 1, out = l > c.r * 0.8;   // at the skin on the side it came from (one caught inside as the dome opens goes where it is)
     b.dead = true; RELAYS.stopped++; if (out) relayStop(b, c.x + (b.x - c.x) / l * c.r, c.y + (b.y - c.y) / l * c.r); else relayStop(b, c.x + dx, c.y + dy);
   }
-  for (const m of G.em) if (!m.dead && !(m.wide > 0) && m.y <= c.y + 4 && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 < (c.r + 5) ** 2) { RELAYS.missiles++; relayStop(m, m.x, m.y); popMissile(m, true); SFX.boom(); }
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i]; if (!m.dead && !(m.wide > 0) && m.y <= c.y + 4 && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 < (c.r + 5) ** 2) { RELAYS.missiles++; relayStop(m, m.x, m.y); popMissile(m, true); SFX.boom(); } }
 }
 
 function updateStrats(dt) { if (!(dt > 0)) return; updateEagle(dt); updateRail(dt); updateRelay(dt); }   // (no time passes while an introduction holds the game: everything hangs still)
@@ -6342,10 +6343,10 @@ function stratFx(n) {
     const x1 = g.x - g.dir * 9, len = Math.max(1, Math.abs(x1 - g.x0) * Math.hypot(1, g.m)), mx = (g.x0 + x1) / 2, my = g.y0 + g.m * mx;
     eagleTrail.position.set(TX(mx) * k, TY(my) * k, z - 1); eagleTrail.scale.set(34 * k, len * k, 1); eagleTrail.rotation.z = Math.atan2(-g.m * g.dir, g.dir) - Math.PI / 2; eagleTrail.material.uniforms.fade.value = g.on ? 1 : g.fade;
   }
-  for (const b of eagBombs) if (b.on && n + 2 < FX_MAX) {   // a bomb on its way down: a hot point on a short streak, shrinking as it falls away
+  for (let i = 0; i < eagBombs.length; i++) { const b = eagBombs[i]; if (b.on && n + 2 < FX_MAX) {   // a bomb on its way down: a hot point on a short streak, shrinking as it falls away
     const u = b.t / EAGLE.fall, e = u * (2 - u) * 0.35 + u * 0.65, bx = lerp(b.x0, b.x, e), by = lerp(b.y0, b.y, u * u), dx = b.x - b.x0, dy = b.y0 - b.y - 30 * u, l = Math.hypot(dx, dy) || 1, s = lerp(1.35, 0.75, u);
     setQuad(fx, n++, FXK.spark, TX(bx) - dx / l * 7 * s, TY(by) - dy / l * 7 * s, 3, dx / l, dy / l, 11 * s, 3.6 * s, 0.4, 0, 0, 0.3, 1.2, 1, 0.42, 0.12); setQuad(fx, n++, FXK.light, TX(bx), TY(by), 3, 0, 1, 11 * s, 11 * s, 0, 0, 0, 0.2, 0.6, 1, 0.34, 0.08);
-  }
+  } }
   const lv = Math.min(3, S.rail);
   if (lv && P.alive && G.state === 'play' && n + 6 < FX_MAX) {   // the Rail Cannon's light at the nose: a point that swells and draws specks in; charged, it burns steadily with four short rays
     const q = 1 - clamp(c.t / RAIL.charge[lv - 1], 0, 1), up = c.t <= 0, nx = TX(P.x), ny = TY(P.y) + 21 - c.kick * 4, r = up ? 9 + Math.sin(G.time * 22) * 1.2 : 2.5 + 5 * q * q, m = up ? 1 : 0.35 + 0.5 * q;
@@ -6369,7 +6370,7 @@ function satGone(o, destroyed) {
 function satHit(o, n) { o.hp -= n; o.hitT = 0.15; if (o.hp <= 0) satGone(o, true); else SFX.hit(); }
 function clearSats() { for (const o of sats) { o.on = false; o.mesh.visible = false; o.cool = 2; } }
 function updateSats(dt) {
-  for (const o of sats) {
+  for (let j = 0; j < sats.length; j++) { const o = sats[j];
     const lv = Math.min(3, S.sentry), Q = SENTRY;
     if (!o.on) {
       if (!lv || G.state !== 'play') continue;
@@ -6391,9 +6392,9 @@ function updateSats(dt) {
       else o.fireT = 0.2;
     }
     // it can be destroyed: an enemy that flies into it, or a missile (enemy shots are checked where they move)
-    for (const e of G.enemies) if (!e.dead && e.state !== 'latch' && e.z > -25 && bodyD2(e, o.x, o.y) < (e.rad + SENTRY.r) ** 2) { if (!e.def.boss) damageEnemy(e, 40); satGone(o, true); break; }
+    for (let ii = 0, L = G.enemies; ii < L.length; ii++) { const e = L[ii]; if (!e.dead && e.state !== 'latch' && e.z > -25 && bodyD2(e, o.x, o.y) < (e.rad + SENTRY.r) ** 2) { if (!e.def.boss) damageEnemy(e, 40); satGone(o, true); break; } }
     if (!o.on) continue;
-    for (const m of G.em) if (!m.dead && !(m.wide > 0) && (m.x - o.x) ** 2 + (m.y - o.y) ** 2 < (SENTRY.r + 5) ** 2) { popMissile(m, true); satHit(o, 2); break; }
+    for (let ii = 0, L = G.em; ii < L.length; ii++) { const m = L[ii]; if (!m.dead && !(m.wide > 0) && (m.x - o.x) ** 2 + (m.y - o.y) ** 2 < (SENTRY.r + 5) ** 2) { popMissile(m, true); satHit(o, 2); break; } }
     if (!o.on) continue;
     if (o.hitT > 0) o.hitT -= dt;
     const sc = 1 + (o.hitT > 0 ? 0.35 : 0);
@@ -6444,7 +6445,7 @@ function updateLaser(dt) {
   const lv = Math.min(3, S.beam);
   if (!lv || G.state !== 'play') { P.las = null; return; }
   const dx = P.x + LASER.side, dy = P.y - 6, d = S.dmg * LASER.dps[lv - 1] * dt;
-  for (const e of G.enemies) {   // whatever is alight burns
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];   // whatever is alight burns
     if (e.dead || !(e.lit > 0)) continue;
     e.lit -= dt; if (Math.random() < 0.8) burst(e.x + rand(-0.6, 0.6) * e.rad, e.y - 2, FLAME_RGB, 2, 48, 0.45);   // flames, plain to see: it is on fire
     damageEnemy(e, d, true);
@@ -6453,8 +6454,8 @@ function updateLaser(dt) {
   if (t && (t.dead || !inFlight(t) || t.z < -60 || (t.def ? bodyD2(t, dx, dy) : (t.x - dx) ** 2 + (t.y - dy) ** 2) > LASER.range * LASER.range)) { t = P.las = null; P.lasT = LASER.relock; }   // destroyed, back in its place, or gone: a moment, then the next
   if (!t) {
     P.lasT -= dt; if (P.lasT > 0) return;
-    let bd = LASER.range * LASER.range; for (const e of G.enemies) { if (e.dead || e.z < -60 || !inFlight(e)) continue; const q = bodyD2(e, P.x, P.y); if (q < bd) { bd = q; t = e; } }
-    for (const m of G.em) { if (m.dead || m.wide > 0) continue; const q = (m.x - P.x) ** 2 + (m.y - P.y) ** 2; if (q < bd) { bd = q; t = m; } }   // or a missile, if one is nearer
+    let bd = LASER.range * LASER.range; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.dead || e.z < -60 || !inFlight(e)) continue; const q = bodyD2(e, P.x, P.y); if (q < bd) { bd = q; t = e; } }
+    for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i]; if (m.dead || m.wide > 0) continue; const q = (m.x - P.x) ** 2 + (m.y - P.y) ** 2; if (q < bd) { bd = q; t = m; } }   // or a missile, if one is nearer
     if (!t) { P.lasT = 0.15; return; }   // nothing in flight: look again shortly
     P.las = t;
     SFX.lase();
@@ -6598,7 +6599,7 @@ function bombGo(c, dt, speed, fuse, ok) {
   const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy), step = speed * dt;
   if (d <= step) { c.x = c.tx; c.y = c.ty; return true; }
   c.x += dx / d * step; c.y += dy / d * step;
-  for (const e of G.enemies) if (ok(e) && (e.def.boss ? (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < e.rad * e.rad : empFly(e) && bodyD2(e, c.x, c.y) < fuse * fuse)) return true;
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (ok(e) && (e.def.boss ? (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < e.rad * e.rad : empFly(e) && bodyD2(e, c.x, c.y) < fuse * fuse)) return true; }
   return false;
 }
 function clearEmps() { for (const c of emps) { c.on = false; c.mesh.visible = c.ring.visible = c.fill.visible = false; } }
@@ -6609,7 +6610,7 @@ function empHit(e, secs) {   // an enemy knocked out
 }
 function empEnd(e) { e.emp = 0; for (const m of e.meshes) if (m.userData.base.userData.glow) m.visible = true; }
 function updateEmps(dt) {
-  for (const c of emps) {
+  for (let j = 0; j < emps.length; j++) { const c = emps[j];
     if (!c.on) continue;
     c.t += dt;
     if (!c.burst) {   // on its way out: a spinning, throbbing light with sparks behind it
@@ -6629,8 +6630,8 @@ function updateEmps(dt) {
       for (let i = 0; i < 2; i++) { const a = rand(TAU); burst(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r, HIT_RGB, 1, 60, 0.3); }
       c.crT -= dt; if (c.crT <= 0) { c.crT = 0.05; const a = rand(TAU), b = a + rand(0.25, 0.5); empA.x = c.x + Math.cos(a) * c.r; empA.y = c.y + Math.sin(a) * c.r; empB.x = c.x + Math.cos(b) * c.r; empB.y = c.y + Math.sin(b) * c.r; zapFx(empPts, 0.1); }
     }
-    for (const e of G.enemies) if (!e.dead && e.empTag !== c.id && !e.def.boss && !e.holo && e.state !== 'latch' && e.z > -60 && bodyD2(e, c.x, c.y) <= r2) { e.empTag = c.id; empHit(e, secs); }
-    for (const m of G.em) if (!m.dead && m.empTag !== c.id && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 <= r2) { m.empTag = c.id; m.emp = secs; burst(m.x, m.y, HIT_RGB, 5, 90, 0.3); }
+    for (let ii = 0, L = G.enemies; ii < L.length; ii++) { const e = L[ii]; if (!e.dead && e.empTag !== c.id && !e.def.boss && !e.holo && e.state !== 'latch' && e.z > -60 && bodyD2(e, c.x, c.y) <= r2) { e.empTag = c.id; empHit(e, secs); } }
+    for (let ii = 0, L = G.em; ii < L.length; ii++) { const m = L[ii]; if (!m.dead && m.empTag !== c.id && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 <= r2) { m.empTag = c.id; m.emp = secs; burst(m.x, m.y, HIT_RGB, 5, 90, 0.3); } }
     if (c.t >= EMP.wave) { c.on = false; c.ring.visible = c.fill.visible = false; }
   }
 }
@@ -6650,11 +6651,11 @@ function launchToot(lv) {
   burst(P.x, P.y + 12, TOOT_RGB, 8, 60, 0.5);
   return true;
 }
-function tootOut() { for (const c of toots) if (c.on) return true; return false; }
+function tootOut() { for (let i = 0; i < toots.length; i++) { const c = toots[i]; if (c.on) return true; } return false; }
 function clearToots() { for (const c of toots) { c.on = false; c.mesh.visible = false; } }
 function updateToots(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): the clouds hang still
-  for (const c of toots) {
+  for (let i = 0; i < toots.length; i++) { const c = toots[i];
     if (!c.on) continue;
     c.t += dt; const k = Math.min(1, c.t / TOOT.grow), ease = 1 - (1 - k) * (1 - k); c.r = TOOT.r[c.lv - 1] * (0.25 + 0.75 * ease);
     c.y += TOOT.sink * dt; c.x = clamp(c.x + Math.sin(c.t * 1.3 + c.ph) * 7 * dt, 0, W);   // it floats down, wandering a little
@@ -6664,13 +6665,13 @@ function updateToots(dt) {
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * (c.round ? clamp((end - c.y) / (TOOT.sink * TOOT.fade), 0, 1) : 1);   // it thins out over its last moments
     cloudPut(c);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); mote(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 9, 1.0, 5); }
-    for (const e of G.enemies) {
+    for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j];
       if (e.dead || e.z < -60 || e.state === 'latch' || e.holo) continue;
       const rr = c.r + e.rad * 0.5;
       if (bodyD2(e, c.x, c.y) <= rr * rr) { e.tox = TOOT.linger; e.toxLv = c.lv; }
     }
   }
-  for (const e of G.enemies) {   // whatever is poisoned sickens
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];   // whatever is poisoned sickens
     if (e.dead || !(e.tox > 0)) continue;
     e.tox -= dt; if (e.state === 'latch') { e.tox = 0; continue; }
     const d = S.dmg * TOOT.dps[e.toxLv - 1] * dt; TOOTS.dmg += Math.min(d, e.hp);
@@ -6704,7 +6705,7 @@ function blastAt(x, y, r, d) {   // a blast: every enemy and boss it reaches is 
 function updateClusters(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): everything hangs still
   const C = CLUSTER, R = C.r * S.blastK, letR = C.letR * S.blastK;
-  for (const c of clusters) {
+  for (let ii = 0; ii < clusters.length; ii++) { const c = clusters[ii];
     if (!c.on) continue;
     c.t += dt; const go = bombGo(c, dt, C.speed, C.fuse, clusterOk);
     const p = 1 + 0.2 * Math.sin(c.t * 12); c.mesh.scale.set(8 * p, 8 * p, 8 * p); c.mesh.position.set(TX(c.x), TY(c.y), 2); c.mesh.rotation.z += 5 * dt; c.mesh.rotation.x += 3 * dt;
@@ -6715,11 +6716,11 @@ function updateClusters(dt) {
     const n = C.lets[c.lv - 1], a0 = rand(TAU); let k = 0;   // the small bombs, thrown out evenly all round; they go off one after another, in an order drawn afresh each time
     for (let i = 0; i < n; i++) letOrder[i] = i;
     for (let i = n - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0, t = letOrder[i]; letOrder[i] = letOrder[j]; letOrder[j] = t; }
-    for (const b of lets) { if (b.on) continue; if (k >= n) break;
+    for (let jj = 0; jj < lets.length; jj++) { const b = lets[jj]; if (b.on) continue; if (k >= n) break;
       const a = a0 + k * TAU / n, far = C.throw * rand(0.85, 1.15); b.dur = C.fly + letOrder[k] * C.stagger; k++;
       b.on = true; b.lv = c.lv; b.t = 0; b.x = b.x0 = c.x; b.y = b.y0 = c.y; b.tx = clamp(c.x + Math.cos(a) * far, 8, W - 8); b.ty = c.y + Math.sin(a) * far; b.mesh.visible = true; }
   }
-  for (const b of lets) {
+  for (let i = 0; i < lets.length; i++) { const b = lets[i];
     if (!b.on) continue;
     b.t += dt; const u = Math.min(1, b.t / b.dur), e = 1 - (1 - u) * (1 - u);   // thrown hard, slowing as it goes
     b.x = lerp(b.x0, b.tx, e); b.y = lerp(b.y0, b.ty, e); b.mesh.position.set(TX(b.x), TY(b.y), 2); b.mesh.rotation.z += 14 * dt;
@@ -6791,7 +6792,7 @@ function mineBoom(m, lv) {
 function updateMines(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): everything hangs still
   const C = MINES, live = G.state === 'play' && P.alive && !FIN.on && !G.bossDown, line = mineLine();
-  for (const f of fields) {
+  for (let i = 0; i < fields.length; i++) { const f = fields[i];
     if (f.on) {
       f.t += dt; const up = Math.min(1, f.t / C.climb), e = 1 - (1 - up) * (1 - up) * (1 - up), t = f.t - C.climb, n = C.n[f.lv - 1];
       f.y = lerp(f.y0, f.ty, e) + C.drift * Math.max(0, t); const x = lerp(f.sx, f.x, e);
@@ -6808,7 +6809,7 @@ function updateMines(dt) {
       if (!live || f.let >= n && t > C.spin + n * C.gap + 0.3) { f.on = false; f.mesh.visible = false; burst(x, f.y, SMOKE_RGB, 6, 60, 0.4); shards(x, f.y, POD_RGB, 5, 90, 3, 0.5); }
       f.px = x;
     }
-    for (const m of f.mines) {
+    for (let j = 0, L = f.mines; j < L.length; j++) { const m = L[j];
       if (!m.on) continue;
       if (m.out > 0) { m.y += C.drift * dt; m.out -= dt; if (m.out <= 0) { m.on = false; m.out = 0; burst(m.x, m.y, SMOKE_RGB, 3, 30, 0.4); } continue; }
       if (!live) { mineFizz(m); continue; }
@@ -6818,7 +6819,7 @@ function updateMines(dt) {
       if (!m.hot && m.y > line) { if (PRO.on) { mineFizz(m); continue; } m.hot = true; ringFx(m.x, m.y, 4, 18, ENEMY_RED, 0.3); }   // never in the first launch's tease: there only the Swarm Queen may bring the ship down
       if (m.y > H + 16) { m.on = false; MINED.gone++; continue; }
       if (m.hot && shipHit(m.x, m.y, C.size)) { const hp = P.hp, sh = P.shieldUp; MINED.ship++; mineBoom(m, m.lv); hitPlayer(); if (P.hp < hp || sh && !P.shieldUp) MINED.hurt++; if (!P.alive) break; continue; }
-      for (const e of G.enemies) if (preyOk(e) && bodyGap(e, m.x, m.y) < C.near) { if (e.def.boss) MINED.boss++; else MINED.foe++; mineBoom(m, m.lv); break; }
+      for (let ii = 0, A = G.enemies; ii < A.length; ii++) { const e = A[ii]; if (preyOk(e) && bodyGap(e, m.x, m.y) < C.near) { if (e.def.boss) MINED.boss++; else MINED.foe++; mineBoom(m, m.lv); break; } }
     }
   }
 }
@@ -6846,12 +6847,12 @@ function houndFollow(dt) {
 const muzzle = { x: 0, y: 0 }, houndMouth = () => { muzzle.x = HD.x + Math.cos(HD.a) * 11; muzzle.y = HD.y + Math.sin(HD.a) * 11; return muzzle; };
 // How far e is from the nearer of its two berths, one each side of the ship: so it hunts both sides alike.
 const houndGap = e => { const y = P.y + HOUND.back; return Math.min(P.x < HOUND.side + 10 ? 1e9 : bodyGap(e, P.x - HOUND.side, y), P.x > W - HOUND.side - 10 ? 1e9 : bodyGap(e, P.x + HOUND.side, y)); };
-function houndPrey(reach) { let best = null, bd = reach; for (const e of G.enemies) { if (!preyOk(e)) continue; const d = houndGap(e); if (d < bd) { bd = d; best = e; } } return best; }
+function houndPrey(reach) { let best = null, bd = reach; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!preyOk(e)) continue; const d = houndGap(e); if (d < bd) { bd = d; best = e; } } return best; }
 function inFlame(e) { const C = HOUND, lv = Math.min(3, S.hound) - 1, q = houndMouth(), ca = Math.cos(HD.a), sa = Math.sin(HD.a), w = Math.sin(C.cone[lv]); for (let i = 0; i < C.at.length; i++) { const d = C.reach[lv] * C.at[i]; if (C.at[i] <= HD.blow && bodyGap(e, q.x + ca * d, q.y + sa * d) < d * w) return true; } return false; }
 function updateHound(dt) {
   if (!(dt > 0)) return;
   const C = HOUND, lv = Math.min(3, S.hound);
-  for (const e of G.enemies) {   // whatever is on fire burns, wherever it has got to
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];   // whatever is on fire burns, wherever it has got to
     if (e.dead || !(e.sear > 0)) continue;
     e.sear -= dt; const was = e.hp, k = Math.min(1, 10 * dt); e.svx = lerp(e.svx, (e.x - e.sx) / dt, k); e.svy = lerp(e.svy, (e.y - e.sy) / dt, k); e.sx = e.x; e.sy = e.y;   // which way it is going, for its flames
     if (Math.random() < 14 * dt) burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.5, 0.5) * e.rad, FLAME_RGB, 1, 44, 0.7);
@@ -6871,10 +6872,10 @@ function updateHound(dt) {
   }
   HD.blow = clamp(HD.blow + (HD.on ? dt / 0.16 : -dt / 0.1), 0, 1);
   if (!HD.on) return;
-  for (const e of G.enemies) if (preyOk(e) && inFlame(e)) {
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (preyOk(e) && inFlame(e)) {
     if (!(e.sear > 0)) { HOUNDS.lit++; e.sx = e.x; e.sy = e.y; e.svx = 0; e.svy = 60; }
     e.sear = C.last[lv - 1] * S.fireK; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
-  }
+  } }
   const q = houndMouth(); HD.em += C.puffs[lv - 1] * dt;
   while (HD.em >= 1) { HD.em -= 1; const f = tongues[flN = (flN + 1) % FL_MAX], a = HD.a + rand(-0.8, 0.8) * C.cone[lv - 1], v = reach * rand(2.1, 2.6); f.t = f.max = rand(0.38, 0.46); f.x = q.x; f.y = q.y; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; f.sd = fxr(); }
 }
@@ -6915,7 +6916,7 @@ function orbZap(c) {   // one arc: it strikes the nearest thing in reach, then (
 }
 function updateOrbs(dt) {
   if (!(dt > 0)) return;   // the game is held (an introduction): the balls hang still
-  for (const c of orbs) {
+  for (let i = 0; i < orbs.length; i++) { const c = orbs[i];
     if (!c.on) continue;
     c.y -= ORB.speed * dt;
     if (c.y < -30) { c.on = false; c.mesh.visible = false; continue; }   // off the top of the field
@@ -6929,7 +6930,7 @@ function updateOrbs(dt) {
 function clearClouds() { for (const c of clouds) { c.on = false; c.mesh.visible = false; } }
 function updateClouds(dt) {
   const C = CLOUD, total = C.fly + C.hang;
-  for (const c of clouds) {
+  for (let i = 0; i < clouds.length; i++) { const c = clouds[i];
     if (!c.on) continue;
     c.t += dt;
     if (c.t >= total) { c.on = false; c.mesh.visible = false; continue; }
@@ -6938,7 +6939,7 @@ function updateClouds(dt) {
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * Math.min(1, (total - c.t) / 0.7);   // fades out at the end
     cloudPut(c);
     if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); mote(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, CLOUD_RGB[c.kind], c.kind ? 8 : 10, c.kind ? 0.9 : 1.0, c.kind ? 34 : 0); }   // the fire's rise as embers
-    for (const e of G.enemies) {
+    for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j];
       if (e.dead || e.z < -60) continue;
       const rr = c.r + e.rad * 0.5;
       if (bodyD2(e, c.x, c.y) > rr * rr) continue;
@@ -7046,7 +7047,7 @@ function droneAim(x, y) {
 function droneTrack(dt) {
   if (!(S.drones > 0) || dt <= 0) return;
   const k = Math.min(1, 10 * dt);
-  for (const e of G.enemies) {
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];
     if (e.dlx === undefined) { e.dvx = 0; e.dvy = 0; }
     else { const vx = (e.x - e.dlx) / dt, vy = (e.y - e.dly) / dt;
       if (vx * vx + vy * vy < 640000) { e.dvx += (vx - e.dvx) * k; e.dvy += (vy - e.dvy) * k; } }
@@ -7056,7 +7057,7 @@ function droneTrack(dt) {
 // A Wing Drone shot's bend (DRONE): toward the nearest enemy ahead of it, gently, and only so far from straight up.
 function droneSteer(b, dt) {
   const D = DRONE, h = Math.atan2(b.vx, -b.vy), r2 = D.look * D.look; let best = null, bd = r2;
-  for (const e of G.enemies) {
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];
     if (e.dead || e.holo || e.state === 'latch' || e.z < -60) continue;
     const dx = e.x - b.x, dy = e.y - b.y, d = dx * dx + dy * dy; if (dy >= 0 || d >= bd) continue;
     if (Math.abs(wrapAngle(Math.atan2(dx, -dy) - h)) > D.cone) continue;
@@ -7075,7 +7076,7 @@ function segNear(x0, y0, x1, y1, px, py) {
 }
 function updateShots(dt) {
   droneTrack(dt);
-  for (const b of G.pb) {
+  for (let i = 0, L = G.pb; i < L.length; i++) { const b = L[i];
     if (b.kind === 2 || b.home) droneSteer(b, dt);
     if (b.kind === 1) {
       const t = nearest(b.x, b.y, null, 900);
@@ -7086,13 +7087,13 @@ function updateShots(dt) {
     const x0 = b.x, y0 = b.y, sw = b.kind === 2;   // a Wing Drone shot is fast: it is tested along the whole step, so it cannot pass through a small enemy
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y < -20 || b.y > H + 20 || b.x < -20 || b.x > W + 20 || (b.life > 0 && (b.life -= dt) <= 0)) b.dead = true;   // (shrapnel flies only so far)
-    else for (const e of G.enemies) {
+    else for (let j = 0, A = G.enemies; j < A.length; j++) { const e = A[j];
       if (e.dead || e.z < -60 || e.state === 'latch' || (e.holo && e.y < SIM.show) || (b.hit && b.hit.includes(e))) continue;   // a hologram cannot be shot before it has been seen, nor a latcher once it has clamped onto the ship
       const rr = e.rad + 5;
       if (sw) { const c = sweptD2(e, x0, y0, b.x, b.y); if (c < rr * rr) { b.x = SEG.x; b.y = SEG.y; onHit(b, e); if (b.dead) break; } continue; }
       if (bodyD2(e, b.x, b.y) < rr * rr) { onHit(b, e); if (b.dead) break; }
     }
-    if (!b.dead) for (const m of G.em) {   // enemy missiles can be shot down (not one thrown out wide, until it turns down: the shot flies on past)
+    if (!b.dead) for (let j = 0, A = G.em; j < A.length; j++) { const m = A[j];   // enemy missiles can be shot down (not one thrown out wide, until it turns down: the shot flies on past)
       if (m.dead || m.wide > 0 || (sw ? segNear(x0, y0, b.x, b.y, m.x, m.y) : (m.x - b.x) ** 2 + (m.y - b.y) ** 2) > 110) continue;
       popMissile(m, true); SFX.boom(); if (b.kind === 1 || b.pierce <= 0) b.dead = true; else b.pierce--; break;
     }
@@ -7104,7 +7105,7 @@ function updateShots(dt) {
     boomFx(q.x, q.y, r * 0.85, SEEKER_RGB, 0.42, 0); ringFx(q.x, q.y, 6, r, 0xff9a4d, 0.3); areaDamage(q.x, q.y, r, S.dmg * BLAST.dmg[lv]);
   }
   G.blastQ.length = 0;
-  for (const b of G.eb) {
+  for (let i = 0, L = G.eb; i < L.length; i++) { const b = L[i];
     if (b.dead) continue;
     if (b.kind === 1 && b.turn > 0 && P.alive && b.y < P.y - 40) {   // a dart leans toward the ship, a little and only so far in all
       const sp = Math.hypot(b.vx, b.vy), a0 = Math.atan2(b.vy, b.vx), a = turnToward(a0, Math.atan2(P.y - b.y, P.x - b.x), Math.min(b.turn, DART.rate * dt));
@@ -7113,7 +7114,7 @@ function updateShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y > H + 20 || b.y < -30 || b.x < -30 || b.x > W + 30) b.dead = true;
     else if (P.alive && shipHit(b.x, b.y, b.r - 1)) { b.dead = true; if (b.doom) proLose(); else hitPlayer(); }
-    else if (!b.doom) for (const o of sats) if (o.on && (b.x - o.x) ** 2 + (b.y - o.y) ** 2 < (SENTRY.r + b.r) ** 2) { b.dead = true; satHit(o, 1); break; }   // a satellite stops the shot, and takes the damage
+    else if (!b.doom) for (let j = 0; j < sats.length; j++) { const o = sats[j]; if (o.on && (b.x - o.x) ** 2 + (b.y - o.y) ** 2 < (SENTRY.r + b.r) ** 2) { b.dead = true; satHit(o, 1); break; } }   // a satellite stops the shot, and takes the damage
   }
   updateMissiles(dt);
   sweepDead(G.eb); sweepDead(G.em);
@@ -7132,7 +7133,7 @@ function updatePicks(dt) {
       gone = true;
       if (p.kind === 'heart') { repair(1); SFX.heal(); rumble('heal'); }
       else { const got = S.scrapMul * p.worth * (G.sim ? 1 : ZONES.scrap[(G.zone || 1) - 1]); G.run.scrap += got; if (!G.sim) G.run.got += got; SFX.pick(); rumble('pick'); gotScrap = true; }
-      burst(p.x, p.y, p.kind === 'heart' ? [0.5, 1, 0.7] : [1, 0.85, 0.35], 6, 90, 0.3);
+      burst(p.x, p.y, p.kind === 'heart' ? HEAL_RGB : AMBER_RGB, 6, 90, 0.3);
       got = true;
     }
     if (gone) { scene.remove(p.mesh); G.picks.splice(i, 1); }
@@ -7165,7 +7166,7 @@ function updateEnemies(dt) {
   while (G.queue.length && G.queue[0].t <= G.waveT) G.queue.shift().fn();
   formed.length = 0; entering.length = 0; let diving = 0, latched = 0;
   shakeStep(dt);
-  for (const e of G.enemies) {
+  for (let i = 0, A = G.enemies; i < A.length; i++) { const e = A[i];
     if (e.dead) continue;
     if (e.flash > 0) { e.flash -= dt; if (e.flash <= 0) restoreMats(e); }
     if ((e.burn > 0 || e.confRest > 0) && inPlay()) afflicted(e, dt);   // not on the ship-lost screen, where the swarm still drifts
@@ -7278,7 +7279,7 @@ function updateEnemies(dt) {
   G.diveT -= dt * (alive <= 4 ? 4 : 1);
   if (G.diveT <= 0 && formed.length && diving < maxDive) {
     let e = pick(formed);
-    if (forcedAttack()) { let n = 0; for (const o of formed) if (ATTACK.lead[o.type] && Math.random() * ++n < 1) e = o; }   // the bench's "Attack groups": a leader whenever there is one
+    if (forcedAttack()) { let n = 0; for (let i = 0; i < formed.length; i++) { const o = formed[i]; if (ATTACK.lead[o.type] && Math.random() * ++n < 1) e = o; } }   // the bench's "Attack groups": a leader whenever there is one
     const rest = launchFromFormation(e, maxDive - diving);   // lancers are not in this list: they never dive
     G.diveT = Math.max(1, 2.3 - G.wave * 0.075) * rand(0.6, 1.3) + rest;   // a wedge or a pincer: the next waits a little longer
   }
@@ -7292,7 +7293,7 @@ function updateEnemies(dt) {
   if (!G.boss && !quietWave(G.wave)) {
     G.shootT -= dt;
     if (G.shootT <= 0 && formed.length) {
-      const all = G.wave >= UNLOCK.formationFire; let n = 0, e = null; for (const o of formed) if ((all || o.type === 'wasp') && Math.random() * ++n < 1) e = o;   // one of those that may fire, each as likely as the next
+      const all = G.wave >= UNLOCK.formationFire; let n = 0, e = null; for (let i = 0; i < formed.length; i++) { const o = formed[i]; if ((all || o.type === 'wasp') && Math.random() * ++n < 1) e = o; }   // one of those that may fire, each as likely as the next
       if (e) { const a = lerp(Math.PI / 2, aimAt(e.x, e.y), 0.6); if (e.type === 'wasp') fireDart(e.x, e.y + 10, a); else fireE(e.x, e.y + 10, a, ebSpeed() * 0.8, 5); SFX.eshoot(); }
       G.shootT = Math.max(0.6, 3.2 - G.wave * 0.10) * rand(0.7, 1.3);
     }
@@ -7591,7 +7592,7 @@ function skyStep(dt, sp, room) {
   planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
   u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; planet.u.power.value = lerp(planet.u.power.value, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1);   // bright through the station's window, dim behind the field; none in the simulation
   u.hush.value = room ? 0 : 0.42;   // the sky is held back where the swarm sits, so its darker ships stand out
-  for (const h of hulks) { h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
+  for (let i = 0; i < hulks.length; i++) { const h = hulks[i]; h.position.y -= SKY.rock * (1 + (h.position.z + 1300) / 800) * sp * dt; h.rotation.x += 0.05 * dt; h.rotation.y += 0.08 * dt; if (h.position.y < -1300) { h.position.y = 1300; h.position.x = skyRnd(-430, 430); } }
   // each six swarms the light of the sky turns a little, among its blues, violets and teals
   const k = room ? 0 : Math.floor((Math.max(2, G.wave) - 2) / BOSS_EVERY) % SKY.moods.length, c = nebula.mat.color, w = SKY.moods[k], f = dt ? Math.min(1, 0.4 * dt) : 1;
   c.setRGB(lerp(c.r, w[0], f), lerp(c.g, w[1], f), lerp(c.b, w[2], f));
@@ -7600,6 +7601,121 @@ nebula.m.userData = { SKY, skyStep, planetSet, planet, rt: nebula.rt, grainRT, r
 const mineLit = m => !m.live ? 1 : m.hot ? (G.time * 4) % 1 < 0.55 ? 1 : 0 : Math.max(0, 1 - ((G.time * 0.9 + m.tx * 0.013) % 1) * 3.2);   // how bright a mine's lamp is: a slow pulse, one after another, and a quick hard blink once it is red
 function barbQuad(n, x, y, vx, vy, r) { const v = Math.hypot(vx, vy) || 1, dx = vx / v, dy = -vy / v; setQuad(ebMesh, n, 2, TX(x) - dx * r, TY(y) - dy * r, 0, dx, dy, r * 5.2, r * 3.2, 0, 0, r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n * 16 + 13] = r; return n + 1; }   // a ray's stinger, in the air or on its tail
 const DRAFT = { look: 0 };   // while a booster is chosen: how far down the camera looks, so that the ship, with the shuttle or the station beside it, shows above the cards (draftLook)
+// What moves on the field, written into the instanced batches once a frame (syncScene). The longest loops are functions of their own: a browser makes fast code
+// of a short function that runs often, and never got round to it while they were all part of one very long one.
+function syncShots() {
+  let n = 0;
+  for (let i = 0, L = G.pb; i < L.length; i++) { const b = L[i];   // [half its length, its thickness] by kind: cannon, seeker, drone, sentry satellite, shrapnel
+    const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, kd = b.kind, c = PB_RGB[b.crit ? 5 : kd], hl = kd === 1 ? 17 : kd === 4 ? 6.5 : kd >= 2 ? 11 : 15, w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * (b.crit ? 1.25 : 1);
+    setQuad(pbMesh, n++, 0, TX(b.x) - dx * (hl - 7) , TY(b.y) - dy * (hl - 7), 0, dx, dy, hl, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]);
+  }
+  commitInst(pbMesh, n);
+  n = 0;
+  for (let i = 0, L = G.eb; i < L.length; i++) { const b = L[i];
+    if (b.dead) continue;
+    if (b.kind === 1) { const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, hl = b.r * 4.4; setQuad(ebMesh, n, 1, TX(b.x) - dx * b.r * 2.2, TY(b.y) - dy * b.r * 2.2, 0, dx, dy, hl, b.r * 2.3, 0, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = b.r * 2.2; }   // a dart: the hit is its round head, and the needle trails behind
+    else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
+    else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
+  }
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && !e.cr.big && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22))); }   // one that is growing on a tail, not let go yet
+  commitInst(ebMesh, n);
+  n = 0;
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i];
+    if (m.dead) continue;
+    dummy.position.set(TX(m.x), TY(m.y), 0); dummy.rotation.set(0, 0, heading(m.vx, m.vy)); dummy.rotateY(G.time * 5 + m.t); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1));
+  }
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < EM_MAX) {   // one that a great ray is about to throw, growing at the end of its tail
+    const c = e.cr, vx = -Math.sin(c.ta), vy = -Math.cos(c.ta); dummy.position.set(TX(c.tx + vx * 5), TY(c.ty + vy * 5), 2); dummy.rotation.set(0, 0, heading(vx, vy)); dummy.rotateY(G.time * 5); dummy.scale.setScalar(c.barb); dummy.updateMatrix(); emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1)); } }
+  commitInst(emMesh, n);
+}
+function syncShards(dt) {   // pieces of what was destroyed: hot from the blast at first
+  let n = 0;
+  for (let i = 0; i < shardList.length; i++) { const q = shardList[i];
+    if (q.t <= 0) continue;
+    q.t -= dt; if (q.t <= 0) continue;
+    const dr = 1 - 2.2 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vx *= dr; q.vy *= dr; q.vz *= dr; q.a += q.va * dt; q.b += q.vb * dt;
+    const k = q.t / q.max, hot = 1 + 2.5 * k * k * k, s = q.s * Math.min(1, k * 2.2); dummy.position.set(TX(q.x), TY(q.y), q.z); dummy.rotation.set(q.a, q.b, q.a * 0.6); dummy.scale.set(s, s, s); dummy.updateMatrix();
+    shardMesh.setMatrixAt(n, dummy.matrix); shardMesh.setColorAt(n++, tmpC.setRGB(q.r * hot + 0.03, q.g * hot + 0.03, q.bl * hot + 0.03));
+  }
+  commitInst(shardMesh, n);
+}
+function fxSmoke(n, dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {   // smoke: one pass to age, move and write; each puff swells and thins as it ages
+    const p = puffs[i]; p.l -= dt;
+    if (p.l <= 0) { sparePuffs.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 1.2 * dt;
+    const k = p.l / p.m, s = p.s * 0.56 * (1 + 1.1 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
+  }
+  return n;
+}
+function fxSparks(n, dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
+    const p = parts[i]; p.l -= dt;
+    if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+    const dr = Math.max(0, 1 - p.d * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
+    if (n >= FX_MAX) continue;
+    const age = 1 - p.l / p.m;
+    if (p.soft === 2) { const s = 3.6 + 5.4 * p.sd * p.sd; setQuad(fx, n++, FXK.mote, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
+    else if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
+    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
+  }
+  return n;
+}
+function syncFx(dt) {
+  // the effects' batch, from what lies at the back to what lies in front: smoke, fireballs, waves, sparks, lightning, flashes
+  let n = fxSmoke(0, dt);
+  for (let i = 0; i < booms.length; i++) { const b = booms[i];
+    if (b.t <= 0) continue;
+    if (b.wait > 0) { b.wait -= dt; continue; }
+    b.t -= dt; if (b.t <= 0) continue;
+    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), b.own ? 0.15 : 0.26, 1, b.cr, b.cg, b.cb, b.own);
+  }
+  ripN = 0; RIP[3] = RIP[7] = RIP[11] = RIP[15] = 0;
+  for (let i = 0; i < rings.length; i++) { const r = rings[i];
+    if (r.t <= 0) continue;
+    r.t -= dt; if (r.t <= 0) continue;
+    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), q = r.soft, h = s + 2 + 10 * q; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b, q);
+    if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
+  }
+  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
+  if (chaseWave(G.wave)) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < FX_MAX) { const h = 24 * e.cr.barb * (1 + 0.12 * Math.sin(G.time * 22)); setQuad(fx, n++, FXK.light, TX(e.cr.tx), TY(e.cr.ty), 0, 0, 1, h, h, 0, 0, 0, 0.25, 0.7 * e.cr.barb, RED_LIN.r, RED_LIN.g, RED_LIN.b); } }   // the warning light round one that is growing on a great ray's tail
+  for (let i = 0, L = G.em; i < L.length; i++) { const m = L[i];   // an enemy missile's flame and a little light round it
+    if (m.dead || n + 2 > FX_MAX) continue;
+    const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
+    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
+  }
+  for (let i = 0; i < emps.length; i++) { const c = emps[i]; if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1); }
+  for (let i = 0; i < clusters.length; i++) { const c = clusters[i]; if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05); }
+  for (let i = 0; i < lets.length; i++) { const b = lets[i]; if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05); }
+  for (let i = 0; i < fields.length; i++) { const f = fields[i]; for (let j = 0, L = f.mines; j < L.length; j++) { const m = L[j]; if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); } } }
+  // the Fire Drone: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
+  const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
+  for (let i = 0; i < tongues.length; i++) { const f = tongues[i];
+    if (f.t <= 0) continue;
+    f.t -= dt; if (f.t <= 0) continue;
+    const dr = 1 - 1.1 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= dr; f.vy *= dr;
+    const age = 1 - f.t / f.max, h = 4.5 + 22 * age; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(f.x), TY(f.y), -14, 0, 1, h, h, f.sd, 0.02 + 0.5 * age, 0.1, 0.2, thin * Math.min(1, (1 - age) * 3), 1, 0.25 + 0.2 * (1 - age), 0.03, 0.25);   // small and pale at the muzzle, wide and orange at its reach. Behind the enemies, so what flies through it stays in sight, and thinner the wider it opens
+  }
+  if (houndMesh.visible && n + 1 < FX_MAX) {
+    const ca = Math.cos(HD.a), sa = -Math.sin(HD.a), q = houndMouth(), hl = HD.blow > 0 ? 5 + 6 * HD.blow + Math.sin(G.time * 61) : 3.4 + Math.sin(G.time * 23) * 0.6, mx = TX(q.x), my = TY(q.y);
+    setQuad(fx, n++, FXK.jet, mx + ca * (hl - 2), my + sa * (hl - 2), 6, -ca, -sa, hl, HD.blow > 0 ? 4 + 1.5 * HD.blow : 2.6, G.time * 3 % 7, 0, 0, 0.35, 1, 1, 0.5, 0.12);
+  }
+  for (let j = 0, L = G.enemies; j < L.length; j++) { const e = L[j]; if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
+    const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
+    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
+  } }
+  for (let i = 0; i < orbs.length; i++) { const c = orbs[i]; if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1); }
+  n = stratFx(n);
+  n = fxSparks(n, dt);
+  for (let j = 0; j < zaps.length; j++) { const z = zaps[j];
+    if (z.t <= 0) continue;
+    z.t -= dt; if (z.t <= 0) continue;
+    for (let i = 0; i < z.n - 1 && n < FX_MAX; i++) { const x0 = TX(z.p[i * 2]), y0 = TY(z.p[i * 2 + 1]), x1 = TX(z.p[i * 2 + 2]), y1 = TY(z.p[i * 2 + 3]), len = Math.hypot(x1 - x0, y1 - y0) || 1; setQuad(fx, n++, FXK.bolt, (x0 + x1) / 2, (y0 + y1) / 2, 2, (x1 - x0) / len, (y1 - y0) / len, len / 2, 20, z.sd + i * 0.37, 1 - z.t / z.max, 0, 0.32, 1, 0.12, 0.42, 1); }
+  }
+  for (let i = 0; i < booms.length; i++) { const b = booms[i]; const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
+  commitInst(fx, n);
+}
 function syncScene(dt) {
   // camera: a little sideways drift with the ship for parallax, plus shake
   // It is placed afresh each frame from camBase, so a resize changes nothing.
@@ -7651,9 +7767,9 @@ function syncScene(dt) {
   }
   // the Minefield
   let mn = 0;
-  for (const f of fields) {
+  for (let i = 0; i < fields.length; i++) { const f = fields[i];
     if (f.on) { const s = Math.min(1, 0.5 + f.t * 2); f.mesh.position.set(TX(f.px === undefined ? f.sx : f.px), TY(f.y), 4); f.mesh.rotation.z = -f.a; f.mesh.scale.setScalar(s * 1.15); }
-    for (const m of f.mines) {
+    for (let j = 0, L = f.mines; j < L.length; j++) { const m = L[j];
       if (!m.on) continue;
       const s = m.out > 0 ? clamp(m.out / 0.3, 0, 1) : Math.min(1, 0.5 + m.t * 3), on = mineLit(m);
       dummy.position.set(TX(m.x), TY(m.y), 2); dummy.rotation.set(0, 0, m.a); dummy.scale.set(s, s, s); dummy.updateMatrix(); mineMesh.setMatrixAt(mn, dummy.matrix); mineMesh.setColorAt(mn, tmpC.setRGB(1, 1, 1)); mineLamp.setMatrixAt(mn, dummy.matrix);
@@ -7686,108 +7802,7 @@ function syncScene(dt) {
     if (dt > 0 && Math.random() < 0.7) burst(gx, gy, CRIT_RGB, 1, 30, 0.3);
     if (k >= 1) { SH.gift = -1; shGift.visible = false; ringFx(P.x, P.y, 8, 46, 0xffc857, 0.4); burst(P.x, P.y, CRIT_RGB, 14, 120, 0.4); SH.leave = true; if (!sting('depart')) SFX.depart(); }
   } else shGift.visible = false;
-  // shots
-  let n = 0;
-  for (const b of G.pb) {   // [half its length, its thickness] by kind: cannon, seeker, drone, sentry satellite, shrapnel
-    const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, kd = b.kind, c = PB_RGB[b.crit ? 5 : kd], hl = kd === 1 ? 17 : kd === 4 ? 6.5 : kd >= 2 ? 11 : 15, w = (kd === 1 ? 1.75 : kd === 4 ? 0.62 : kd >= 2 ? 0.78 : 1) * (b.crit ? 1.25 : 1);
-    setQuad(pbMesh, n++, 0, TX(b.x) - dx * (hl - 7) , TY(b.y) - dy * (hl - 7), 0, dx, dy, hl, 6.5 * w, 0, 0, 0, 0.26, w, c[0], c[1], c[2]);
-  }
-  commitInst(pbMesh, n);
-  n = 0;
-  for (const b of G.eb) {
-    if (b.dead) continue;
-    if (b.kind === 1) { const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = -b.vy / v, hl = b.r * 4.4; setQuad(ebMesh, n, 1, TX(b.x) - dx * b.r * 2.2, TY(b.y) - dy * b.r * 2.2, 0, dx, dy, hl, b.r * 2.3, 0, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = b.r * 2.2; }   // a dart: the hit is its round head, and the needle trails behind
-    else if (b.kind === 2) n = barbQuad(n, b.x, b.y, b.vx, b.vy, b.r);
-    else { setQuad(ebMesh, n, 0, TX(b.x), TY(b.y), 0, 0, 1, b.r * 2.6, b.r * 2.6, b.x * 0.031, 0, b.r, 1, 0, 1, 1, 1); ebMesh.instanceMatrix.array[n++ * 16 + 13] = 0; }
-  }
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && !e.cr.big && e.cr.barb > 0.05 && n < EB_MAX) n = barbQuad(n, e.cr.tx, e.cr.ty, -Math.sin(e.cr.ta), -Math.cos(e.cr.ta), CHASE.sting.r * e.cr.barb * (1 + 0.1 * Math.sin(G.time * 22)));   // one that is growing on a tail, not let go yet
-  commitInst(ebMesh, n);
-  n = 0;
-  for (const m of G.em) {
-    if (m.dead) continue;
-    dummy.position.set(TX(m.x), TY(m.y), 0); dummy.rotation.set(0, 0, heading(m.vx, m.vy)); dummy.rotateY(G.time * 5 + m.t); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1));
-  }
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < EM_MAX) {   // one that a great ray is about to throw, growing at the end of its tail
-    const c = e.cr, vx = -Math.sin(c.ta), vy = -Math.cos(c.ta); dummy.position.set(TX(c.tx + vx * 5), TY(c.ty + vy * 5), 2); dummy.rotation.set(0, 0, heading(vx, vy)); dummy.rotateY(G.time * 5); dummy.scale.setScalar(c.barb); dummy.updateMatrix(); emMesh.setMatrixAt(n, dummy.matrix); emMesh.setColorAt(n++, tmpC.setRGB(1, 1, 1)); }
-  commitInst(emMesh, n);
-  // pieces of what was destroyed: hot from the blast at first
-  n = 0;
-  for (const q of shardList) {
-    if (q.t <= 0) continue;
-    q.t -= dt; if (q.t <= 0) continue;
-    const dr = 1 - 2.2 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vx *= dr; q.vy *= dr; q.vz *= dr; q.a += q.va * dt; q.b += q.vb * dt;
-    const k = q.t / q.max, hot = 1 + 2.5 * k * k * k, s = q.s * Math.min(1, k * 2.2); dummy.position.set(TX(q.x), TY(q.y), q.z); dummy.rotation.set(q.a, q.b, q.a * 0.6); dummy.scale.set(s, s, s); dummy.updateMatrix();
-    shardMesh.setMatrixAt(n, dummy.matrix); shardMesh.setColorAt(n++, tmpC.setRGB(q.r * hot + 0.03, q.g * hot + 0.03, q.bl * hot + 0.03));
-  }
-  commitInst(shardMesh, n);
-  // the effects' batch, from what lies at the back to what lies in front: smoke, fireballs, waves, sparks, lightning, flashes
-  n = 0;
-  for (let i = puffs.length - 1; i >= 0; i--) {   // smoke: one pass to age, move and write; each puff swells and thins as it ages
-    const p = puffs[i]; p.l -= dt;
-    if (p.l <= 0) { sparePuffs.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 1.2 * dt; p.vy *= 1 - 1.2 * dt;
-    const k = p.l / p.m, s = p.s * 0.56 * (1 + 1.1 * (1 - k)); if (n < FX_MAX) setQuad(fx, n++, FXK.smoke, TX(p.x), TY(p.y), 10, 0, 1, s, s, p.sd, 1 - k, 0, 0, p.a * Math.min(1, (1 - k) * 6) * k, p.r, p.g, p.b);
-  }
-  for (const b of booms) {
-    if (b.t <= 0) continue;
-    if (b.wait > 0) { b.wait -= dt; continue; }
-    b.t -= dt; if (b.t <= 0) continue;
-    const age = 1 - b.t / b.max; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(b.x), TY(b.y), 8, 0, 1, b.r, b.r, b.sd, age, clamp(b.r / 40, 0, 2), b.own ? 0.15 : 0.26, 1, b.cr, b.cg, b.cb, b.own);
-  }
-  ripN = 0; RIP[3] = RIP[7] = RIP[11] = RIP[15] = 0;
-  for (const r of rings) {
-    if (r.t <= 0) continue;
-    r.t -= dt; if (r.t <= 0) continue;
-    const k = 1 - r.t / r.max, s = lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), q = r.soft, h = s + 2 + 10 * q; if (n < FX_MAX) setQuad(fx, n++, FXK.ring, TX(r.x), TY(r.y), 1, 0, 1, h, h, r.sd, k, s, 0.16, Math.pow(1 - k, 1.3), r.r, r.g, r.b, q);
-    if (r.r1 >= 90) rippleAt(r.x, r.y, s, 0.011 * (1 - k) * Math.min(1, r.r1 / 200));
-  }
-  if (NV.on) { const o = clamp((NOVA.dur + NOVA.out * 0.6 - NV.t) / (NOVA.out * 0.6), 0, 1), h = NV.rad + 10; if (n < FX_MAX) setQuad(fx, n++, FXK.wave, TX(NV.x), TY(NV.y), 1, 0, 1, h, h, 0, 0, NV.rad, 0.34, o, 0.34, 0.12, 1); }   // it does not bend the picture: a bent beam would not be where it hits
-  if (chaseWave(G.wave)) for (const e of G.enemies) if (e.type === 'ray' && !e.dead && e.cr && e.cr.big && e.cr.barb > 0.05 && n < FX_MAX) { const h = 24 * e.cr.barb * (1 + 0.12 * Math.sin(G.time * 22)); setQuad(fx, n++, FXK.light, TX(e.cr.tx), TY(e.cr.ty), 0, 0, 1, h, h, 0, 0, 0, 0.25, 0.7 * e.cr.barb, RED_LIN.r, RED_LIN.g, RED_LIN.b); }   // the warning light round one that is growing on a great ray's tail
-  for (const m of G.em) {   // an enemy missile's flame and a little light round it
-    if (m.dead || n + 2 > FX_MAX) continue;
-    const v = Math.hypot(m.vx, m.vy) || 1, dx = m.vx / v, dy = -m.vy / v, hl = 9 + 5 * Math.min(1, v / 205); setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 0, 0, 1, 15, 15, 0, 0, 0, 0.25, 0.42, RED_LIN.r, RED_LIN.g, RED_LIN.b);
-    setQuad(fx, n++, FXK.jet, TX(m.x) - dx * (6 + hl), TY(m.y) - dy * (6 + hl), 0, dx, dy, hl, 5.6, m.t, 0, 0, 0.4, 1, 1, 0.10, 0.05);
-  }
-  for (const c of emps) if (c.on && !c.burst && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 14), 0.12, 0.42, 1);
-  for (const c of clusters) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(c.x), TY(c.y), 0, 0, 1, 19, 19, 0, 0, 0, 0.2, 0.5 + 0.2 * Math.sin(c.t * 12), 1, 0.30, 0.05);
-  for (const b of lets) if (b.on && n < FX_MAX) setQuad(fx, n++, FXK.light, TX(b.x), TY(b.y), 0, 0, 1, 10, 10, 0, 0, 0, 0.3, 0.7, 1, 0.30, 0.05);
-  for (const f of fields) for (const m of f.mines) if (m.on && !(m.out > 0) && n < FX_MAX) { const on = mineLit(m), h = m.hot ? 24 : 15; setQuad(fx, n++, FXK.light, TX(m.x), TY(m.y), 3, 0, 1, h, h, 0, 0, 0, 0.22 * on, (m.hot ? 0.22 : 0.06) + 0.5 * on, m.hot ? RED_LIN.r : LAMP_LIN[0], m.hot ? RED_LIN.g : LAMP_LIN[1], m.hot ? RED_LIN.b : LAMP_LIN[2]); }
-  // the Fire Drone: the tongues of its breath, the white-hot root at its muzzle (a small pilot flame when it rests), and the flames of what it has set alight
-  const thin = HOUND.thin[Math.max(1, Math.min(3, S.hound)) - 1];
-  for (const f of tongues) {
-    if (f.t <= 0) continue;
-    f.t -= dt; if (f.t <= 0) continue;
-    const dr = 1 - 1.1 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= dr; f.vy *= dr;
-    const age = 1 - f.t / f.max, h = 4.5 + 22 * age; if (n < FX_MAX) setQuad(fx, n++, FXK.fire, TX(f.x), TY(f.y), -14, 0, 1, h, h, f.sd, 0.02 + 0.5 * age, 0.1, 0.2, thin * Math.min(1, (1 - age) * 3), 1, 0.25 + 0.2 * (1 - age), 0.03, 0.25);   // small and pale at the muzzle, wide and orange at its reach. Behind the enemies, so what flies through it stays in sight, and thinner the wider it opens
-  }
-  if (houndMesh.visible && n + 1 < FX_MAX) {
-    const ca = Math.cos(HD.a), sa = -Math.sin(HD.a), q = houndMouth(), hl = HD.blow > 0 ? 5 + 6 * HD.blow + Math.sin(G.time * 61) : 3.4 + Math.sin(G.time * 23) * 0.6, mx = TX(q.x), my = TY(q.y);
-    setQuad(fx, n++, FXK.jet, mx + ca * (hl - 2), my + sa * (hl - 2), 6, -ca, -sa, hl, HD.blow > 0 ? 4 + 1.5 * HD.blow : 2.6, G.time * 3 % 7, 0, 0, 0.35, 1, 1, 0.5, 0.12);
-  }
-  for (const e of G.enemies) if (e.sear > 0 && !e.dead && n + 3 < FX_MAX) {
-    const v = Math.hypot(e.svx, e.svy), still = v < 25, dx = still ? 0 : e.svx / v, dy = still ? -1 : -e.svy / v, fade = Math.min(1, e.sear / 0.5);   // its flames stream out behind it, or up if it stands still
-    for (let i = 0; i < 3; i++) { const u = G.time * 2.6 + i / 3 + e.ph, k = u % 1, w = Math.sin(Math.floor(u) * 2.4 + i * 2) * e.rad * 0.5 * (1 - 0.5 * k), b = e.rad * (0.2 + 1.9 * k), h = (e.rad * (0.75 - 0.4 * k) + 2) * (0.6 + 0.4 * fade); setQuad(fx, n++, FXK.fire, TX(e.x) - dx * b - dy * w, TY(e.y) - dy * b + dx * w, 6, 0, 1, h, h, Math.floor(u) * 0.37 + i * 0.21, 0.06 + 0.42 * k, 0.1, 0.2, 0.8 * fade * Math.min(1, (1 - k) * 3), 1, 0.28, 0.03, 0.25); }
-  }
-  for (const c of orbs) if (c.on && n < FX_MAX) setQuad(fx, n++, FXK.ball, TX(c.x), TY(c.y), 1, 0, 1, 27, 27, 0, 0, 13, 0.2, 1, 0.10, 0.36, 1);
-  n = stratFx(n);
-  for (let i = parts.length - 1; i >= 0; i--) {   // sparks and gas: age, move, and write
-    const p = parts[i]; p.l -= dt;
-    if (p.l <= 0) { spareParts.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
-    const dr = Math.max(0, 1 - p.d * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
-    if (n >= FX_MAX) continue;
-    const age = 1 - p.l / p.m;
-    if (p.soft === 2) { const s = 3.6 + 5.4 * p.sd * p.sd; setQuad(fx, n++, FXK.mote, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
-    else if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
-    else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
-  }
-  for (const z of zaps) {
-    if (z.t <= 0) continue;
-    z.t -= dt; if (z.t <= 0) continue;
-    for (let i = 0; i < z.n - 1 && n < FX_MAX; i++) { const x0 = TX(z.p[i * 2]), y0 = TY(z.p[i * 2 + 1]), x1 = TX(z.p[i * 2 + 2]), y1 = TY(z.p[i * 2 + 3]), len = Math.hypot(x1 - x0, y1 - y0) || 1; setQuad(fx, n++, FXK.bolt, (x0 + x1) / 2, (y0 + y1) / 2, 2, (x1 - x0) / len, (y1 - y0) / len, len / 2, 20, z.sd + i * 0.37, 1 - z.t / z.max, 0, 0.32, 1, 0.12, 0.42, 1); }
-  }
-  for (const b of booms) { const s = b.real, big = b.star > 1.2, len = big ? 0.06 : 0.03; if (b.t > 0 && b.star > 0 && b.wait <= 0 && s < len && n < FX_MAX) { if (dt > 0) b.real += realDt; const h = b.r * b.star * (big ? 1.2 : 0.9); setQuad(fx, n++, FXK.star, TX(b.x), TY(b.y), 9, 0.924, 0.383, h, h, 0, s / len, big ? 0.6 : 0, big ? 0.10 : 0.06, 0.9, b.cr, b.cg, b.cb); } }   // two frames for an ordinary blast, four and with spikes for an elite's or a boss's
-  commitInst(fx, n);
+  syncShots(); syncShards(dt); syncFx(dt);
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
@@ -7854,7 +7869,7 @@ function bayLayout() {
 // The planes that keep the room inside the column: each passes through the camera and the column's edge on screen, so it
 // cuts at that edge at every depth (the wall, and the fliers and the ring far behind it). Every frame in the room, as the camera sways.
 function bayClipAt() {
-  const [l, r] = BAYCLIP;
+  const l = BAYCLIP[0], r = BAYCLIP[1];
   if (!BAYS.clip) { l.normal.set(1, 0, 0); l.constant = 1e6; r.normal.set(-1, 0, 0); r.constant = 1e6; return; }
   const cx = camera.position.x, cz = camera.position.z, a = BAYS.colL / camBase, b = BAYS.colR / camBase;
   l.normal.set(1, 0, a); l.constant = -(cx + a * cz); l.normalize();
@@ -7922,7 +7937,7 @@ function bayFree(f) {
 }
 function bayClear() { for (const f of BAYS.f) bayFree(f); }
 const bayMost = () => reduceMotion ? BAY.mostCalm : GFX.q === 0 ? BAY.mostLow : BAY.most;
-function bayCount() { let n = 0; for (const f of BAYS.f) if (f.on) n++; return n; }
+function bayCount() { let n = 0; for (let i = 0, L = BAYS.f; i < L.length; i++) { const f = L[i]; if (f.on) n++; } return n; }
 function bayTake(type, kind, z, elite) {
   for (const f of BAYS.f) if (!f.on) { f.on = true; f.type = type; f.key = elite ? type + '!' : type; f.g = bayModel(f.key); f.kind = kind; f.z = z; f.t = 0; f.ph = rand(TAU); f.bob = BAY.bob; f.lead = null; return f; }
   return null;
@@ -7961,7 +7976,7 @@ function bayFlight(kind, type) {
 function bayStep(dt) {
   if (!reduceMotion) bayRing.rotation.z += BAY.ring * dt;
   const half = BAYS.visW / 2 + 70;
-  for (const f of BAYS.f) {
+  for (let i = 0, L = BAYS.f; i < L.length; i++) { const f = L[i];
     if (!f.on || f.kind === 'follow') continue;
     f.t += dt;
     if (f.kind === 'arc') {
@@ -7974,7 +7989,7 @@ function bayStep(dt) {
       if (Math.abs(f.x) > half && f.x * f.vx > 0) { bayFree(f); continue; }
     }
   }
-  for (const f of BAYS.f) {
+  for (let i = 0, L = BAYS.f; i < L.length; i++) { const f = L[i];
     if (!f.on) continue;
     if (f.kind === 'follow') { const l = f.lead; f.x = l.x + f.ox; f.y = l.y + f.oy; f.vx = l.vx; f.vy = l.vy; f.t += dt; }
     const k = bayK(f.z), g = f.g, t = f.t + f.ph;

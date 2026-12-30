@@ -214,7 +214,8 @@ Rules that follow from it:
 - **Your own shaders** must end with `#include <tonemapping_fragment>` and `#include <colorspace_fragment>` (`fxMat()` adds them), or they come out wrong at level 0.
 - **Colours.** three.js converts colours given as numbers or `Color` objects from screen colour to its working colour. Numbers written straight into a buffer (particles, stars) are not converted: pass them through `lin()` first.
 - **A three.js name that is not in the bundle** (`THREE.Something is not a constructor`): add it to `tools/three-entry.js`, then `cd tools && node build-three.js`, and commit the new `vendor/three.min.js`.
-- **Instanced meshes:** set `im.count` and upload with `commitInst()`; other buffers with `uploadFirst()`.
+- **Instanced meshes:** set `im.count` and upload with `commitInst()`; other buffers with `uploadFirst()`. `commitInst()` also owns the mesh's `visible` (hidden when empty). Instanced kits use `M.foeInst`, never `M.foe`.
+- **First use of a shader is paid on the title.** `warm()` starts them all, `warmNext()` asks one a frame for its inputs. Shader errors are reported only in the tests and with `?debug`. Log: **A performance review.**
 - **Models are kits.** Each enemy, boss, craft, pickup and drone is a list of parts (`FOE`, `BOSSKIT`, `SHIP_KIT`, `PICK_KIT` and others): `[shape in geo, colour, width, height, depth, x, y, z, turn about z, about x, about y, material]`, the material a name in `SURF`. `kit()` merges a list into one mesh, so twenty parts cost no more to draw than two, and `kitMesh()` gives it a material (`M.foe` for enemies, `M.foeGlow` for a second small mesh of lights). `shape()` and `lathe()` make new shapes; `mir()`, `both()` and `round()` copy parts. Log: **Models are kits: how it came about** Rules that come with it:
   - No negative sizes in a kit: mirror with `mir()`, or its faces turn inside out.
   - Names in `geo` are shared by every model: search before naming a new shape.
