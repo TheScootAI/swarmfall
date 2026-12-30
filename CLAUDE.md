@@ -140,7 +140,7 @@ The script is split into sections, each marked with a `// ---------- name ------
 | the Console | `openConsole`, `drawConsole`, `cxGo`; its pictures of the enemies, drawn from their models as it runs: `CXP`, `cxPics`, `cxPose`, `cxShoot` (a new boss needs its parts' motion in `cxPose`) |
 | enemy introductions | `INTRO_TEXT`, `INTRO_NAME`, `introScan`, `introShow` |
 | test bench | `DBG`, `drawDebug`; a test run is `G.test`, `G.god` |
-| feedback | the speech-bubble button (a prefilled GitHub issue) |
+| feedback | the speech-bubble button (a prefilled GitHub issue); hidden for now at the owner's ask: the class `nofb` on `#ui` |
 | input | keyboard, touch, mouse; flicks (`TRAIL`, `flicked`) |
 | controller | `PADS`, `padPoll`, `padMenu`, `rumble` (numbers in `PAD`) |
 | loop | `frame()` |
