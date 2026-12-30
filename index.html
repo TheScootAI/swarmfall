@@ -968,7 +968,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.8922';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.22d1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1988,7 +1988,7 @@ wallL.name = wallR.name = 'wall';
 // however much is going on they cost one draw call (two with the halos). Shots are two more such meshes. An instance's
 // matrix is not a transform here: its sixteen numbers are what the shader needs (setQuad). Everything is rebuilt each
 // frame from the pools below (syncScene), and nothing is allocated.
-const FXK = { spark: 0, puff: 1, ring: 2, bolt: 3, fire: 4, star: 5, smoke: 6, wave: 7, light: 8, jet: 9, ball: 10 }, FX_MAX = 1200;
+const FXK = { spark: 0, puff: 1, ring: 2, bolt: 3, fire: 4, star: 5, smoke: 6, wave: 7, light: 8, jet: 9, ball: 10, mote: 11 }, FX_MAX = 1200;
 const QUAD_VARS = 'varying vec2 vQ, vS; varying vec4 vA, vB; varying vec3 vC; varying float vK;\n';
 const QUAD_VERT = `
     void main() {
@@ -2009,7 +2009,7 @@ function setQuad(im, n, kind, x, y, z, dx, dy, hl, hw, seed, age, p, glow, k, r,
 }
 const fx = quads(FX_MAX, FX_ORDER.fx, `
       float seed = vA.x, age = vA.y, p = vA.z, k = vB.x; g = vA.w; int kind = int(vK + 0.5); vec2 P = vQ * vS; float r = length(vQ);
-      if (r > (kind == 6 ? 0.96 : 1.0) && (kind == 1 || kind == 4 || kind == 6 || kind == 8)) discard;   // the empty corners of what is round: no need to work out its noise there
+      if (r > (kind == 6 ? 0.96 : 1.0) && (kind == 1 || kind == 4 || kind == 6 || kind == 8 || kind == 11)) discard;   // the empty corners of what is round: no need to work out its noise there
       if (kind == 0) {          // a spark: a streak with a bright round head and a tail that thins out; white-hot at first, then its colour, then dark
         float u = vQ.y * 0.5 + 0.5, w = mix(0.08, 0.46, u), d = abs(vQ.x), hot = (1.0 - age) * (1.0 - age), cap = smoothstep(0.0, 1.0, (1.0 - u) * 2.0 * vS.y / (vS.x * 0.55));
         float body = (1.0 - smoothstep(w * 0.45, w, d)) * u * u * cap, core = (1.0 - smoothstep(0.0, w * 0.6, d)) * u * u * u * cap;
@@ -2053,6 +2053,9 @@ const fx = quads(FX_MAX, FX_ORDER.fx, `
       } else if (kind == 9) {   // a missile's flame, trailing behind it: the quad's head is at the nozzle
         float y = 0.5 - vQ.y * 0.5, n = nz(vec2(vQ.x * 0.2 + seed, y * 0.35 - fxTime * 2.6)).r, x = abs(vQ.x + (n - 0.5) * 0.7 * y), w = mix(0.62, 0.12, y);
         float body = (1.0 - smoothstep(w * 0.3, w, x)) * smoothstep(1.0, 0.1, y + (n - 0.5) * 0.6); c = (vC * body * 1.3 + mix(vC, vec3(1.0), 0.7) * (1.0 - smoothstep(0.0, w * 0.5, x)) * smoothstep(0.55, 0.0, y) * 1.3) * k;
+      } else if (kind == 11) {   // a mote in a cloud: a round dot of light, bright in the middle, with a soft halo, that twinkles
+        float f = max(0.0, 1.0 - r), tw = 0.62 + 0.38 * sin(fxTime * (5.0 + seed * 8.0) + seed * 40.0);
+        c = (vC * f * f * 0.8 + mix(vC, vec3(1.0), 0.6) * exp(-r * r * 16.0) * 1.5) * tw * smoothstep(0.0, 0.12, age) * (1.0 - age) * k;
       } else {                  // Ball Lightning: a small white heart, threads of plasma writhing out to a thin shell, and a little glow
         float an = atan(P.y, P.x), d = length(P), x = d / p, u = an / 6.2831853; float th = nz(vec2(u + d * 0.012 + fxTime * 0.35, d * 0.022 - fxTime * 0.5)).b + nz(vec2(u - d * 0.016 - fxTime * 0.5, d * 0.03 - fxTime * 0.9)).b * 0.8;
         c = vec3(0.9, 0.97, 1.0) * exp(-x * x * 34.0) * 2.2 + (vC * 0.8 + 0.3) * th * smoothstep(1.02, 0.7, x) * 1.05 + mix(vC, vec3(1.0), 0.25) * smoothstep(0.84, 0.95, x) * smoothstep(1.05, 0.97, x) * (0.35 + 0.9 * nz(vec2(u * 2.0 - fxTime * 0.6, 0.4)).g) + vC * exp(-x * 2.4) * 0.26 * smoothstep(vS.x / p, 1.0, x); a = 0.0;
@@ -2071,6 +2074,15 @@ function burst(x, y, c, n, sp, life = 0.6) {
     p.x = x; p.y = y; p.z = 0; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.vz = rand(-1, 1) * sp * 0.5; p.l = p.m = l; p.r = cr; p.g = cg; p.b = cb; p.d = drag; p.soft = soft; p.sd = fxr();
     parts.push(p);
   }
+}
+// A mote: one round glowing dot that drifts and twinkles (the clouds' own sparks, as the first clouds had them). It is a
+// particle like the others, from the same pool, and takes as many numbers from chance as a burst of one. up: how fast it rises.
+function mote(x, y, c, sp, life, up = 0) {
+  const a = rand(TAU), v = sp * rand(0.25, 1), l = life * rand(0.5, 1), z = rand(-1, 1);
+  if (parts.length >= PMAX) return;
+  const p = spareParts.pop() || {};
+  p.x = x; p.y = y; p.z = z; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - up; p.vz = 0; p.l = p.m = l; p.r = lin(c[0]); p.g = lin(c[1]); p.b = lin(c[2]); p.d = 0.5; p.soft = 2; p.sd = fxr();
+  parts.push(p);
 }
 // Smoke: dark puffs, drawn over what is behind them (not added to it, so they can be darker than space) and with no halo.
 // Each swells and thins out as it ages. A fixed pool, like the sparks; tint is an rgb constant such as SMOKE_RGB, a: how
@@ -6434,31 +6446,39 @@ function updateLaser(dt) {
 // those alone (kind: 0 gas, 1 flame, 2 the Toxic Toot):
 //   the Confusion Gas is a round puff with smaller ones going round it, and rings of lighter gas drifting out from a
 //   bright eye that wanders round its middle;
-//   the Flame Cloud is a fire: three tongues that sway and leap, deep orange outside, a pale heart in the middle one;
+//   the Flame Cloud is a fire: five sharp-edged tongues that lean, leap and pinch off at the tip, standing in a soft
+//   glowing bed that fills the bottom of the circle; pale at the foot, yellow, then orange at the tips, in one slope;
 //   the Toxic Toot is a comic puff: seven round billows that swell in turn, with three wavy lines of smell rising off it.
 // They are lit from the upper left, as the models are, so they have a bright side and a dull one, and each ends in a soft
 // glow of its own colour that is painted here (the sheet is on no glow layer: a shape this big would flood the screen).
 // The body covers a little of what is behind it, so it keeps its colour over a bright planet; the rest is light added.
 // It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. The working radius is at 0.8 of
 // the sheet (p = 1), and everything but the glow and the tips of the flames and the smell stays inside it. seed: so that
-// two clouds out together do not move in step. The fire reads the noise tile once; the other two read nothing.
+// two clouds out together do not move in step. The fire reads the noise tile twice; the other two read nothing.
+// Their sparks are motes (mote()): round glowing dots that twinkle, and in the fire rise as embers.
 // (The gas was first tried as a whirl with two winding arms: the easiest to tell at a glance, but a spiral again, as the
 // torn gas was. It is in the branch's history, commit 19d2f09.)
 // (Before: glowing puffs with a lobed outline and rings of light, which looked flat and like a flower over the painted
 // sky; then torn sheets of smoke, of which the owner said "I like the older ones a bit better actually".)
 const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true, glow: false, uniforms: { color: { value: new THREE.Color(c) }, opacity: { value: 0 }, time: { value: 0 }, kind: { value: kind }, seed: { value: 0 } }, head: `
-    uniform vec3 color; uniform float opacity, time, kind, seed;
-    float tear(vec2 q) { return 1.0 - length(vec2(q.x * (1.18 + 1.4 * smoothstep(-0.35, 1.0, q.y)), (q.y - 0.05) * 0.84)) / 0.84; }   // a teardrop: 1 at its heart, 0 on its edge`, frag: `
+    uniform vec3 color; uniform float opacity, time, kind, seed;`, frag: `
       float R = length(vQ); if (R > 1.0) discard;
-      vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4);
+      vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4), hc = color;
       if (kind > 0.5 && kind < 1.5) {
-        vec2 w = nz(vec2(p.x * 0.1 + seed, p.y * 0.06 - t * 0.2)).rg - 0.5; float up = smoothstep(-0.6, 0.9, p.y);   // it bends more the higher it is
-        vec2 q = vec2(p.x - (sin(p.y * 3.6 - t * 5.5) * 0.09 + w.x * 0.6) * up - sin(t * 2.1) * 0.04 * (p.y + 0.6), p.y + w.y * 0.14 * up);
-        float f = tear(q), ht = f;   // the middle tongue, and a smaller one each side of it that leans out, each leaping to its own beat. They are cooler: only the middle one has the pale heart
-        for (int i = 0; i < 2; i++) { float sd = float(i) * 2.0 - 1.0, k = 0.5 + 0.5 * sin(t * (3.1 + 0.9 * sd) + sd * 1.3 + seed * 9.0), hi = 0.55 + 0.3 * k * k; vec2 d = (q - vec2(sd * (0.3 + 0.04 * k), -0.12)) / 0.64; d.x -= sd * 0.22 * max(d.y, 0.0) / hi; d.y /= hi; float sf = tear(d); f = max(f, sf * 0.8); ht = max(ht, sf * 0.5); }
-        ht += 0.03 * sin(t * 11.0) + 0.02 * sin(t * 17.3) + w.y * 0.22 * up;   // the heat flickers
-        cov = smoothstep(0.0, 0.16, f); halo = smoothstep(-0.45, 0.0, f); cover = 0.1;
-        col = mix(color * vec3(0.55, 0.52, 0.45), color * 1.05, smoothstep(0.02, 0.3, f)); col = mix(col, color * 1.25 + vec3(0.25, 0.22, 0.02), smoothstep(0.28, 0.48, ht)); col = mix(col, vec3(1.5, 1.28, 0.85), smoothstep(0.6, 0.9, ht - 0.25 * q.y));   // dull orange, orange, yellow, a pale heart: never toward red
+        vec2 w = nz(vec2(p.x * 0.13 + seed, p.y * 0.1 - t * 0.42)).rg, w2 = nz(vec2(p.x * 0.31 - seed, p.y * 0.2 - t * 0.75)).rg;   // two reads of the noise tile, both streaming up: what bends the tongues, and what frays and breaks them
+        float F = -1.0, ht = 0.0, bed = exp(-(p.x * p.x / 0.5 + (p.y + 0.62) * (p.y + 0.62) / 0.16)), lift = smoothstep(-0.75, 0.3, p.y);
+        float x = p.x + ((w.x - 0.5) * 0.5 + (w2.x - 0.5) * 0.24) * lift;   // it bends more the higher it is
+        for (int i = 0; i < 5; i++) {   // five tongues off a bed of embers, the middle one the tallest; each leaps to its own beat and leans as it goes
+          float fi = float(i), o = fi - 2.0, beat = 0.5 + 0.5 * sin(t * (2.3 + 0.6 * h1(fi + 4.0)) + fi * 2.4 + seed * 9.0), h = (1.95 - 0.2 * o * o) * (0.66 + 0.34 * beat);
+          float u = (p.y + 0.8) / h, dx = x - o * 0.33 - (h1(fi + seed) - 0.5) * 0.12 - sin(u * 2.6 - t * 3.4 + fi * 1.9) * 0.11 * u - o * 0.06 * u;
+          float wd = (0.27 + 0.1 * h1(fi + 1.5)) * pow(max(1.0 - u, 0.0), 0.75) * smoothstep(0.34, 0.56, w2.y + (1.0 - u) * 0.5) * (1.0 + 1.3 * smoothstep(0.22, -0.1, u));   // wide at the foot, where they run together   // it narrows to a point, and near its tip the noise pinches it off: the piece above goes on up and thins to nothing
+          float f = wd > 0.015 ? 1.0 - dx * dx / (wd * wd) : -1.0;
+          F = max(F, f); if (f > 0.0) { float c1 = 1.0 - clamp(u, 0.0, 1.0); ht = max(ht, (0.3 + 0.7 * f) * (0.12 + 0.88 * c1 * c1)); }   // hottest at its foot and along its middle
+        }
+                float rf = smoothstep(1.04, 0.7, length(p)), edge = smoothstep(0.0, 0.16, F) * rf;   // sharp-edged above; the feet sink into the bed, a glow that fills the bottom of the working circle and ends softly on it
+        ht = (max(ht * 0.9, bed * 0.66) + bed * 0.2 * edge) * (0.4 + 0.6 * rf) + (w2.x - 0.5) * 0.14;   // cooler toward the rim, so the bed ends in orange, not in a pale haze
+        cov = max(edge, bed * 0.9 * rf); halo = exp(-dot(p + vec2(0.0, 0.2), p + vec2(0.0, 0.2)) * 2.4) * 0.9 + smoothstep(-0.6, 0.0, F) * 0.25; cover = 0.12; hc = color * vec3(1.0, 1.25, 1.0);
+        col = mix(color * 1.05, color * 1.2 + vec3(0.3, 0.3, 0.03), smoothstep(0.05, 0.5, ht)); col = mix(col, vec3(1.6, 1.4, 0.95), smoothstep(0.58, 1.05, ht));   // orange at the edge and the tips, yellow, a pale heart low down: one slope, no steps, never toward red
       } else {
         bool gas = kind < 0.5; float E = 0.0, K = gas ? 8.0 : 13.0, sq = gas ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
         for (int i = 0; i < 7; i++) {   // six billows round one: e is how far inside each, and they are joined softly, so E is the whole and gs the way its surface leans
@@ -6476,12 +6496,12 @@ const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true,
           cov *= 1.0 - 0.55 * (1.0 - ring) * in1; cover = 0.22;
           col = color * (0.2 + 0.5 * lit + 0.25 * ring * in1) + pale * (exp(-rd * rd * 10.0) * 0.85 + 0.3 * lit * lit * lit);
         } else {
-          float ln = 0.0; for (int i = 0; i < 3; i++) { float fi = float(i), x = (fi - 1.0) * 0.4 + 0.06 * sin(p.y * 8.0 - t * 4.0 + fi * 2.0), y0 = 0.62 + 0.1 * h1(fi + 2.0) + 0.08 * sin(t * 1.7 + fi * 2.0); ln += smoothstep(0.04, 0.012, abs(p.x - x)) * smoothstep(0.42, 0.1, abs(p.y - y0)); }   // the smell
+          float ln = 0.0; if (p.y > 0.08) for (int i = 0; i < 3; i++) { float fi = float(i), x = (fi - 1.0) * 0.4 + 0.06 * sin(p.y * 8.0 - t * 4.0 + fi * 2.0), y0 = 0.62 + 0.1 * h1(fi + 2.0) + 0.08 * sin(t * 1.7 + fi * 2.0); ln += smoothstep(0.04, 0.012, abs(p.x - x)) * smoothstep(0.42, 0.1, abs(p.y - y0)); }   // the smell
           cov = max(cov, ln * 0.6); cover = 0.3;
           col = mix(color * (0.36 + 0.62 * smoothstep(0.2, 0.8, lit) + 0.1 * deep) + pale * 0.35 * smoothstep(0.7, 0.97, lit) * (1.0 - deep * 0.5), pale * 1.1, ln * 0.55);
         }
       }
-      a = cov * fade * opacity * cover; c = (col * cov * 1.15 + color * halo * (1.0 - cov) * 0.5) * fade * opacity;` });
+      a = cov * fade * opacity * cover; c = (col * cov * 1.15 + hc * halo * (1.0 - cov) * 0.5) * fade * opacity;` });
 const CLOUD_Z = -20, cloudPut = c => { const k = bayK(CLOUD_Z); c.mesh.position.set(TX(c.x) * k, TY(c.y) * k, CLOUD_Z); c.mesh.scale.set(c.r * 2.5 * k, c.r * 2.5 * k, 1); };   // behind the enemies, and that much further out and larger, so it is seen exactly where it works
 const CLOUD_COL = [0x9bff2e, 0xff7a1a], CLOUD_RGB = [GAS_RGB, FLAME_RGB];   // 0 is gas (a sharp chartreuse, well away from the repair cross's green), 1 is flame
 const clouds = [];
@@ -6616,7 +6636,7 @@ function updateToots(dt) {
     if (c.y > bottom) { c.round = true; c.y = -c.r * 1.3; }   // off the bottom the first time: it comes back in at the top
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * (c.round ? clamp((end - c.y) / (TOOT.sink * TOOT.fade), 0, 1) : 1);   // it thins out over its last moments
     cloudPut(c);
-    if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 1, 14, 0.7); }
+    if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); mote(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, TOOT_RGB, 9, 1.0, 5); }
     for (const e of G.enemies) {
       if (e.dead || e.z < -60 || e.state === 'latch' || e.holo) continue;
       const rr = c.r + e.rad * 0.5;
@@ -6890,7 +6910,7 @@ function updateClouds(dt) {
     c.x = lerp(c.x0, c.tx, ease); c.y = lerp(c.y0, c.ty, ease); c.r = full * (0.25 + 0.75 * ease);
     const u = c.mesh.material.uniforms; u.time.value = G.time; u.opacity.value = 0.5 * Math.min(1, (total - c.t) / 0.7);   // fades out at the end
     cloudPut(c);
-    if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); burst(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, CLOUD_RGB[c.kind], 1, 16, 0.6); }
+    if (Math.random() < 0.5) { const a = rand(TAU), d = rand(c.r); mote(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, CLOUD_RGB[c.kind], c.kind ? 8 : 10, c.kind ? 0.9 : 1.0, c.kind ? 34 : 0); }   // the fire's rise as embers
     for (const e of G.enemies) {
       if (e.dead || e.z < -60) continue;
       const rr = c.r + e.rad * 0.5;
@@ -7730,7 +7750,8 @@ function syncScene(dt) {
     const dr = Math.max(0, 1 - p.d * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dr; p.vy *= dr; p.vz *= dr;
     if (n >= FX_MAX) continue;
     const age = 1 - p.l / p.m;
-    if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
+    if (p.soft === 2) { const s = 3.6 + 5.4 * p.sd * p.sd; setQuad(fx, n++, FXK.mote, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.5, 1, p.r, p.g, p.b); }
+    else if (p.soft) { const s = 3.8 + 7 * age; setQuad(fx, n++, FXK.puff, TX(p.x), TY(p.y), p.z, 0, 1, s, s, p.sd, age, 0, 0.10, 0.85, p.r, p.g, p.b); }
     else { const v = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / v, dy = -p.vy / v, w = 1.5 + 0.9 * p.sd, hl = clamp(v * 0.03, w, 15); setQuad(fx, n++, FXK.spark, TX(p.x) - dx * (hl - w), TY(p.y) - dy * (hl - w), p.z, dx, dy, hl, w, p.sd, age, 0, 0.26, p.d < 3 ? 0.6 : 1, p.r, p.g, p.b); }
   }
   for (const z of zaps) {
