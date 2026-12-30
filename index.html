@@ -968,7 +968,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-30.22d1';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-30.1f74';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6446,16 +6446,21 @@ function updateLaser(dt) {
 // those alone (kind: 0 gas, 1 flame, 2 the Toxic Toot):
 //   the Confusion Gas is a round puff with smaller ones going round it, and rings of lighter gas drifting out from a
 //   bright eye that wanders round its middle;
-//   the Flame Cloud is a fire: five sharp-edged tongues that lean, leap and pinch off at the tip, standing in a soft
-//   glowing bed that fills the bottom of the circle; pale at the foot, yellow, then orange at the tips, in one slope;
+//   the Flame Cloud is a floating ball of flame with nothing under it: the noise tile, stretched tall and streaming up,
+//   is worn away by a threshold that rises with the distance from a middle set a little low, so the outline comes from
+//   the noise itself: long tongues that taper above, short curling licks below, gaps toward the edge and no clean arc
+//   anywhere. The same value is its heat: orange at the edges, yellow where it runs hot, pale along a few climbing veins;
+//   at the end it burns down to nothing and does not just dim;
 //   the Toxic Toot is a comic puff: seven round billows that swell in turn, with three wavy lines of smell rising off it.
 // They are lit from the upper left, as the models are, so they have a bright side and a dull one, and each ends in a soft
 // glow of its own colour that is painted here (the sheet is on no glow layer: a shape this big would flood the screen).
 // The body covers a little of what is behind it, so it keeps its colour over a bright planet; the rest is light added.
 // It hangs just behind the enemies (cloudPut), so they and their fire stay plain in it. The working radius is at 0.8 of
 // the sheet (p = 1), and everything but the glow and the tips of the flames and the smell stays inside it. seed: so that
-// two clouds out together do not move in step. The fire reads the noise tile twice; the other two read nothing.
+// two clouds out together do not move in step. The fire reads the noise tile three times (one slow read bends the other two); the other two read nothing.
 // Their sparks are motes (mote()): round glowing dots that twinkle, and in the fire rise as embers.
+// (The fire was first five drawn tongues standing in a glowing bed, which read as a burning bowl: the owner's pictures
+// showed a smooth arc below with a pale crescent lying in it, and flat cut-out tongues. Commit 8f60011.)
 // (The gas was first tried as a whirl with two winding arms: the easiest to tell at a glance, but a spiral again, as the
 // torn gas was. It is in the branch's history, commit 19d2f09.)
 // (Before: glowing puffs with a lobed outline and rings of light, which looked flat and like a flower over the painted
@@ -6465,20 +6470,17 @@ const cloudMat = (c, kind = 0) => sheetMat({ order: FX_ORDER.cloud, depth: true,
       float R = length(vQ); if (R > 1.0) discard;
       vec2 p = vQ * 1.25; float t = time + seed * 40.0, fade = smoothstep(1.0, 0.8, R), cov, cover, halo; vec3 col, pale = mix(color, vec3(1.0), 0.4), hc = color;
       if (kind > 0.5 && kind < 1.5) {
-        vec2 w = nz(vec2(p.x * 0.13 + seed, p.y * 0.1 - t * 0.42)).rg, w2 = nz(vec2(p.x * 0.31 - seed, p.y * 0.2 - t * 0.75)).rg;   // two reads of the noise tile, both streaming up: what bends the tongues, and what frays and breaks them
-        float F = -1.0, ht = 0.0, bed = exp(-(p.x * p.x / 0.5 + (p.y + 0.62) * (p.y + 0.62) / 0.16)), lift = smoothstep(-0.75, 0.3, p.y);
-        float x = p.x + ((w.x - 0.5) * 0.5 + (w2.x - 0.5) * 0.24) * lift;   // it bends more the higher it is
-        for (int i = 0; i < 5; i++) {   // five tongues off a bed of embers, the middle one the tallest; each leaps to its own beat and leans as it goes
-          float fi = float(i), o = fi - 2.0, beat = 0.5 + 0.5 * sin(t * (2.3 + 0.6 * h1(fi + 4.0)) + fi * 2.4 + seed * 9.0), h = (1.95 - 0.2 * o * o) * (0.66 + 0.34 * beat);
-          float u = (p.y + 0.8) / h, dx = x - o * 0.33 - (h1(fi + seed) - 0.5) * 0.12 - sin(u * 2.6 - t * 3.4 + fi * 1.9) * 0.11 * u - o * 0.06 * u;
-          float wd = (0.27 + 0.1 * h1(fi + 1.5)) * pow(max(1.0 - u, 0.0), 0.75) * smoothstep(0.34, 0.56, w2.y + (1.0 - u) * 0.5) * (1.0 + 1.3 * smoothstep(0.22, -0.1, u));   // wide at the foot, where they run together   // it narrows to a point, and near its tip the noise pinches it off: the piece above goes on up and thins to nothing
-          float f = wd > 0.015 ? 1.0 - dx * dx / (wd * wd) : -1.0;
-          F = max(F, f); if (f > 0.0) { float c1 = 1.0 - clamp(u, 0.0, 1.0); ht = max(ht, (0.3 + 0.7 * f) * (0.12 + 0.88 * c1 * c1)); }   // hottest at its foot and along its middle
-        }
-                float rf = smoothstep(1.04, 0.7, length(p)), edge = smoothstep(0.0, 0.16, F) * rf;   // sharp-edged above; the feet sink into the bed, a glow that fills the bottom of the working circle and ends softly on it
-        ht = (max(ht * 0.9, bed * 0.66) + bed * 0.2 * edge) * (0.4 + 0.6 * rf) + (w2.x - 0.5) * 0.14;   // cooler toward the rim, so the bed ends in orange, not in a pale haze
-        cov = max(edge, bed * 0.9 * rf); halo = exp(-dot(p + vec2(0.0, 0.2), p + vec2(0.0, 0.2)) * 2.4) * 0.9 + smoothstep(-0.6, 0.0, F) * 0.25; cover = 0.12; hc = color * vec3(1.0, 1.25, 1.0);
-        col = mix(color * 1.05, color * 1.2 + vec3(0.3, 0.3, 0.03), smoothstep(0.05, 0.5, ht)); col = mix(col, vec3(1.6, 1.4, 0.95), smoothstep(0.58, 1.05, ht));   // orange at the edge and the tips, yellow, a pale heart low down: one slope, no steps, never toward red
+        vec2 s2 = vec2(seed, seed * 1.7); float yy = p.y + 0.14, up = smoothstep(-0.5, 0.7, p.y), lo = max(-yy, 0.0), op = clamp(opacity * 2.0, 0.0, 1.0);
+        vec3 wv = nz(vec2(p.x * 0.21 + t * 0.043, p.y * 0.13 - t * 0.19) + s2);   // one slow read, drifting sideways as it rises: it bends the lookups of the other two, so the columns wander, join and part
+        vec2 q = p + (wv.rg - 0.5) * vec2(0.55 + 0.6 * lo, 0.3); q.y -= lo * 0.45;   // below the middle it is bent more and stretched less: short curling licks, not long drips
+        vec3 a1 = nz(vec2(q.x * 0.5 - t * 0.031, q.y * 0.16 - t * 0.37) - s2), a2 = nz(vec2(q.x * 1.05 + t * 0.053, q.y * 0.33 - t * 0.61) + s2.yx);   // two reads stretched tall, streaming up at speeds that do not keep step, drifting opposite ways
+        float n = a1.r * 0.52 + (a2.g * 0.7 + (1.0 - abs(2.0 * a2.g - 1.0)) * 0.3) * 0.48 - 0.02, d = length(vec2(p.x * 1.02, yy * (yy > 0.0 ? 0.7 : 1.08)));   // the flame's value: the fine read is part ridged, which is what gives the tongues their points
+        float amp = mix(1.25, 1.85, up), f = mix(0.83, 0.72, smoothstep(-0.3, 0.5, p.y)) + (wv.r - 0.5) * 0.35 - d + (n - 0.5) * amp * (0.36 + 0.64 * smoothstep(0.2, 0.75, d)) - max(length(p) - 0.84 - 0.18 * up - (n - 0.5) * 0.7, 0.0) * 3.0 - smoothstep(0.8, 1.25, d) * 0.45 - (1.0 - op) * 0.9;   // worn away by distance from a middle set low (gently upward, steeply down), lumpy, never open in the core, and ended inside the sheet by an edge the noise breaks too; as it goes out (op) it burns down
+        cov = smoothstep(0.0, mix(0.13, 0.04, up), f);   // sharp at the tips, softer below
+        float vein = clamp(a1.b * 0.8 + a2.b * 0.6, 0.0, 1.0), in1 = smoothstep(0.0, 0.3, f), hn = smoothstep(0.27, 0.66, a2.r * 0.45 + a2.g * 0.55);
+        float ht = 0.05 + in1 * (0.12 + 0.48 * hn + 0.14 * smoothstep(0.9, 0.2, d) + vein * (0.03 + 0.4 * hn));   // heat: the hot streams yellow, a little hotter at the heart, pale only along the thin threads of the tile's blue where it is already hot
+        halo = exp(min(f, 0.0) * 8.0) * 0.4; cover = 0.12; hc = color * vec3(1.0, 1.3, 1.0);   // the glow keeps to the flame's own outline: a round one showed as a disc
+        col = mix(color * vec3(1.05, 1.22, 0.9), color * 1.15 + vec3(0.35, 0.48, 0.05), smoothstep(0.08, 0.56, ht)); col = mix(col, vec3(1.6, 1.4, 0.95), smoothstep(0.62, 1.0, ht)); col /= max(op, 0.45);   // orange (leaning to yellow, so a thin edge is never rust or red), yellow, pale
       } else {
         bool gas = kind < 0.5; float E = 0.0, K = gas ? 8.0 : 13.0, sq = gas ? 0.0 : 0.05 * sin(t * 3.1); vec2 gs = vec2(0.0), pp = p * vec2(1.0 + sq, 1.0 - sq);   // the Toot squashes and stretches
         for (int i = 0; i < 7; i++) {   // six billows round one: e is how far inside each, and they are joined softly, so E is the whole and gs the way its surface leans
@@ -9075,9 +9077,9 @@ const UPSHOT = {
   } },
   // Flame Cloud: a wasp dives through the fire and comes out burning.
   flame: { r: 1, time: 3, wide: [0, 2], lum: 0.4, hot: [0, 0.2], dir: [0, 1], warm: [0, 10, 26, 12000, 0xff9a40, 300], build(K) {
-    K.cloud(-2, 8, -12, 40, CLOUD_COL[1], 1, 1, true); K.boom(-10, 14, -12, 20, FLAME_RGB, 0.3, 0.2, true, 1); K.boom(10, 20, -12, 16, FLAME_RGB, 0.36, 0.7, true, 1); K.boom(-2, -4, -12, 15, FLAME_RGB, 0.3, 0.5, true, 1); K.light(0, 10, -12, 40, FLAME_RGB, 0.35, true);
-    K.put(K.aim(K.foe('wasp'), [0.25, 0.9, 0.3], [0.3, -0.35, 0.85]), 6, -12, 14, 2.1);
-    for (let i = 0; i < 7; i++) { const x = 9 + Math.sin(i * 2.1) * 9 + i, y = -2 + i * 5; K.fx('puff', x, y, 10 - i * 2, 0, 1, 6 + i, 6 + i, i * 0.37, 0.15 + i * 0.1, 0, 0.1, 0.9, FLAME_RGB); K.spark([x - 3, y + 2, 12], 0.3, 1, 4, 1.1, FLAME_RGB, 0.2 + i * 0.08, i * 0.3); }
+    K.cloud(-9, 9, -12, 40, CLOUD_COL[1], 1, 0.6, true); K.boom(-10, 14, -12, 20, FLAME_RGB, 0.3, 0.2, true, 1); K.boom(10, 20, -12, 16, FLAME_RGB, 0.36, 0.7, true, 1); K.boom(-2, -4, -12, 15, FLAME_RGB, 0.3, 0.5, true, 1); K.light(0, 10, -12, 40, FLAME_RGB, 0.35, true);
+    K.put(K.aim(K.foe('wasp'), [0.25, 0.9, 0.3], [0.3, -0.35, 0.85]), 13, -17, 14, 1.9);
+    for (let i = 0; i < 7; i++) { const x = 15 + Math.sin(i * 2.1) * 8 + i, y = -7 + i * 5; K.fx('puff', x, y, 10 - i * 2, 0, 1, 6 + i, 6 + i, i * 0.37, 0.15 + i * 0.1, 0, 0.1, 0.9, FLAME_RGB); K.spark([x - 3, y + 2, 12], 0.3, 1, 4, 1.1, FLAME_RGB, 0.2 + i * 0.08, i * 0.3); }
     K.put(K.foe('mite'), -19, 20, -16, 1.2, true);
   } },
   // Scavenger: an enemy breaks up and one rich lump of amber comes out of it.
