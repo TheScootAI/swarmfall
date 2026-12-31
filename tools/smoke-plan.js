@@ -38,7 +38,7 @@ const RULES = [
   [/\bPROLOGUE\b|\bPRO\b|startPrologue|\bpro(Allowed|Play|Rewind|Draw|Step|Done)\b|meta\.prologue/, ['prologue']],   // no SECTIONS entry: no marker ends that section, so it holds nextWave, the booster choice and the shop too
   [/\bLATCH\b|[lL]atch/, ['latcher']],
   [/\bSTARS?\b|\bSTAR_|zstar[A-Z]|dbgStar|skyL|skyC|sunQ|ambL/, ['star', 'gfx']],   // the zone's sun and its light on the hulls
-  [/\bSTARLETS?\b|\bstar(Wave|Begin|Phase|Seat|Orbit|Moth|Kindle|Stream|Wrap|Bank|Glow|Step|Draw|Sheet)\b|MOTHLIT|mothMat|dbgMothStage|SKY\.dim|\bCLUMPS?\b|\bclump[A-Z]|FARMOTH|farMoths/, ['mothstage', 'moth']],   // the moth swarm, and the star stage (a trial on the bench)
+  [/\bSTARLETS?\b|\bstar(Wave|Begin|Phase|Seat|Orbit|Moth|Kindle|Stream|Wrap|Bank|Glow|Step|Draw|Sheet)\b|MOTHLIT|mothMat|dbgMothStage|SKY\.dim|\bCLUMPS?\b|\bLONERS\b|\bclump[A-Z]|FARMOTH|farMoths/, ['mothstage', 'moth']],   // the moth swarm, and the star stage (a trial on the bench)
   [/\bMOTHS?\b|\bMOTH_|[mM]oth[A-Z]|\bmoth\b|\.mo\b|dbgMoth/, ['moth']],   // the moth itself
   [/\bCHASES?\b|chase[A-Z]|\bray[A-Z]|\bRAY\b|\bRAY_SIZE\b|canSting|sting[A-Z]|barbQuad|\bherd[A-Z]|\bglim[A-Z]|\bGLIM\b|FARHERD|RAYFALL|deepAt|setDeep|[cC]ruise|bodyD2|sweptD2|bodyHitsShip|\breinforce\b|\bET\b|\bry[A-Z]|\bRY[A-Z]+\b/, ['chase']],
   [/\bHITSND\b|hitVoice/, ['bench']],
