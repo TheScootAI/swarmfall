@@ -30,6 +30,7 @@ Hidden for now. When it is shown, the speech-bubble button in the top-right corn
 ## How a run works
 
 - **Swarm 9, the great migration.** No formation here: a herd of Void Rays comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top, over more of the herd far below, calling low. The rays never leave the herd to attack. They sting with their tails (the tip curls and glows red first), the biggest also throw missiles, and the mites that escort them do the diving. Little glowing glimmers drift with them; they are harmless, and fly off when their ray dies. Every ray drops amber, the biggest a rich piece.
+- **Swarm 16, the moth swarm.** No formation here either: clumps of moths fly by, in at the top and out at the bottom, over many more far below. What gets past you is gone. Now and then one spreads its wings, its eye spots light up and it fires a fan of three. The last moth of a clump you shoot whole leaves amber.
 - **One hit ends the run.** A new ship has a single hull point. Everything that makes it stronger is a choice about where your amber and booster picks go: weapons to kill faster, armor to take more hits, shields to block hits and recharge, or specials such as drones and homing missiles.
 - **New enemies are introduced.** The first time each kind of enemy or boss appears, the game slows to a stop for a moment, puts a spotlight on it and tells you what it does and what to do about it, then waits for you to touch the screen again before it carries on.
 - **What to grab:** anything inside a pulsing halo. Lumps of gold amber (some with a bug caught in them) in a blue halo are the money; green crosses in a green halo repair one hull. Everything else is a hit, and all enemy fire is red: balls, darts, missiles and laser beams.
@@ -65,6 +66,7 @@ All the numbers live in the "game data" section of the script in `index.html`:
 - `ET`: enemy stats.
 - `UP`: boosters.
 - `CHASE`: the great migration (swarm 9): how long it lasts, how the rays swim, sting and drop amber, their escorts, the glimmers and the herd below.
+- `CLUMP`: the moth swarm (swarm 16): how many clumps and moths, their paths and spacing, how often they fire, what they leave. `MOTH`: how one moth flies and its fan of three.
 - `MINES`, `HOUND`, `EAGLE`, `RAIL`, `RELAY`: the Minefield, Fire Drone, Eagle Strike, Rail Cannon and Shield Relay, by level.
 - `UPAGAIN`: how often an offer brings back a booster you already have (40% on the first deal).
 - `SHOP`, `GROUPS`, `START_MODS` and `UNLOCK_ORDER`: ship modules, their costs and the order they are earned.

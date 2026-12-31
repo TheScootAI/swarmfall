@@ -581,6 +581,7 @@ div.card{cursor:default}
 #bayStats b i{font-style:normal;font-size:.62em;font-weight:600;color:var(--dim);margin-left:4px}
 #bayStats .kinds{font-size:clamp(.66rem,min(calc(var(--colw) * .034),calc(var(--sh) * .0195)),.9rem);line-height:1.25;color:#bcc4f2;display:flex;flex-wrap:wrap;column-gap:12px;margin:0;padding:4px 2px 0}
 #bayStats .kinds span{white-space:nowrap}
+#bayStats .kinds.tight{column-gap:7px;font-size:.64rem;line-height:1.2;padding-top:2px}   /* with every kind met, on a short phone: closer together before the line is given up */
 #bayStats .kinds em{font-style:normal;color:var(--ink);font-weight:700}
 #bayStats .hd{margin:0;padding-top:clamp(1px,calc(var(--sh) * .0125 - 4px),5px);text-align:center;font:700 clamp(.66rem,calc(var(--colw) * .032),.85rem)/1 var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--arc)}
 #bayStats .hid{display:none}
@@ -884,7 +885,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <div class="row quietrow"><button id="dbgModSave" class="btn quiet">As in my save</button><button id="dbgModNone" class="btn quiet">None</button><button id="dbgModMax" class="btn quiet">All at top level</button></div>
         <h3 class="grp">Ship</h3>
         <div class="row quietrow"><button id="dbgGod" class="btn quiet">Ship cannot be hit: off</button><button id="dbgIntro" class="btn quiet">Introduce enemies: off</button></div>
-        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgMoth" class="btn quiet">Moths: off</button><button id="dbgMothStage" class="btn quiet">Moth stage: off</button></div>
+        <div class="row quietrow"><button id="dbgLatch" class="btn quiet">Latchers: usual</button><button id="dbgMoth" class="btn quiet">Moths: off</button><button id="dbgMothStage" class="btn quiet">Moth stage: usual</button></div>
         <div class="row quietrow"><button id="dbgAttack" class="btn quiet">Attack groups: usual</button><button id="dbgHard" class="btn quiet">Mode: Normal</button></div>
         <h3 class="grp">Controller <span>Plug in or pair one, then press a button</span></h3>
         <p class="fine" id="dbgPad">No controller detected</p>
@@ -990,7 +991,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.361f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.dfa0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1125,7 +1126,7 @@ const HITSND = {
   beetle: { w: 'triangle', f: 540, drop: 0.55, dur: 0.065, vol: 0.125, tap: 0.04, lp: 2600 },
   lancer: { w: 'triangle', f: 640, drop: 0.55, dur: 0.06, vol: 0.12, tap: 0.04, lp: 3000 },
   latcher: { w: 'triangle', f: 700, drop: 0.7, dur: 0.05, vol: 0.10, tap: 0.03, lp: 1800 },
-  moth: { w: 'sine', f: 1120, drop: 0.7, dur: 0.045, vol: 0.09, tap: 0.035, lp: 2400 },   // soft and powdery (a trial enemy: the bench only)
+  moth: { w: 'sine', f: 1120, drop: 0.7, dur: 0.045, vol: 0.09, tap: 0.035, lp: 2400 },   // soft and powdery
   boss: { w: 'sine', f: 270, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
   cube: { w: 'sine', f: 300, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1600 },
   warden: { w: 'sine', f: 250, drop: 0.55, dur: 0.07, vol: 0.15, tap: 0.05, lp: 1500 },
@@ -2799,8 +2800,8 @@ function rippleAt(x, y, r, k) {
 const warmed = {};
 function warm(q) {
   if (warmed[q]) return; warmed[q] = true;
-  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash]) g.add(new THREE.Mesh(kits.moth, m)); if (typeof starSheet !== 'undefined') g.add(new THREE.Mesh(geo.plane, starSheet.material)); scene.add(g);
-  // (bayClip: an elite's ring and a beetle's wings as they fly past the title's windows)
+  const g = new THREE.Group(); g.visible = false; for (const m of [M.beamAim, M.beamOn, M.halo, M.haloRepair, M.amber, M.heart, M.elite, M.triShield, M.cubeFin, M.finalAura, M.flash, M.flashSoft, DEEP[1], bayClip(M.elite)]) g.add(new THREE.Mesh(geo.plane, m)); for (const m of [M.film, bayClip(M.film)]) g.add(new THREE.Mesh(geo.hindWings, m)); if (kits.moth) for (const m of [M.moth, M.mothFlash, bayClip(M.moth)]) g.add(new THREE.Mesh(kits.moth, m)); if (typeof starSheet !== 'undefined') g.add(new THREE.Mesh(geo.plane, starSheet.material)); scene.add(g);
+  // (bayClip: an elite's ring, a beetle's wings and a moth as they fly past the title's windows)
   for (const o of scene.children) if (o.isInstancedMesh && !o.count) o.visible = true;   // in the first picture even the empty ones are sent to the chip, so their buffers are made now (commitInst hides them after)
   try { renderer.setRenderTarget(q ? composer.readBuffer : null); renderer.compile(scene, camera); } catch (e) { } renderer.setRenderTarget(null); scene.remove(g);
 }
@@ -2918,9 +2919,8 @@ const ET = {
   // and turning with it (bodyD2); its tail is no part of it, so a shot passes through. r: half the thickness a blast or a ring is measured from.
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
   ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
-  // The moth, a small sister of the Swarm Queen. A TRIAL: it is in no swarm, the Console, guide or title; only the bench's "Moths" setting sends it (MOTH).
-  // trial: true keeps it out of everything that lists the enemies a player can meet. Its colour is its wing dust.
-  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1], trial: true },
+  // The moth, a small sister of the Swarm Queen, met only on a moth swarm (CLUMP.on), where its health and its amber are CLUMP's. Its colour is its wing dust.
+  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1] },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Cubecoon: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -3362,7 +3362,8 @@ const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.
 // off: how far out from the ship's centre it sits. turn: how hard it turns. chance, more and most: the share of the formation's back
 // rows that are latchers on the wave they arrive, how much that grows each wave, and its limit. lots: the share on
 // a test run with the bench's "Latchers: lots" on, from wave 1.
-// The moth (a trial: the bench's "Moths" setting only; the owner: "Lets get the look and feel of the moth down on staging and then we can see about making a special stage for it").
+// The moth (the owner: "Lets get the look and feel of the moth down on staging and then we can see about making a special stage for it"). This is one moth and a loose group of them, as the bench's
+// "Moths" setting sends them; in a real run it comes only in the moth swarm (CLUMP), which takes its beat, its fan and its look from here.
 // It has no place in a formation: it flutters round a slow wandering middle (the lamp) with the others, now and then stops, spreads its wings flat and fires a small fan.
 // bench: how many the bench's off / one / a few / a crowd send, gap: seconds between arrivals.
 // lamp: the middle the group hangs round, as parts of W and H: [middle, swing, pace] twice across and once down. ring: how far from it a moth picks its next place, breath: how much
@@ -3380,12 +3381,13 @@ const ATTACK = { lead: { wasp: 1, weaver: 1, splitter: 1 }, alone: 0.4, rest: 0.
 //   passes: how many fans before it dives; bud: the share of the warning after which the red ball grows at its head; glow: its eye spots' light [size, brightness].
 // rounds: how many times it dives; one that passes the bottom comes back to the group, and after its last dive it is gone. eyes: where its eye spots are on the model.
 // dust: the wing dust when it is destroyed: [grains, speed, seconds] twice (fine and slow, then a quicker puff), and how many puffs of haze.
+// meet: the part of the field (shares of H) a moth must be in for its introduction card to be about it, and `side` how far in from the edge: well in view, not at the top edge under the HUD.
 const MOTH = { bench: [0, 1, 5, 14], says: ['off', 'one', 'a few', 'a crowd'], gap: 0.3, lamp: { x: [0.5, 0.24, 0.31, 0.07, 0.53], y: [0.27, 0.06, 0.13] }, ring: [26, 104], breath: [0.28, 0.37], perch: [1.3, 3.1], top: 52, low: 0.5, edge: 24,
   speed: [22, 100], pull: 1.5, quick: 4.2, zig: { every: [0.16, 0.44], side: [38, 96], snap: 13, dive: 0.7 }, hop: { every: [0.4, 1.15], lift: [45, 118], drop: 0.38, fade: 4 }, apart: 38, push: [640, 210],
   beat: { rate: [27, 46], climb: 80, up: 0.92, down: 0.5, glide: { every: [0.8, 2.1], secs: [0.13, 0.3], hold: 0.5, sink: 34 }, bob: 1.5, rock: 0.2, own: [0.84, 1.2] },
   face: [18, 62], turn: 9, bank: 0.42,
   fan: { first: [1.6, 4.6], every: [5, 9.5], gap: 1.1, brake: 0.3, warn: 0.85, after: 0.28, most: 2, n: 3, step: 0.26, r: 4.5, speed: 0.8, kick: 70, passes: [2, 3], bud: 0.45, glow: [5.6, 1.05] },
-  rounds: 2, eyes: [[4.5, 4.2, 0.95], [5.5, -3.3, 0.45]], dust: [[26, 62, 1.15], [12, 150, 0.5], 3] };
+  rounds: 2, eyes: [[4.5, 4.2, 0.95], [5.5, -3.3, 0.45]], dust: [[26, 62, 1.15], [12, 150, 0.5], 3], meet: { y: [0.17, 0.66], side: 40 } };
 // The moth stage, "Drawn to the light" (a TRIAL: the bench's "Moth stage" only; see the log). A small star kindles, the moths come out of the dark and go round it;
 // it ages, gutters, falls in on itself and goes out; in the dark they come for the ship, in streams; then another star kindles elsewhere. Every number is here.
 // stars: where each is (shares of the field), its radius, how many moths its cloud is made up to, how long it burns, how many go in one stream in the dark after it (dark: at least that many come then; if fewer are left, more come out of the dark to make them up),
@@ -3397,9 +3399,10 @@ const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 8, stream: 3, da
   wheel: { rings: [[42, 1.5, 5], [76, 0.95, 7], [110, 0.62, 9]], zig: 0.25 },   // each ring: how far out, how fast it turns, how many it holds
   rush: { rest: 1.2, warn: 0.8, gap: 0.22, every: 1.7, past: 0.62, speed: 195, lead: 30, until: 0.5, edge: 0.3, slant: 0.42, lock: 190, max: 22 },
   eye: 0.5, ship: [60, 0.3], wing: [1.0, 80, 24], amber: 2 };
-// The moth swarm (a TRIAL: the bench's "Moth stage: clumps" only; see the log). The owner: "Lets try clumps of them together, like 6-8 in a group 2-3 groups on the screen coming from the top and
+// The moth swarm, in place of a formation on the swarms in `on` (never a boss's or the migration's), as CHASE is; the bench's "Moth stage" can also put it on another swarm, or the star stage in its place. The owner: "Lets try clumps of them together, like 6-8 in a group 2-3 groups on the screen coming from the top and
 // heading down. There would be like 10 groups in the swarm that fly by. It is like we are flying through a swarm of them." No formation and no star: clumps come in at the top, wind down the field and
-// leave at the bottom, and nothing comes back. Every number is here; fan, beat and hop of a single moth are in MOTH.
+// leave at the bottom, and nothing comes back. Then, having played it: "Then we can work this into rotation. Swarm 15 is a bit odd because it is the second stage of zone 2. Lets try it on 16 for now."
+// Every number is here; fan, beat and hop of a single moth are in MOTH. says: the words under the swarm's number as it arrives. bench: what the bench's "Moth stage" says for each of its settings.
 // groups: the clumps, in blocks (the first and the last block keep their places, those between are shuffled, and the whole is mirrored by chance): [how many moths, pace (units a second down), where it comes in, where it passes
 //   the ship's rows (shares of the width), the clear seconds at the ship's rows between the clump before it and this one; 0: beside the one before it, a gate to fly through]. In a block a slow clump may follow a quick one: it sets off first, and is overtaken high up.
 // view: the most clumps with their middle on the field at once. jitter: how much of that is chance, each run: places (share of the width) and pace (share).
@@ -3413,7 +3416,7 @@ const STARLET = { stars: [{ x: 0.5, y: 0.26, r: 10, n: 11, lit: 8, stream: 3, da
 // fire: one moth at a time by turns from different clumps. first, every: seconds; most: how many wind up at once; from, to: where a fan is let go (y, and share of H); the moth keeps its place in the clump while it warns, wings flat.
 // far: the rest of the swarm, behind the play: scenery, the farthest first. clumps, n: how many, and moths in each; z: how deep; size, speed: as they look, against the play's; loose: how wide a clump; haze: 0 clear, 1 nearly lost.
 const CLUMP = {
-  says: { '': 'off', clumps: 'clumps', stars: 'stars' },
+  on: [16], says: 'A cloud of wings', bench: { '': 'usual', clumps: 'clumps', stars: 'stars' },
   groups: [[[6, 80, 0.34, 0.40, 1]], [[7, 77, 0.74, 0.62, 1.4]], [[6, 104, 0.24, 0.32, 1.4], [8, 69, 0.74, 0.58, 1]], [[7, 80, 0.18, 0.68, 1.4]], [[6, 80, 0.18, 0.20, 1.6], [7, 80, 0.82, 0.80, 0]], [[6, 104, 0.78, 0.66, 1.4], [8, 69, 0.26, 0.44, 1]], [[8, 74, 0.80, 0.36, 1.4]]],
   more: [[[7, 80, 0.22, 0.52, 1.4]], [[6, 104, 0.78, 0.70, 1.4]], [[8, 77, 0.30, 0.56, 1.4]]], until: 40, view: 3,
   jitter: [0.05, 0.05], rows: [532, 688], lane: 104, clear: 14, edge: 58, sway: { side: [14, 32], over: [400, 600], calm: 0.75, calmAt: 0.45 },
@@ -3491,13 +3494,13 @@ const HOLO_RGB = [0.44, 0.78, 1];
 // fly with most of the others besides). Each kind has its own flight: a mite a pass straight across or (arc) an arc in
 // over the top and out a side, sometimes three in a file (file); a wasp, weaver or splitter usually (wedge) leads a V
 // of three mites; a beetle lumbers across slowly (slow) behind a wall of three mites; a latcher streaks across
-// (streak times the pace, with no bob); a lancer drifts (slow); triplets come three in a file. size: a kind's scale
+// (streak times the pace, with no bob); a lancer drifts (slow); triplets come three in a file; moths flutter by three together (flock), bobbing more than the rest (flutter). size: a kind's scale
 // against `scale`, so the big ones fit the low window strip. elite: the chance a lone flier (not a mite) wears the
 // elite ring. sway: how far the camera drifts from side to side, swayRate its pace (radians a second); ring: the
 // outside ring's turn (radians a second), its depth and size.
 const BAY = { most: 8, mostLow: 6, mostCalm: 3, every: [0.6, 2.2], speed: [40, 90], z: [-70, -150, -240], scale: 1.35, bob: 6,
-  arc: 0.3, file: 0.2, wedge: 0.6, slow: 0.5, streak: 2.6, elite: 0.15, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
-  types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, ray: 0.6, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8 },
+  arc: 0.3, file: 0.2, wedge: 0.6, flutter: 11, slow: 0.5, streak: 2.6, elite: 0.15, sway: 4, swayRate: 0.35, ring: 0.12, ringZ: -330, ringScale: 1.7, kitH: 50, padTop: 7, shipUp: 16, stripe: 16, stripePx: 16, stripeGap: 8,
+  types: { mite: 3, wasp: 1, weaver: 1, splitter: 1, ray: 0.6, triplet: 0.8, beetle: 0.8, lancer: 0.8, latcher: 0.8, moth: 0.7 },
   size: { ray: 0.42, beetle: 0.85, triplet: 0.9, lancer: 0.95 } };
 // A trial (the owner: "not allow a ship upgrade at the docking station mid run ... you can only spend your scrap in between runs"): false hides the shop while docked after a boss, so the dock is only the training stage and Undock; true brings the old mid-run shop back.
 const MIDRUN_SHOP = false;
@@ -3821,7 +3824,7 @@ const BOSS_MODS = 1;
 // tables do not hold is written here, copied from the guides in the game's words (swarm, never wave). When an enemy's,
 // a boss's or an upgrade's numbers change, change its words here as well as in the guides.
 // foe: an ordinary enemy (or the elite ring), in the order they are met. where: where it sits; threat and beat: what
-// it does and what to do; scrap: words in place of the scrap chance; more: extra facts beside its health and scrap.
+// it does and what to do; scrap: words in place of the scrap chance; hp: the share of its health it has where it is met; more: extra facts beside its health and scrap.
 // boss: hits and scrap as the guide gives them, threat as one line an attack, later: what changes on later visits.
 // up: what each booster (by id) and ship module ('m:' + id) does in numbers: the upgrade guide's notes.
 const CODEX = {
@@ -3857,6 +3860,9 @@ const CODEX = {
     lancer: { where: 'Patrols a line above the top row, from one side of the screen to the other, with the swarm shielding it. Never dives. A second joins on swarm 20, a third on swarm 26.',
       threat: 'Stops, charges for 1.3 seconds while a thin red line marks its lane, then fires a beam down the whole screen for 1.7 seconds. Cools down for 3 to 5 seconds and moves on.',
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
+    moth: { where: 'Only on swarm ' + CLUMP.on[0] + '. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Many more fly far below you: those are out of reach, and harmless.', hp: () => CLUMP.hp, scrap: '1 in 20, and the last of a clump',
+      threat: 'It rams you if you are in its way, but it does not turn to come after you. Now and then one spreads its wings flat, its four eye spots light up, and it fires three slow balls in a fan at where you are, still flying with its clump. Never more than two do it at once, and only in the upper half of the screen.',
+      beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. Clear a whole clump for its amber. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
   },
   boss: {
     boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Amber 14', 'Repair always'],
@@ -3944,7 +3950,7 @@ const CODEX = {
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
 const codexHits = (hp, n, k = MODES.normal.toughness) => Math.ceil(hp * enemyGrowth(n, k) / 10);   // k: the mode's toughness (normal by default)
-const codexArrives = k => { const n = k === 'mite' ? 1 : k === 'ray' ? CHASE.on[0] : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
+const codexArrives = k => { const n = k === 'mite' ? 1 : k === 'ray' ? CHASE.on[0] : k === 'moth' ? CLUMP.on[0] : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
@@ -4071,7 +4077,7 @@ const FOE = (() => {
         ...round(6, ['oct', 0xb9c3ea, 0.9, 0.9, 0.9, 6.3, 0, 2.6, 0, 0, 0, 'lit'], 0.52).map(q => (q[6] += 1, q))] },
   };
 })();
-// ---- the moth's model (a trial: see MOTH) ----
+// ---- the moth's model (see MOTH) ----
 // A small sister of the Swarm Queen, made to read as a moth at 25 px: the broad flat wings of a silk moth (a hooked forewing over a round hindwing, both with a scalloped
 // edge and a band along it), an eye spot on each wing, the hind ones large, a plush body with a pale ruff and a banded abdomen, and two combed antennae.
 // What lies flat on a wing (bands, eye spots) and the antennae are drawn as thin marks with one face, since nothing ever sees them from behind.
@@ -4129,6 +4135,8 @@ function mothGeo(look) {
 mothGeo(MOTH.look);
 // A wing's angle above flat (below, if negative), right and left: the model is drawn with them. Held, not kept: mothLook() sets them every frame.
 function mothWings(mesh, r, l) { const m = mesh.morphTargetInfluences; m[0] = 1 - Math.cos(r); m[1] = Math.sin(r); m[2] = 1 - Math.cos(l); m[3] = Math.sin(l); }
+// Its wings beating steadily, t seconds in, where it does not fly by mothLook(): past the title's windows and in the Console. Returns how far its body rocks.
+function mothBeat(g, t) { const B = MOTH.beat, a = t * B.rate[0], w = (B.up - B.down) / 2 + (B.up + B.down) / 2 * Math.sin(a); mothWings(g.userData.body, w, w); return -B.rock * Math.cos(a); }
 function mothBuild(g, look = MOTH.look) { const m = new THREE.Mesh(mothGeo(look), M.moth); m.userData.flash = M.mothFlash; g.add(m); g.userData.body = m; g.rotation.order = 'ZYX'; mothWings(m, 0, 0); return g; }   // ZYX: it faces its way, rolls about its own length, then pitches
 // A colour made darker (k below 0) or paler (k above 0): for the Hive Core, whose colour is not fixed.
 const shade = (c, k) => { const t = k < 0 ? 0 : 255, a = Math.abs(k), f = v => Math.round(v + (t - v) * a); return f(c >> 16 & 255) << 16 | f(c >> 8 & 255) << 8 | f(c & 255); };
@@ -5908,11 +5916,11 @@ function queueFlight(n, at, most) {
 // So an ordinary swarm's clock starts this many seconds below zero: nothing flies in until it has run out.
 const SWARM_HOLD = 2;
 function buildWave(n) {
-  G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
+  G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss(); CLUMPS.on = STARLETS.on = false;   // (whatever swarm comes next, nothing of a moth stage runs on into it)
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
   if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.thrown = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.flingT = 0; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
-  CLUMPS.on = false; if (clumpWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; STARLETS.on = false; clumpBegin(); return; }   // the bench's "Moth stage: clumps": the same, no formation
-  STARLETS.on = false; if (starWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; starBegin(); return; }   // the bench's "Moth stage": no formation, no reinforcements, no lancers
+  if (clumpWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; clumpBegin(); return; }   // the moth swarm: no formation, no reinforcements, no lancers either
+  if (starWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; starBegin(); return; }   // the bench's "Moth stage: stars": no formation, no reinforcements, no lancers
   if (mothWave(n)) {   // the bench's "Moths": they come in over the top, one after another, in place of the usual swarm. No formation, no reinforcements, no lancers
     G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; const k = MOTH.bench[DBG.moth] || 1;
     for (let i = 0; i < k; i++) G.queue.push({ t: 0.4 + i * MOTH.gap, fn: () => mothJoin(W * (0.5 + 0.38 * Math.sin(i * 2.4)), -26, { elite: Math.random() < eliteShare(n) && eliteTier(n) }) }); return; }
@@ -6117,13 +6125,13 @@ function glimStep(dt) {
   }
   GLIM.on = n; commitInst(GLIM.mesh, n);
 }
-// ---- the moth's flight (numbers in MOTH; a trial) ----
+// ---- the moth's flight (numbers in MOTH) ----
 // A moth is in the state `dive` all its life, so everything that asks whether an enemy is in flight is told yes; e.mo holds what it is doing. mode: 'roam' (fluttering
 // to a place near the group's middle and milling there), 'open' (stopped, wings flat, eye spots glowing, then its fan), 'dive' (down at the ship). Its zigzag, its lifts
 // and drops and the bob of each wing beat all go into its place on the field, so a shot hits what is drawn. cx, cy: the speed it means to have, without the flutter.
 const MOTHS = { sent: 0, fans: 0, balls: 0, most: 0, dives: 0, left: 0, openAt: -9, live: 0 };   // most: the most seen winding up at once; left: gone after their last dive; live: how many this frame
 const LAMP = { x: 0, y: 0 };
-const mothWave = n => G.test && DBG.moth > 0 && !isBossWave(n) && !chaseWave(n);   // only a test run with the bench's "Moths" on: a real run never reads the setting
+const mothWave = n => G.test && DBG.moth > 0 && !isBossWave(n) && !chaseWave(n) && !clumpWave(n);   // only a test run with the bench's "Moths" on, and not on the moth swarm itself: a real run never reads the setting
 const mothPasses = () => { const p = MOTH.fan.passes; return p[0] + Math.floor(Math.random() * (p[1] - p[0] + 1)); };
 function mothLamp() { if (STARLETS.on) { LAMP.x = STARLETS.x; LAMP.y = STARLETS.y; return LAMP; } const L = MOTH.lamp, t = G.time; LAMP.x = W * (L.x[0] + L.x[1] * Math.sin(t * L.x[2]) + L.x[3] * Math.sin(t * L.x[4] + 1.7)); LAMP.y = H * (L.y[0] + L.y[1] * Math.sin(t * L.y[2] + 0.6)); return LAMP; }
 function mothJoin(x, y, o) {
@@ -6238,13 +6246,14 @@ function mothDust(e) {
   burst(e.x, e.y, MOTH_DUST, D[1][0], D[1][1], D[1][2]);
   for (let i = 0; i < D[2]; i++) smoke(e.x + rand(-r, r) * 0.6, e.y + rand(-r, r) * 0.4, MOTH_HAZE, rand(-22, 22), rand(-16, 10), 0.9, r * 1.5, 0.3);
 }
-// ---- the moth swarm: clumps that fly by (numbers in CLUMP; a trial, on the bench only) ----
+// ---- the moth swarm: clumps that fly by (numbers in CLUMP) ----
 // The whole swarm is laid out as it begins: each clump's line down the field is a plain function of how far down it is (clumpX), so where every clump will be at any moment is known, and a layout in which
 // two would run into each other, or would leave too narrow a way through the ship's rows, is thrown away and rolled again (clumpPlan). Nothing on it asks where the ship is.
 // CLUMPS.list: the clumps. s: how far down its middle is; at: when it sets off, on CLUMPS.t; slots (sx, sy) and who sits in each (who); open: how far a hit has opened it; pack: how far those left have drawn together.
 const CLUMPS = { on: false, t: 0, n: 0, list: Array.from({ length: 16 }, () => ({ n: 0, pace: 0, in: 0, out: 0, a: 0, k: 0, ph: 0, len: 0, wide: 0, at: 0, tIn: 0, tOut: 0, s: 0, sent: 0, live: 0, open: 0, rest: 0, swapT: 0, shot: 0, lost: 0, mx: 0, my: 0, sx: new Float32Array(8), sy: new Float32Array(8), who: Array(8).fill(null) })),
   live: 0, up: 0, most: 0, sent: 0, left: 0, wingT: 0, highT: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false };   // live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
-const clumpWave = n => G.test && DBG.mothStage === 'clumps' && n === DBG.wave && !isBossWave(n) && !chaseWave(n);   // only a test run with the bench's "Moth stage: clumps", and only the swarm chosen there: a real run never reads the setting
+// Is swarm n the moth swarm? Those in CLUMP.on are, in any run; a test run whose bench says "Moth stage: clumps" has it on the swarm chosen there too, and "stars" puts the star stage there instead. A real run never reads the setting.
+const clumpWave = n => !isBossWave(n) && !chaseWave(n) && (G.test && DBG.mothStage && n === DBG.wave ? DBG.mothStage === 'clumps' : CLUMP.on.includes(n));
 // Where a clump's line is at height y: from its way in to its place in the ship's rows, winding, and straighter as it nears them.
 function clumpX(c, y) { const S = CLUMP.sway, u = smooth(clamp(y / CLUMP.rows[0], 0, 1)), q = 1 - S.calm * smooth(clamp((y / H - S.calmAt) / 0.25, 0, 1)); return W * lerp(c.in, c.out, u) + c.a * q * Math.sin(y * c.k + c.ph); }
 // Its moths' places in it: each new one takes the nearest free spot to the middle that is not too near another, among some tried by chance, so no two clumps are alike and none is a grid.
@@ -8545,7 +8554,7 @@ function bayRefresh() {
 // The stats panel under the stations: lifetime stats (meta.stats), most important first, since rows that do not fit
 // are hidden from the last (bayFitStats). Kills by kind list only the kinds this save has met (meta.seen), so nothing
 // is spoiled; the total counts everything (bosses and what goes with them too), so the kinds need not add up to it.
-const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['ray', 'Void Rays'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers']];
+const STAT_KINDS = [['mite', 'Mites'], ['wasp', 'Wasps'], ['weaver', 'Weavers'], ['splitter', 'Splitters'], ['ray', 'Void Rays'], ['triplet', 'Triplets'], ['beetle', 'Beetles'], ['lancer', 'Lancers'], ['latcher', 'Latchers'], ['moth', 'Moths']];
 let pwaRow = () => '';   // the Launch screen's add-to-home-screen row; filled in at the end of the script, where PWA lives
 function bayStats() {
   const t = meta.stats, n = v => Math.floor(v).toLocaleString('en-US'), cell = (label, val) => '<div><small>' + label + '</small><b' + (val[0] === '◆' ? ' class="gold"' : '') + '>' + gem(val) + '</b></div>';
@@ -8562,9 +8571,10 @@ function bayStats() {
 function bayFitStats() {
   const el = $('bayStats'), all = el.firstChild ? [...el.firstChild.children] : []; if (!all.length || $('scrTitle').hidden) return;
   const pw = el.querySelector('.pw'), rows = all.filter(r => r !== pw);   // the add-to-home-screen row stays while any stats row can go instead
-  for (const r of all) r.classList.remove('hid');
+  for (const r of all) r.classList.remove('hid', 'tight');
   const bot = el.getBoundingClientRect().bottom - 4, fits = () => { for (const r of all) if (!r.classList.contains('hid') && r.getBoundingClientRect().bottom > bot + 0.5) return false; return true; };
   if (!fits()) rows[0].classList.add('hid');   // the heading goes first
+  if (!fits() && rows[rows.length - 1].classList.contains('kinds')) rows[rows.length - 1].classList.add('tight');   // then the kills by kind draw together
   for (let i = rows.length - 1; i > 0 && !fits(); i--) rows[i].classList.add('hid');
   if (rows[0].classList.contains('hid')) { rows[0].classList.remove('hid'); if (!fits()) rows[0].classList.add('hid'); }   // room again once a row has gone
   if (pw && !fits()) pw.classList.add('hid');   // no room even alone: the link under the stations still has the steps
@@ -8597,32 +8607,33 @@ function bayTake(type, kind, z, elite) {
 }
 // Where a flight's followers ride, against its leader and its way (d): a V of mites ahead (the wedge), a wall of three
 // mites ahead of a beetle, or two more of its kind ahead in a file. Kept, never made afresh.
-const BAY_FORM = { wedge: [[42, 0], [22, 17], [22, -17]], wall: [[36, -22], [36, 0], [36, 22]], file: [[34, 0], [68, 0]] };
+const BAY_FORM = { wedge: [[42, 0], [22, 17], [22, -17]], wall: [[36, -22], [36, 0], [36, 22]], file: [[34, 0], [68, 0]], flock: [[27, 15], [36, -14]] };
 // A new flight. kind (the tests and the pictures ask for one): 'pass', 'arc', 'group' (a wedge: a wasp, weaver or
-// splitter behind a V of mites), 'wall' (a beetle behind three mites), 'file' (three of a kind), 'streak' (a latcher);
+// splitter behind a V of mites), 'wall' (a beetle behind three mites), 'file' (three of a kind), 'flock' (three moths, loosely together), 'streak' (a latcher);
 // type: who leads it. Without them, a kind is picked by BAY.types and flies its own way.
 function bayFlight(kind, type) {
   const free = bayMost() - bayCount(); if (free <= 0) return false;
-  type = type || (kind === 'group' ? pick(['wasp', 'weaver', 'splitter']) : kind === 'wall' ? 'beetle' : kind === 'streak' ? 'latcher' : kind ? 'mite' : bayPick());
+  type = type || (kind === 'group' ? pick(['wasp', 'weaver', 'splitter']) : kind === 'wall' ? 'beetle' : kind === 'streak' ? 'latcher' : kind === 'flock' ? 'moth' : kind ? 'mite' : bayPick());
   if (!kind) kind = type === 'mite' ? (Math.random() < BAY.arc ? 'arc' : Math.random() < BAY.file ? 'file' : 'pass')
-    : type === 'beetle' ? 'wall' : type === 'latcher' ? 'streak' : type === 'triplet' ? 'file'
+    : type === 'beetle' ? 'wall' : type === 'latcher' ? 'streak' : type === 'triplet' ? 'file' : type === 'moth' ? 'flock'
     : type === 'lancer' || type === 'ray' ? 'pass' : Math.random() < BAY.wedge ? 'group' : Math.random() < BAY.arc ? 'arc' : 'pass';
   if (reduceMotion) kind = 'pass';   // passes only, one at a time
-  const form = kind === 'group' ? BAY_FORM.wedge : kind === 'wall' ? BAY_FORM.wall : kind === 'file' ? BAY_FORM.file : null;
+  const form = kind === 'group' ? BAY_FORM.wedge : kind === 'wall' ? BAY_FORM.wall : kind === 'file' ? BAY_FORM.file : kind === 'flock' ? BAY_FORM.flock : null;
   const solo = !form || free < form.length + 1;   // no room for the followers: it flies alone
   const z = BAY.z[Math.floor(Math.random() * BAY.z.length)], k = bayK(z), d = Math.random() < 0.5 ? 1 : -1, edge = BAYS.visW / 2 + 60;
   const pace = kind === 'streak' && !reduceMotion ? BAY.streak : type === 'beetle' || type === 'lancer' || type === 'ray' ? BAY.slow : 1, sp = rand(BAY.speed[0], BAY.speed[1]) * pace / k;
-  const elite = solo && type !== 'mite' && type !== 'ray' && Math.random() < BAY.elite;
-  const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z, elite), m = 30, ext = solo ? 0 : form === BAY_FORM.wall ? 22 : form === BAY_FORM.wedge ? 17 : 0, ahead = solo ? 0 : form === BAY_FORM.file ? 68 : 42;
+  const elite = solo && type !== 'mite' && type !== 'ray' && type !== 'moth' && Math.random() < BAY.elite;
+  const f = bayTake(type, kind === 'arc' ? 'arc' : 'pass', z, elite), m = 30, ext = solo ? 0 : form === BAY_FORM.wall ? 22 : form === BAY_FORM.wedge ? 17 : form === BAY_FORM.flock ? 15 : 0, ahead = solo ? 0 : form === BAY_FORM.file ? 68 : 42;
   if (kind === 'arc') {   // in over the top, curving out a side
     f.x0 = rand(-0.3, 0.3) * BAYS.visW; f.y0 = BAYS.top + 60; f.x1 = d * edge; f.y1 = rand(BAYS.bot + m, (BAYS.top + BAYS.bot) / 2); f.cx = f.x0 + d * 30; f.cy = f.y1;
     f.dur = (Math.abs(f.x1 - f.x0) + Math.abs(f.y0 - f.y1)) / sp;
   } else {
     const lo = BAYS.bot + m + ext, hi = BAYS.top - m - ext;
     f.x = -d * (edge + ahead); f.y0 = lo < hi ? rand(lo, hi) : (BAYS.top + BAYS.bot) / 2; f.vx = d * sp;
+    if (type === 'moth' && !reduceMotion) f.bob = BAY.flutter;
     if (kind === 'streak' && !reduceMotion) f.bob = 1;   // a latcher streaks straight across
   }
-  if (!solo) for (const [ox, oy] of form) { const o = bayTake(form === BAY_FORM.file ? type : 'mite', 'follow', z, false); o.lead = f; o.ox = d * ox; o.oy = oy; }
+  if (!solo) for (const [ox, oy] of form) { const o = bayTake(form === BAY_FORM.file || form === BAY_FORM.flock ? type : 'mite', 'follow', z, false); o.lead = f; o.ox = d * ox; o.oy = oy; }
   BAYS.flights++; return true;
 }
 // One frame of the outside, in the room only.
@@ -8651,7 +8662,7 @@ function bayStep(dt) {
     else if (f.type === 'splitter') coonLook(g, t, 0, 0);
     else if (f.type === 'ray') rayPose(g, t, 1, Math.sin(t * 0.8) * 0.15, 0, Math.atan2(f.vy, f.vx) + Math.PI / 2);
     else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
-    if (f.type === 'beetle') beetlePose(g, 1, t);
+    if (f.type === 'beetle') beetlePose(g, 1, t); else if (f.type === 'moth') g.rotation.x = mothBeat(g, t);
     const h = g.userData.halo; if (h) ringFace(h, g, t);   // an elite's ring wobbles as in play
   }
   if ((BAYS.next -= dt) <= 0) { BAYS.next = rand(BAY.every[0], BAY.every[1]); bayFlight(); }
@@ -8946,12 +8957,14 @@ function proDone() {
   if (PRO.preview) { PRO.preview = false; showTitle(); return; }
   meta.prologue = true; save(); startRun();
 }
+// What is said of a swarm that is not like the others, as it arrives ('' for an ordinary one). A swarm that cannot fire says so before anything else.
+const waveSays = n => quietWave(n) ? 'Weapons malfunction' : chaseWave(n) ? CHASE.says : clumpWave(n) ? CLUMP.says : '';
 function nextWave() {
   G.wave++; buildWave(G.wave); G.state = 'play'; show(null); drawHud();
   if (isBossWave(G.wave)) { const b = bossFor(G.wave); if (b.final) toast('FINAL BOSS', b.name + ' · ' + b.tip, true); else toast(b.name.toUpperCase(), b.tip || 'Swarm ' + G.wave, true); }   // the sixth: the owner's "The Final Boss!" on screen, its name under it   // held twice as long (3.4 seconds, was 1.7): the owner: "there is not enough time to read those boss introductions need to be twice as long shown"
   const zi = ZONES.start.indexOf(G.wave);
-  if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (quietWave(G.wave) ? ' · weapons malfunction' : chaseWave(G.wave) ? ' · ' + CHASE.says.toLowerCase() : ''), true);
-  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? 'Weapons malfunction: they cannot fire' : chaseWave(G.wave) ? CHASE.says : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
+  if (zi > 0 && !isBossWave(G.wave)) toast(zoneLabel(zi + 1).toUpperCase(), 'Swarm ' + G.wave + (waveSays(G.wave) && ' · ' + waveSays(G.wave).toLowerCase()), true);
+  else if (!isBossWave(G.wave)) toast(G.wave === 1 ? 'FIRST CONTACT' : 'SWARM ' + G.wave, quietWave(G.wave) ? waveSays(G.wave) + ': they cannot fire' : waveSays(G.wave) ? waveSays(G.wave) : G.wave === 1 ? (!meta.runs ? (PADS.used ? 'Left stick or D-pad to steer' : finePointer ? 'Move the mouse to steer' : 'Drag to steer') : '') : '', 'long');
 }
 // The figures a booster or a module (in: the levels it is one of) gives at a level, from recalc() itself, which is then put back.
 function figs(u, have, lv) {
@@ -9267,7 +9280,7 @@ $('shop').onclick = e => {
 const CX = { tab: 'e', open: '', top: 0 };
 const cxEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const cxOrd = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
-const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'ray', 'beetle', 'latcher', 'triplet', 'lancer'];   // the order they are met
+const CX_ORDER = ['mite', 'wasp', 'weaver', 'splitter', 'elite', 'ray', 'beetle', 'latcher', 'triplet', 'lancer', 'moth'];   // the order they are met
 const cxModSeen = id => meta.mods.includes(id) || (meta.up[id] | 0) > 0;   // the save's own lists, never mlv() (a test run's bench levels)
 // The Console's lists: each a heading and its entries. An entry: key ('e:', 'b:' or 'm:' and its id), seen, name, tag, and for an upgrade its picture (art) and a booster's rarity (r).
 function cxLists(tab) {
@@ -9297,8 +9310,8 @@ function cxDetail(key) {
     }
     const C = CODEX.foe[id];
     if (!C) return { eyebrow: INTRO_KIND[id], name: INTRO_NAME[id], html: short };   // scrap, the repair cross and missiles: their two lines
-    const n = codexArrives(id), def = ET[id];
-    const stats = C.stats || ['Hits to destroy ' + codexHits(def.hp, n) + (meta.hard ? ' (hard mode: ' + codexHits(def.hp, n, MODES.hard.toughness) + ')' : ''), C.scrap ? 'Amber: ' + C.scrap : 'Amber ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
+    const n = codexArrives(id), def = ET[id], hits = (hp, m = 'normal') => codexHits(hp * (C.hp ? C.hp() : 1), n, MODES[m].toughness);
+    const stats = C.stats || ['Hits to destroy ' + hits(def.hp) + (meta.hard ? ' (hard mode: ' + hits(def.hp, 'hard') + ')' : ''), C.scrap ? 'Amber: ' + C.scrap : 'Amber ' + Math.floor(def.scrap * SCRAP_RATE * 100) + '%'].concat(C.more ? C.more() : []);
     return { eyebrow: 'Enemy · from swarm ' + n, name: INTRO_NAME[id], html: short + cxChips(stats) + '<p class="why">' + cxEsc(C.where) + '</p>' + cxPart('Threat', '<p>' + cxEsc(C.threat) + '</p>') + cxPart('Beat it', '<p>' + cxEsc(C.beat) + '</p>') };
   }
   if (kind === 'b') {
@@ -9357,6 +9370,7 @@ function cxPose(m, t, live) {
   else if (m.type === 'weaver') { u.wp = 0.9 + t * WYRM.swim[0]; wyrmLook(m.g, 0, 0, t, 0); }   // swimming in its place (no time passes, so the same t is always the same pose)
   else if (m.type === 'ray') rayPose(m.g, t * 1.6, 1, sin(t * 0.7) * 0.25, sin(t * 0.5) * 0.12, 0);
   else if (m.type === 'latcher') r.y = sin(t * 2.4) * 0.5;
+  else if (m.type === 'moth') { r.x = mothBeat(m.g, t * 0.5); r.y = sin(t * 0.9) * 0.25; }   // (its wings slower than in flight, as this picture is drawn less often)
   else if (m.type === 'splitter') coonLook(m.g, t, 0, 0);
   else if (m.type === 'triplet') { r.z = t * 1.6; r.y = sin(t * 1.4) * 0.4; }
   else if (m.type === 'beetle') { r.y = sin(t * 1.5) * 0.35; const F = CXP.fly, k = t % F.every - F.from, open = live && !m.shut ? clamp(Math.min(k, F.secs - k) / F.ease, 0, 1) : 0; beetlePose(m.g, open, t);
@@ -10046,6 +10060,7 @@ const INTRO_TEXT = {
   ray: ['A peaceful giant. Its herd comes from behind, passes under you and swims on.', 'It pays well. When the end of its tail curls up and glows red, a stinger is coming, or a missile from a big one: step aside.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
+  moth: ['Flies past you in clumps, and never comes back.', 'When one spreads its wings and its eye spots glow, three shots are coming: hit it first, or step aside.'],
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
   boss: ['Sweeps across the top, firing fans and rings of shots, missiles and ships.', 'It attacks faster when it is badly hurt.'],
   cube: ['Fires squares of shots. Breaks in two, then four.', 'Step round the squares. The last piece glows: shoot it once that fades.'],
@@ -10060,14 +10075,15 @@ const INTRO_TEXT = {
   mine: ['Your own mines turn red as they drift down to you. A red one costs you a hit.', 'Steer round them. Enemies can still set them off.'],
   lanes: ['Your ship has two lanes. Flick up and it flies a little higher, so your thumb is out of the way.', 'Flick down to come back to the low lane.'],
 };
-const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', scrap: 'Amber', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes', mine: 'Red Mines' };   // bosses take theirs from BOSSES
+const INTRO_NAME = { mite: 'Mite', wasp: 'Wasp', weaver: 'Weaver', splitter: 'Splitter', elite: 'Elite', elite3: 'Magenta Elite', beetle: 'Beetle', ray: 'Void Ray', triplet: 'Triplet', lancer: 'Lancer', latcher: 'Latcher', moth: 'Moth', scrap: 'Amber', heart: 'Repair Cross', missile: 'Missile', lanes: 'Two Lanes', mine: 'Red Mines' };   // bosses take theirs from BOSSES
 const INTRO_KIND = { scrap: 'Salvage', heart: 'Repair', missile: 'New threat', lanes: 'Tip', mine: 'Watch out' };   // the small heading, where 'New enemy' would be wrong
 // The thing a card is about: an enemy of that kind, or the first scrap ring, repair cross or missile on the field.
 // A pickup's kind ('scrap' or 'heart') is its key.
 const introPick = key => key === 'scrap' || key === 'heart';
 const laneSpot = { x: 0, y: 0, rad: 22 };   // what the lanes card's ring is about: the ship
 const redMine = () => { for (const f of fields) for (const m of f.mines) if (m.on && m.hot && !m.out) return m; return null; };
-const introFind = key => key === 'mine' ? redMine() : key === 'lanes' ? (laneSpot.x = P.x, laneSpot.y = P.y, laneSpot) : introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.elite && e.tier === 3 : e.type === key));
+const mothMet = e => { const Q = MOTH.meet; return e.y > H * Q.y[0] && e.y < H * Q.y[1] && e.x > Q.side && e.x < W - Q.side; };   // a moth never sits still: it is introduced once it is well in view
+const introFind = key => key === 'mine' ? redMine() : key === 'lanes' ? (laneSpot.x = P.x, laneSpot.y = P.y, laneSpot) : introPick(key) ? G.picks.find(p => p.kind === key) : key === 'missile' ? G.em.find(m => !m.dead) : G.enemies.find(e => !e.dead && (key === 'elite' ? e.elite : key === 'elite3' ? e.elite && e.tier === 3 : e.type === key && (!e.mo || mothMet(e))));
 const introGone = (key, e) => key === 'lanes' ? !P.alive : key === 'mine' ? !e || !e.on || !e.hot : !e || (introPick(key) ? !G.picks.includes(e) : e.dead);
 const introOff = new URLSearchParams(location.search).get('intro') === 'off';   // the tests switch them off with ?intro=off
 const IN = { on: false, phase: '', t: 0, key: '', e: null, cool: 0 }, introV = new THREE.Vector3();
@@ -10080,7 +10096,7 @@ function introScan(dt) {
   const seen = introSeen();
   for (const e of G.enemies) {
     if (e.dead || e.z < -25) continue;
-    if (!(e.state === 'form' || (e.state === 'cruise' && e.cr.mode === 'swim' && e.cr.deep < 0.02) || (e.state === 'boss' && !(e.intro > 0) && !(e.hub && e.hub.intro > 0) && !(e.gen > 0)))) continue;   // sitting in the formation, or a boss whose entrance is over
+    if (!(e.state === 'form' || (e.state === 'cruise' && e.cr.mode === 'swim' && e.cr.deep < 0.02) || (e.mo && e.state === 'dive' && mothMet(e)) || (e.state === 'boss' && !(e.intro > 0) && !(e.hub && e.hub.intro > 0) && !(e.gen > 0)))) continue;   // sitting in the formation, swimming with the herd, a moth well in view, or a boss whose entrance is over
     const key = !seen[e.type] ? e.type : e.elite && !seen.elite ? 'elite' : e.elite && e.tier === 3 && !seen.elite3 ? 'elite3' : '';   // (a boss has a tier too, of another kind: the third boss's is 3)
     if (key && INTRO_TEXT[key]) { IN.on = true; IN.phase = 'in'; IN.t = 0; IN.key = key; IN.e = e; return; }
   }
@@ -10140,7 +10156,7 @@ const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.mothStage = d.mothStage === true ? 'stars' : CLUMP.says[d.mothStage] ? d.mothStage : ''; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.star = d.star !== false; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.mothStage = d.mothStage === true ? 'stars' : CLUMP.bench[d.mothStage] ? d.mothStage : ''; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.star = d.star !== false; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -10149,12 +10165,12 @@ function drawDebug() {
   $('dbgWave').textContent = 'Swarm ' + DBG.wave + (isBossWave(DBG.wave) ? ' · ' + bossFor(DBG.wave).name : '');
   $('dbgSimStage').innerHTML = ['By swarm'].concat(SIM.stages.map((_, i) => 'Stage ' + (i + 1))).map((t, i) => '<button class="chip' + (DBG.simStage === i ? ' on' : '') + '" data-s="' + i + '">' + t + '</button>').join('');
   $('dbgZone').innerHTML = ZONES.start.map((w, i) => '<button class="chip' + (DBG.zone === i + 1 ? ' on' : '') + '" data-z="' + (i + 1) + '">' + zoneLabel(i + 1) + ' · swarm ' + w + (ZONES.picks[i] && !ZONES.every ? ' · ' + ZONES.picks[i] + ' picks at level ' + ZONES.boost[i] : ZONES.boost[i] > 1 ? ' · boosters ' + ZONES.boost[i] : '') + zoneScrapNote(i) + '</button>').join('');
-  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = bossAt(i + 1); return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).concat(CHASE.on.map(w => '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · Migration</button>')).join('');
+  $('dbgBoss').innerHTML = BOSSES.map((b, i) => { const w = bossAt(i + 1); return '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · ' + b.name + '</button>'; }).concat(CHASE.on.map(w => '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · Migration</button>'), CLUMP.on.map(w => '<button class="chip' + (DBG.wave === w ? ' on' : '') + '" data-w="' + w + '">' + w + ' · Moth swarm</button>')).join('');
   $('dbgUps').innerHTML = UP.filter(u => u.id !== 'patch').map(u => { const lv = DBG.up[u.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + u.id + '">' + u.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgMod').innerHTML = SHOP.map(x => { const lv = DBG.mod[x.id] | 0; return '<button class="chip' + (lv ? ' on' : '') + '" data-id="' + x.id + '">' + x.n + (lv ? '<b>' + lv + '</b>' : '') + '</button>'; }).join('');
   $('dbgGod').textContent = 'Ship cannot be hit: ' + (DBG.god ? 'on' : 'off');
   $('dbgIntro').textContent = 'Introduce enemies: ' + (DBG.intros ? 'on' : 'off');
-  $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth]; $('dbgMothStage').textContent = 'Moth stage: ' + CLUMP.says[DBG.mothStage];
+  $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth]; $('dbgMothStage').textContent = 'Moth stage: ' + CLUMP.bench[DBG.mothStage];
   $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
   $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal'); $('dbgStar').textContent = 'Sun: ' + (STAR.off ? 'off (in the address)' : DBG.star ? 'on' : 'off');
@@ -10240,8 +10256,8 @@ $('dbgHitTest').onclick = () => {   // every kind's hit, three taps each, named 
   next();
 };
 $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
-$('dbgMothStage').onclick = () => { const k = Object.keys(CLUMP.says); DBG.mothStage = k[(k.indexOf(DBG.mothStage) + 1) % k.length]; drawDebug(); };   // off, clumps, stars: the swarm chosen above is a moth stage (trials: clumps of moths that fly by, or stars that kindle and die and the moths that go round them)
-$('dbgMoth').onclick = () => { DBG.moth = (DBG.moth + 1) % MOTH.bench.length; drawDebug(); };   // off, one, a few, a crowd: a test run's ordinary swarms are moths (a trial enemy that is in no real swarm), that many at once
+$('dbgMothStage').onclick = () => { const k = Object.keys(CLUMP.bench); DBG.mothStage = k[(k.indexOf(DBG.mothStage) + 1) % k.length]; drawDebug(); };   // usual: the moth swarm comes where the game has it (CLUMP.on) and nowhere else; clumps: on the swarm chosen above too; stars: that swarm is the star stage, a trial (stars that kindle and die and the moths that go round them)
+$('dbgMoth').onclick = () => { DBG.moth = (DBG.moth + 1) % MOTH.bench.length; drawDebug(); };   // off, one, a few, a crowd: a test run's ordinary swarms are loose moths, that many at once (the moth swarm itself stays as it is)
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
 $('dbgStar').onclick = () => { DBG.star = !DBG.star; drawDebug(); };   // the sun and its light on the hulls, for a look with and without
 $('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
@@ -10897,9 +10913,9 @@ if (new URLSearchParams(location.search).has('debug')) openDebug();   // the tes
 window.__swarmfall = { choose, drawHud, rockets, STAR, STARS, zstarStep, zstarSet, zstarSun, planet, planetSet, PLANETS, GLOW, showTitle, ZONES, zstarZone, sun, parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
-Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
+Object.assign(window.__swarmfall, { FT, frameNote, frameReset, introDone, introEnd });
 Object.assign(window.__swarmfall, { rayClock, herdRay, deepAt, FARHERD, GLIM, RAYFALL });
-Object.assign(window.__swarmfall, { CLUMP, CLUMPS, clumpWave, clumpX, clumpFlinch, clumpPlan, clumpRoll, clumpTest, FARMOTH });
+Object.assign(window.__swarmfall, { CLUMP, CLUMPS, clumpWave, clumpStep, clumpX, clumpFlinch, clumpPlan, clumpRoll, clumpTest, FARMOTH });
 requestAnimationFrame(frame);
 })();
 </script>
