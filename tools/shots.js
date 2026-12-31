@@ -12,7 +12,7 @@ const PAD_ONLY = process.argv[4] === 'pad';   // only the screens worked with a 
 const BAY_ONLY = process.argv[4] === 'bay';   // only the docking bay (the title): a fresh save (every kind flies past), a varied still (a beetle's wall, a wasp's V, a latcher, a lancer), the controller's ring on each station, the shop over it, the first moment of Launch; at 320 by 480, iPhone SE, 402 by 874, iPhone 13 and a 1280 by 720 window
 const PWA_ONLY = process.argv[4] === 'pwa';   // only the title's "Play full screen" link and its card, at 320 by 480 and 402 by 874
 const FIELD_ONLY = process.argv[4] === 'field';   // only a play frame on swarm 8 at 402 by 874, 390 by 664 and a 1280 by 800 window: the fixed field, centred, with nebula either side where the window is wider
-const SAFE_ONLY = process.argv[4] === 'safe';   // only the phone's safe areas: 402 by 874 with ?safe=62,34 (an iPhone Pro from its home-screen icon: the status bar and the home indicator over the page), the title, swarm 4, swarm 15 (lancers on their rail), the Fracture Cube, pause and the booster choice; and the title and swarm 4 at 390 by 664 and 320 by 480 without
+const SAFE_ONLY = process.argv[4] === 'safe';   // only the phone's safe areas: 402 by 874 with ?safe=62,34 (an iPhone Pro from its home-screen icon: the status bar and the home indicator over the page), the title, swarm 4, swarm 15 (lancers on their rail), the Cubecoon, pause and the booster choice; and the title and swarm 4 at 390 by 664 and 320 by 480 without
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 402, height: 874 }, screen: { width: 402, height: 874 } };   // the phone the game is made for: an iPhone 18 Pro from its home-screen icon
 const DEV = d => typeof d === 'string' ? (d === 'iPhone 13' ? PHONE : { ...devices[d] }) : d;   // 'iPhone 13' here means the usual phone, now 402 by 874
 const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
@@ -182,7 +182,7 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
 
   // a beetle stopped to launch its missiles, behind the wall of three mites that left the formation with it
   page = await open(); await start(page);
-  await goTo(page, 2, 1);   // the swarm before the Fracture Cube's: beetles are about
+  await goTo(page, 2, 1);   // the swarm before the Cubecoon's: beetles are about
   await page.evaluate(() => { const s = window.__swarmfall, G = s.G; G.flights = 0; let b = null;
     window.__tick = s => { s.P.inv = 9; s.P.fireT = 9; G.diveT = 99; G.shootT = 99;
       if (!b && !G.queue.length && G.waveT > 6) { b = G.enemies.filter(e => e.type === 'beetle' && e.state === 'form').sort((p, q) => Math.abs(p.x - 200) - Math.abs(q.x - 200))[0]; if (b) { s.launchDive(b); s.sendEscort(b, 3); } } }; });
@@ -240,13 +240,13 @@ const GAME = 'file://' + path.join(__dirname, '..', 'index.html') + QUERY;
   }
 
   if (!PAD_ONLY && !CONSOLE_ONLY && !VERSION_ONLY && !BAY_ONLY && !PWA_ONLY && !SAFE_ONLY) {
-  // the Fracture Cube: whole and firing, then broken into quarters
+  // the Cubecoon: whole and firing, then broken into quarters
   const safe = page => page.evaluate(() => { const s = window.__swarmfall; (function k() { s.P.inv = 9; s.P.target = 150; s.G.revive = 9; requestAnimationFrame(k); })(); });
   const smash = page => page.evaluate(() => { const s = window.__swarmfall; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); });
   const bodies = (page, n) => page.waitForFunction(n => window.__swarmfall.G.enemies.filter(e => !e.dead && e.def.boss).length === n, n, { timeout: 60000 });
   page = await open(); await start(page); await safe(page);
   await page.evaluate(() => { window.__tick = s => { s.P.inv = 9; }; });
-  await goBoss(page, 2); await hold(page, 9000, 150); await snap(page, '10-fracture-cube');
+  await goBoss(page, 2); await hold(page, 9000, 150); await snap(page, '10-cubecoon');
   await smash(page); await bodies(page, 2); await hold(page, 900, 150);
   await smash(page); await bodies(page, 4); await hold(page, 3200, 150); await snap(page, '11-cube-quarters');
 

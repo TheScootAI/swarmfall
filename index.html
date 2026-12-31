@@ -112,6 +112,14 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bossbar.final::after{left:66.67%}
 #bossbar.ph2 i{background-color:#c77dff}
 #bossbar.ph3 i{background-color:#f6dcff}
+/* The boosters this run has, small, in one row in the lower left of the field, under the ship's tail (the owner; "One row"). It never grows a second row: with more
+   than fit, they shrink. Sized by the field (--fh), so it stays clear of the ship on every screen; see-through, with nothing red in it. */
+#kitbar{--rgb:226,231,255;--enemy:currentColor;--k:calc(var(--fh) * .0283);--w:min(var(--k),calc((var(--fw) - 48px) / var(--n,1)));position:absolute;left:calc((var(--colw) - var(--fw)) / 2 + 24px);
+  bottom:calc(var(--ftop) + var(--fh) * .016 - var(--safe-bottom));display:flex;align-items:flex-end;height:var(--k);opacity:.75;pointer-events:none}
+#kitbar span{position:relative;flex:none;width:var(--w);color:rgb(var(--rgb))}
+#kitbar .upic{width:calc(var(--w) * .92);height:calc(var(--w) * .92)}
+#kitbar b{position:absolute;right:0;bottom:-3px;font:700 max(8px,calc(var(--w) * .42))/1 var(--display);color:#fff;text-shadow:0 0 2px #03051a,0 0 2px #03051a,0 1px 2px #03051a}   /* its level, from 2 up */
+#hud[hidden]~#kitbar{display:none}
 #toast{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 1.9rem/1.1 var(--display);letter-spacing:.14em;
   color:var(--ink);text-shadow:0 2px 1px rgba(3,5,22,.9),0 0 18px rgba(95,232,255,.5);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
@@ -213,7 +221,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrim{display:none;position:fixed;inset:0;height:var(--bgh,var(--sh));pointer-events:none;   /* opaque behind the header and the dock bar; between them the scene shows, a little dimmed */
   background:linear-gradient(180deg,var(--s-bar) 0,var(--s-bar) calc(var(--safe-top) + 52px),rgba(5,7,22,.24) calc(var(--safe-top) + 76px),rgba(5,7,22,.24) calc(100% - 150px),var(--s-bar) calc(100% - 84px - var(--safe-bottom)))}
 #ui.menu #scrim{display:block}
-#ui.menu :is(#hud,#toast,#simFx){visibility:hidden}   /* nothing of the game's own words shows between the header and the deck */
+#ui.menu :is(#hud,#kitbar,#toast,#simFx){visibility:hidden}   /* nothing of the game's own words shows between the header and the deck */
 #ui.menu #fb{top:4px}   /* beside the screen's header, wherever the HUD is */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:auto;overflow-y:auto;touch-action:pan-y;
   padding-left:var(--gut-l);padding-right:var(--gut-r)}
@@ -764,6 +772,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
       <div class="hud-r"><span id="scrap"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b id="scrapN">0</b></span><button id="btnPause" class="btn" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
+    <div id="kitbar" aria-hidden="true"></div>
     <div id="toast" aria-live="polite"></div>
     <div id="scrim"></div>
 
@@ -854,6 +863,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
         <h3 class="grp">Display</h3>
         <p class="dbgdisp" id="dbgFrames"></p>
         <p class="dbgdisp" id="dbgDisplay"></p>
+        <div class="row quietrow"><button id="dbgStar" class="btn quiet">Sun: on</button></div>
         <h3 class="grp">Start at swarm</h3>
         <div class="row wavepick">
           <button class="btn" data-d="-6" aria-label="6 swarms earlier">−6</button><button class="btn" data-d="-1" aria-label="1 swarm earlier">−1</button>
@@ -980,7 +990,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.1756';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.2a72';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1241,7 +1251,8 @@ const SFX = {
   railUp() { const c = RAIL.cue; for (let i = 0; i < 4; i++) { const f = 740 * 1.19 ** i; tone('square', f, f, 0.1, 0.08 + 0.015 * i, i * c / 4); tone('triangle', f * 2, f * 2, 0.1, 0.15, i * c / 4); } tone('square', 1760, 1760, 0.24, 0.1, c); tone('triangle', 1760, 1760, 0.32, 0.26, c); tone('sine', 3520, 3520, 0.2, 0.08, c); },   // about to be ready: four quick rising ticks over RAIL.cue seconds, then a clear ping as the cannon can fire (made louder and longer: the owner could not hear the first one)
   relay() { tone('sine', 300, 760, 0.24, 0.12); tone('triangle', 900, 1350, 0.2, 0.05, 0.08); },   // the Shield Relay's dome opening
   relayHit() { if (limited('rh', 70)) tone('triangle', 1250, 760, 0.07, 0.07); },   // a shot stopped on it: a glassy tick
-  relayOff() { tone('sine', 620, 260, 0.26, 0.08); },
+  relayLow(i) { const f = [988, 831, 698][i] || 698; tone('triangle', f, f * 0.97, 0.13, 0.2); tone('square', f, f * 0.97, 0.07, 0.06); tone('sine', f * 2, f * 2, 0.09, 0.05); },   // nearly out of time: one tick for each beat of RELAY.warn, each lower than the last (the Rail Cannon's cue rises)
+  relayOff() { tone('sine', 620, 200, 0.32, 0.13); tone('triangle', 1240, 420, 0.2, 0.05); },
   shuttle() { tone('sine', 500, 760, 0.18, 0.2); tone('sine', 760, 1000, 0.18, 0.2, 0.16); },
   // Riffs (the owner: "a little riff when a new wave starts. And when the shuttle takes off"). These synth ones stand in
   // until recorded ones are in audio/ (sting('wave'), sting('depart')); d: seconds to wait before it plays.
@@ -1446,18 +1457,76 @@ const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
 // model still has an outline against space.
 const SURF = { std: [0.35, 0.42, 0.1, 0], shell: [0.45, 0.24, 0.1, 0.75], metal: [0.95, 0.3, 0.02, 0], dark: [0.8, 0.48, 0, 0], matte: [0, 0.85, 0.06, 0], glass: [0.1, 0.06, 0.45, 0.4], lit: [0, 0.6, 1.6, 0], paint: [0.2, 0.3, 0.12, 0], gem: [0.1, 0.14, 0.2, 0.6], gold: [0.85, 0.3, 0.4, 0] };
 const RIM = { value: 1 };
-function foeMat(env = 1) {
+// ---- the zone's sun ----
+// The owner: "What if there were stars that shined light that reflected off of the surfaces of everything?"; of a small
+// star, "I was thinking more like a sun. I don't even notice a difference on the enemies"; of a sun seen rising behind a
+// planet held across the top, "That is not quite working where it is. Before there was a planet on the left that would
+// slowly move down the screen. I was thinking the sun could be coming from behind that planet, off the screen to the
+// right? You never see the sun on screen, just the light coming from it". So: the sun is never drawn. It stands off the
+// screen to the right. The backdrop is the game's own (a planet that drifts slowly down behind the field), but the
+// planets come by on the left, big, partly off the edge and one soon after another, and each is backlit: dark, with a
+// burning crescent along its right-hand edge. Nothing else is drawn for it (a warm wash on the sky at the right edge was
+// tried: faint enough to leave the right columns alone, it was a murky brown, and grey late: left out). The light on the
+// hulls is the feature: one light for the whole field, raking in from the right, so every hull has a lit side in its own
+// colour and a far side that falls to STAR.far of its brightness, cooler (STAR_GLSL, a few lines in the hulls' own
+// shader: no light is added to the scene, which would recompile every material). Then: "It is wierd that the first wave
+// the enemies are half dark. Maybe it starts sunny and then fades?" So a zone opens in full daylight, both sides of every
+// hull lit, and over the swarms up to its boss the far sides darken (STAR.dusk), the light warms and the crescent thins,
+// changed only in the gap between swarms; each zone has a sun of its own colour (STAR.suns). The rocks and amber take their lit side from it too.
+// `?stars=off` leaves all of it out of the page, shaders included; the bench's "Sun" switch turns it off in a running
+// page (every number back to what it was, and the backdrop the live game's). All the numbers here are Claude's.
+const STAR = {
+  off: /[?&]stars=off\b/.test(location.search),
+  // a zone's sun: hot, the colour beside the white middle of a crescent; edge, further along it (never enemy red, violet or green); key, its light on the hulls at the start of the zone
+  suns: [{ hot: [1.0, 0.86, 0.46], edge: [1.0, 0.50, 0.13], key: [1.0, 0.95, 0.84] },   // yellow-white
+    { hot: [0.62, 0.80, 1.0], edge: [0.30, 0.52, 1.0], key: [0.86, 0.93, 1.0] },   // a blue-white giant
+    { hot: [1.0, 0.66, 0.26], edge: [1.0, 0.40, 0.09], key: [1.0, 0.84, 0.62] },   // deep orange
+    { hot: [1.0, 0.96, 0.86], edge: [1.0, 0.76, 0.50], key: [1.0, 0.99, 0.96] }],   // pale white
+  at: [2.4, 0.16], dir: [0.97, 0.24],   // where the sun stands, never in view (of the field's width and height: far off the right edge, a little above the middle); the way to it for a planet's crescent
+  r: [440, 560], px: [0.15, 0.40], gap: [3, 8], first: 0.9,   // the planets while the sun is on: their size, how far off the left edge the middle is (of the radius), the seconds of empty sky between two, and how far in the first of a run already is (of its radius, from the top)
+  // these are for the start of a zone and its boss:
+  fire: [0.95, 0.85], line: [1.5, 1.2], full: [1.0, 0.5], night: [0.55, 1],   // the crescent's strength, how thick its line is (game units) and how far round the edge it reaches; how dark the planet's face is
+  dusk: [0, 0.93], warm: [0, 0.55], low: [1.0, 0.50, 0.20], lit: [0.1, 0.35], rims: [0.5, 0.9],   // how much of its darkness a hull's far side has (0: as bright as the sun side); how far the light has gone from the sun's own colour to `low`; how much brighter the sun side is; how strong its hot edge is
+  wide: 14, far: 0.32, ship: 2, rich: 0.75, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // the hulls. wide: how much the sideways way to the sun counts (a hull divided left from right shows at a glance); far: the far side's brightness on screen (0.32 is 32%); ship: the ship's far side times this (2: both its wings stay plain, the orchestrating session's number); rich: how much more of its own colour the sun side has; term: where a hull divides; face, side: how much a face's own lean and its place on the model count
+  rim: 2.6, band: [0.78, 0.97], blue: 1.7,   // the hot edge on the outermost sun-side faces: its strength and the band of the model it sits in; blue: the cool rim on the far edge, which keeps the dark side's outline
+  key: 3.2, tintKey: 0.6, turn: -1.57, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; turn: the room the lacquer mirrors, turned so its bright side is on the right too (radians); how fast the light changes in the gap (per second)
+  sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // without a sun: the lit side of the planet and rocks, and of amber
+const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null,
+  hot: new THREE.Color(), edge: new THREE.Color(), key: new THREE.Color(), light: new THREE.Color(),
+  u: { starP: { value: new THREE.Vector3() }, starC: { value: new THREE.Color(0) }, starL: { value: 0 }, starD: { value: 0 }, skyL: { value: new THREE.Vector3(-STAR.sky[0], STAR.sky[1], STAR.sky[2]) }, skyC: { value: new THREE.Color(1, 1, 1) }, ambL: { value: new THREE.Vector3(-0.62, 0.66, 0.42) }, ambO: { value: new THREE.Vector3(0.5, -0.56, 0.66) } } };
+// starP: where the sun stands in the plane of play, from the eye's own place (xy), and how much of its light there is
+// (z: 0 none, 1 all). With z at 0 every line below gives back exactly what it was given. sD: the way to the sun, the
+// same for every hull. starC: the hot edge's colour and strength; starL: how much brighter the sun side is; starD: how dark the far side is, 0 to 1; starF: this
+// material's own far side (1, or more for the ship).
+const STAR_RIM = `
+        vec2 sD = starP.xy * vec2(${STAR.wide.toFixed(2)}, 1.0); sD /= max(length(sD), 1.0); vec2 rimD = mix(vec2(0.7, -0.55), sD * -1.0, starP.z);`;
+// sF: how much this spot faces the sun, from which way the face itself leans across the screen (normal.xy) and, mostly,
+// from where on the model it is (vLean: the sun's side of a hull against its far side, which is what shows on a small
+// hull seen from above, whose faces nearly all look at the eye). The hull divides at a terminator (a soft ramp across a
+// 25 px hull does not show). The far side is the hull's own colour, much darker and a little cooler; the sun side is
+// brighter and richer, in the light's colour; the outermost band of the sun side has a hot edge.
+const STAR_GLSL = `
+        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sF = dot(normal.xy, sD) * ${STAR.face.toFixed(3)} + dot(vLean, sD) * ${STAR.side.toFixed(3)}, sLit = mix(1.0, smoothstep(${STAR.term[0].toFixed(3)}, ${STAR.term[1].toFixed(3)}, sF), starD);
+          float sLen = length(vLean), sNear = 1.0;
+          float sRim = smoothstep(${STAR.band[0].toFixed(3)}, ${STAR.band[1].toFixed(3)}, sLen) * smoothstep(0.45, 0.9, dot(vLean / max(sLen, 0.001), sD)) * sLit;
+          vec3 sB = outgoingLight / max(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * 0.8), sW = starC / max(max(starC.r, max(starC.g, starC.b)), 0.001);
+          vec3 sDark = sB * vec3(${STAR.cool.map(c => (c * Math.pow(STAR.far, 2.2)).toFixed(4)).join(', ')}) * starF;
+          vec3 sWarm = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, ${(1 + STAR.rich).toFixed(3)}) * (1.0 + starL * sNear) * mix(vec3(1.0), sW, 0.8);
+          outgoingLight = mix(outgoingLight, mix(sDark, max(sWarm, vec3(0.0)), sLit), own) + own * starC * mix(vec3(1.0), diffuseColor.rgb * 1.6, 0.3) * sRim * (0.25 + 0.75 * smoothstep(0.02, 0.25, dot(sB, vec3(0.3, 0.6, 0.1)))); }
+        #include <opaque_fragment>`;
+function foeMat(env = 1, far = 1) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: env });
   m.onBeforeCompile = sh => {
-    sh.uniforms.rimK = RIM;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;')
+    sh.uniforms.rimK = RIM; if (!STAR.off) { sh.uniforms.starP = STARS.u.starP; sh.uniforms.starC = STARS.u.starC; sh.uniforms.starL = STARS.u.starL; sh.uniforms.starD = STARS.u.starD; sh.uniforms.starF = { value: far }; }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vSurf;' + (STAR.off ? '' : ' attribute vec2 lean; varying vec2 vLean;')).replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurf = surf;' + (STAR.off ? '' : '\n#ifdef USE_INSTANCING\n\tvLean = (mat3(modelMatrix) * (mat3(instanceMatrix) * vec3(lean, 0.0))).xy / (length(modelMatrix[0].xyz) * length(instanceMatrix[0].xyz));\n#else\n\tvLean = (mat3(modelMatrix) * vec3(lean, 0.0)).xy / length(modelMatrix[0].xyz);\n#endif'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSurf; uniform float rimK;' + (STAR.off ? '' : '\nuniform vec3 starP, starC; uniform float starL, starD, starF; varying vec2 vLean;'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurf.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurf.x;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${STAR.off ? '' : STAR_RIM}
         float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fr = pow(1.0 - nv, 3.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.55)) * 1.15, vSurf.w * (1.0 - nv) * 0.8);
-        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * smoothstep(-0.35, 0.8, dot(normal.xy, vec2(0.7, -0.55)) + 0.35);`);
+        totalEmissiveRadiance += vColor.rgb * vSurf.z + (vec3(0.32, 0.55, 1.0) * 0.9 + vColor.rgb * 0.5) * fr * rimK * ${STAR.off ? '' : '(1.0 + ' + (STAR.blue - 1).toFixed(2) + ' * starP.z) * '}smoothstep(-0.35, 0.8, dot(normal.xy, ${STAR.off ? 'vec2(0.7, -0.55)' : 'rimD'}) + 0.35);`);
+    if (!STAR.off) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', STAR_GLSL);
   };
   return m;
 }
@@ -1510,10 +1579,10 @@ const holoMat = (c, bands = 2.4) => glowing(new THREE.ShaderMaterial({
 // it: no model, but a few rounded shapes the eye's ray is tested against inside the lump (a body, a head, four wings in a V, so that it is never edge-on
 // as the lump turns), bent as it goes in, as resin bends light. It has no halo of its own: glow would show through the bug and wash it out.
 const amberMat = () => new THREE.ShaderMaterial({ fog: false,
-  uniforms: { heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xc06a08) }, deep: { value: new THREE.Color(0x9a4a06) }, bug: { value: new THREE.Color(0x1c0b02) } },
+  uniforms: { ambL: STARS.u.ambL, ambO: STARS.u.ambO, heart: { value: new THREE.Color(0xffd84a) }, gold: { value: new THREE.Color(0xffc02a) }, honey: { value: new THREE.Color(0xc06a08) }, deep: { value: new THREE.Color(0x9a4a06) }, bug: { value: new THREE.Color(0x1c0b02) } },
   vertexShader: `attribute vec2 amb; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vB = normalMatrix * normalize(position); vNo = normal; vV = -mv.xyz; vO = position; vE = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vAmb = amb; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
+  fragmentShader: (STAR.off ? '' : 'uniform vec3 ambL, ambO;\n') + `uniform vec3 heart, gold, honey, deep, bug; varying vec3 vN, vB, vV, vO, vE, vNo; varying vec2 vAmb;
     // how nearly the ray (from o, along d) passes through the middle of a rounded shape of half-sizes r set at the origin: 1 through its middle, 0 at its edge
     float ell(vec3 o, vec3 d, vec3 r) { o /= r; d /= r; float a = dot(d, d), b = dot(o, d); return b < 0.0 ? 1.0 - (dot(o, o) - b * b / a) : -1.0; }
     vec3 rz(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.y, c * p.y - s * p.x, p.z); }
@@ -1521,7 +1590,7 @@ const amberMat = () => new THREE.ShaderMaterial({ fog: false,
     float wing(vec3 o, vec3 d, float side, vec3 c, vec3 r, float up, float dih) { o -= c * vec3(side, 1.0, 1.0); return ell(ry(rz(o, side * up), side * dih), ry(rz(d, side * up), side * dih), r); }
     void main() {
       vec3 n = normalize(vN), v = normalize(vV); float nv = clamp(dot(n, v), 0.0, 1.0);
-      vec3 L = normalize(vec3(-0.62, 0.66, 0.42)), O = normalize(vec3(0.5, -0.56, 0.66));   // the star, up and to the left as everywhere; and where its light comes out of the lump again
+      vec3 L = normalize(${STAR.off ? 'vec3(-0.62, 0.66, 0.42)' : 'ambL'}), O = normalize(${STAR.off ? 'vec3(0.5, -0.56, 0.66)' : 'ambO'});   // the star, up and to the left as everywhere; and where its light comes out of the lump again
       vec3 d = normalize(vO - vE); d = normalize(mix(d, refract(d, normalize(vNo), 0.65), 0.3));   // the eye's ray, bent as it goes in
       float t = dot(n, O) * 0.5 + 0.5, in_ = smoothstep(0.0, 0.95, ell(vO, d, vec3(vAmb.y)));   // t: 0 on the star's side, 1 where its light comes out; in_: the ray passes through the lump's heart
       vec3 c = mix(honey, gold, smoothstep(0.58, 1.0, t));
@@ -1667,7 +1736,7 @@ const M = {
   
   beamAim: aimMat(ENEMY_RED), beamOn: beamMat(ENEMY_RED, 0xffd9dd, 6, FX_ORDER.enemy, 10), beamCore: basic(0xffffff),   // 6 is BEAM_HALF, what a beam hits. beamOn draws its own white-hot core, so beamCore's meshes are never drawn (below)
  
-  cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
+  cubeFin: glowMat(0xeee4ff, 1),   // the Cubecoon's last stand: a thin pale violet-white ring
   triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
   siegeCore: glowing(basic(0xfff1c0)), finalCore: glowing(basic(0xfff1c0)), finalAura: glowMat(0xf6dcff, 0),   // the Swarm Queen's open heart (white-hot, as the Siege Beetle's) and its berserk glow, a thin pale pink-white ring: never red, gold, green or a blue halo
   eye: basic(0xffffff), elite: basic(0xd92840), elite2: basic(0xa874ea), elite3: basic(0xe244c4),   /* an elite's ring: a little duller than enemy fire, and no halo */
@@ -1859,7 +1928,7 @@ const gridMat = new THREE.ShaderMaterial({
 });
 // The star that lights everything stands high on the left; from out here its light comes a little from behind, so a
 // planet or a rock shows a lit edge up there and a long dark side.
-const SKY_L = 'const vec3 L = vec3(-0.70, 0.69, 0.18);\n';
+const SKY_L = STAR.off ? 'const vec3 L = vec3(-0.70, 0.69, 0.18); const vec3 skyC = vec3(1.0);\n' : 'uniform vec3 skyL, skyC;\n#define L skyL\n';
 // A planet, one quad: the ball is worked out in the shader (its face from the noise tile, so it can turn), with a thin
 // lit skin of air. One at a time: over the docking bay's window on the title, left behind at launch, and now and then
 // another drifts down behind the field, each of the PLANETS in turn. kind: 0 a banded giant, 1 a cratered moon, 2 cloud over sea.
@@ -1869,11 +1938,11 @@ const PLANETS = [
   { kind: 0, r: [420, 620], a: [0.030, 0.018, 0.100], b: [0.120, 0.082, 0.235], air: [0.30, 0.24, 0.75] },
   { kind: 1, r: [150, 240], a: [0.020, 0.055, 0.075], b: [0.075, 0.140, 0.175], air: [0.06, 0.18, 0.26] }];
 const planet = (() => {
-  const u = { grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
+  const u = { skyL: STARS.u.skyL, skyC: STARS.u.skyC, sunQ: { value: new THREE.Vector3() }, night: { value: 0 }, dim: SKY.u.dim, sunR: { value: 200 }, line: { value: new THREE.Vector2(2, 1) }, hotC: { value: new THREE.Color() }, edgeC: { value: new THREE.Color() }, grain: { value: grainRT.texture }, time: SKY.u.time, kind: { value: 2 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, air: { value: new THREE.Color() }, turn: { value: 0 }, off: { value: 0 }, power: { value: 1 } };
   const over = { depthTest: false, depthWrite: false, fog: false, blending: 5, blendSrc: 201, blendDst: 205 };   // 5, 201, 205: CustomBlending, OneFactor, OneMinusSrcAlphaFactor: it hides the sheet behind it and adds its air
   const live = new THREE.ShaderMaterial({ ...over, uniforms: u,
     vertexShader: 'varying vec2 vQ; varying float vY; void main() { vQ = position.xy * 2.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
-    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform float time, kind, turn, off, power; uniform vec3 a, b, air; varying vec2 vQ; varying float vY;
+    fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform float time, kind, turn, off, power, sunR; uniform vec3 a, b, air; uniform vec3 sunQ, hotC, edgeC; uniform float night, dim; uniform vec2 line; varying vec2 vQ; varying float vY;
       void main() {
         float r = length(vQ);
         #ifdef STILL
@@ -1881,7 +1950,13 @@ const planet = (() => {
         #endif
         if (r > 1.34) discard; float w = fwidth(r), ball = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, r); vec3 l = normalize(L), c = vec3(0.0);
         float toward = dot(vQ / max(r, 0.001), l.xy);
-        vec3 halo = air * smoothstep(-0.25, 0.9, toward) * (exp(-max(r - 1.0, 0.0) * 42.0) * 0.55 + exp(-max(r - 1.0, 0.0) * 12.0) * 0.09) * smoothstep(1.34, 1.15, r);
+        vec3 halo = air * smoothstep(-0.25, 0.9, toward) * (exp(-max(r - 1.0, 0.0) * 42.0) * 0.55 + exp(-max(r - 1.0, 0.0) * 12.0) * 0.09) * smoothstep(1.34, 1.15, r) * (1.0 - night);
+        vec3 fire = vec3(0.0);
+        if (sunQ.z > 0.0) {   // a sun behind it, off to one side: a burning crescent along that edge. White-gold in the middle of the arc, then the sun's own colours, a rose, and the planet's own at the ends; thin, so that what flies in front of it is not hidden
+          float s = length(vQ / max(r, 0.001) - sunQ.xy), h = (r - 1.0) * sunR, far = smoothstep(line.y * 1.5, 0.0, s), th = line.x * (0.35 + 0.65 * far);
+          vec3 fc = mix(mix(mix(mix(vec3(1.0), hotC, 0.35) * 2.2, mix(hotC, edgeC, 0.6) * 1.2, smoothstep(0.06, 0.45, s / line.y)), mix(edgeC, vec3(0.95, 0.40, 0.48), 0.6) * 0.7, smoothstep(0.4, 0.9, s / line.y)), air * 0.5, smoothstep(0.8, 1.4, s / line.y));
+          fire = fc * sunQ.z * smoothstep(line.y * 1.5, line.y * 0.2, s) * (h > 0.0 ? exp(-h / th) + exp(-h / (th * 6.0)) * 0.05 * far : exp(h / (th * 0.55)) * 0.8 + exp(h / (th * 8.0)) * 0.15 * far);
+        }
         if (ball > 0.0) {
           vec3 n = vec3(vQ, sqrt(max(0.0, 1.0 - r * r))); float cs = cos(turn), sn = sin(turn); vec3 m = vec3(n.x * cs + n.y * sn, n.y * cs - n.x * sn, n.z);
           vec2 s = vec2(atan(m.x, m.z) / 3.14159 + time * 0.0016 + off, asin(clamp(m.y, -1.0, 1.0)) / 3.14159);
@@ -1899,14 +1974,15 @@ const planet = (() => {
             cl = smoothstep(0.54, 0.86, cl);
             face = mix(a * (1.0 - 0.35 * smoothstep(0.4, 0.7, sh)), b, cl); lit += (cl - 0.5) * 0.05;
           }
-          float day = smoothstep(-0.10, 1.05, lit); day *= day; float rim = pow(1.0 - n.z, 3.0);
+          float day = smoothstep(-0.10, 1.05, lit); day *= day * (1.0 - night); float rim = pow(1.0 - n.z, 3.0);
           c = face * day * 1.3 + face * 0.010 + vec3(0.0010, 0.0011, 0.0036);
-          c += air * (rim * 0.55 + 0.05) * smoothstep(-0.12, 0.6, lit);   // air: thicker toward the edge, only where the star reaches it
+          c += air * (rim * 0.55 + 0.05) * smoothstep(-0.12, 0.6, lit) * (1.0 - night);   // air: thicker toward the edge, only where the star reaches it
+          c += (face * (0.035 + 0.6 * pow(max(dot(vQ, sunQ.xy), 0.0), 4.0)) + vec3(0.0030, 0.0022, 0.0100)) * night;   // with a sun behind it: its night side, near black with a breath of blue-violet
         }
         #ifdef STILL
-          gl_FragColor = vec4(toScreen(mix(halo, c, ball)) + grit() * ball, ball); return;
+          gl_FragColor = vec4(toScreen(mix(halo, c, ball) + fire * 4.5) + grit() * ball, ball); return;   // (4.5: the still is drawn at the backdrop's low power, the crescent is not)
         #endif
-        c = mix(halo, c, ball) * power * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY)) + vec3(0.0016, 0.0016, 0.0062) * ball;   // the last part: starlight on the night side, so it is the sky's own deep blue and never a black hole
+        c = (mix(halo, c, ball) * power + fire * dim * dim) * mix(0.42, 1.0, smoothstep(-0.8, 0.3, vY)) + vec3(0.0016, 0.0016, 0.0062) * ball;   // the last part: starlight on the night side, so it is the sky's own deep blue and never a black hole
         gl_FragColor = vec4(mix(c, inky(c), ball), ball);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1922,6 +1998,51 @@ const planet = (() => {
   const m = new THREE.Mesh(geo.plane, live);
   m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
+const zstarZone = w => w < 2 ? 0 : ((w - 2) % BOSS_EVERY) / (BOSS_EVERY - 1);   // how far the zone's light has come: 0 at the first swarm after a boss, 1 at the next boss
+const zstarTo = (c, a, k) => c.lerp(STARS.tmp.setRGB(a[0], a[1], a[2]), k);
+const zstarSun = w => STAR.suns[(zoneOf(w) - 1) % STAR.suns.length];
+// Everything the sun lights, set from how far the zone has come (STARS.q) and its colours. k: 0 puts every number back
+// to what it was before there was a sun (the docking bay, the simulation, the bench's switch, and while a picture is taken).
+function zstarSet(k) {
+  const S = STARS, u = S.u, S0 = S.sun0 || (S.sun0 = { col: sun.color.clone(), k: sun.intensity, x: sun.position.x }), pu = planet.u;
+  if (!k) { u.starP.value.z = 0; u.starC.value.setRGB(0, 0, 0); u.starL.value = u.starD.value = 0; sun.color.copy(S0.col); sun.intensity = S0.k; sun.position.x = S0.x; scene.environmentRotation.z = 0; pu.sunQ.value.set(0, 0, 0); pu.night.value = 0;
+    u.skyL.value.set(-STAR.sky[0], STAR.sky[1], STAR.sky[2]); u.skyC.value.setRGB(1, 1, 1); u.ambL.value.set(-STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(0.5, -0.56, 0.66); return; }
+  const cx = camera.position.x, cy = camera.position.y, d2 = SKY.dim * SKY.dim, q = S.q, p = u.starP.value;   // SKY.dim: the moth stage darkens the sky, and the sun's light on the hulls goes out with it
+  S.x = STAR.at[0] * W; S.y = STAR.at[1] * H;
+  p.set(TX(S.x) - cx, TY(S.y) - cy, d2); S.light.copy(S.key); zstarTo(S.light, STAR.low, lerp(STAR.warm[0], STAR.warm[1], q));
+  u.starC.value.copy(S.light).multiplyScalar(STAR.rim * d2 * lerp(STAR.rims[0], STAR.rims[1], q)); u.starL.value = lerp(STAR.lit[0], STAR.lit[1], q); u.starD.value = lerp(STAR.dusk[0], STAR.dusk[1], q);
+  sun.position.x = -S0.x; scene.environmentRotation.z = STAR.turn; sun.intensity = lerp(S0.k, STAR.key, d2);   // the scene's key light, and so every highlight, comes from the sun's side (a light's place is only a number: nothing is recompiled)
+  sun.color.copy(S0.col).lerp(S.light, STAR.tintKey * d2);
+  const n = Math.hypot(p.x, p.y) || 1, dx = p.x / n, dy = p.y / n, len = Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2]);
+  u.skyL.value.set(dx, dy, 0.9).setLength(len); u.skyC.value.setRGB(lerp(1, S.light.r * 1.7, d2), lerp(1, S.light.g * 1.45, d2), lerp(1, S.light.b * 1.2, d2)); u.ambL.value.set(dx * 0.75, dy * 0.75, 0.42); u.ambO.value.set(-dx * 0.6, -dy * 0.6, 0.66);
+  // the planet in view: backlit. Its crescent's strength, thickness and reach, and the sun's colours
+  pu.sunQ.value.set(STAR.dir[0], STAR.dir[1], lerp(STAR.fire[0], STAR.fire[1], q)); pu.night.value = lerp(STAR.night[0], STAR.night[1], q); pu.line.value.set(lerp(STAR.line[0], STAR.line[1], q), lerp(STAR.full[0], STAR.full[1], q)); pu.sunR.value = planet.m.scale.x / 2.7 * camBase / (camBase + 1650);
+  pu.hotC.value.copy(S.hot); pu.edgeC.value.copy(S.edge);
+}
+// A planet for the sun to be behind: big, on the left and partly off the edge (backlit: zstarSet). first: the one a run
+// opens with, already most of the way in from the top.
+function zstarPlanet(i, first) {
+  const r = skyRnd(STAR.r[0], STAR.r[1]), k = (camBase + 1650) / camBase;
+  planetSet(i, r, -W / 2 * k - r * skyRnd(STAR.px[0], STAR.px[1]), H / 2 * k + r * (first ? 1 - STAR.first : 1.2));
+}
+// Once a frame. The light changes only while nothing is coming at the ship: after a swarm is cleared, in the cutscenes,
+// and in the hold before a new swarm flies in. It is simply there, with no change in view, at the start of a run, at a
+// zone's start and when the docking bay or the simulation is left (after a boss a new zone of light has begun, unseen).
+function zstarStep(dt, room) {
+  const S = STARS, st = G.state, on = !room && !SIMS.on && DBG.star, m = planet.m;
+  if (!on) { if (S.on) { S.on = false; zstarSet(0); planet.stale = true; } return; }
+  const held = isBossWave(G.wave) && (st === 'clear' || st === 'draft' || st === 'dying' || st === 'cut' && G.cut.kind !== 'launch');   // after a boss the light stays as it is while the field is in view: the new zone's begins unseen, behind the station's screen
+  if (st === 'play' || held) S.tw = G.wave; else if (st === 'clear' || st === 'cut' || st === 'draft' || st === 'station' || st === 'sim') S.tw = G.wave + 1;   // in a gap, what the next swarm will want
+  const w = Math.max(1, S.tw), d = zstarSun(w), gap = st !== 'play' || G.waveT < 0; S.tq = zstarZone(w);
+  if (!S.on || S.run !== G.run || gap && (reduceMotion || S.tq < S.q - 0.01 || S.zone !== d)) {   // (the light never runs backwards in view, and a sun never turns into the next zone's: both are simply there)
+    if (!S.on || S.run !== G.run) zstarPlanet(SKY.passes++ % PLANETS.length, true);   // a run opens with a planet already coming in on the left, not on empty sky (and not with the one the station hangs over, which is on the right)
+    S.on = true; S.run = G.run; S.q = S.tq; S.hot.setRGB(...d.hot); S.edge.setRGB(...d.edge); S.key.setRGB(...d.key); S.zone = d; S.still = -1; }
+  else if (gap) { const k = 1 - Math.exp(-STAR.ease * dt); S.q += (S.tq - S.q) * k; }
+  zstarSet(1);
+  if (!GFX.q && Math.abs(S.q - S.still) > 0.004 && (!gap || Math.abs(S.tq - S.q) < 0.004)) { S.still = S.q; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the light has come to rest
+}
+// While a picture is taken (the Console's, a booster's), the light is as it was before there was a sun.
+function zstarHush(h) { if (!STAR.off && STARS.on) zstarSet(h ? 0 : 1); }
 function planetSet(i, r, x, y) {
   const d = PLANETS[i], u = planet.u, b = SKY.u.ball.value; planet.m.scale.setScalar(r * 2.7); planet.m.position.x = b.x = x; planet.m.position.y = y; b.z = r;
   u.kind.value = d.kind; u.a.value.setRGB(...d.a); u.b.value.setRGB(...d.b); u.air.value.setRGB(...d.air); u.turn.value = skyRnd(-0.5, 0.3); u.off.value = skyRnd(); planet.stale = true;
@@ -1951,7 +2072,7 @@ const hulks = [], rockGeo = [0, 1].map(k => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(col), 1)); return g;
 });
 for (let i = 0; i < 4; i++) {
-  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { dim: SKY.u.dim, grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
+  const m = new THREE.Mesh(rockGeo[i % 2], new THREE.ShaderMaterial({ uniforms: { skyL: STARS.u.skyL, skyC: STARS.u.skyC, dim: SKY.u.dim, grain: { value: grainRT.texture }, tint: { value: new THREE.Color().setRGB(...[[0.062, 0.066, 0.115], [0.062, 0.056, 0.118], [0.048, 0.072, 0.105], [0.060, 0.060, 0.120]][i]) } }, fog: false,
     vertexShader: 'attribute float shade; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY; void main() { vN = mat3(modelMatrix) * normal; vO = normal; vP = position; vD = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vY = gl_Position.y / gl_Position.w; }',
     fragmentShader: INKY + SKY_L + `uniform sampler2D grain; uniform vec3 tint; uniform float dim; varying vec3 vN; varying vec3 vO; varying vec3 vP; varying float vD; varying float vY;
       void main() {
@@ -1964,7 +2085,7 @@ for (let i = 0; i < 4; i++) {
           vec3 at = vP + vec3(-0.02, 0.02, 0.01); vec2 tl = texture2D(grain, at.yz * 0.8).rb * w.x + texture2D(grain, at.zx * 0.8 + 0.3).rb * w.y + texture2D(grain, at.xy * 0.8 + 0.6).rb * w.z;
         #endif
         float lit = clamp(dot(m, l) + ((tx.y - tl.y) * 1.3 + (tx.x - tl.x) * 1.6), 0.0, 1.0) * smoothstep(-0.12, 0.2, dot(m, l));
-        vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * (lit * lit * 0.8 + lit * 0.45 + 0.07) * vec3(1.10, 1.0, 0.95);
+        vec3 c = tint * (0.45 + 1.0 * tx.x) * vD * ((lit * lit * 0.8 + lit * 0.45) * skyC + 0.07) * vec3(1.10, 1.0, 0.95);
         c += tint * vec3(0.25, 0.42, 0.75) * pow(1.0 - max(m.z, 0.0), 3.0) * max(0.0, dot(m.xy, vec2(0.7, -0.5))) * 0.4 + vec3(0.0022, 0.0027, 0.0085);   // a breath of the sky's own light on the other edge, and distance laid over it all
         c = mix(c, vec3(0.0030, 0.0036, 0.0115), 0.62);   // far off: most of a rock is lost in the haze, so it can never be taken for something to dodge
         c *= mix(0.5, 1.0, smoothstep(-0.8, 0.3, vY)) * dim;
@@ -2267,14 +2388,14 @@ function kit(key, parts, ao = 1) {
   const gs = parts.map(p => { const cut = p[0] === 'box', src = cut ? cutBox(p[2], p[3], p[4]) : geo[p[0] === 'slab' ? 'box' : p[0]], g = src.index ? src.toNonIndexed() : cut ? src : src.clone();
     if (cut) kitAt.scale.set(1, 1, 1); else kitAt.scale.set(p[2], p[3], p[4]); kitAt.position.set(p[5] || 0, p[6] || 0, p[7] || 0); kitAt.rotation.set(p[9] || 0, p[10] || 0, p[8] || 0); kitAt.updateMatrix();
     g.applyMatrix4(kitAt.matrix); n += g.attributes.position.count; return g; });
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4); let o = 0, lo = 1e9, hi = -1e9;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), srf = new Float32Array(n * 4), lean = STAR.off ? null : new Float32Array(n * 2); let o = 0, lo = 1e9, hi = -1e9;
   let far = 1e-6; for (const g of gs) { const a = g.attributes.position.array; for (let k = 2; k < a.length; k += 3) { if (a[k] < lo) lo = a[k]; if (a[k] > hi) hi = a[k]; far = Math.max(far, Math.hypot(a[k - 2], a[k - 1], a[k])); } }
   if (ao.length) { lo = ao[0]; hi = ao[1]; }
   gs.forEach((g, i) => { const a = g.attributes.position.array, q = SURF[parts[i][11] || 'std']; pos.set(a, o); nor.set(g.attributes.normal.array, o); kitCol.set(parts[i][1]);
     for (let k = 0; k < a.length; k += 3) { const v = ao === 2 ? lerp(0.5, 1, smooth(clamp(Math.hypot(a[k], a[k + 1], a[k + 2]) / far * 1.3, 0, 1))) : ao ? lerp(0.42, 1, smooth(clamp((a[k + 2] - lo) / (hi - lo || 1) * 1.5, 0, 1))) : 1;   // what lies deep in the model is darker: light does not reach it
-      col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); }
+      col[o + k] = kitCol.r * v; col[o + k + 1] = kitCol.g * v; col[o + k + 2] = kitCol.b * v; srf.set(q, (o + k) / 3 * 4); if (lean) { const j = (o + k) / 3 * 2; lean[j] = a[k] / far; lean[j + 1] = a[k + 1] / far; } }   // lean: how far out from the model's middle this corner is, for the star's light (STAR_GLSL)
     o += a.length; g.dispose(); });
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); out.computeBoundingSphere();
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('surf', new THREE.BufferAttribute(srf, 4)); if (lean) out.setAttribute('lean', new THREE.BufferAttribute(lean, 2)); out.computeBoundingSphere();
   return kits[key] = out;
 }
 const kitMesh = (key, parts, mat, ao) => { const m = new THREE.Mesh(kit(key, parts, ao), mat); if (mat.userData.glow) m.layers.enable(GLOW); return m; };
@@ -2330,11 +2451,24 @@ const ship = new THREE.Group(), SHIP_KIT = (() => { const P = Math.PI, W0 = 0xf2
         ['cyl', D, 1, 8.6, 1, 14.9, -5.4, 0.5, 0, 0, 0, 'metal'], ['spike', W0, 1, 2.4, 1, 14.9, 1.3, 0.5, P, 0, 0, 'paint'], ['collar', B, 1.25, 1.4, 1.25, 14.9, -4, 0.5, 0, 0, 0, 'paint'],
         ['bell', D, 2.1, 3.6, 2.1, 2.3, -12.4, 0, 0, 0, 0, 'metal'])],
     glow: [['drop', 0x9ff3ff, 1.5, 3.8, 1.2, 0, 5.4, 2.6], ...both(['oct', 0x9ff3ff, 0.9, 0.9, 0.9, 14.9, -10.6, 0.6], ['oct', 0xbff6ff, 1.2, 1, 1.2, 2.3, -13.2, 0])] }; })();
+// Little extra rockets, so the player sees what is fitted (the owner: "For the side boosters and burst boosters add a liitle extra rocket to the ship so
+// the player knows the are enabled"): Side Thrusters is one on each side of the nose, pointing outward; Burst Thrusters one on each side of the
+// engines, pointing back. Their nozzles are lit while that warp is ready and dark while it recharges (shipRockets). Looks only: shipHit() knows nothing of them.
+const ROCKET_KIT = (() => { const P = Math.PI, Q = P / 2, W0 = 0xf2f4ff, B = 0x38cfff, D = 0x232a55, H = 0x9ff3ff;
+  return { side: both(['cyl', W0, 1.9, 4.6, 1.9, 5.6, 6.4, 1, Q, 0, 0, 'paint'], ['collar', B, 2.2, 1.3, 2.2, 6.6, 6.4, 1, Q, 0, 0, 'paint'], ['bell', D, 2.3, 3, 2.3, 9.2, 6.4, 1, Q, 0, 0, 'metal']), sideGlow: both(['drop', H, 1.5, 2.6, 1.5, 11.4, 6.4, 1, Q, 0, 0]),
+    burst: both(['cyl', W0, 1.9, 8, 1.9, 6.6, -8.4, 2.4, 0, 0, 0, 'paint'], ['spike', B, 1.9, 3.4, 1.9, 6.6, -2.7, 2.4, P, 0, 0, 'paint'], ['collar', B, 2.2, 1.4, 2.2, 6.6, -10.4, 2.4, 0, 0, 0, 'paint'], ['bell', D, 2.3, 3.2, 2.3, 6.6, -13.6, 2.4, 0, 0, 0, 'metal']), burstGlow: both(['drop', H, 1.5, 3.4, 1.5, 6.6, 0, 2.4]) }; })();
 // Its materials are its own (the same shaders as the rest, so nothing more to build): while it cannot be hurt it turns dim and back (shipDim).
-const SHIPM = { body: foeMat(1.1), glow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), flame: flameMat() };
+const SHIPM = { body: foeMat(1.1, STAR.ship), glow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), flame: flameMat() };
 function shipDim(on) { SHIPM.body.color.setHex(on ? 0x1c3a5c : 0xffffff); SHIPM.body.envMapIntensity = on ? 0.3 : 1.1; SHIPM.glow.color.setHex(on ? 0x2f5f78 : 0xffffff); SHIPM.flame.uniforms.power.value = on ? 0.3 : 1; }
 ship.name = 'ship'; ship.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow));
 const flame = part(geo.plane, SHIPM.flame, 8, 12, 1, 0, -12.5, 0); ship.add(flame);
+const rockets = (() => { const m = (k, g) => kitMesh('ship-' + k, ROCKET_KIT[k], g ? SHIPM.glow : SHIPM.body), o = { side: m('side'), sideGlow: m('sideGlow', true), burst: m('burst'), burstGlow: m('burstGlow', true) }; for (const k in o) { o[k].visible = false; ship.add(o[k]); } o.burstGlow.position.y = -16; return o; })();
+// Which rockets show, and whether their nozzles are lit: a flare as they fire, dark while they recharge, then a small steady flame.
+function shipRockets(room) {
+  const o = rockets, side = !room && S.warp > 0, up = !room && !!S.burst, f = 1 + 0.12 * Math.sin(G.time * 34), sf = side && P.sideCd > 0 ? P.sideCd - WARPH.cool[Math.min(4, S.warp) - 1] + 0.25 : 0, uf = up && P.vertCd > 0 ? P.vertCd - WARPH.vert + 0.25 : 0;
+  o.side.visible = side; o.sideGlow.visible = side && (sf > 0 || !(P.sideCd > 0)); o.sideGlow.scale.x = sf > 0 ? 1 + sf * 2 : 0.97 + 0.03 * f;
+  o.burst.visible = up; o.burstGlow.visible = up && (uf > 0 || burstReady()); o.burstGlow.scale.y = uf > 0 ? 1 + uf * 9 : f;
+}
 const shieldMesh = part(geo.ball, M.shield, 23, 23, 23); ship.add(shieldMesh);
 scene.add(ship);
 // The space station: a domed hub with a glass cupola, a docking arm and a gold port above and below, a slowly turning ring of cabins and two
@@ -2786,7 +2920,7 @@ const ET = {
   // trial: true keeps it out of everything that lists the enemies a player can meet. Its colour is its wing dust.
   moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1], trial: true },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
-  cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
+  cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Cubecoon: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
@@ -2839,14 +2973,14 @@ const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; retur
 // of a narrow phone, where the full one would run into the scrap count.
 const BOSSES = [
   { type: 'boss', name: 'Hive Core', short: 'Core', down: 'CORE DESTROYED', tip: '' },
-  { type: 'cube', name: 'Fracture Cube', short: 'Cube', down: 'CUBE DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
+  { type: 'cube', name: 'Cubecoon', short: 'Cubecoon', down: 'CUBECOON DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
   { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Hit the core in the middle. Dots close in on you; hurt, it bounces off the walls.' },
   { type: 'final', name: 'Swarm Queen', short: 'Queen', down: 'QUEEN DESTROYED', tip: 'Three phases: armour, then beams, then a berserk last stand.', final: true },
 ];
 const bossFor = n => BOSSES[(bossNo(n) - 1) % BOSSES.length];
-// Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
+// Cubecoon. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
 // 4 quarters: 0.4 + 2 × 0.15 + 4 × 0.075 = 1). size and r: model scale and hit radius. speed: how fast halves
 // and quarters drift. floor: how far down the screen they may come, as a share of its height, so they stay out
 // of the ship's rows. born: seconds a new piece cannot be hurt, so one shot cannot run through all three sizes.
@@ -3003,7 +3137,7 @@ const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.
 // rest seconds before the next pair: a lancer walled in by mites (wardenLancer) while fewer than lancers[visit] are out,
 // otherwise a pack of `pack` mites (more a visit) down the ship's lane.
 // p3, 'Berserk': it glows and sweeps wider and faster (sway: pace, reach). Its attacks take turns, gap seconds apart:
-// a square (the Fracture Cube's, n by n balls `sq.gap` apart at `sq.speed` of a ball's pace), another, then a charge like the
+// a square (the Cubecoon's, n by n balls `sq.gap` apart at `sq.speed` of a ball's pace), another, then a charge like the
 // Siege Beetle's: it shakes for `aim` seconds (following the ship for the first `follow` of that, then holding still over
 // its lane), dives at `speed`, drifting toward the ship at most `drift` from where it held, and climbs straight back
 // (`backFast` while level with the ship's rows, then `back`). Below `rage` of its whole health its clock runs `fast` times as
@@ -3064,7 +3198,8 @@ const CHASE = {
   // Then the owner: "The way they fire from their tales is amazing! Need a bit more darts and the large ones should throw missles". A great ray (CHASE.great) throws a missile off its tail every other time in place of a
   // barb, while fewer than `air` of the herd's are flying (a barb otherwise), already `fling` seconds into its speeding up (it is thrown, not dropped); then it homes as any does, and can be shot down.
   // The owner, with a bare ship: "The migration is not hard at all. Easy even with no upgrades or boosters. A bit more firing is fine": so `every`, `most`, `rest` and `air` went up from [1.7, 2.6], 3, 4.5 and 2.
-  sting: { air: 3, fling: 0.75, first: 3, every: [1.05, 1.7], most: 4, rest: 3.4, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
+  // Then: "Have the rays shoot more darts.  It is to easy.  Missles are about right": `every`, `most` and `rest` again, from [1.05, 1.7], 4 and 3.4, with `apart`, the least seconds from one missile to the next, so that there are no more of those than before.
+  sting: { air: 3, apart: 3, fling: 0.75, first: 2.5, every: [0.5, 0.85], most: 6, rest: 1.8, near: 225, cone: 0.95, wind: 0.95, lash: 0.14, back: 0.9, curl: 2.4, r: 3.6, speed: 1.25, sore: 0.42, soon: 0.4 },
   // Its mites (the owner: "more mites escorting"): how many go with a grown ray and with a great one (the owner: "big rays need 4-5 escorts. Smaller 3-4"), and their places round it, on its flanks and behind (`roam`: how far each strays from its own).
   // stay: the share that never leaves a living ray, and swims off with it. The others peel off and dive at the ship `peel` seconds after they have risen, within `near` of it, and so does one whose
   // ray is dead; but no more than `most` are ever on their way down at once, `gap` seconds apart. pace: how much faster than a mite's usual dive. passes: how many times one comes down before it is gone.
@@ -3084,7 +3219,7 @@ const CHASE = {
   // hop: seconds between two moves of one. When its ray dies each leaves from wherever it is, at once, slowly and its own way (the owner: "fly off in different directions slowly when a ray dies. I don't like how they bunch up first"):
   // part: seconds until its light is gone; away: how fast it ends up going; ease: how gently it gets there (a second's share).
   glim: { pool: 170, per: [9, 13], low: [6, 8], loose: 0.6, behind: [34, 150], wide: 34, beside: [60, 84], alone: 0.12, drift: 26, hop: [1.6, 6], part: [4, 5.6], away: [20, 34], ease: 1.1 },
-  ram: 0.25, pay: [[1], [2], [2, 2]], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. pay: what its rings are worth: a young one's, a grown one's, and a great one's (at least `great` in size). The owner: "Have then drop the good amber when they die. The bigger ones maybe even dropping two?"
+  ram: 0.25, pay: [[1], [1], [2]], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. pay: what its rings are worth: a young one's, a grown one's, and a great one's (at least `great` in size). The owner: "Have then drop the good amber when they die. The bigger ones maybe even dropping two?" Then, with upgrades: "It might be a bit much ... it felt like easy money", so it came down from [2] and [2, 2]
 };
 const chaseWave = n => CHASE.on.includes(n) && !isBossWave(n);
 const SKIP_SCRAP = 10;   // scrap for passing up a booster
@@ -3176,8 +3311,8 @@ const PAD = { dead: 0.2, curve: 1.5, used: 0.5, nav: 0.55, repeat: [0.4, 0.14], 
     slam:       { weak: 0.9,  strong: 1,    ms: 400, gap: 0.5 },                // and its slam
     beamCharge: { weak: 0.15, strong: 0.05, ms: 250, gap: 0.8 },                // the Beam Warden's lines appear
     beam:       { weak: 0.3,  strong: 0.45, ms: 380, gap: 0.8 },                // and its beams come on
-    stand:      { weak: [0.12, 0.55], strong: [0, 0.5], ms: 170, gap: 0.15 },  // the Fracture Cube's last piece shaking
-    crack:      { weak: 0.6,  strong: 0.8,  ms: 300, gap: 0.3, phone: 80 },     // a boss body breaks (the Fracture Cube splitting)
+    stand:      { weak: [0.12, 0.55], strong: [0, 0.5], ms: 170, gap: 0.15 },  // the Cubecoon's last piece shaking
+    crack:      { weak: 0.6,  strong: 0.8,  ms: 300, gap: 0.3, phone: 80 },     // a boss body breaks (the Cubecoon splitting)
     standBlast: { weak: 0.8,  strong: 0.9,  ms: 350, gap: 0.5, phone: 90 },     // the last piece fractures into splitters
     bossDie:    { weak: 0.8,  strong: 1,    ms: 2500, gap: 2, phone: 200 },     // a boss's death, as long as its slow-motion scene
   } };
@@ -3484,8 +3619,10 @@ const RAIL = { charge: [6, 5, 4], dmg: [6, 8, 10], keep: 0.7, least: 0.3, half: 
 // "Have the shield relay be up a little higher"). lead: it is thrown to
 // where the ship will be in this many seconds. shift: how far to the side of that it may go, nearest first, to keep clear of
 // a beam or a charge that marks the lane (by: how much room it leaves). fly, open, close: seconds for the beacon's throw, the
-// dome's opening and its going out.
-const RELAY = { life: [4, 5, 6], every: [12, 10, 8], r: [54, 59, 64], under: -4, soon: [0.35, 1.5], lead: 0.35, shift: [0, -44, 44, -88, 88], by: 30, fly: 0.28, open: 0.22, close: 0.3 };
+// dome's opening and its going out. warn: the last seconds of its life, when it says that it is about to go (the owner: "Add a way to
+// know the shield relay is about to collapse.  Need to know it is almost done"): beats ticks, evenly spaced, the dome flashing
+// with each, its rim burning down from both ends to the crown and its cells going out. It stops everything until the very end.
+const RELAY = { warn: 1.5, beats: 3, life: [4, 5, 6], every: [12, 10, 8], r: [54, 59, 64], under: -4, soon: [0.35, 1.5], lead: 0.35, shift: [0, -44, 44, -88, 88], by: 30, fly: 0.28, open: 0.22, close: 0.3 };
 // Laser Drone, by level: every is the seconds between beams, on how long a beam lasts, dps its damage a second
 // (× your shot damage) to everything in its lane. half: half the beam's width. side: how far out from the ship it flies.
 // relock: the drone's rest between one target and the next (0.35 at first; the owner asked for "a little longer cooldown between shots", then for another second)
@@ -3518,7 +3655,7 @@ const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 1
 const SEEKER = { wait: [1.5, 1, 0.5], dmg: 2, fuse: 4, r: 38 };
 const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
-// A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
+// A boss's death scene (the Hive Core, the last piece of the Cubecoon, the Beam Warden): time slows and
 // smaller blasts follow the first, then time eases back. The camera does not move: the owner tried a push-in
 // and found the slow motion enough.
 // Times are real seconds. slow: how fast game time runs at its slowest. blastEvery: gap between the
@@ -3696,13 +3833,13 @@ const CODEX = {
       threat: 'Zigzags side to side as it dives, so it is hard to line up with or dodge. From swarm 8 it fires one slow ball at you on the way down.',
       beat: 'Shoot it while it sits. Once it dives, wait where its weave crosses the middle.' },
     splitter: { where: 'Mixed into any row from swarm 8 on.',
-      threat: 'Fast diver: a cubecoon with a mite in each half. When destroyed it breaks into those two mites, which dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
+      threat: 'Fast diver: a silk-wound cube with a mite in each half. When destroyed it breaks into those two mites, which dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
     elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Amber: one piece worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its amber is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
-    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they drift away, each by itself, until their light is gone.', scrap: 'Every time. Two pieces worth 2 from a big one, one worth 2 from a smaller one, one worth 1 from a young one',
+    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they drift away, each by itself, until their light is gone.', scrap: 'Every time. One piece worth 2 from a big one, one worth 1 from the others',
       threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. They never leave the herd, but now and then one curls its tail, the barb at its end glows red, and it lashes a stinger at where you are. Every other time a big one throws a missile instead, which follows you and can be shot down. Hurt one and it stings back sooner. The young ones never do. Its escort of mites peels off, one or two at a time, and dives.',
       beat: 'Its tail does not count: shoot the body and the wings. A stinger flies straight, so once it is on its way a small step aside is enough. The swarm ends when the herd has gone by, whether you shoot them or not.' },
     beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One piece worth 2, half the time',
@@ -3723,7 +3860,7 @@ const CODEX = {
       threat: ['A fan of seven balls spread across the screen.', 'A burst of four aimed balls plus two homing missiles.', 'Five ships released one at a time into separate lanes.', 'A ring of fourteen balls in every direction.'],
       beat: 'Below about a third of its health it attacks half again as fast, so save nothing for the end. Its shots in flight keep coming after it dies.',
       later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 10 ships, some of them weavers, and a latcher among them. Its missile turn throws 6 missiles out wide: shots pass through them until they turn down on you (8 on the next visit). Each new boss you destroy unlocks a module at the Upgrade bay.' },
-    cube: { where: 'A giant splitter: the great cubecoon the little ones come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Amber 17', 'Repair always'],
+    cube: { where: 'A cocoon in the shape of a cube, the one the splitters come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Amber 17', 'Repair always'],
       threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
       beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break becomes two, so one more gun. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
       later: 'A new piece cannot be hurt for a third of a second, so one shot never runs through all three sizes. Each later visit adds a splitter to the whole cube\'s three and two to the last stand\'s ten, and every piece fires a little faster. The squares stay the same size.' },
@@ -3747,7 +3884,7 @@ const CODEX = {
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
     heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
-    thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. (Keys: Q and E. Controller: flick the right stick sideways.)',
+    thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. A little rocket on each side of the nose shows that it is fitted: lit when the warp is ready, dark while it recharges. (Keys: Q and E. Controller: flick the right stick sideways.)',
     plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
     magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
@@ -3761,7 +3898,7 @@ const CODEX = {
     rico: 'Each level is 1 bounce: each time it hits, there is a 50% chance the shot glances off (otherwise it is spent), at an angle with a little randomness, like a ball off a wall, and may hit another enemy in its way (it does not aim). Up to 2 bounces per shot; a bounced shot does half damage.',
     flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
     gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
-    dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
+    dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. Two little rockets beside the engines show that it is fitted: lit when it is ready, dark while it recharges. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
     sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
     scav: 'Each level adds 50%: double amber at level 2. It multiplies with the Salvage Rig module.',
@@ -3774,7 +3911,7 @@ const CODEX = {
     orb: 'Every 7 seconds the ship lets go a ball of lightning. It climbs straight up the field from where the ship was, slowly (about seven seconds to the top), and is not aimed, so stand under what you want it to pass. Every 0.75 seconds it arcs to the nearest thing within 95 units: an enemy or a boss takes one shot of damage, a missile is destroyed. Level 2: every 6.5 seconds, an arc every 0.6 seconds, 105 units, 1.15 times a shot. Level 3: every 6 seconds, an arc every 0.5 seconds, and each arc strikes the two nearest at once, 115 units, 1.25 times a shot. Never a latcher that has clamped onto your ship.',
     eagle: 'About every 18 seconds a fighter crosses the screen from one side and lays 3 bombs in a line through the band with the most enemies in it, sitting or flying; against a boss, across the boss. The bombs go off one after another behind it. Each reaches 25 units and does 1.25 times your shot damage, and no enemy is caught by more than one of them. They destroy missiles too. With hardly anybody to bomb it waits a few seconds for more, and it never bombs close to your ship. Nothing can hit the fighter. Level 2: every 16 seconds, 1.5×. Level 3: every 14 seconds, 4 bombs, 1.75×.',
     rail: 'A light gathers at your ship\'s nose for 6 seconds. A rising sound starts half a second before the cannon is ready, so you can line it up. Then it fires by itself the moment something is straight ahead of you: one bolt, about as wide as the ship, up through everything to the top. The first enemy it meets takes 6 times your shot damage, and each one after takes 70% of what the last one took, never less than 30% of the first. A boss takes the whole of it, once. Missiles in its way are destroyed. Level 2: 5 seconds, 8×. Level 3: 4 seconds, 10×. A shield, a shell or a Triad\'s guard that stops your shots stops this too.',
-    relay: 'When enemy fire is on its way to you, a beacon flies up ahead of your ship and opens a half dome over it, open at the bottom, 54 units to each side, for 4 seconds. Enemy shots, darts and missiles stop at its skin; your own shots pass out. It stays where it opened, so steer back under it. It does not stop beams, or an enemy that flies into you, or a latcher, and it lands to one side of a lane that a beam or a charge has marked. The next is ready 12 seconds after it closes. Level 2: 59 units, 5 seconds, ready again after 10. Level 3: 64 units, 6 seconds, ready again after 8. It closes when the swarm is cleared.',
+    relay: 'When enemy fire is on its way to you, a beacon flies up ahead of your ship and opens a half dome over it, open at the bottom, 54 units to each side, for 4 seconds. Enemy shots, darts and missiles stop at its skin; your own shots pass out. It stays where it opened, so steer back under it. It does not stop beams, or an enemy that flies into you, or a latcher, and it lands to one side of a lane that a beam or a charge has marked. The next is ready 12 seconds after it closes. Level 2: 59 units, 5 seconds, ready again after 10. Level 3: 64 units, 6 seconds, ready again after 8. In its last second and a half it ticks and flashes three times while its bright rim burns down to the top. It closes when the swarm is cleared.',
     emp: 'Every 9 seconds the ship sends a bomb out, slowly, toward wherever its ring would catch the most enemies. It bursts when it gets there, or sooner if an enemy in flight comes within 40 units of it. A ring then spreads 100 units from it over about a second. Every enemy the ring reaches, or that flies into it while it spreads, is knocked out for 3 seconds: it cannot fire or steer and drifts the way it was going, and one sitting in the formation cannot fire or leave to dive. Missiles it reaches fly straight on. Level 2: every 8 seconds, 120 units, 4 seconds. Level 3: every 7 seconds, 140 units, 5 seconds. A knocked-out enemy still hurts if it drifts into you. Bosses are not affected.',
     chain: 'Each level adds 20%: 60% of hits at level 3. The lightning jumps to up to 2 enemies near the one you hit, for 70% of the shot\'s damage each.',
     over: 'Each level: +40% fire rate, +20% damage, and 1 less hull. Only offered while you have more than 1 hull.',
@@ -3851,7 +3988,7 @@ const turnToward = (cur, want, maxStep) => cur + clamp(wrapAngle(want - cur), -m
 function sweepDead(a) { let j = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (!x.dead) a[j++] = x; } a.length = j; }
 const FORM_DX = 38, FORM_DY = 34;   // formation spacing between columns and rows
 const WARDEN_EYE = 26;              // how far below the Beam Warden's centre its beams start
-const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Fracture Cube's faces)
+const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Cubecoon's faces)
 // a kit's parts made k times the size, turned by `rot` about z and moved to (x, y, z): a small copy of a model inside another
 const mini = (parts, k, x, y, z, rot = 0, flat = 1) => parts.map(p => { const q = p.slice(), c = Math.cos(rot), n = Math.sin(rot), px = (p[5] || 0) * k, py = (p[6] || 0) * k; for (let i = 5; i < 11; i++) q[i] = p[i] || 0; q[11] = p[11];
   q[2] = p[2] * k; q[3] = p[3] * k; q[4] = p[4] * k * flat; q[5] = px * c - py * n + x; q[6] = px * n + py * c + y; q[7] = (p[7] || 0) * k * flat + z; q[8] += rot; return q; });
@@ -4034,7 +4171,7 @@ const BOSSKIT = (() => {
       ...round(3, ['fang', 0x2a7480, 4.4, 3.4, 5, 0, -20.4, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.5, 1.5, 1.5, 0, -17.2, 3.4, 0, 0, 0, 'lit'], P),
       ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], 0.262), ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], -0.262)],
     glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 10]] };
-  // The Fracture Cube is the great cubecoon the little ones come from (the owner, asked whether it should be: "C1"): eight blocks, orange and yellow, in a dark
+  // The Cubecoon is the great one the little ones come from (the owner, asked whether it should be: "C1"): eight blocks, orange and yellow, in a dark
   // metal cage that runs along the three planes it will break on, with light in the cracks and a caged core on each face. Each block's face is a window on a
   // small cubecoon waiting inside, and silk is spun over it from a tuft at the end of each bar of the cage. Halves and quarters are the same model scaled down,
   // so it is made to read small too: big blocks, broad bands, few strands
@@ -4426,7 +4563,7 @@ function buildEnemy(type, tint) {
     const spin = new THREE.Group(), B = BOSSKIT.triad; spin.add(kitMesh('triad', B.body, M.foe), kitMesh('triad-glow', B.glow, M.foeGlow));
     g.add(spin); g.userData.spin = spin;
   }
-  else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
+  else if (type === 'cube') {   // the Cubecoon: a giant splitter. Halves and quarters are the same model, scaled down
     g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
   } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
     const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
@@ -4881,7 +5018,7 @@ function spawnBoss(tier) {
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = cube ? 0 : 1.2;   /* the cube shoots the moment its entrance is over (the owner: "I can hit it too many times at the start") */ e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
-  e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
+  e.after = 0;   // health still to come from the pieces it will break into (the Cubecoon only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
     e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; addBeams(e);
@@ -5266,7 +5403,7 @@ function updateTriad(e, dt) {
   e.oa = h.ang + e.slot * TAU / 3; e.x = h.x + Math.cos(e.oa) * h.r; e.y = h.y + Math.sin(e.oa) * h.r; e.z = h.z;
 }
 
-// ---- Fracture Cube ----
+// ---- Cubecoon ----
 // The whole cube sways across the top like the Hive Core. Destroyed, it breaks into two halves, and each half
 // into two quarters; halves and quarters drift on their own, bouncing off the walls and the edges of their band.
 // Every piece fires squares of bullets (CUBE.square). The last quarter left makes a last stand (CUBE.fin): it stops,
@@ -5538,7 +5675,7 @@ function updateCore(e, dt) {
 // ---- Swarm Queen (the final boss) ----
 // One pool of health in three phases (FINAL): 'Armoured' (plates circle it; aimed spreads of balls and wedges of mites),
 // 'Exposed' (its heart shows; the Beam Warden's pair of beams, and lancers walled in by mites), 'Berserk' (it glows and sweeps
-// faster; the Fracture Cube's squares, and a Siege Beetle's shaking charge; once, low, a split into splitters). Between phases
+// faster; the Cubecoon's squares, and a Siege Beetle's shaking charge; once, low, a split into splitters). Between phases
 // it breaks: it glides to the middle, shakes and sparks, unhurt, and bursts into the next (finalBreak, finalPhase). e.fp is the
 // phase, e.fx the time left in a break (with its grace), e.fq the phase it is breaking into, e.fm its mode in phase 3.
 const FINAL_RGB = [0.96, 0.86, 1], FINAL_HEX = 0xf6dcff;   // its sparks, rings and glow: pale pink-white, never red, gold, green or a blue halo
@@ -5769,7 +5906,7 @@ const SWARM_HOLD = 2;
 function buildWave(n) {
   G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss();
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
-  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.thrown = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
+  if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.thrown = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.flingT = 0; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
   CLUMPS.on = false; if (clumpWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; STARLETS.on = false; clumpBegin(); return; }   // the bench's "Moth stage: clumps": the same, no formation
   STARLETS.on = false; if (starWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; starBegin(); return; }   // the bench's "Moth stage": no formation, no reinforcements, no lancers
   if (mothWave(n)) {   // the bench's "Moths": they come in over the top, one after another, in place of the usual swarm. No formation, no reinforcements, no lancers
@@ -5792,7 +5929,7 @@ function buildWave(n) {
 // Nothing here has a place in the formation (e.c is null): a ray and its mites are in the state `cruise` from the moment they come into view, and
 // everything that asks whether an enemy is in flight (Laser Drone, a bomb's fuse) is told yes. e.cr holds what each is doing: a ray's mode is 'curve' (in from a side)
 // or 'swim' (with the herd, which it never leaves). cr.deep: how far under the plane of play it still is, 1 to 0. cr.st: seconds into its sting, 0 when it is not at it.
-const CHASES = { n: 0, up: 0, nextT: 0, callT: 0, stingT: 0, stings: 0, thrown: 0, diving: 0, dives: 0, gapT: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, stings: barbs and missiles let fly (thrown: the missiles), gone: how many swam away
+const CHASES = { n: 0, up: 0, nextT: 0, callT: 0, stingT: 0, flingT: 0, stings: 0, thrown: 0, diving: 0, dives: 0, gapT: 0, gone: 0, sent: 0 };   // n: rays sent (sent: without the young ones), up: how many are in the plane of play, stings: barbs and missiles let fly (thrown: the missiles), gone: how many swam away
 const calmNow = () => G.state === 'play' && P.alive;
 const deepAt = y => { const R = CHASE.rise; return 1 - smooth(clamp((R.from * H - y) / ((R.from - R.to) * H), 0, 1)); };
 const rayClock = e => G.time * (e.cr ? e.cr.rate : 1) + e.ph;   // each beats its wings at its own pace, a small one faster
@@ -5818,7 +5955,7 @@ function herdRay(up) {
 // Called every frame of a chase, in place of reinforce(): sends the rays, and says which of them stings next.
 function chaseStep(dt) {
   const C = CHASE; const Q = C.sting; let rays = 0, up = 0, at = 0, next = null, best = -1;
-  CHASES.diving = 0; if (CHASES.gapT > 0) CHASES.gapT -= dt;
+  CHASES.diving = 0; if (CHASES.gapT > 0) CHASES.gapT -= dt; if (CHASES.flingT > 0) CHASES.flingT -= dt;
   for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.dead) continue; if (e.type !== 'ray') { if (e.state === 'dive') CHASES.diving++; continue; } rays++; const c = e.cr; if (e.y > -40 && (c.deep < 0.5 || (c.mum && !c.mum.dead && c.mum.cr.deep < 0.5))) up++;   // (a young one's place is kept from when its mother rises)
     if (c.st > 0) at++; else if (canSting(e)) { const q = c.sore === 1 ? 9 : 1 - ((e.ph * 7.3 + CHASES.stings * 0.618) % 1); if (q > best) { best = q; next = e; } } }   // (whose turn it is goes round, one that is hurt first)
   CHASES.up = up;
@@ -5834,7 +5971,7 @@ function canSting(e) {   // in the plane of play and in sight, whole enough, res
   const c = e.cr, Q = CHASE.sting, y = e.y + 40 * e.sz;
   return calmNow() && c.mode === 'swim' && !c.mum && c.deep < 0.02 && c.rest <= 0 && !(e.emp > 0) && e.y > 24 && e.x > 20 && e.x < W - 20 && P.y - y > 0 && Math.hypot(P.x - e.x, P.y - y) > Q.near + CHASE.speed[1] * Q.wind && Math.abs(stingOff(e, e.x, y)) < Q.cone;
 }
-function rayStart(e) { const c = e.cr; c.st = 0.0001; c.sore = c.sore ? 2 : 0; c.aim = stingOff(e, e.x, e.y + 40 * e.sz); c.side = c.aim > 0 ? -1 : 1; c.barb = 0; let air = 0; for (const m of G.em) if (!m.dead) air++; for (const o of G.enemies) if (o !== e && !o.dead && o.type === 'ray' && o.cr.big && o.cr.st > 0 && (o.cr.barb > 0 || o.cr.st < CHASE.sting.wind)) air++; c.big = !c.big && e.sz >= CHASE.great && air < CHASE.sting.air; }
+function rayStart(e) { const c = e.cr; c.st = 0.0001; c.sore = c.sore ? 2 : 0; c.aim = stingOff(e, e.x, e.y + 40 * e.sz); c.side = c.aim > 0 ? -1 : 1; c.barb = 0; let air = 0; for (const m of G.em) if (!m.dead) air++; for (const o of G.enemies) if (o !== e && !o.dead && o.type === 'ray' && o.cr.big && o.cr.st > 0 && (o.cr.barb > 0 || o.cr.st < CHASE.sting.wind)) air++; c.big = !c.big && e.sz >= CHASE.great && air < CHASE.sting.air && CHASES.flingT <= 0; if (c.big) CHASES.flingT = CHASE.sting.apart; }
 // The gathering, the lash and the swing back: how its tail is held, for ryWhip to bend it by. u.stW: how much of the tail's own trailing gives way to this; u.stA: the way it points; u.stC: its hook.
 function raySting(e, dt) {
   const c = e.cr, Q = CHASE.sting, u = e.g.userData; if (c.rest > 0) c.rest -= dt;
@@ -6336,7 +6473,7 @@ function restoreMats(e) { for (let i = 0, L = e.meshes; i < L.length; i++) { con
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud. wipe: a Reactive Nova, which nothing but a boss's own guard stands up to
-  if (e.dead || e.born > 0) return;   // a piece of the Fracture Cube cannot be hurt for a moment after it breaks off
+  if (e.dead || e.born > 0) return;   // a piece of the Cubecoon cannot be hurt for a moment after it breaks off
   if (e.state === 'latch' && !wipe) return;   // clamped onto the ship: it can only be shaken off, whatever the weapon
   if (!wipe && releaseSafe(e)) { if (!quiet && G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.5, STAND_RGB, 2, 60, 0.18); } return; }   // let loose by a boss and not yet heading down to attack: out of reach
   if (e.fin === 1 || e.fin === 2) { if (G.time - (e.blinkAt || 0) > 0.12) { e.blinkAt = G.time; burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 2, 70, 0.25); } return; }   // the last stand: its glow takes the hit
@@ -6411,12 +6548,12 @@ function killEnemy(e) {
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, pale(e.def.col), boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
   if (e.type === 'moth') mothDust(e);   // no hard pieces: powder
-  else if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
+  else if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Cubecoon
   if (boss) {
-    // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
+    // A boss fight can have several bodies (the Cubecoon). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
-    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, pale(e.def.col), 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
+    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, pale(e.def.col), 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Cubecoon's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, pale(e.def.col), 0.7); finaleStart(e);
     G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock(); hardUnlock();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) { m.wide = 0; popMissile(m, true); }   // but a missile goes up with it: the owner could not shoot one that was still coming
@@ -6429,7 +6566,7 @@ function killEnemy(e) {
     return;
   }
   if (e.type !== 'ray') { SFX.boom(); shake(e.elite ? 5 : 2); }
-  if (e.type === 'ray') { const W_ = CHASE.pay[e.sz < CHASE.size[0] ? 0 : e.sz < CHASE.great ? 1 : 2]; for (let i = 0; i < W_.length; i++) { const p = spawnPick('scrap', e.x, e.y, W_[i], e); if (i) p.vx *= -1; } }   // always, and a great one two, drifting apart
+  if (e.type === 'ray') { const W_ = CHASE.pay[e.sz < CHASE.size[0] ? 0 : e.sz < CHASE.great ? 1 : 2]; for (let i = 0; i < W_.length; i++) { const p = spawnPick('scrap', e.x, e.y, W_[i], e); if (i) p.vx *= -1; } }   // always
   else if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE * scrapFade(G.wave)) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1, e);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
   if (P.hp < S.maxHp && !e.bare) {
     if (!e.elite) { if (Math.random() < ELITE.plain) spawnPick('heart', e.x, e.y); }
@@ -6619,7 +6756,7 @@ function updatePlayer(dt) {
 // What a shot could not hurt, they cannot either: damageEnemy() sees to that. stratOk() only says what is worth aiming at.
 const EAG = { on: false, lv: 1, wait: 6, seek: 0, id: 0, dir: 1, x: 0, y: 0, k: 0, x0: 0, y0: 0, fade: 0, n: 0, next: 0, laid: false }, EAGLES = { passes: 0, bombs: 0, hits: 0, kills: 0, dmg: 0 };
 const RLC = { t: 6, up: false, fade: 0, kick: 0 }, RAILS = { bolts: 0, hits: 0, kills: 0, dmg: 0, most: 0 };
-const RLY = { on: false, lv: 1, wait: 5, t: 0, x: 0, y: 0, top: 0, x0: 0, y0: 0, r: 0, shut: 0, rip: 0 }, RELAYS = { drops: 0, stopped: 0, missiles: 0, up: 0, inside: 0 };
+const RLY = { on: false, lv: 1, wait: 5, t: 0, x: 0, y: 0, top: 0, x0: 0, y0: 0, r: 0, shut: 0, rip: 0, beat: 0 }, RELAYS = { drops: 0, stopped: 0, missiles: 0, up: 0, inside: 0 };
 const PEARL_RGB = [0.86, 0.78, 1], RAIL_RGB = [0.9, 0.82, 1];
 const stratAt = e => !e.dead && !e.holo && e.state !== 'latch' && e.z > -60;   // what a blast or a bolt may touch at all
 const stratOk = e => stratAt(e) && !(e.born > 0) && !releaseSafe(e) && e.fin !== 1 && e.fin !== 2 && !triadGuarded(e) && !(e.type === 'final' && e.fx > 0);   // and what it would hurt
@@ -6747,8 +6884,8 @@ function updateRail(dt) {
 // Shield Relay. A beacon is thrown up ahead of the ship, hangs there and opens a half dome down from itself, over the ship, that stops enemy balls, darts and
 // missiles at its skin. Your own shots pass. It does not stop a body, a beam or a latcher. It goes out when its time is up, when
 // the swarm is cleared or the ship is lost. The skin is pearl and violet and thin, so that enemy fire is as plain on it as off it.
-const RIPN = 8, relayDome = part(geo.plane, sheetMat({ uniforms: { power: { value: 0 }, low: { value: 0 }, rip: { value: Array.from({ length: RIPN }, () => new THREE.Vector3(0, 0, -99)) } }, head: `
-    uniform float power, low; uniform vec3 rip[8];
+const RIPN = 8, relayDome = part(geo.plane, sheetMat({ uniforms: { power: { value: 0 }, low: { value: 0 }, beat: { value: 0 }, rip: { value: Array.from({ length: RIPN }, () => new THREE.Vector3(0, 0, -99)) } }, head: `
+    uniform float power, low, beat; uniform vec3 rip[8];   // low: 0, then 0 to 1 over its last seconds; beat: the flash with each tick
     float hexD(vec2 p) { p = abs(p); return max(dot(p, vec2(0.5, 0.8660254)), p.x); }`, frag: `
       float R = vZ.x, d = length(vP), r = d / R, h = vP.y / R; if (r > 1.08 || h < -0.1) discard;
       float cut = smoothstep(-0.09, 0.05, h), veil = 0.22 + 0.78 * smoothstep(0.0, 0.6, h);   // a half circle: its rim runs a touch past the middle and fades, its skin thins toward the open side
@@ -6760,7 +6897,12 @@ const RIPN = 8, relayDome = part(geo.plane, sheetMat({ uniforms: { power: { valu
       float breath = 0.5 + 0.5 * sin(length(cell) * 1.3 - fxTime * 2.2);
       c = vec3(0.80, 0.72, 1.0) * rim * broken * 0.74 + vec3(0.58, 0.42, 1.0) * soft * 0.10 + mix(vec3(0.55, 0.42, 1.0), vec3(0.95, 0.9, 1.0), 0.45) * line * in1 * (0.055 + 0.07 * breath + 0.16 * soft + 0.8 * lit + 0.55 * wave) + vec3(0.86, 0.80, 1.0) * (lit * 0.16 + wave * 0.12) * in1 + vec3(0.40, 0.34, 0.75) * 0.02 * in1;
       vec2 ft = vec2(abs(vP.x) - R + 1.0, vP.y); c = (c - vec3(0.80, 0.72, 1.0) * rim * broken * 0.74) * veil * cut + vec3(0.80, 0.72, 1.0) * (rim * broken * 0.74 * cut + exp(-dot(ft, ft) * 0.10) * 0.55);   // a small light at each end of the rim
-      c *= power * (1.0 - 0.55 * low); g = 0.10 + 0.25 * min(1.0, lit);` }, '6.0, 6.0'), 1, 1, 1);
+      if (low > 0.0) {   // running out: the rim burns down from both ends to the crown, the cells go out one by one, and all of it flashes with each tick
+        float side = abs(atan(vP.x, max(vP.y, 0.0))) / 1.5707963, end = 1.0 - low, ember = exp(-pow((side - end) * R * 0.32, 2.0)) * exp(-abs(d - R + 0.8) * 0.42), out1 = step(fract(sin(dot(floor(cell + 0.5), vec2(12.9898, 78.233))) * 43758.5453), low);
+        c *= mix(1.0, 0.16, max(smoothstep(end - 0.02, end + 0.03, side) * step(R - 4.0, d), out1 * step(d, R - 4.0)));
+        c += vec3(1.0, 0.97, 1.0) * ember * 1.5 * cut + vec3(0.90, 0.84, 1.0) * beat * (rim * 0.9 * cut + (0.07 + 0.34 * line) * in1 * veil * cut);
+      }
+      c *= power; g = 0.10 + 0.25 * min(1.0, lit) + 0.25 * beat;` }, '6.0, 6.0'), 1, 1, 1);
 relayDome.visible = false; relayDome.frustumCulled = false; scene.add(relayDome);
 const RELAY_KIT = [['hex', 0xdfe4ff, 4.4, 4.4, 3, 0, 0, 0, 0, 0, 0, 'paint'], ['collar', 0x4a3a8a, 3.4, 2, 3.4, 0, 0, 1.6, 0, Math.PI / 2, 0, 'dark'], ['oct', 0xe6dcff, 1.9, 1.9, 2.4, 0, 0, 2.4, 0, 0, 0, 'lit'], ...round(3, ['box', 0x4a5490, 1.8, 6, 1.8, 0, 6, -0.6, 0, 0, 0, 'metal']), ...round(3, ['box', 0xb9a6ff, 3, 1.8, 2.2, 0, 8.6, -0.6, 0, 0, 0, 'paint'])];
 const relayBox = kitMesh('relay', RELAY_KIT, M.craft); relayBox.name = 'relay'; relayBox.visible = false; scene.add(relayBox);
@@ -6783,7 +6925,7 @@ function launchRelay(lv) {
   const Q = RELAY, c = RLY, half = Q.r[Math.min(3, lv) - 1] * 0.6, to = P.target != null ? clamp(P.target, P.x - S.move * Q.lead, P.x + S.move * Q.lead) : P.x + P.vx * Q.lead;
   for (const s of Q.shift) {
     const x = clamp(to + s, half, W - half); if (relayShut(x)) continue;
-    c.on = true; c.lv = Math.min(3, lv); c.t = -Q.fly; c.r = 0; c.shut = 0; c.x = x; c.y = shipY() - P.ly + Q.under; c.top = c.y - Q.r[c.lv - 1]; c.x0 = P.x; c.y0 = P.y - 12;
+    c.on = true; c.lv = Math.min(3, lv); c.t = -Q.fly; c.r = 0; c.shut = 0; c.beat = 0; c.x = x; c.y = shipY() - P.ly + Q.under; c.top = c.y - Q.r[c.lv - 1]; c.x0 = P.x; c.y0 = P.y - 12;
     for (const v of relayDome.material.uniforms.rip.value) v.z = -99;
     RELAYS.drops++; SFX.puff(); return true;
   }
@@ -6804,6 +6946,7 @@ function updateRelay(dt) {
   if (c.shut > 0) { if ((c.shut -= dt) <= 0) { c.on = false; relayBox.visible = relayDome.visible = false; c.wait = Q.every[Math.max(1, lv || c.lv) - 1]; } return; }
   if (c.t >= life || G.state !== 'play' || !P.alive) { relayOff(); return; }
   if (c.t < 0) return;   // the beacon is still on its way
+  if (c.beat < Q.beats && life - c.t <= Q.warn * (1 - c.beat / Q.beats)) SFX.relayLow(c.beat++);   // almost done
   if (c.r === 0) SFX.relay();
   const u = Math.min(1, c.t / Q.open); c.r = Math.max(0.01, Q.r[c.lv - 1] * (1 - (1 - u) * (1 - u))); c.y = c.top + c.r;   // it opens down from its crown
   RELAYS.up += dt; if (P.y <= c.y && (P.x - c.x) ** 2 + (P.y - c.y) ** 2 < (c.r - 6) ** 2) RELAYS.inside += dt;
@@ -6849,7 +6992,7 @@ function stratFx(n) {
   if (y.on) {   // the beacon on its way up, then hanging at the crown of its dome
     const u = clamp(1 + y.t / RELAY.fly, 0, 1), e = 1 - (1 - u) * (1 - u), off = y.shut > 0 ? y.shut / RELAY.close : 1, bx = TX(lerp(y.x0, y.x, e)), by = TY(lerp(y.y0, y.top - 2, e)), s = (0.85 + 0.35 * Math.sin(u * Math.PI)) * (0.4 + 0.6 * off);
     relayBox.position.set(bx, by, 0); relayBox.rotation.set(0, 0, y.t < 0 ? y.t * 16 : G.time * 0.5); relayBox.scale.setScalar(s);
-    if (relayDome.visible) { const left = RELAY.life[y.lv - 1] - y.t, q = relayDome.material.uniforms; relayDome.position.set(TX(y.x), TY(y.y), 1); relayDome.scale.set(y.r * 2, y.r * 2, 1); q.power.value = off * off; q.low.value = left < 1 && y.shut <= 0 ? 0.5 + 0.5 * Math.sin(left * 26) : 0; }   // it flickers through its last second
+    if (relayDome.visible) { const left = RELAY.life[y.lv - 1] - y.t, q = relayDome.material.uniforms; relayDome.position.set(TX(y.x), TY(y.y), 1); relayDome.scale.set(y.r * 2, y.r * 2, 1); q.power.value = off * off; const low = y.shut > 0 ? (y.beat ? 1 : 0) : clamp(1 - left / RELAY.warn, 0, 1), gap = RELAY.warn / RELAY.beats; q.low.value = low; q.beat.value = low > 0 && y.shut <= 0 && y.beat ? Math.exp(-((RELAY.warn - left) % gap) * 9) : 0; }   // its last seconds: see RELAY.warn
   }
   return n;
 }
@@ -8077,10 +8220,13 @@ function skyStep(dt, sp, room) {
  
   off.y = (off.y + SKY.rate * sp * dt) % 1; u.near.value.y = (u.near.value.y + (SKY.near - SKY.rate) * sp * dt) % 1; u.near.value.x = 0.37;
   if (room !== SKY.room) { SKY.room = room; if (room) { planetSet(0, 640, 700, 560); SKY.passes = 1; } }   // the title: the station hangs over a blue world, seen through the window
+  const sunny = !STAR.off && STARS.on;
   if (!room) {
     m.y -= SKY.planet * (launch ? 1 + 7 * G.cut.t / G.cut.dur : 1) * sp * dt;   // left behind at launch
-    if (m.y < -1200 - planet.m.scale.y / 2 && m.y > -8000) { m.y = -9000; SKY.next = skyRnd(25, 60); }
-    if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length, r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); }
+    if (m.y < -1200 - planet.m.scale.y / 2 && m.y > -8000) { m.y = -9000; SKY.next = sunny ? skyRnd(...STAR.gap) : skyRnd(25, 60); }
+    if (m.y < -8000 && !SIMS.on && (SKY.next -= sp * dt) <= 0) { const i = SKY.passes++ % PLANETS.length;
+      if (sunny) zstarPlanet(i, false);
+      else { const r = skyRnd(...PLANETS[i].r); planetSet(i, r, r < 350 ? skyRnd(-260, 330) : skyRnd(60, 420), 1080 + r * 1.35); } }
   }
   planet.m.material = GFX.q ? planet.live : planet.still; if (!GFX.q && planet.stale) { planet.stale = false; bake(planet.rt, planet.paint); }
   u.ball.value.y = m.y; planet.m.visible = nebula.m.material === nebula.mat; SKY.pw = lerp(SKY.pw, room ? 1.1 : 0.22, dt ? Math.min(1, 0.6 * dt) : 1); planet.u.power.value = SKY.pw * SKY.dim * SKY.dim; u.dim.value = SKY.dim;   // bright through the station's window, dim behind the field; none in the simulation
@@ -8235,7 +8381,7 @@ function syncScene(dt) {
   if (RLC.kick > 0) ship.position.y -= RAIL.kick * RLC.kick * RLC.kick;   // the Rail Cannon's kick: only where the ship is drawn, never where it is
   if (P.alive) ship.visible = true;
   shipDim(P.alive && P.inv > 0 && G.state !== 'cut' && Math.floor(G.time * 14) % 2 !== 0);   // while it cannot be hurt it flickers between itself and a dim ghost of itself, never out of sight; not during cutscenes
-  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
+  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room; shipRockets(room);   // a long flame while it bursts forward; none while it stands in the bay
   shieldMesh.visible = P.shieldUp; FXU.fxTime.value = G.time % 600;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
   // lights: a cool glow that travels with the ship, and the fading flash of the last explosion
@@ -8305,6 +8451,7 @@ function syncScene(dt) {
   // background
   const sp = G.state === 'play' && chaseWave(G.wave) && !reduceMotion ? CHASE.sky : G.state === 'play' || G.state === 'clear' ? 1 : G.state === 'cut' ? (G.cut.kind === 'launch' ? 0.35 + 1.5 * (G.cut.t / G.cut.dur) : 0.7) : 0.35;
   SKY.sp += (sp - SKY.sp) * Math.min(1, 2.5 * dt); starDraw(dt); skyStep(dt, SKY.sp, room); farHerd(dt); rayFallStep(dt); glimStep(dt);
+  if (!STAR.off) zstarStep(dt, room);
   farMoths(dt);
 }
 
@@ -8633,7 +8780,7 @@ function toast(big, small, slow) {   // slow: true, it stays up twice as long; '
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
 // The HUD only touches the page when what it shows has changed.
-const hudEl = { hull: $('hull'), scrap: $('scrap'), scrapN: $('scrapN'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1 };
+const hudEl = { hull: $('hull'), scrap: $('scrap'), scrapN: $('scrapN'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1, kit: '' };
 function drawHud() {
   const hullKey = P.hp + '/' + S.maxHp + '/' + S.shield + '/' + P.shieldUp, sc = Math.floor(G.run.scrap) - SIMS.owed;
   if (hullKey !== hudWas.hull) {
@@ -8641,6 +8788,12 @@ function drawHud() {
     let h = ''; for (let i = 0; i < S.maxHp; i++) h += i < P.hp ? '<i></i>' : '<i class="off"></i>';
     if (S.shield > 0) h += '<i class="sh' + (P.shieldUp ? '' : ' off') + '"></i>';
     hudEl.hull.innerHTML = h; hudEl.hull.setAttribute('aria-label', 'Hull ' + P.hp + ' of ' + S.maxHp);
+  }
+  // the row of boosters in the lower left, in the order they were picked; none in the simulation (the bare ship) or the opening tease (it has every one)
+  let kit = ''; if (!G.sim && !PRO.on) for (const k in G.up) if (G.up[k] > 0) kit += k + G.up[k] + ' ';
+  if (kit !== hudWas.kit) {
+    hudWas.kit = kit; const el = $('kitbar'), ids = kit ? Object.keys(G.up).filter(k => G.up[k] > 0) : [];
+    el.style.setProperty('--n', ids.length || 1); el.innerHTML = ids.map(k => '<span class="r' + UPBY[k].r + '">' + upPic(k) + (G.up[k] > 1 ? '<b>' + G.up[k] + '</b>' : '') + '</span>').join('');
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrapN.textContent = sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
@@ -9237,7 +9390,7 @@ function cxFit(m, t0, n, live, fill) {
 function cxShoot(m, cv, over) {
   const px = cv.width, most = Math.min(canvas.width, canvas.height), pr = renderer.getPixelRatio(), hi = GFX.q > 0, d = Math.min(most, hi ? px : px * 2);
   renderer.getClearColor(picCol); const alpha = renderer.getClearAlpha(); renderer.getSize(picSize);
-  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0);
+  picCam.position.set(m.x, m.y, m.z); scene.add(m.root); renderer.setClearColor(0x000000, 0); zstarHush(true);
   try {
     if (hi) {
       if (!CXP.rt) { const gl = renderer.getContext(); CXP.aa = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])) >= 4;   // not every chip smooths the edges of a high-range buffer: there it is drawn larger instead
@@ -9248,7 +9401,7 @@ function cxShoot(m, cv, over) {
       renderer.setViewport(0, 0, d / pr, d / pr); bakeSheet.material = CXP.mat; renderer.render(bakeScene, camera);
     } else { renderer.setRenderTarget(null); renderer.setViewport(0, 0, d / pr, d / pr); renderer.render(scene, picCam); }
     const g = cv.getContext('2d'); g.clearRect(0, 0, px, px); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, canvas.height - d, d, d, 0, 0, px, px);
-  } finally { scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
+  } finally { zstarHush(false); scene.remove(m.root); renderer.setRenderTarget(null); renderer.setViewport(0, 0, picSize.x, picSize.y); renderer.setClearColor(picCol, alpha); }
   CXP.shots++;
 }
 const cxPx = el => Math.round(el.clientWidth * Math.min(3, Math.max(2, dpr())));
@@ -9361,7 +9514,7 @@ function upxStage(id) {
     put(o, x, y, z, s = 1, back) { o.position.set(x, y, z); o.scale.multiplyScalar(s); root.add(lay(o, back)); return o; },
     // Turns a model so that its +y (a craft's nose, an enemy's back) points along `nose` and its +z (its top) as near `top` as that allows.
     aim(o, nose, top) { const y = UPX.v.set(nose[0], nose[1], nose[2]).normalize(), z = UPX.v2.set(top[0], top[1], top[2]); z.addScaledVector(y, -z.dot(y)).normalize(); const x = UPX.v3.crossVectors(y, z), e = UPX.mx.elements; e[0] = x.x; e[1] = x.y; e[2] = x.z; e[4] = y.x; e[5] = y.y; e[6] = y.z; e[8] = z.x; e[9] = z.y; e[10] = z.z; o.quaternion.setFromRotationMatrix(UPX.mx); return o; },
-    ship(flame = 15) { const g = new THREE.Group(); g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow)); if (flame) g.add(part(geo.plane, SHIPM.flame, 8, flame, 1, 0, -12.5, 0)); return g; },
+    ship(flame = 15, extra) { const g = new THREE.Group(); if (extra) { const l = kitMesh('ship-' + extra + 'Glow', ROCKET_KIT[extra + 'Glow'], SHIPM.glow); if (extra === 'burst') l.position.y = -16; g.add(kitMesh('ship-' + extra, ROCKET_KIT[extra], SHIPM.body), l); } g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow)); if (flame) g.add(part(geo.plane, SHIPM.flame, 8, flame, 1, 0, -12.5, 0)); return g; },
     // The ship as a trace of light where it was a moment ago (the warp's afterimage). o: how strong.
     ghost(o) { return new THREE.Mesh(kit('ship', SHIP_KIT.body), UPX.ghosts[o] || (UPX.ghosts[o] = addMat(0x38cfff, o))); },
     shield(ship) { ship.add(part(geo.ball, M.shield, 23, 23, 23)); return ship; },
@@ -9443,7 +9596,7 @@ function upxShoot(id, cv) {
   renderer.getClearColor(UPX.col); const alpha = renderer.getClearAlpha(), time = FXU.fxTime.value, sl = [shipLight.intensity, shipLight.color.getHex(), shipLight.distance], fl = [flashLight.intensity, flashLight.color.getHex(), flashLight.distance], sp = shipLight.position.clone(), fp = flashLight.position.clone(); renderer.getSize(UPX.size);
   const over = UPX.aa ? 1 : 1.5, lit = (L, a) => { if (a) { L.position.set(a[0], a[1], a[2]); L.intensity = a[3]; L.color.setHex(a[4]); L.distance = a[5] || 400; } else L.intensity = 0; };
   try {
-    shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
+    zstarHush(true); shipDim(false); SHIPM.flame.uniforms.power.value = U.flame || 1; FXU.fxTime.value = U.time || 0; lit(shipLight, U.cool); lit(flashLight, U.warm);
     const t = UPX.tint[U.r]; bu.tint.value.setRGB(t[0], t[1], t[2]); bu.hot.value.set(U.hot[0], U.hot[1]); bu.dir.value.set(U.dir[0], U.dir[1]).normalize(); bu.lum.value = U.lum === undefined ? 1 : U.lum;
     const wide = w > h * 1.2 && U.wide, zoom = Math.pow(Math.max(1, w / h), 0.55) * (U.zoom || 1), at = U.at || UPX.at0; cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) / zoom) * 180 / Math.PI;   // a wide picture stands closer, and may look a little to one side (wide)
     cam.position.set((wide ? wide[0] : 0) + at[0], (wide ? wide[1] : 0) + at[1], UPX.D); cam.updateProjectionMatrix(); const bh = 2 * (UPX.D + 1500) * Math.tan(cam.fov * Math.PI / 360) * 1.04; B.position.set(cam.position.x, cam.position.y, -1500); B.scale.set(bh * Math.max(1, cam.aspect), bh, 1);
@@ -9454,7 +9607,7 @@ function upxShoot(id, cv) {
     FXU.glowPass.value = 1; renderer.setRenderTarget(UPX.glow); cam.layers.set(PICG); renderer.render(scene, cam); FXU.glowPass.value = 0;
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, w / pr, h / pr); bakeSheet.material = UPX.mat; renderer.render(bakeScene, camera);
     const g = cv.getContext('2d'); g.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
-  } finally { scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
+  } finally { zstarHush(false); scene.remove(K.root, B, Q.pb, Q.fx, Q.eb, Q.pbB, Q.fxB, Q.ebB); SHIPM.flame.uniforms.power.value = 1; FXU.glowPass.value = 0; FXU.fxTime.value = time; renderer.autoClear = true; renderer.setRenderTarget(null); renderer.setViewport(0, 0, UPX.size.x, UPX.size.y); renderer.setClearColor(UPX.col, alpha);
     shipLight.intensity = sl[0]; shipLight.color.setHex(sl[1]); shipLight.distance = sl[2]; shipLight.position.copy(sp); flashLight.intensity = fl[0]; flashLight.color.setHex(fl[1]); flashLight.distance = fl[2]; flashLight.position.copy(fp); }
   UPX.shots++; UPX.ms = performance.now() - t0;
 }
@@ -9539,7 +9692,7 @@ const UPSHOT = {
   thrust: { r: 0, time: 0.4, wide: [-4, 0], hot: [0.4, 0], dir: [1, 0.04], lum: 0.8, cool: [30, 4, 40, 9000, 0x5fe8ff, 260], build(K) {
     const nose = [0.06, 0.92, -0.38], y = -4;
     K.put(K.aim(K.ghost(0.1), nose, [0.2, 0.1, 0.9]), -37, y, 0, 0.95, true); K.put(K.aim(K.ghost(0.26), nose, [0.36, 0.1, 0.9]), -10, y, 0, 1.02, true);
-    K.put(K.aim(K.ship(12), nose, [0.66, 0.1, 0.75]), 21, y, 8, 1.2);
+    K.put(K.aim(K.ship(12, 'side'), nose, [0.66, 0.1, 0.75]), 21, y, 8, 1.2);
     for (let i = 0; i < 4; i++) K.spark([-2 + i * 5, y + 24 - i * 3.5, 0], 1, 0, 16 - i * 2, 1.2, HIT_RGB, 0.3, i * 0.3, true);
     K.fx('jet', 3, y + 2, 9, 1, 0, 8, 3.6, 0.3, 0, 0, 0.4, 1, [0.6, 0.95, 1]);
   } },
@@ -9565,7 +9718,7 @@ const UPSHOT = {
   dash: { r: 1, time: 0.8, wide: [0, -6], hot: [0.1, 0.3], dir: [0.04, 1], cool: [8, 4, 44, 9000, 0x5fe8ff, 260], build(K) {
     const nose = [0.1, 0.92, -0.38], up = [-0.2, 0.35, 0.9];
     K.put(K.aim(K.ghost(0.09), nose, up), 0, -34, 0, 1.3, true); K.put(K.aim(K.ghost(0.2), nose, up), 2, -16, 2, 1.3, true);
-    K.put(K.aim(K.ship(34), nose, up), 5, 12, 8, 1.4);
+    K.put(K.aim(K.ship(34, 'burst'), nose, up), 5, 12, 8, 1.4);
     K.ring(0, -34, 0, 17, HIT_RGB, 0.6, 0.3, 0, true); K.eshot(-9, -27, 0, 5, true); K.eshot(11, -14, 0, 5, true); K.eshot(-17, -6, -6, 5, true);
     for (let i = 0; i < 6; i++) K.spark([-22 + i * 9 + (i % 2) * 3, 4 + (i * 11 % 23), 0], 0, 1, 9 + (i * 5 % 7), 1.1, HIT_RGB, 0.35, i * 0.3, true);
   } },
@@ -9762,7 +9915,7 @@ const UPSHOT = {
   // Shield Relay: half a dome of light hanging from its beacon over the ship, the enemy's shots stopping on it.
   relay: { r: 1, time: 0.6, wide: [0, 2], lum: 0.6, hot: [0, 0.2], dir: [0.2, 0.98], build(K) {
     const y0 = -15, R = 37, rip = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i === 0 ? -17 : i === 1 ? 16 : 0, i === 0 ? 27 : i === 1 ? 24 : 0, i < 2 ? 0.5 : -99));
-    K.put(K.sheet('dome', relayDome, R * 2, R * 2, { power: 1, low: 0, rip }), 0, y0, -4, 1, true);
+    K.put(K.sheet('dome', relayDome, R * 2, R * 2, { power: 1, low: 0, beat: 0, rip }), 0, y0, -4, 1, true);
     K.put(K.relay(), 0, y0 + R - 1, 4, 1.25); K.light(0, y0 + R - 1, 8, 8, PEARL_RGB, 0.7);
     K.eshot(-19, y0 + 33, 0, 5); K.star(-17.5, y0 + 30, 2, 11, PEARL_RGB, 0.6, 0.8); K.eshot(18, y0 + 30, 0, 5); K.star(16.5, y0 + 27, 2, 11, PEARL_RGB, 0.6, 0.8); K.eshot(33, 36, -10, 5, true); K.eshot(-34, 30, -10, 5, true);
     K.put(K.aim(K.ship(), [0, 0.92, -0.4], [0, 0.4, 0.9]), 0, y0 + 6, 6, 1.0);
@@ -9977,11 +10130,11 @@ function introStep(real) {
 // A hidden screen for trying things out: start on any wave, with any boosters, and with the ship unable to be hit
 // if wanted. Nothing a test run earns is saved. Open it from the title: tap SWARMFALL five times within three seconds, press
 // the ` key, or add ?debug to the address. What was chosen is remembered for next time.
-const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, mothStage: '', attack: '', mod: null, zone: 1, hard: false, simStage: 0 };   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
+const DBG = { hitSound: 'new', wave: 1, up: {}, god: false, intros: false, latch: false, moth: 0, mothStage: '', attack: '', mod: null, zone: 1, hard: false, simStage: 0, star: true };   // star: the zone's star and its light (STAR); off draws as before there was one   // simStage: 0 = by the swarm chosen, 1 to 5 = that training stage   // hard: test runs in hard mode   // zone: the test run's zone (its booster level; picking one also sets the start swarm)   // attack: '', 'wedge' or 'pincer' (the attack groups a test run always sends)   // mod: ship module levels for the test (null until first shown, when the save's are copied in)
 const modsOfSave = () => { const m = {}; for (const x of SHOP) if (meta.up[x.id] > 0) m[x.id] = Math.min(x.cost.length, meta.up[x.id]); return m; };
 try {
   const d = JSON.parse(localStorage.getItem('swarmfall.debug') || 'null');
-  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.mothStage = d.mothStage === true ? 'stars' : CLUMP.says[d.mothStage] ? d.mothStage : ''; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
+  if (d) { DBG.wave = clamp(d.wave | 0, 1, 199); DBG.god = !!d.god; DBG.intros = !!d.intros; DBG.latch = !!d.latch; DBG.moth = clamp(d.moth | 0, 0, MOTH.bench.length - 1); DBG.mothStage = d.mothStage === true ? 'stars' : CLUMP.says[d.mothStage] ? d.mothStage : ''; DBG.hitSound = d.hitSound === 'classic' ? 'classic' : 'new'; DBG.attack = d.attack === 'wedge' || d.attack === 'pincer' ? d.attack : ''; DBG.zone = clamp(d.zone | 0 || 1, 1, ZONES.start.length); DBG.hard = !!d.hard; DBG.star = d.star !== false; DBG.simStage = clamp(d.simStage | 0, 0, SIM.stages.length); for (const u of UP) if (d.up && d.up[u.id] > 0) DBG.up[u.id] = Math.min(u.max, d.up[u.id] | 0);
     if (d.mod) { DBG.mod = {}; for (const x of SHOP) if (d.mod[x.id] > 0) DBG.mod[x.id] = Math.min(x.cost.length, d.mod[x.id] | 0); } }
 } catch (e) {}
 function drawDebug() {
@@ -9998,7 +10151,7 @@ function drawDebug() {
   $('dbgLatch').textContent = 'Latchers: ' + (DBG.latch ? 'lots' : 'usual'); $('dbgMoth').textContent = 'Moths: ' + MOTH.says[DBG.moth]; $('dbgMothStage').textContent = 'Moth stage: ' + CLUMP.says[DBG.mothStage];
   $('dbgHitSound').textContent = 'Hit sound: ' + DBG.hitSound;
   $('dbgAttack').textContent = 'Attack groups: ' + (DBG.attack || 'usual');
-  $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal');
+  $('dbgHard').textContent = 'Mode: ' + (DBG.hard ? 'Hard' : 'Normal'); $('dbgStar').textContent = 'Sun: ' + (STAR.off ? 'off (in the address)' : DBG.star ? 'on' : 'off');
   const seenN = Object.keys(meta.seen).length + Object.keys(meta.seenUp).length; $('dbgSeen').textContent = seenN ? 'Meet everything again (' + seenN + ')' : 'No enemy introduced yet'; $('dbgSeen').disabled = !seenN;
   $('dbgScrap').innerHTML = gem('<span>Add ◆ 1000 (you have ' + meta.scrap + ')</span>');
   dbgField();
@@ -10084,6 +10237,7 @@ $('dbgGod').onclick = () => { DBG.god = !DBG.god; drawDebug(); };
 $('dbgMothStage').onclick = () => { const k = Object.keys(CLUMP.says); DBG.mothStage = k[(k.indexOf(DBG.mothStage) + 1) % k.length]; drawDebug(); };   // off, clumps, stars: the swarm chosen above is a moth stage (trials: clumps of moths that fly by, or stars that kindle and die and the moths that go round them)
 $('dbgMoth').onclick = () => { DBG.moth = (DBG.moth + 1) % MOTH.bench.length; drawDebug(); };   // off, one, a few, a crowd: a test run's ordinary swarms are moths (a trial enemy that is in no real swarm), that many at once
 $('dbgLatch').onclick = () => { DBG.latch = !DBG.latch; drawDebug(); };   // lots: a test run has latchers in every wave, from wave 1
+$('dbgStar').onclick = () => { DBG.star = !DBG.star; drawDebug(); };   // the sun and its light on the hulls, for a look with and without
 $('dbgHard').onclick = () => { DBG.hard = !DBG.hard; drawDebug(); };   // a test run in normal or hard mode (MODES)
 $('dbgAttack').onclick = () => { DBG.attack = DBG.attack === '' ? 'wedge' : DBG.attack === 'wedge' ? 'pincer' : ''; drawDebug(); };   // usual, wedge, pincer: a test run sends that group whenever a wasp, weaver or splitter leaves (from wave 2, when wasps arrive)
 $('dbgIntro').onclick = () => { DBG.intros = !DBG.intros; drawDebug(); };   // on: a test run introduces each kind of enemy the first time it appears in that run
@@ -10734,7 +10888,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { choose, drawHud, rockets, STAR, STARS, zstarStep, zstarSet, zstarSun, planet, planetSet, PLANETS, GLOW, showTitle, ZONES, zstarZone, sun, parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });
