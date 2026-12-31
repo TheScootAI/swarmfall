@@ -991,7 +991,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.dfa0';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.6647';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1181,8 +1181,8 @@ const SFX = {
     if (!limited('whale', 2500)) return; const k = Math.random() < 0.5 ? 'whale1' : 'whale2', r = 0.8 + Math.random() * 0.24;
     if (sting(k, 0, near ? 1 : 0.8, r)) { if (Math.random() < 0.65) sting(k === 'whale1' ? 'whale2' : 'whale1', 2.6 + Math.random() * 1.2, 0.3, 0.92 + Math.random() * 0.2); return; }
     const v = near ? 0.09 : 0.06, f = 150 + Math.random() * 40; tone('sine', f, f * 1.7, 0.7, v); tone('sine', f * 1.7, f * 1.15, 0.9, v * 0.8, 0.5); if (near) tone('sine', f * 2, f * 3.1, 0.6, v * 0.35, 0.1); },   // near: one that has been hurt
-  // The moth swarm (the owner: "we need some ambient sound like we did for the rays"): soft wings beating, coming near and going off, a new one before the last has faded; and now and then a faint glassy shimmer. Drafts, made by tools/moth-sound.py.
-  moths(n, high) { if (!limited(high ? 'mothhi' : 'moths', 1500)) return; const v = Math.min(1.2, 0.7 + n * 0.02); if (sting(high ? 'moth2' : 'moth1', 0, v, 0.9 + Math.random() * 0.22)) return; if (high) tone('sine', 660, 655, 1.4, 0.02); else noise(1.6, 0.02, 1100, 0.7); },   // n: how many moths are on the field; high: the shimmer
+  // The moths talk (the owner: "In real life they sound like a squeek toy!", "Maybe they are squeeking to each other?"): one to three squeaks from where the moth is, a big one lower and a small one higher; far: the answering voice, higher and mostly echo. Made by tools/moth-sound.py.
+  squeak(x, size, n, far) { const v = far ? 0.8 : 1, p = clamp(1.04 / Math.pow(size, 0.6), 0.72, 1.4); let d = 0; for (let i = 0; i < n; i++) { const q = p * (0.95 + Math.random() * 0.1); if (!sting(far ? 'squeakfar' : Math.random() < 0.5 ? 'squeak1' : 'squeak2', d, v * (0.75 + Math.random() * 0.25), q, (x / W - 0.5) * 1.2)) { tone('sine', 430 * q, 280 * q, 0.12, 0.03 * v, d); tone('sine', 780 * q, 930 * q, 0.13, 0.04 * v, d + 0.14); } d += (0.34 + Math.random() * 0.14) / q; } },
   split() { if (limited('d', 170)) { tone('triangle', 520, 980, 0.09, 0.1); tone('triangle', 660, 1240, 0.1, 0.08, 0.06); } },
   heal() { tone('sine', 520, 1040, 0.2, 0.3); },
   card() { tone('triangle', 520, 520, 0.1, 0.3); tone('triangle', 660, 660, 0.1, 0.3, 0.08); tone('triangle', 880, 880, 0.18, 0.3, 0.16); },
@@ -1278,7 +1278,7 @@ const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catc
 // first touch; until they have, or if they cannot (no files beside the page, or ?music=off), the synth sounds stand in
 // and nothing else changes. Each theme is a minute long and has a fade at each end, so it is laid over itself:
 // each copy starts MUSIC.xfade seconds before the last one ends, which hides the join.
-const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3', moth1: 'audio/moth1.mp3', moth2: 'audio/moth2.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.13, whale2: 0.155, whalesad: 0.175, moth1: 0.11, moth2: 0.08 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
+const MUSIC = { files: { shuttle: 'audio/shuttle.mp3', dock: 'audio/dock.mp3', station: 'audio/station.mp3', training: 'audio/training.mp3', title: 'audio/title.mp3', wave: 'audio/wave.mp3', depart: 'audio/depart.mp3', latch: 'audio/latch.mp3', boss: 'audio/boss.mp3', engine: 'audio/engine.mp3', prochaos: 'audio/prochaos.mp3', prorewind: 'audio/prorewind.mp3', prowind: 'audio/prowind.mp3', whale1: 'audio/whale1.mp3', whale2: 'audio/whale2.mp3', whalesad: 'audio/whalesad.mp3', squeak1: 'audio/squeak1.mp3', squeak2: 'audio/squeak2.mp3', squeakfar: 'audio/squeakfar.mp3' }, vol: { shuttle: 0.55, dock: 0.55, station: 0.3, training: 0.3, title: 0.32, wave: 0.3, depart: 0.45, latch: 0.6, boss: 0.55, engine: 0.3, prochaos: 0.4, prorewind: 0.4, prowind: 0.5, whale1: 0.13, whale2: 0.155, whalesad: 0.175, squeak1: 0.13, squeak2: 0.13, squeakfar: 0.12 }, fade: 1.2, xfade: 4 };   // wave to engine: made with ElevenLabs
 const THEMES = ['title', 'station', 'training', 'prochaos', 'prorewind'], MU = { buf: {}, th: {}, pro: false };   // pro: the prologue's files are wanted
 const musicOff = /[?&]music=off\b/.test(location.search) || location.protocol === 'file:';   // a page opened as a file (the tests) cannot fetch its neighbours: it would only log an error
 // The files start downloading as soon as the page opens, the title theme first (it is the first heard): on a phone
@@ -1300,7 +1300,7 @@ function proMusic(on) {
   if (on) { musicQ.unshift(...PRO_FILES); musicNext(); }   // next in line, behind whatever is on its way
 }
 if (!musicOff) {
-  musicQ.push('title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training', 'whale1', 'whale2', 'whalesad', 'moth1', 'moth2'); musicNext();   // the title theme is on its way before anything can go ahead of it
+  musicQ.push('title', 'wave', 'shuttle', 'engine', 'depart', 'latch', 'station', 'boss', 'dock', 'training', 'whale1', 'whale2', 'whalesad', 'squeak1', 'squeak2', 'squeakfar'); musicNext();   // the title theme is on its way before anything can go ahead of it
   if (proAllowed()) proMusic(true);
 }
 function musicLoad() {
@@ -1311,9 +1311,9 @@ function musicLoad() {
   }
 }
 // A one-shot cue. Returns false when its file is not there, so the caller can play the synth sound instead.
-function sting(k, d = 0, vol = 1, rate = 1) {   // d: seconds to wait before it plays; vol: a share of its usual loudness; rate: faster and higher, or slower and lower
+function sting(k, d = 0, vol = 1, rate = 1, pan = 0) {   // d: seconds to wait before it plays; vol: a share of its usual loudness; rate: faster and higher, or slower and lower; pan: from the left (-1) or the right (1)
   if (!AC || meta.mute || !MU.buf[k]) return false;
-  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = MU.buf[k]; s.playbackRate.value = rate; g.gain.value = MUSIC.vol[k] * vol; s.connect(g); g.connect(AC.destination); s.start(AC.currentTime + d); } catch (e) { return false; }
+  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = MU.buf[k]; s.playbackRate.value = rate; g.gain.value = MUSIC.vol[k] * vol; s.connect(g); if (pan && AC.createStereoPanner) { const q = AC.createStereoPanner(); q.pan.value = clamp(pan, -1, 1); g.connect(q); q.connect(AC.destination); } else g.connect(AC.destination); s.start(AC.currentTime + d); } catch (e) { return false; }
   return true;
 }
 // Once a frame: the station theme plays while the station is on screen and sound is on, and fades out otherwise.
@@ -3423,7 +3423,8 @@ const CLUMP = {
   room: 23.5, long: 1.15, roam: [4, 0.9, 1.9], swap: [0.8, 1.8], size: [0.92, 1.08], pull: 3, catchUp: 95, quick: 6, flutter: 0.42, apart: 26, push: [800, 170], lean: 1.1,
   open: [0.6, 1, 1.2], wide: 0.45, rest: 0.8, shut: 1.5, start: [95, 210], near: 80, hp: 0.66, amber: [0.05, 1, 10], few: 7, hurry: [2.2, 6], first: 0.2, cap: 90,
   fire: { first: 2.6, every: [0.65, 1.2], most: 2, from: 34, to: 0.54 },
-  wings: [3.6, 4.8], shimmer: [8, 13],   // seconds from one sound of wings to the next (each lasts 8, so they run into each other), and from one shimmer to the next (SFX.moths)
+  // The owner: "It plays the "main" squeak a bit to much and the "amswering" squeak to little": so the first squeaks once, seldom twice (`twice`), and is always answered, in the other voice (higher, more echo), up to `back` times. Then: "And overall a bit fewer squeaks": `every` from [1.9, 3.2], and fewer thirds.
+  talk: { every: [2.8, 4.6], answer: [0.3, 0.6], say: 0.45, twice: 0.15, back: 3, reply: 1, third: 0.4, far: 0.2 },   // the moths squeak to each other: seconds between two exchanges; how long after the last squeak the answer comes; seconds a squeak takes; how often one is answered, a third joins in, and one of those far below does
   far: [{ clumps: 24, n: 8, z: [-1900, -2200], size: [0.2, 0.26], speed: [15, 19], loose: 17, haze: [0.8, 1] }, { clumps: 14, n: 8, z: [-1100, -1350], size: [0.36, 0.44], speed: [27, 33], loose: 25, haze: [0.42, 0.58] }, { clumps: 7, n: 8, z: [-560, -680], size: [0.58, 0.68], speed: [44, 52], loose: 33, haze: [0.12, 0.24] }] };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
@@ -6251,7 +6252,7 @@ function mothDust(e) {
 // two would run into each other, or would leave too narrow a way through the ship's rows, is thrown away and rolled again (clumpPlan). Nothing on it asks where the ship is.
 // CLUMPS.list: the clumps. s: how far down its middle is; at: when it sets off, on CLUMPS.t; slots (sx, sy) and who sits in each (who); open: how far a hit has opened it; pack: how far those left have drawn together.
 const CLUMPS = { on: false, t: 0, n: 0, list: Array.from({ length: 16 }, () => ({ n: 0, pace: 0, in: 0, out: 0, a: 0, k: 0, ph: 0, len: 0, wide: 0, at: 0, tIn: 0, tOut: 0, s: 0, sent: 0, live: 0, open: 0, rest: 0, swapT: 0, shot: 0, lost: 0, mx: 0, my: 0, sx: new Float32Array(8), sy: new Float32Array(8), who: Array(8).fill(null) })),
-  live: 0, up: 0, most: 0, sent: 0, left: 0, wingT: 0, highT: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false };   // live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
+  live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0, ansT: 0, ansN: 0, ansC: null, said: 0, answered: 0, main: 0, back: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false };   // live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
 // Is swarm n the moth swarm? Those in CLUMP.on are, in any run; a test run whose bench says "Moth stage: clumps" has it on the swarm chosen there too, and "stars" puts the star stage there instead. A real run never reads the setting.
 const clumpWave = n => !isBossWave(n) && !chaseWave(n) && (G.test && DBG.mothStage && n === DBG.wave ? DBG.mothStage === 'clumps' : CLUMP.on.includes(n));
 // Where a clump's line is at height y: from its way in to its place in the ship's rows, winding, and straighter as it nears them.
@@ -6288,7 +6289,7 @@ function clumpPlan() {
   for (Z.tries = 1; Z.tries < 200; Z.tries++) { for (let i = n - 2; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i), q = o[i]; o[i] = o[j]; o[j] = q; } Z.mirror = Math.random() < 0.5; clumpRoll(); if (clumpTest()) return; }
 }
 function clumpBegin() {
-  const Z = CLUMPS; Object.assign(Z, { on: true, t: -CLUMP.first, live: 0, up: 0, most: 0, sent: 0, left: 0, wingT: 0, highT: 4, fireT: CLUMP.fire.first, turn: 0, flinches: 0, whole: 0, paid: 0 }); clumpPlan(); G.flights = 1;
+  const Z = CLUMPS; Object.assign(Z, { on: true, t: -CLUMP.first, live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0.8, ansT: 0, ansN: 0, ansC: null, fireT: CLUMP.fire.first, turn: 0, flinches: 0, whole: 0, paid: 0 }); clumpPlan(); G.flights = 1;
   for (const c of Z.list) { c.sent = c.live = c.open = c.rest = c.shot = c.lost = c.mx = c.my = 0; c.swapT = rand(...CLUMP.swap); c.s = clumpFrom(c); c.who.fill(null); }
 }
 function clumpJoin(c) {   // one more of its moths, above the top edge
@@ -6308,7 +6309,16 @@ function clumpFly(e, dt) {
   const q = Math.min(1, C.quick * dt); m.cx += (slope * c.pace + ex - m.cx) * q; m.cy += (c.pace + ey - m.cy) * q;
   const bend = (clumpX(c, y + 40) - 2 * clumpX(c, y) + clumpX(c, y - 40)) / 1600 * c.pace; m.lean = clamp(bend * C.lean, -0.5, 0.5);
   if (m.mode === 'open') { m.ot += dt; if (!m.fired && m.ot >= F.brake + F.warn) { m.fired = true; mothFan(e); } if (m.ot >= F.brake + F.warn + F.after) { m.mode = 'roam'; m.gl = 0; } }
-  e.z = e.y < -14 ? -100 : 0;   // above the top edge nothing reaches it, and it reaches nothing
+  e.z = e.y < -10 ? -100 : 0;   // above the top edge nothing reaches it, and it reaches nothing (a little inside the edge at -14: it has yet to move this frame)
+}
+// They squeak to each other: one says something, and one of another clump (or of its own, if there is no other in view) answers; a third may join in. The one that squeaks gives a hop, so that it can be seen who it was.
+function clumpSay(not, reply) {   // one in view squeaks, of any clump but `not`. Returns its clump
+  const Z = CLUMPS; let e = null, n = 0; for (let i = 0; i < Z.n; i++) { const o = Z.list[i]; if (!o.live || (o === not && Z.up > 1)) continue; for (let j = 0; j < o.n; j++) { const m = o.who[j]; if (m && !m.dead && m.y > 24 && m.y < H - 20 && !(m.emp > 0) && Math.random() * ++n < 1) e = m; } }
+  if (!e) return null; const T = CLUMP.talk, k = reply ? 1 + Math.floor(Math.random() * T.back) : Math.random() < T.twice ? 2 : 1; if (reply) Z.back += k; else Z.main += k; SFX.squeak(e.x, e.sz, k, reply); if (e.mo.mode !== 'open') e.mo.hop = -rand(...MOTH.hop.lift); Z.said++; Z.ansT = k * CLUMP.talk.say + rand(...CLUMP.talk.answer); return e.mo.cl;
+}
+function clumpTalk(dt) {
+  const Z = CLUMPS, T = CLUMP.talk; if (Z.ansN > 0) { if ((Z.ansT -= dt) <= 0) { const c = clumpSay(Z.ansC, true); if (c) { Z.answered++; Z.ansC = c; } Z.ansN = c && Z.ansN === 2 && Math.random() < T.third ? 1 : 0; if (!Z.ansN) { Z.talkT = rand(...T.every); if (Math.random() < T.far) SFX.squeak(rand(W), 0.8, 1 + Math.floor(rand(2)), true); } } return; }
+  if ((Z.talkT -= dt) > 0) return; const c = clumpSay(null, false); Z.ansC = c; if (c && Math.random() < T.reply) Z.ansN = 2; else Z.talkT = rand(...T.every);
 }
 // Whose turn it is to fire: a clump that has not for longest, and in it one of those in front.
 function clumpFire(dt) {
@@ -6328,7 +6338,7 @@ function clumpStep(dt) {
   Z.live = live; Z.up = up; if (up > Z.most) Z.most = up; Z.t += dt * (live <= C.few && clumpHurry() ? C.hurry[live ? 0 : 1] : 1);
   for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (Z.t < c.at) continue; if (i >= Z.base && !c.sent && G.waveT > C.until) { Z.n = i; break; } if (c.sent < c.n) clumpJoin(c); if (c.sent) c.s += c.pace * dt; }   // (one a frame, still above the top edge)
   clumpFire(dt);
-  if (live || wait) { if ((Z.wingT -= dt) <= 0) { SFX.moths(live, false); Z.wingT = rand(...C.wings); } if ((Z.highT -= dt) <= 0) { SFX.moths(live, true); Z.highT = rand(...C.shimmer); } }
+  clumpTalk(dt);
   if (!wait) G.flights = 0; if (G.waveT > C.cap) { G.flights = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.mo) { e.mo.cl.who[e.mo.slot] = null; despawn(e); Z.left++; } } }   // (a stray knocked out or turned on its own kind never holds the swarm up)
 }
 // What one that was shot leaves (killEnemy leaves nothing for it: e.bare): seldom a piece of amber, always one from the last of a clump that was shot whole, and no more than so many in all; and a repair cross as seldom as from any enemy.
