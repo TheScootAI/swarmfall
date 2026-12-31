@@ -112,6 +112,14 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #bossbar.final::after{left:66.67%}
 #bossbar.ph2 i{background-color:#c77dff}
 #bossbar.ph3 i{background-color:#f6dcff}
+/* The boosters this run has, small, in one row in the lower left of the field, under the ship's tail (the owner; "One row"). It never grows a second row: with more
+   than fit, they shrink. Sized by the field (--fh), so it stays clear of the ship on every screen; see-through, with nothing red in it. */
+#kitbar{--rgb:226,231,255;--enemy:currentColor;--k:calc(var(--fh) * .0283);--w:min(var(--k),calc((var(--fw) - 48px) / var(--n,1)));position:absolute;left:calc((var(--colw) - var(--fw)) / 2 + 24px);
+  bottom:calc(var(--ftop) + var(--fh) * .016 - var(--safe-bottom));display:flex;align-items:flex-end;height:var(--k);opacity:.75;pointer-events:none}
+#kitbar span{position:relative;flex:none;width:var(--w);color:rgb(var(--rgb))}
+#kitbar .upic{width:calc(var(--w) * .92);height:calc(var(--w) * .92)}
+#kitbar b{position:absolute;right:0;bottom:-3px;font:700 max(8px,calc(var(--w) * .42))/1 var(--display);color:#fff;text-shadow:0 0 2px #03051a,0 0 2px #03051a,0 1px 2px #03051a}   /* its level, from 2 up */
+#hud[hidden]~#kitbar{display:none}
 #toast{position:absolute;left:0;right:0;top:32%;text-align:center;font:700 1.9rem/1.1 var(--display);letter-spacing:.14em;
   color:var(--ink);text-shadow:0 2px 1px rgba(3,5,22,.9),0 0 18px rgba(95,232,255,.5);opacity:0;pointer-events:none;padding-inline:16px}
 #toast.go{animation:toast 1.7s ease-out both}
@@ -213,7 +221,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ink
 #scrim{display:none;position:fixed;inset:0;height:var(--bgh,var(--sh));pointer-events:none;   /* opaque behind the header and the dock bar; between them the scene shows, a little dimmed */
   background:linear-gradient(180deg,var(--s-bar) 0,var(--s-bar) calc(var(--safe-top) + 52px),rgba(5,7,22,.24) calc(var(--safe-top) + 76px),rgba(5,7,22,.24) calc(100% - 150px),var(--s-bar) calc(100% - 84px - var(--safe-bottom)))}
 #ui.menu #scrim{display:block}
-#ui.menu :is(#hud,#toast,#simFx){visibility:hidden}   /* nothing of the game's own words shows between the header and the deck */
+#ui.menu :is(#hud,#kitbar,#toast,#simFx){visibility:hidden}   /* nothing of the game's own words shows between the header and the deck */
 #ui.menu #fb{top:4px}   /* beside the screen's header, wherever the HUD is */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:auto;overflow-y:auto;touch-action:pan-y;
   padding-left:var(--gut-l);padding-right:var(--gut-r)}
@@ -764,6 +772,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
       <div class="hud-r"><span id="scrap"><svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg><b id="scrapN">0</b></span><button id="btnPause" class="btn" aria-label="Pause">II</button></div>
       <div id="bossbar" hidden><i></i></div>
     </header>
+    <div id="kitbar" aria-hidden="true"></div>
     <div id="toast" aria-live="polite"></div>
     <div id="scrim"></div>
 
@@ -980,7 +989,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.c9cb';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.6343';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1651,7 +1660,7 @@ const M = {
   
   beamAim: aimMat(ENEMY_RED), beamOn: beamMat(ENEMY_RED, 0xffd9dd, 6, FX_ORDER.enemy, 10), beamCore: basic(0xffffff),   // 6 is BEAM_HALF, what a beam hits. beamOn draws its own white-hot core, so beamCore's meshes are never drawn (below)
  
-  cubeFin: glowMat(0xeee4ff, 1),   // the Fracture Cube's last stand: a thin pale violet-white ring
+  cubeFin: glowMat(0xeee4ff, 1),   // the Cubecoon's last stand: a thin pale violet-white ring
   triShield: addMat(0xd8fff6, 0),   // the Triad core's shield while its guards spin: a thin pale teal-white ring, no halo
   siegeCore: glowing(basic(0xfff1c0)), finalCore: glowing(basic(0xfff1c0)), finalAura: glowMat(0xf6dcff, 0),   // the Swarm Queen's open heart (white-hot, as the Siege Beetle's) and its berserk glow, a thin pale pink-white ring: never red, gold, green or a blue halo
   eye: basic(0xffffff), elite: basic(0xd92840), elite2: basic(0xa874ea), elite3: basic(0xe244c4),   /* an elite's ring: a little duller than enemy fire, and no halo */
@@ -2313,11 +2322,24 @@ const ship = new THREE.Group(), SHIP_KIT = (() => { const P = Math.PI, W0 = 0xf2
         ['cyl', D, 1, 8.6, 1, 14.9, -5.4, 0.5, 0, 0, 0, 'metal'], ['spike', W0, 1, 2.4, 1, 14.9, 1.3, 0.5, P, 0, 0, 'paint'], ['collar', B, 1.25, 1.4, 1.25, 14.9, -4, 0.5, 0, 0, 0, 'paint'],
         ['bell', D, 2.1, 3.6, 2.1, 2.3, -12.4, 0, 0, 0, 0, 'metal'])],
     glow: [['drop', 0x9ff3ff, 1.5, 3.8, 1.2, 0, 5.4, 2.6], ...both(['oct', 0x9ff3ff, 0.9, 0.9, 0.9, 14.9, -10.6, 0.6], ['oct', 0xbff6ff, 1.2, 1, 1.2, 2.3, -13.2, 0])] }; })();
+// Little extra rockets, so the player sees what is fitted (the owner: "For the side boosters and burst boosters add a liitle extra rocket to the ship so
+// the player knows the are enabled"): Side Thrusters is one on each side of the nose, pointing outward; Burst Thrusters one on each side of the
+// engines, pointing back. Their nozzles are lit while that warp is ready and dark while it recharges (shipRockets). Looks only: shipHit() knows nothing of them.
+const ROCKET_KIT = (() => { const P = Math.PI, Q = P / 2, W0 = 0xf2f4ff, B = 0x38cfff, D = 0x232a55, H = 0x9ff3ff;
+  return { side: both(['cyl', W0, 1.9, 4.6, 1.9, 5.6, 6.4, 1, Q, 0, 0, 'paint'], ['collar', B, 2.2, 1.3, 2.2, 6.6, 6.4, 1, Q, 0, 0, 'paint'], ['bell', D, 2.3, 3, 2.3, 9.2, 6.4, 1, Q, 0, 0, 'metal']), sideGlow: both(['drop', H, 1.5, 2.6, 1.5, 11.4, 6.4, 1, Q, 0, 0]),
+    burst: both(['cyl', W0, 1.9, 8, 1.9, 6.6, -8.4, 2.4, 0, 0, 0, 'paint'], ['spike', B, 1.9, 3.4, 1.9, 6.6, -2.7, 2.4, P, 0, 0, 'paint'], ['collar', B, 2.2, 1.4, 2.2, 6.6, -10.4, 2.4, 0, 0, 0, 'paint'], ['bell', D, 2.3, 3.2, 2.3, 6.6, -13.6, 2.4, 0, 0, 0, 'metal']), burstGlow: both(['drop', H, 1.5, 3.4, 1.5, 6.6, 0, 2.4]) }; })();
 // Its materials are its own (the same shaders as the rest, so nothing more to build): while it cannot be hurt it turns dim and back (shipDim).
 const SHIPM = { body: foeMat(1.1), glow: glowing(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), flame: flameMat() };
 function shipDim(on) { SHIPM.body.color.setHex(on ? 0x1c3a5c : 0xffffff); SHIPM.body.envMapIntensity = on ? 0.3 : 1.1; SHIPM.glow.color.setHex(on ? 0x2f5f78 : 0xffffff); SHIPM.flame.uniforms.power.value = on ? 0.3 : 1; }
 ship.name = 'ship'; ship.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow));
 const flame = part(geo.plane, SHIPM.flame, 8, 12, 1, 0, -12.5, 0); ship.add(flame);
+const rockets = (() => { const m = (k, g) => kitMesh('ship-' + k, ROCKET_KIT[k], g ? SHIPM.glow : SHIPM.body), o = { side: m('side'), sideGlow: m('sideGlow', true), burst: m('burst'), burstGlow: m('burstGlow', true) }; for (const k in o) { o[k].visible = false; ship.add(o[k]); } o.burstGlow.position.y = -16; return o; })();
+// Which rockets show, and whether their nozzles are lit: a flare as they fire, dark while they recharge, then a small steady flame.
+function shipRockets(room) {
+  const o = rockets, side = !room && S.warp > 0, up = !room && !!S.burst, f = 1 + 0.12 * Math.sin(G.time * 34), sf = side && P.sideCd > 0 ? P.sideCd - WARPH.cool[Math.min(4, S.warp) - 1] + 0.25 : 0, uf = up && P.vertCd > 0 ? P.vertCd - WARPH.vert + 0.25 : 0;
+  o.side.visible = side; o.sideGlow.visible = side && (sf > 0 || !(P.sideCd > 0)); o.sideGlow.scale.x = sf > 0 ? 1 + sf * 2 : 0.97 + 0.03 * f;
+  o.burst.visible = up; o.burstGlow.visible = up && (uf > 0 || burstReady()); o.burstGlow.scale.y = uf > 0 ? 1 + uf * 9 : f;
+}
 const shieldMesh = part(geo.ball, M.shield, 23, 23, 23); ship.add(shieldMesh);
 scene.add(ship);
 // The space station: a domed hub with a glass cupola, a docking arm and a gold port above and below, a slowly turning ring of cabins and two
@@ -2766,7 +2788,7 @@ const ET = {
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
   ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
-  cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Fracture Cube: hp is all of its pieces together
+  cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Cubecoon: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
   siege: { hp: 700, r: 34, col: [0.18, 0.84, 0.71], boss: true },     // the Siege Beetle: its shell stops most damage, so it needs less health
   triad: { hp: 1000, r: 20, col: [0.75, 0.97, 0.93], boss: true },       // the Triad: its centre core, the only part that can be hurt; hp is the whole fight
@@ -2819,14 +2841,14 @@ const wavesToShuttle = n => { let k = 0; while (!shuttleAfter(n + k)) k++; retur
 // of a narrow phone, where the full one would run into the scrap count.
 const BOSSES = [
   { type: 'boss', name: 'Hive Core', short: 'Core', down: 'CORE DESTROYED', tip: '' },
-  { type: 'cube', name: 'Fracture Cube', short: 'Cube', down: 'CUBE DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
+  { type: 'cube', name: 'Cubecoon', short: 'Cubecoon', down: 'CUBECOON DESTROYED', tip: 'Step round its squares. The last piece glows: wait for the glow to fade.' },
   { type: 'warden', name: 'Beam Warden', short: 'Warden', down: 'WARDEN DESTROYED', tip: 'Its beams hem you in. Stay in the gap and shoot its ships.' },
   { type: 'siege', name: 'Siege Beetle', short: 'Beetle', down: 'BEETLE DESTROYED', tip: 'It shakes, then slams down and lets beetles loose. Shoot the glow when it opens.' },
   { type: 'triad', name: 'Triad', short: 'Triad', down: 'TRIAD DESTROYED', tip: 'Hit the core in the middle. Dots close in on you; hurt, it bounces off the walls.' },
   { type: 'final', name: 'Swarm Queen', short: 'Queen', down: 'QUEEN DESTROYED', tip: 'Three phases: armour, then beams, then a berserk last stand.', final: true },
 ];
 const bossFor = n => BOSSES[(bossNo(n) - 1) % BOSSES.length];
-// Fracture Cube. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
+// Cubecoon. share: the part of the whole fight's health each body has, by generation (1 whole, 2 halves,
 // 4 quarters: 0.4 + 2 × 0.15 + 4 × 0.075 = 1). size and r: model scale and hit radius. speed: how fast halves
 // and quarters drift. floor: how far down the screen they may come, as a share of its height, so they stay out
 // of the ship's rows. born: seconds a new piece cannot be hurt, so one shot cannot run through all three sizes.
@@ -2983,7 +3005,7 @@ const TRIAD = { orbit: 50, guard: 0.66, spin: 0.9, gap: 1.5, keep: 3, coreHp: 0.
 // rest seconds before the next pair: a lancer walled in by mites (wardenLancer) while fewer than lancers[visit] are out,
 // otherwise a pack of `pack` mites (more a visit) down the ship's lane.
 // p3, 'Berserk': it glows and sweeps wider and faster (sway: pace, reach). Its attacks take turns, gap seconds apart:
-// a square (the Fracture Cube's, n by n balls `sq.gap` apart at `sq.speed` of a ball's pace), another, then a charge like the
+// a square (the Cubecoon's, n by n balls `sq.gap` apart at `sq.speed` of a ball's pace), another, then a charge like the
 // Siege Beetle's: it shakes for `aim` seconds (following the ship for the first `follow` of that, then holding still over
 // its lane), dives at `speed`, drifting toward the ship at most `drift` from where it held, and climbs straight back
 // (`backFast` while level with the ship's rows, then `back`). Below `rage` of its whole health its clock runs `fast` times as
@@ -3064,7 +3086,7 @@ const CHASE = {
   // hop: seconds between two moves of one. When its ray dies each leaves from wherever it is, at once, slowly and its own way (the owner: "fly off in different directions slowly when a ray dies. I don't like how they bunch up first"):
   // part: seconds until its light is gone; away: how fast it ends up going; ease: how gently it gets there (a second's share).
   glim: { pool: 170, per: [9, 13], low: [6, 8], loose: 0.6, behind: [34, 150], wide: 34, beside: [60, 84], alone: 0.12, drift: 26, hop: [1.6, 6], part: [4, 5.6], away: [20, 34], ease: 1.1 },
-  ram: 0.25, pay: [[1], [2], [2, 2]], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. pay: what its rings are worth: a young one's, a grown one's, and a great one's (at least `great` in size). The owner: "Have then drop the good amber when they die. The bigger ones maybe even dropping two?"
+  ram: 0.25, pay: [[1], [1], [2]], great: 0.92,   // ram: the share of its health it loses to a confused enemy that rams it. pay: what its rings are worth: a young one's, a grown one's, and a great one's (at least `great` in size). The owner: "Have then drop the good amber when they die. The bigger ones maybe even dropping two?" Then, with upgrades: "It might be a bit much ... it felt like easy money", so it came down from [2] and [2, 2]
 };
 const chaseWave = n => CHASE.on.includes(n) && !isBossWave(n);
 const SKIP_SCRAP = 10;   // scrap for passing up a booster
@@ -3156,8 +3178,8 @@ const PAD = { dead: 0.2, curve: 1.5, used: 0.5, nav: 0.55, repeat: [0.4, 0.14], 
     slam:       { weak: 0.9,  strong: 1,    ms: 400, gap: 0.5 },                // and its slam
     beamCharge: { weak: 0.15, strong: 0.05, ms: 250, gap: 0.8 },                // the Beam Warden's lines appear
     beam:       { weak: 0.3,  strong: 0.45, ms: 380, gap: 0.8 },                // and its beams come on
-    stand:      { weak: [0.12, 0.55], strong: [0, 0.5], ms: 170, gap: 0.15 },  // the Fracture Cube's last piece shaking
-    crack:      { weak: 0.6,  strong: 0.8,  ms: 300, gap: 0.3, phone: 80 },     // a boss body breaks (the Fracture Cube splitting)
+    stand:      { weak: [0.12, 0.55], strong: [0, 0.5], ms: 170, gap: 0.15 },  // the Cubecoon's last piece shaking
+    crack:      { weak: 0.6,  strong: 0.8,  ms: 300, gap: 0.3, phone: 80 },     // a boss body breaks (the Cubecoon splitting)
     standBlast: { weak: 0.8,  strong: 0.9,  ms: 350, gap: 0.5, phone: 90 },     // the last piece fractures into splitters
     bossDie:    { weak: 0.8,  strong: 1,    ms: 2500, gap: 2, phone: 200 },     // a boss's death, as long as its slow-motion scene
   } };
@@ -3441,7 +3463,7 @@ const DRONE = { turn: [1.4, 1.6, 1.8], cone: 0.61, max: 1.0, look: 300, speed: 1
 const SEEKER = { wait: [1.5, 1, 0.5], dmg: 2, fuse: 4, r: 38 };
 const DRONES = { shots: 0, aimed: 0, hits: 0 };   // counts for the tests and for tuning
 const enterPace = () => Math.min(ENTER.max, 1 + ENTER.faster * (Math.max(1, G.wave) - 1));
-// A boss's death scene (the Hive Core, the last piece of the Fracture Cube, the Beam Warden): time slows and
+// A boss's death scene (the Hive Core, the last piece of the Cubecoon, the Beam Warden): time slows and
 // smaller blasts follow the first, then time eases back. The camera does not move: the owner tried a push-in
 // and found the slow motion enough.
 // Times are real seconds. slow: how fast game time runs at its slowest. blastEvery: gap between the
@@ -3619,13 +3641,13 @@ const CODEX = {
       threat: 'Zigzags side to side as it dives, so it is hard to line up with or dodge. From swarm 8 it fires one slow ball at you on the way down.',
       beat: 'Shoot it while it sits. Once it dives, wait where its weave crosses the middle.' },
     splitter: { where: 'Mixed into any row from swarm 8 on.',
-      threat: 'Fast diver: a cubecoon with a mite in each half. When destroyed it breaks into those two mites, which dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
+      threat: 'Fast diver: a silk-wound cube with a mite in each half. When destroyed it breaks into those two mites, which dive out to either side. From swarm 8 it fires one slow ball at you as it dives.',
       beat: 'Kill it high up so its two mites have farther to fall.' },
     elite: { where: 'Any ordinary enemy can turn up as an elite from swarm 8. About one in 25 then, and more every swarm: four in ten by swarm 20, and every enemy from hive 2. Marked by a red ring; in hive 2 the ring is violet and the enemy has twice an elite\'s health, with fewer of them on the screen; from swarm 45 some wear a magenta ring and have twice a violet one\'s health.',
       stats: ['Health 3× (violet 6×, magenta 12×)', 'Amber: one piece worth 3, as often as the enemy underneath pays', 'Repair drop 2%, at most one a swarm'],
       threat: 'Same moves as the enemy underneath, but takes three times as many hits.',
       beat: 'Worth the effort: its amber is worth 3, and it may drop a green repair cross if you are damaged. An elite triplet\'s copies and an elite splitter\'s mites keep the ring.' },
-    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they drift away, each by itself, until their light is gone.', scrap: 'Every time. Two pieces worth 2 from a big one, one worth 2 from a smaller one, one worth 1 from a young one',
+    ray: { where: 'Only on swarm 9, the great migration. There is no formation: a herd of them comes from behind and from the lower sides, passes under your ship, rises ahead of it and swims on out of the top. Some have a young one beside them. The little lights that feed on their wings and drift along behind them are glimmers: harmless, and nothing hits them. When their ray dies they drift away, each by itself, until their light is gone.', scrap: 'Every time. One piece worth 2 from a big one, one worth 1 from the others',
       threat: 'A giant, up to a third of the field wide, and peaceful. Dim ones are still below you: nothing can hit them and they cannot touch you. They never leave the herd, but now and then one curls its tail, the barb at its end glows red, and it lashes a stinger at where you are. Every other time a big one throws a missile instead, which follows you and can be shot down. Hurt one and it stings back sooner. The young ones never do. Its escort of mites peels off, one or two at a time, and dives.',
       beat: 'Its tail does not count: shoot the body and the wings. A stinger flies straight, so once it is on its way a small step aside is enough. The swarm ends when the herd has gone by, whether you shoot them or not.' },
     beetle: { where: 'Takes some top-row spots from swarm 10, and replaces the wasps in the top row from swarm 14.', scrap: 'One piece worth 2, half the time',
@@ -3646,7 +3668,7 @@ const CODEX = {
       threat: ['A fan of seven balls spread across the screen.', 'A burst of four aimed balls plus two homing missiles.', 'Five ships released one at a time into separate lanes.', 'A ring of fourteen balls in every direction.'],
       beat: 'Below about a third of its health it attacks half again as fast, so save nothing for the end. Its shots in flight keep coming after it dies.',
       later: 'Much tougher each time. On its second visit its fan is 15 balls, its ring 22, and it releases 10 ships, some of them weavers, and a latcher among them. Its missile turn throws 6 missiles out wide: shots pass through them until they turn down on you (8 on the next visit). Each new boss you destroy unlocks a module at the Upgrade bay.' },
-    cube: { where: 'A giant splitter: the great cubecoon the little ones come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Amber 17', 'Repair always'],
+    cube: { where: 'A cocoon in the shape of a cube, the one the splitters come from. Destroy it and it breaks into two halves; destroy a half and it breaks into two quarters. Seven bodies in all, and the fight ends with the last one.', stats: ['Hits to destroy 75', 'Each half 28', 'Each quarter 14', 'Amber 17', 'Repair always'],
       threat: ['Whole: a square of shots, four by four, then another four by four square, then three splitters sent into separate lanes.', 'Each half: a three by three square about every two and a half seconds, and every fourth attack a few splitters sent into separate lanes.', 'Each quarter: a small, quick two by two square about every two seconds, on its own clock.', 'Halves and quarters drift on their own and bounce around the top of the screen. They never come down to your rows.', 'The last quarter stops, shakes, glows and fractures into ten splitters, which come down in two groups. It cannot be hurt until its glow has faded.'],
       beat: 'Move out of each square\'s way: it leaves the piece that fires it, aimed at where you were, and slides down in a straight line. There is always room to get out of the way. Finish one piece before you start on the next: every piece you break becomes two, so one more gun. At the last quarter, dodge the splitters and wait for the glow to fade (it dims over its last two seconds, and goes sooner if you shoot down every splitter), then finish it. The bar at the top shows the health left in all the pieces together.',
       later: 'A new piece cannot be hurt for a third of a second, so one shot never runs through all three sizes. Each later visit adds a splitter to the whole cube\'s three and two to the last stand\'s ten, and every piece fires a little faster. The squares stay the same size.' },
@@ -3670,7 +3692,7 @@ const CODEX = {
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
     heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
-    thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. (Keys: Q and E. Controller: flick the right stick sideways.)',
+    thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. A little rocket on each side of the nose shows that it is fitted: lit when the warp is ready, dark while it recharges. (Keys: Q and E. Controller: flick the right stick sideways.)',
     plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
     magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
@@ -3684,7 +3706,7 @@ const CODEX = {
     rico: 'Each level is 1 bounce: each time it hits, there is a 50% chance the shot glances off (otherwise it is spent), at an angle with a little randomness, like a ball off a wall, and may hit another enemy in its way (it does not aim). Up to 2 bounces per shot; a bounced shot does half damage.',
     flame: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a cloud of flame into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it burns while inside and for 3 seconds after, trailing flame and losing 6% of its full health a second (9% at level 2, 12% at level 3). Burning never takes an enemy below a tenth of its health: it weakens, your shots finish. Bosses burn at an eighth of that rate.',
     gas: 'Every 7 seconds, then every 5.5, then every 4, the ship lobs a gas cloud into the open lanes ahead of it, below the parked enemies. It hangs for 4.5 seconds. An enemy that flies through it is confused for 5 seconds: it gets no new weapon, but breaks off, chases the enemy furthest from it and rams it. The rammer is destroyed and its target loses half its health (3% for a boss). If the 5 seconds run out first it flies back to its place. Bosses and lancers cannot be confused.',
-    dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
+    dash: 'A quick flick of the thumb up the screen warps the ship 110 units forward, about a seventh of the way up the field; a flick down warps it 48 back, as far as it can go and stay on the screen. It is untouchable for a quarter of a second as it goes. The burst and that protection recharge together in 3 seconds, and it cannot burst again before then. Two little rockets beside the engines show that it is fitted: lit when it is ready, dark while it recharges. With Lane Jets a flick that changes lanes always works, and is untouchable only when recharged. It holds there a moment, then drifts home by itself. On a keyboard: the up and down arrows, or W and S.',
     sentry: 'The ship sets a satellite down 150 units ahead of it. It fires at the nearest enemy about twice a second (1.8, 2.2, then 2.6 shots a second) for 60% of your shot damage. It lasts 9, 11, then 13 seconds, takes 2, 3, then 4 enemy shots (a missile counts as two, and an enemy flying into it destroys it), and stops the shots that hit it. At level 3 its shots home slightly like the Wing Drone\'s, bending toward an enemy just ahead. Nine seconds after it is gone, the next one deploys.',
     beam: 'A drone flies off your right wing. It only takes enemies in flight: one that has left the formation, or anything a boss lets loose. It takes missiles too, and burns one out of the air in about a third of a second. It never takes a boss, nor an enemy sitting in its place, and never a latcher that has clamped onto your ship. It picks the nearest and holds a thin yellow beam on it until that enemy is destroyed or goes back to its place, then rests for two seconds and moves to the next. The beam sets the enemy alight, and the fire does the damage: 0.9, 1.3, then 1.7 times your shot damage every second, and for 2 seconds more if the beam loses it.',
     scav: 'Each level adds 50%: double amber at level 2. It multiplies with the Salvage Rig module.',
@@ -3774,7 +3796,7 @@ const turnToward = (cur, want, maxStep) => cur + clamp(wrapAngle(want - cur), -m
 function sweepDead(a) { let j = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (!x.dead) a[j++] = x; } a.length = j; }
 const FORM_DX = 38, FORM_DY = 34;   // formation spacing between columns and rows
 const WARDEN_EYE = 26;              // how far below the Beam Warden's centre its beams start
-const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Fracture Cube's faces)
+const SILK = 0xfff2dc, PIT = 0x33130a;   // a cubecoon's silk, and the dark of the window in its face (the splitter, and the Cubecoon's faces)
 // a kit's parts made k times the size, turned by `rot` about z and moved to (x, y, z): a small copy of a model inside another
 const mini = (parts, k, x, y, z, rot = 0, flat = 1) => parts.map(p => { const q = p.slice(), c = Math.cos(rot), n = Math.sin(rot), px = (p[5] || 0) * k, py = (p[6] || 0) * k; for (let i = 5; i < 11; i++) q[i] = p[i] || 0; q[11] = p[11];
   q[2] = p[2] * k; q[3] = p[3] * k; q[4] = p[4] * k * flat; q[5] = px * c - py * n + x; q[6] = px * n + py * c + y; q[7] = (p[7] || 0) * k * flat + z; q[8] += rot; return q; });
@@ -3898,7 +3920,7 @@ const BOSSKIT = (() => {
       ...round(3, ['fang', 0x2a7480, 4.4, 3.4, 5, 0, -20.4, -0.5, 0, 0, 0, 'metal'], P), ...round(3, ['oct', 0x8fe6dc, 1.5, 1.5, 1.5, 0, -17.2, 3.4, 0, 0, 0, 'lit'], P),
       ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], 0.262), ...round(6, ['oct', 0xdffaf6, 0.9, 0.9, 0.9, 17.2, 0, 3.2, 0, 0, 0, 'lit'], -0.262)],
     glow: [['ico', 0xfff1c0, 4.6, 4.6, 4.6, 0, 0, 10]] };
-  // The Fracture Cube is the great cubecoon the little ones come from (the owner, asked whether it should be: "C1"): eight blocks, orange and yellow, in a dark
+  // The Cubecoon is the great one the little ones come from (the owner, asked whether it should be: "C1"): eight blocks, orange and yellow, in a dark
   // metal cage that runs along the three planes it will break on, with light in the cracks and a caged core on each face. Each block's face is a window on a
   // small cubecoon waiting inside, and silk is spun over it from a tuft at the end of each bar of the cage. Halves and quarters are the same model scaled down,
   // so it is made to read small too: big blocks, broad bands, few strands
@@ -4260,7 +4282,7 @@ function buildEnemy(type, tint) {
     const spin = new THREE.Group(), B = BOSSKIT.triad; spin.add(kitMesh('triad', B.body, M.foe), kitMesh('triad-glow', B.glow, M.foeGlow));
     g.add(spin); g.userData.spin = spin;
   }
-  else if (type === 'cube') {   // the Fracture Cube: a giant splitter. Halves and quarters are the same model, scaled down
+  else if (type === 'cube') {   // the Cubecoon: a giant splitter. Halves and quarters are the same model, scaled down
     g.add(kitMesh('cube', BOSSKIT.cube.body, M.foe, 2), kitMesh('cube-glow', BOSSKIT.cube.glow, M.foeGlow));
   } else if (type === 'final') {   // the Swarm Queen: its body, its heart (shown once its armour is off), a ring of plates (phase 1), its eye for the beams (phase 2)
     const body = new THREE.Group(), B = BOSSKIT.final; body.add(kitMesh('final', B.body, M.foe), kitMesh('final-glow', B.glow, M.foeGlow));
@@ -4713,7 +4735,7 @@ function spawnBoss(tier) {
   if (B.type === 'triad') { spawnTriad(tier, mul); return; }
   const e = spawnEnemy(B.type, null, null, { tint: BOSS_TINT[(tier - 1) % 4], boss: true, hpMul: mul * (cube ? CUBE.share[0] : 1) });
   e.state = 'boss'; e.tier = tier; e.intro = 2.6; e.atkT = cube ? 0 : 1.2;   /* the cube shoots the moment its entrance is over (the owner: "I can hit it too many times at the start") */ e.atk = 0; e.burst = 0; e.burstT = 0; e.sum = 0; e.sumN = 0; e.sumT = 0; e.x = W / 2; e.y = -90; e.z = -420;
-  e.after = 0;   // health still to come from the pieces it will break into (the Fracture Cube only)
+  e.after = 0;   // health still to come from the pieces it will break into (the Cubecoon only)
   if (cube) { e.gen = 0; e.born = 0; e.mul = mul; e.after = e.def.hp * mul * (1 - CUBE.share[0]); e.sq = { x: 0, y: 0, n: 0, gap: 1, vx: 0, vy: 0, at: -1 }; e.fin = 0; }
   if (B.type === 'warden') {
     e.pv = 1; e.lnc = null; e.lncN = 0; e.lncAt = -1e9; e.lncKill = -1e9; addBeams(e);
@@ -5098,7 +5120,7 @@ function updateTriad(e, dt) {
   e.oa = h.ang + e.slot * TAU / 3; e.x = h.x + Math.cos(e.oa) * h.r; e.y = h.y + Math.sin(e.oa) * h.r; e.z = h.z;
 }
 
-// ---- Fracture Cube ----
+// ---- Cubecoon ----
 // The whole cube sways across the top like the Hive Core. Destroyed, it breaks into two halves, and each half
 // into two quarters; halves and quarters drift on their own, bouncing off the walls and the edges of their band.
 // Every piece fires squares of bullets (CUBE.square). The last quarter left makes a last stand (CUBE.fin): it stops,
@@ -5370,7 +5392,7 @@ function updateCore(e, dt) {
 // ---- Swarm Queen (the final boss) ----
 // One pool of health in three phases (FINAL): 'Armoured' (plates circle it; aimed spreads of balls and wedges of mites),
 // 'Exposed' (its heart shows; the Beam Warden's pair of beams, and lancers walled in by mites), 'Berserk' (it glows and sweeps
-// faster; the Fracture Cube's squares, and a Siege Beetle's shaking charge; once, low, a split into splitters). Between phases
+// faster; the Cubecoon's squares, and a Siege Beetle's shaking charge; once, low, a split into splitters). Between phases
 // it breaks: it glides to the middle, shakes and sparks, unhurt, and bursts into the next (finalBreak, finalPhase). e.fp is the
 // phase, e.fx the time left in a break (with its grace), e.fq the phase it is breaking into, e.fm its mode in phase 3.
 const FINAL_RGB = [0.96, 0.86, 1], FINAL_HEX = 0xf6dcff;   // its sparks, rings and glow: pale pink-white, never red, gold, green or a blue halo
@@ -5849,7 +5871,7 @@ function restoreMats(e) { for (let i = 0, L = e.meshes; i < L.length; i++) { con
 function despawn(e) { e.dead = true; restoreMats(e); scene.remove(e.g); }   // gone from the field; swept from G.enemies later
 function clearBoss() { G.boss = null; $('bossbar').hidden = true; $('bossbar').className = ''; bossFrac = -1; }
 function damageEnemy(e, d, quiet, wipe) {   // quiet: no blink and no sound, for the slow burn of a Flame Cloud. wipe: a Reactive Nova, which nothing but a boss's own guard stands up to
-  if (e.dead || e.born > 0) return;   // a piece of the Fracture Cube cannot be hurt for a moment after it breaks off
+  if (e.dead || e.born > 0) return;   // a piece of the Cubecoon cannot be hurt for a moment after it breaks off
   if (e.state === 'latch' && !wipe) return;   // clamped onto the ship: it can only be shaken off, whatever the weapon
   if (!wipe && releaseSafe(e)) { if (!quiet && G.time - (e.blinkAt || 0) > 0.1) { e.blinkAt = G.time; burst(e.x + rand(-0.6, 0.6) * e.rad, e.y + e.rad * 0.5, STAND_RGB, 2, 60, 0.18); } return; }   // let loose by a boss and not yet heading down to attack: out of reach
   if (e.fin === 1 || e.fin === 2) { if (G.time - (e.blinkAt || 0) > 0.12) { e.blinkAt = G.time; burst(e.x + rand(-1, 1) * e.rad, e.y + rand(-1, 1) * e.rad, STAND_RGB, 2, 70, 0.25); } return; }   // the last stand: its glow takes the hit
@@ -5923,12 +5945,12 @@ function killEnemy(e) {
   if (e.type === 'ray') { rayFx(e); if (e.cr) { herdShy(e); glimPart(e); } }
   flash(e.x, e.y, boss ? 600000 : e.elite ? 160000 : 70000);
   burst(e.x, e.y, pale(e.def.col), boss ? 140 : e.elite ? 34 : 16, boss ? 380 : 210, boss ? 1.3 : 0.6); burst(e.x, e.y, FLASH_RGB, boss ? 60 : 5, 120, 0.4);
-  if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Fracture Cube
+  if (e.type !== 'ray') killFx(e.x, e.y, pale(e.def.col, HUE.fire), e.rad, boss && !(e.type === 'cube' && (e.gen < 2 || bossBodies())) ? 2 : boss || e.elite ? 1 : 0);   // the full show is for the end of a boss fight, not for each piece of the Cubecoon
   if (boss) {
-    // A boss fight can have several bodies (the Fracture Cube). Only the last one to go ends the fight.
+    // A boss fight can have several bodies (the Cubecoon). Only the last one to go ends the fight.
     if (e.type === 'cube' && e.gen < 2) splitCube(e);
     let more = false; for (const o of G.enemies) if (!o.dead && o.def.boss && !o.def.guard) { more = true; G.boss = o; }
-    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, pale(e.def.col), 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Fracture Cube's last stand starts at once, before another shot can land
+    if (more) { SFX.big(); shake(9); rumble('crack'); ringFx(e.x, e.y, 14, 130, pale(e.def.col), 0.5); if (e.type === 'cube' && G.boss.gen === 2 && !G.boss.fin && bossBodies() === 1) cubeStand(G.boss); return; }   // one piece left: the Cubecoon's last stand starts at once, before another shot can land
     SFX.core(); shake(16); rumble('bossDie'); ringFx(e.x, e.y, 20, 240, pale(e.def.col), 0.7); finaleStart(e);
     G.bossDown = true; G.run.bosses++; clearBoss(); zoneUnlock(); hardUnlock();   // its balls and darts already in flight finish their course
     for (const m of G.em) if (!m.dead) { m.wide = 0; popMissile(m, true); }   // but a missile goes up with it: the owner could not shoot one that was still coming
@@ -5941,7 +5963,7 @@ function killEnemy(e) {
     return;
   }
   if (e.type !== 'ray') { SFX.boom(); shake(e.elite ? 5 : 2); }
-  if (e.type === 'ray') { const W_ = CHASE.pay[e.sz < CHASE.size[0] ? 0 : e.sz < CHASE.great ? 1 : 2]; for (let i = 0; i < W_.length; i++) { const p = spawnPick('scrap', e.x, e.y, W_[i], e); if (i) p.vx *= -1; } }   // always, and a great one two, drifting apart
+  if (e.type === 'ray') { const W_ = CHASE.pay[e.sz < CHASE.size[0] ? 0 : e.sz < CHASE.great ? 1 : 2]; for (let i = 0; i < W_.length; i++) { const p = spawnPick('scrap', e.x, e.y, W_[i], e); if (i) p.vx *= -1; } }   // always
   else if (!e.bare && Math.random() < e.def.scrap * SCRAP_RATE * scrapFade(G.wave)) spawnPick('scrap', e.x, e.y, e.elite ? ELITE.scrap : e.type === 'beetle' ? 2 : 1, e);   // one ring, worth more, in place of several (none from the mites a Siege Beetle lets loose at every slam)
   if (P.hp < S.maxHp && !e.bare) {
     if (!e.elite) { if (Math.random() < ELITE.plain) spawnPick('heart', e.x, e.y); }
@@ -7745,7 +7767,7 @@ function syncScene(dt) {
   if (RLC.kick > 0) ship.position.y -= RAIL.kick * RLC.kick * RLC.kick;   // the Rail Cannon's kick: only where the ship is drawn, never where it is
   if (P.alive) ship.visible = true;
   shipDim(P.alive && P.inv > 0 && G.state !== 'cut' && Math.floor(G.time * 14) % 2 !== 0);   // while it cannot be hurt it flickers between itself and a dim ghost of itself, never out of sight; not during cutscenes
-  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room;   // a long flame while it bursts forward; none while it stands in the bay
+  flame.scale.y = 12 + Math.sin(G.time * 40) * 3 + (P.bPhase && P.bPhase < 3 && P.bTo < 0 ? 14 : 0) + (P.fl > 0 ? 18 * P.fl / 0.3 : 0); flame.visible = !room; shipRockets(room);   // a long flame while it bursts forward; none while it stands in the bay
   shieldMesh.visible = P.shieldUp; FXU.fxTime.value = G.time % 600;
   if (SIMS.on) { const t = G.time; M.holo.uniforms.time.value = M.holoShip.uniforms.time.value = gridMat.uniforms.time.value = t; M.holoShip.uniforms.power.value = 0.9 + Math.sin(t * 31) * 0.1; M.holo.uniforms.power.value = GFX.q ? 1 : 1.6; }   // the ship of light flickers a little; with the effects off the targets have no halo, so they are brighter
   // lights: a cool glow that travels with the ship, and the fading flash of the last explosion
@@ -8142,7 +8164,7 @@ function toast(big, small, slow) {   // slow: true, it stays up twice as long; '
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
 }
 // The HUD only touches the page when what it shows has changed.
-const hudEl = { hull: $('hull'), scrap: $('scrap'), scrapN: $('scrapN'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1 };
+const hudEl = { hull: $('hull'), scrap: $('scrap'), scrapN: $('scrapN'), wave: $('wave'), waveLbl: $('waveLbl') }, hudWas = { hull: '', scrap: -1, wave: -1, kit: '' };
 function drawHud() {
   const hullKey = P.hp + '/' + S.maxHp + '/' + S.shield + '/' + P.shieldUp, sc = Math.floor(G.run.scrap) - SIMS.owed;
   if (hullKey !== hudWas.hull) {
@@ -8150,6 +8172,12 @@ function drawHud() {
     let h = ''; for (let i = 0; i < S.maxHp; i++) h += i < P.hp ? '<i></i>' : '<i class="off"></i>';
     if (S.shield > 0) h += '<i class="sh' + (P.shieldUp ? '' : ' off') + '"></i>';
     hudEl.hull.innerHTML = h; hudEl.hull.setAttribute('aria-label', 'Hull ' + P.hp + ' of ' + S.maxHp);
+  }
+  // the row of boosters in the lower left, in the order they were picked; none in the simulation (the bare ship) or the opening tease (it has every one)
+  let kit = ''; if (!G.sim && !PRO.on) for (const k in G.up) if (G.up[k] > 0) kit += k + G.up[k] + ' ';
+  if (kit !== hudWas.kit) {
+    hudWas.kit = kit; const el = $('kitbar'), ids = kit ? Object.keys(G.up).filter(k => G.up[k] > 0) : [];
+    el.style.setProperty('--n', ids.length || 1); el.innerHTML = ids.map(k => '<span class="r' + UPBY[k].r + '">' + upPic(k) + (G.up[k] > 1 ? '<b>' + G.up[k] + '</b>' : '') + '</span>').join('');
   }
   if (sc !== hudWas.scrap) { hudWas.scrap = sc; hudEl.scrapN.textContent = sc; }
   const pre = G.state === 'draft' && G.draftKind === 'start', waveKey = G.sim ? 'sim' : pre ? 'z' + G.zone : G.wave;   // pre: the starting picks, before the zone's first swarm
@@ -8870,7 +8898,7 @@ function upxStage(id) {
     put(o, x, y, z, s = 1, back) { o.position.set(x, y, z); o.scale.multiplyScalar(s); root.add(lay(o, back)); return o; },
     // Turns a model so that its +y (a craft's nose, an enemy's back) points along `nose` and its +z (its top) as near `top` as that allows.
     aim(o, nose, top) { const y = UPX.v.set(nose[0], nose[1], nose[2]).normalize(), z = UPX.v2.set(top[0], top[1], top[2]); z.addScaledVector(y, -z.dot(y)).normalize(); const x = UPX.v3.crossVectors(y, z), e = UPX.mx.elements; e[0] = x.x; e[1] = x.y; e[2] = x.z; e[4] = y.x; e[5] = y.y; e[6] = y.z; e[8] = z.x; e[9] = z.y; e[10] = z.z; o.quaternion.setFromRotationMatrix(UPX.mx); return o; },
-    ship(flame = 15) { const g = new THREE.Group(); g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow)); if (flame) g.add(part(geo.plane, SHIPM.flame, 8, flame, 1, 0, -12.5, 0)); return g; },
+    ship(flame = 15, extra) { const g = new THREE.Group(); if (extra) { const l = kitMesh('ship-' + extra + 'Glow', ROCKET_KIT[extra + 'Glow'], SHIPM.glow); if (extra === 'burst') l.position.y = -16; g.add(kitMesh('ship-' + extra, ROCKET_KIT[extra], SHIPM.body), l); } g.add(kitMesh('ship', SHIP_KIT.body, SHIPM.body), kitMesh('ship-glow', SHIP_KIT.glow, SHIPM.glow)); if (flame) g.add(part(geo.plane, SHIPM.flame, 8, flame, 1, 0, -12.5, 0)); return g; },
     // The ship as a trace of light where it was a moment ago (the warp's afterimage). o: how strong.
     ghost(o) { return new THREE.Mesh(kit('ship', SHIP_KIT.body), UPX.ghosts[o] || (UPX.ghosts[o] = addMat(0x38cfff, o))); },
     shield(ship) { ship.add(part(geo.ball, M.shield, 23, 23, 23)); return ship; },
@@ -9048,7 +9076,7 @@ const UPSHOT = {
   thrust: { r: 0, time: 0.4, wide: [-4, 0], hot: [0.4, 0], dir: [1, 0.04], lum: 0.8, cool: [30, 4, 40, 9000, 0x5fe8ff, 260], build(K) {
     const nose = [0.06, 0.92, -0.38], y = -4;
     K.put(K.aim(K.ghost(0.1), nose, [0.2, 0.1, 0.9]), -37, y, 0, 0.95, true); K.put(K.aim(K.ghost(0.26), nose, [0.36, 0.1, 0.9]), -10, y, 0, 1.02, true);
-    K.put(K.aim(K.ship(12), nose, [0.66, 0.1, 0.75]), 21, y, 8, 1.2);
+    K.put(K.aim(K.ship(12, 'side'), nose, [0.66, 0.1, 0.75]), 21, y, 8, 1.2);
     for (let i = 0; i < 4; i++) K.spark([-2 + i * 5, y + 24 - i * 3.5, 0], 1, 0, 16 - i * 2, 1.2, HIT_RGB, 0.3, i * 0.3, true);
     K.fx('jet', 3, y + 2, 9, 1, 0, 8, 3.6, 0.3, 0, 0, 0.4, 1, [0.6, 0.95, 1]);
   } },
@@ -9074,7 +9102,7 @@ const UPSHOT = {
   dash: { r: 1, time: 0.8, wide: [0, -6], hot: [0.1, 0.3], dir: [0.04, 1], cool: [8, 4, 44, 9000, 0x5fe8ff, 260], build(K) {
     const nose = [0.1, 0.92, -0.38], up = [-0.2, 0.35, 0.9];
     K.put(K.aim(K.ghost(0.09), nose, up), 0, -34, 0, 1.3, true); K.put(K.aim(K.ghost(0.2), nose, up), 2, -16, 2, 1.3, true);
-    K.put(K.aim(K.ship(34), nose, up), 5, 12, 8, 1.4);
+    K.put(K.aim(K.ship(34, 'burst'), nose, up), 5, 12, 8, 1.4);
     K.ring(0, -34, 0, 17, HIT_RGB, 0.6, 0.3, 0, true); K.eshot(-9, -27, 0, 5, true); K.eshot(11, -14, 0, 5, true); K.eshot(-17, -6, -6, 5, true);
     for (let i = 0; i < 6; i++) K.spark([-22 + i * 9 + (i % 2) * 3, 4 + (i * 11 % 23), 0], 0, 1, 9 + (i * 5 % 7), 1.1, HIT_RGB, 0.35, i * 0.3, true);
   } },
@@ -10241,7 +10269,7 @@ $('btnPwaOk').onclick = () => pwaShow(false);
 $('scrPwa').addEventListener('click', e => { if (!e.target.closest('.pwacard, button')) pwaShow(false); });   // a tap outside the card closes it
 if (new URLSearchParams(location.search).has('debug')) openDebug();   // the test bench, straight from the address
 // Debug handle for tools/smoke.js and for poking at the game from the browser console. Not used by the game.
-window.__swarmfall = { boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
+window.__swarmfall = { choose, drawHud, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, rockets, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset });

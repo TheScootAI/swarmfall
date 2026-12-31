@@ -142,7 +142,7 @@ const VIEWS = [
   { on: 'console', pics: [['console-enemies', () => { __m.rich(); __m.console('e'); }, () => __m.has('cxBody', 'Wasp', '???') && document.querySelectorAll('#cxBody .pic canvas').length > 5],
     ['console-enemies-end', () => { __m.scroll('scrConsole', 1); __m.step(4); }, () => __m.has('cxBody', 'Missile')]] },
   { on: 'console', pics: [['console-enemy', () => { __m.rich(); __m.console('e', 'e:wasp'); }, () => __m.has('cxTitle', 'Wasp') && __m.vis('cxPic')]] },
-  { on: 'console', pics: [['console-boss', () => { __m.rich(); __m.console('e', 'e:cube'); }, () => __m.has('cxTitle', 'Fracture Cube') && __m.vis('cxPic')]] },
+  { on: 'console', pics: [['console-boss', () => { __m.rich(); __m.console('e', 'e:cube'); }, () => __m.has('cxTitle', 'Cubecoon') && __m.vis('cxPic')]] },
   { on: 'console', pics: [['console-upgrades', () => { __m.rich(); __m.console('u'); }, () => __m.has('cxBody', 'Rapid Feed', '???')],
     ['console-upgrades-end', () => { __m.scroll('scrConsole', 1); __m.step(4); }, () => __m.has('cxBody', 'Tuned Cannons')]] },
   { on: 'console', pics: [['console-booster', () => { __m.rich(); __m.console('u', 'b:twin'); }, () => __m.has('cxTitle', 'Split Barrel')]] },
