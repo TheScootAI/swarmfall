@@ -105,7 +105,7 @@ const VIEWS = {
     s.G.picks.length = 0; } },
   // a latcher clamped on the ship (as it sits there in play: turned a quarter), large
   clamp: { f: () => { __zoo(['latcher'], 1, 6); const s = window.__swarmfall, e = s.G.enemies.find(e => !e.dead); s.P.inv = 0; s.P.shieldUp = false; s.ship.scale.setScalar(6); s.P.y = 420; e.g.position.set(60, -10, 30); e.g.rotation.set(0, 0, -Math.PI / 2); } },
-  // the wyrm, the cubecoon and the great cubecoon. ibig: a weaver, a splitter and the Fracture Cube, large, as they move; ihalf: the cube's
+  // the wyrm, the cubecoon and the great cubecoon. ibig: a weaver, a splitter and the Cubecoon, large, as they move; ihalf: the cube's
   // half and quarter; itrue: a small formation at its true size, then (itrue2..) the weavers and a splitter in their dives; idive: six frames of that dive
   ibig: { f: () => { __zoo(['weaver', 'splitter', 'cube'], 1, 7.5); const s = window.__swarmfall, E = s.G.enemies.filter(e => !e.dead), [w, sp, c] = E; s.P.y = 2000;
       w.g.position.set(0, 275, 0); sp.g.position.set(0, 20, 0); c.g.position.set(0, -215, 0); c.g.scale.setScalar(2.15); c.g.rotation.set(0.25, 0.4, 0.2); sp.g.scale.setScalar(7);
@@ -122,7 +122,7 @@ const VIEWS = {
   idive: { strip: 6, gap: 9, top: 150, f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = ['weaver', 'weaver', 'splitter', 'weaver'].map((t, i) => s.spawnEnemy(t, 2 + i * 2, 1, i === 3 ? { elite: true } : {})); window.__x = 200; __step(120); for (const e of E) { s.launchDive(e); e.lead = null; } __step(26); } },
   // six frames 1/60 s apart of weavers and a splitter in their dives (ifly), at their true size; the same enemies in every state that changes how they are
   // drawn (istates: top row plain, the three elite rings; second row hit, knocked out by an EMP, confused, in a hit flash); as holograms (iholo); past the
-  // title's windows (ibay); a splitter destroyed (ikill, six frames); the Fracture Cube whole, its halves, its quarters and its last stand (icube..icube5)
+  // title's windows (ibay); a splitter destroyed (ikill, six frames); the Cubecoon whole, its halves, its quarters and its last stand (icube..icube5)
   ifly: { strip: 6, skip: 0, top: 150, f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, E = ['weaver', 'weaver', 'splitter', 'weaver'].map((t, i) => s.spawnEnemy(t, 2 + i * 2, 1, i === 3 ? { elite: true } : {})); window.__x = 30; __step(170); for (const e of E) { s.launchDive(e); e.lead = null; } __step(50); s.G.eb.length = 0; document.getElementById('ui').style.visibility = 'hidden'; console.log('POS ' + JSON.stringify(E.map(e => [Math.round(e.x), Math.round(e.y), e.state]))); } },
   istates: { f: () => { __go(17, {}, 1); __clear(); const s = window.__swarmfall, T = ['weaver', 'splitter'], E = []; [0, 1, 2, 3].forEach(el => T.forEach((t, i) => E.push(s.spawnEnemy(t, 1 + el * 2 + i, 1, el ? { elite: el } : {}))));
       const F = []; [0, 1, 2, 3].forEach(k => T.forEach((t, i) => F.push(s.spawnEnemy(t, 1 + k * 2 + i, 3, {})))); window.__x = 20; __step(140); s.G.pb.length = 0;
