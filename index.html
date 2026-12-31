@@ -980,7 +980,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.fee7';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.1756';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -6178,7 +6178,7 @@ function clumpStep(dt) {
   Z.live = live; Z.up = up; if (up > Z.most) Z.most = up; Z.t += dt * (live <= C.few && clumpHurry() ? C.hurry[live ? 0 : 1] : 1);
   for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (Z.t < c.at) continue; if (i >= Z.base && !c.sent && G.waveT > C.until) { Z.n = i; break; } if (c.sent < c.n) clumpJoin(c); if (c.sent) c.s += c.pace * dt; }   // (one a frame, still above the top edge)
   clumpFire(dt);
-  if (!wait) G.flights = 0; if (G.waveT > C.cap) { G.flights = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.mo) { despawn(e); Z.left++; } } }   // (a stray knocked out or turned on its own kind never holds the swarm up)
+  if (!wait) G.flights = 0; if (G.waveT > C.cap) { G.flights = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.mo) { e.mo.cl.who[e.mo.slot] = null; despawn(e); Z.left++; } } }   // (a stray knocked out or turned on its own kind never holds the swarm up)
 }
 // What one that was shot leaves (killEnemy leaves nothing for it: e.bare): seldom a piece of amber, always one from the last of a clump that was shot whole, and no more than so many in all; and a repair cross as seldom as from any enemy.
 function clumpPay(c, x, y) {
