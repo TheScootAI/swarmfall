@@ -981,7 +981,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.ff30';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.6d72';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1473,11 +1473,11 @@ const STAR = {
     { hot: [1.0, 0.96, 0.86], edge: [1.0, 0.76, 0.50], key: [1.0, 0.99, 0.96] }],   // pale white
   at: [2.4, 0.16], dir: [0.97, 0.24],   // where the sun stands, never in view (of the field's width and height: far off the right edge, a little above the middle); the way to it for a planet's crescent
   r: [440, 560], px: [0.15, 0.40], gap: [3, 8], first: 0.9,   // the planets while the sun is on: their size, how far off the left edge the middle is (of the radius), the seconds of empty sky between two, and how far in the first of a run already is (of its radius, from the top)
-  fire: [0.55, 0.95], line: [1.1, 1.5], full: [0.35, 1.0],   // the crescent early and late in a zone: its strength, how thick its line is (game units) and how far round the edge it reaches
+  fire: [0.75, 0.95], line: [1.1, 1.5], full: [0.35, 1.0],   // the crescent early and late in a zone: its strength, how thick its line is (game units) and how far round the edge it reaches
   low: [1.0, 0.50, 0.20], lit: [0.08, 0.55],   // early in a zone: the colour of the light, and how much brighter the sun side is early and late
   wide: 14, far: 0.32, ship: 2, rich: 0.75, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // the hulls. wide: how much the sideways way to the sun counts (a hull divided left from right shows at a glance); far: the far side's brightness on screen (0.32 is 32%); ship: the ship's far side times this (2: both its wings stay plain, the orchestrating session's number); rich: how much more of its own colour the sun side has; term: where a hull divides; face, side: how much a face's own lean and its place on the model count
   rim: 2.6, band: [0.78, 0.97], blue: 1.7,   // the hot edge on the outermost sun-side faces: its strength and the band of the model it sits in; blue: the cool rim on the far edge, which keeps the dark side's outline
-  key: 3.2, tintKey: 0.6, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; how fast the light changes in the gap (per second)
+  key: 3.2, tintKey: 0.6, turn: -1.57, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; turn: the room the lacquer mirrors, turned so its bright side is on the right too (radians); how fast the light changes in the gap (per second)
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // without a sun: the lit side of the planet and rocks, and of amber
 const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null,
   hot: new THREE.Color(), edge: new THREE.Color(), key: new THREE.Color(), light: new THREE.Color(),
@@ -1943,7 +1943,7 @@ const planet = (() => {
         if (sunQ.z > 0.0) {   // a sun behind it, off to one side: a burning crescent along that edge. White-gold in the middle of the arc, then the sun's own colours, a rose, and the planet's own at the ends; thin, so that what flies in front of it is not hidden
           float s = length(vQ / max(r, 0.001) - sunQ.xy), h = (r - 1.0) * sunR, far = smoothstep(line.y * 1.5, 0.0, s), th = line.x * (0.35 + 0.65 * far);
           vec3 fc = mix(mix(mix(mix(vec3(1.0), hotC, 0.35) * 2.2, mix(hotC, edgeC, 0.6) * 1.2, smoothstep(0.06, 0.45, s / line.y)), mix(edgeC, vec3(0.95, 0.40, 0.48), 0.6) * 0.7, smoothstep(0.4, 0.9, s / line.y)), air * 0.5, smoothstep(0.8, 1.4, s / line.y));
-          fire = fc * sunQ.z * smoothstep(line.y * 1.5, line.y * 0.2, s) * (h > 0.0 ? exp(-h / th) + exp(-h / (th * 6.0)) * 0.05 * far : exp(h / (th * 0.55)) * 0.8 + exp(h / (th * 8.0)) * 0.22 * far);
+          fire = fc * sunQ.z * smoothstep(line.y * 1.5, line.y * 0.2, s) * (h > 0.0 ? exp(-h / th) + exp(-h / (th * 6.0)) * 0.05 * far : exp(h / (th * 0.55)) * 0.8 + exp(h / (th * 8.0)) * 0.15 * far);
         }
         if (ball > 0.0) {
           vec3 n = vec3(vQ, sqrt(max(0.0, 1.0 - r * r))); float cs = cos(turn), sn = sin(turn); vec3 m = vec3(n.x * cs + n.y * sn, n.y * cs - n.x * sn, n.z);
@@ -1993,13 +1993,13 @@ const zstarSun = w => STAR.suns[(zoneOf(w) - 1) % STAR.suns.length];
 // to what it was before there was a sun (the docking bay, the simulation, the bench's switch, and while a picture is taken).
 function zstarSet(k) {
   const S = STARS, u = S.u, S0 = S.sun0 || (S.sun0 = { col: sun.color.clone(), k: sun.intensity, x: sun.position.x }), pu = planet.u;
-  if (!k) { u.starP.value.z = 0; u.starC.value.setRGB(0, 0, 0); u.starL.value = 0; sun.color.copy(S0.col); sun.intensity = S0.k; sun.position.x = S0.x; pu.sunQ.value.set(0, 0, 0); pu.night.value = 0;
+  if (!k) { u.starP.value.z = 0; u.starC.value.setRGB(0, 0, 0); u.starL.value = 0; sun.color.copy(S0.col); sun.intensity = S0.k; sun.position.x = S0.x; scene.environmentRotation.z = 0; pu.sunQ.value.set(0, 0, 0); pu.night.value = 0;
     u.skyL.value.set(-STAR.sky[0], STAR.sky[1], STAR.sky[2]); u.skyC.value.setRGB(1, 1, 1); u.ambL.value.set(-STAR.amb[0], STAR.amb[1], STAR.amb[2]); u.ambO.value.set(0.5, -0.56, 0.66); return; }
   const cx = camera.position.x, cy = camera.position.y, d2 = SKY.dim * SKY.dim, q = S.q, p = u.starP.value;   // SKY.dim: the moth stage darkens the sky, and the sun's light on the hulls goes out with it
   S.x = STAR.at[0] * W; S.y = STAR.at[1] * H;
   p.set(TX(S.x) - cx, TY(S.y) - cy, d2); S.light.setRGB(lerp(STAR.low[0], S.key.r, q), lerp(STAR.low[1], S.key.g, q), lerp(STAR.low[2], S.key.b, q));
   u.starC.value.copy(S.light).multiplyScalar(STAR.rim * d2 * lerp(0.6, 1, q)); u.starL.value = lerp(STAR.lit[0], STAR.lit[1], q);
-  sun.position.x = -S0.x; sun.intensity = lerp(S0.k, STAR.key, d2);   // the scene's key light, and so every highlight, comes from the sun's side (a light's place is only a number: nothing is recompiled)
+  sun.position.x = -S0.x; scene.environmentRotation.z = STAR.turn; sun.intensity = lerp(S0.k, STAR.key, d2);   // the scene's key light, and so every highlight, comes from the sun's side (a light's place is only a number: nothing is recompiled)
   sun.color.copy(S0.col).lerp(S.light, STAR.tintKey * d2);
   const n = Math.hypot(p.x, p.y) || 1, dx = p.x / n, dy = p.y / n, len = Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2]);
   u.skyL.value.set(dx, dy, 0.9).setLength(len); u.skyC.value.setRGB(lerp(1, S.light.r * 1.7, d2), lerp(1, S.light.g * 1.45, d2), lerp(1, S.light.b * 1.2, d2)); u.ambL.value.set(dx * 0.75, dy * 0.75, 0.42); u.ambO.value.set(-dx * 0.6, -dy * 0.6, 0.66);
