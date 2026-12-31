@@ -1071,7 +1071,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.57f6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.340a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1558,9 +1558,10 @@ const RIM = { value: 1 };
 // changed only in the gap between swarms; each zone has a sun of its own colour (STAR.suns). Then: "I don't want the angle
 // to be a set thing for each swarm. Meaning the light source will be the same on the bosses every time. I want the "sun"
 // to move at different speeds every run. And there should be a slight indicator of where the light is coming from a light
-// glow from the source on the edge of the screen". So the sun crosses the sky (STAR.path, zstarPath): up from one side,
-// over the top and down the other, slowly and all the time, its side, its start and its pace drawn afresh for every run
-// and after every boss; the planets come by on the side away from it; and a soft glow lies on the edge of the window where it
+// glow from the source on the edge of the screen". And: "I don't think the "sun" should reset after a boss. Have it
+// continue on its path". So the sun crosses the sky (STAR.path, zstarPath): up from one side, over the top, down the
+// other and round under the field, slowly and all the time, for as long as the run lasts; which side, where it starts and
+// its pace are drawn afresh for every run and for nothing else; the planets come by on the side away from it; and a soft glow lies on the edge of the window where it
 // is (sunGlow), behind everything that flies. The rocks and amber take their lit side from it too.
 // `?stars=off` leaves all of it out of the page, shaders included; the bench's "Sun" switch turns it off in a running
 // page (every number back to what it was, and the backdrop the live game's). All the numbers here are Claude's.
@@ -1571,7 +1572,7 @@ const STAR = {
     { hot: [0.62, 0.80, 1.0], edge: [0.30, 0.52, 1.0], key: [0.86, 0.93, 1.0] },   // a blue-white giant
     { hot: [1.0, 0.66, 0.26], edge: [1.0, 0.40, 0.09], key: [1.0, 0.84, 0.62] },   // deep orange
     { hot: [1.0, 0.96, 0.86], edge: [1.0, 0.76, 0.50], key: [1.0, 0.99, 0.96] }],   // pale white
-  path: { from: [-12, 70], to: [150, 192], pace: [0.12, 0.7], day: 290, away: 2.4 },   // the sun's way across the sky, in degrees up from the side it comes from (90: straight up; 180: the other side): where it starts, where it would come to rest, how many it goes in a second; day: about how long it is from one boss to the next, for a test run that starts part way (seconds); away: how far off it stands, never in view (field widths from the middle)
+  path: { from: [-12, 70], pace: [0.12, 0.7], day: 290, away: 2.4 },   // the sun's way across the sky, in degrees up from the side it comes from (90: straight up; 180: the other side; 270: straight below): where it starts and how many it goes in a second, on and on; day: about how long it is from one boss to the next, for a test run that starts part way (seconds); away: how far off it stands, never in view (field widths from the middle)
   glow: { size: 0.34, long: 2.1, out: 0.035, k: [0.2, 0.3] },   // the glow on the edge: how far it reaches in and how much further along the edge (of the window's shorter side); how far outside the edge its middle lies; its strength at the start of a zone and at its boss
   r: [440, 560], px: [0.15, 0.40], gap: [3, 8], first: 0.9,   // the planets while the sun is on: their size, how far off the left edge the middle is (of the radius), the seconds of empty sky between two, and how far in the first of a run already is (of its radius, from the top)
   // these are for the start of a zone and its boss:
@@ -1581,7 +1582,7 @@ const STAR = {
   rim: 2.6, band: [0.78, 0.97], blue: 1.7,   // the hot edge on the outermost sun-side faces: its strength and the band of the model it sits in; blue: the cool rim on the far edge, which keeps the dark side's outline
   key: 3.2, tintKey: 0.6, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; how fast the light changes in the gap (per second)
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // without a sun: the lit side of the planet and rocks, and of amber
-const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null, a: 0, side: 1, to: 180, pace: 0, pathRun: null, pathDay: 0, ang: 0, stillA: 9,
+const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null, a: 0, side: 1, pace: 0, pathRun: null, ang: 0, stillA: 9,
   hot: new THREE.Color(), edge: new THREE.Color(), key: new THREE.Color(), light: new THREE.Color(),
   u: { starP: { value: new THREE.Vector3() }, starC: { value: new THREE.Color(0) }, starL: { value: 0 }, starD: { value: 0 }, skyL: { value: new THREE.Vector3(-STAR.sky[0], STAR.sky[1], STAR.sky[2]) }, skyC: { value: new THREE.Color(1, 1, 1) }, ambL: { value: new THREE.Vector3(-0.62, 0.66, 0.42) }, ambO: { value: new THREE.Vector3(0.5, -0.56, 0.66) } } };
 // starP: where the sun stands in the plane of play, from the eye's own place (xy), and how much of its light there is
@@ -2089,7 +2090,6 @@ const planet = (() => {
   m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
 const zstarZone = w => w < 2 ? 0 : ((w - 2) % BOSS_EVERY) / (BOSS_EVERY - 1);   // how far the zone's light has come: 0 at the first swarm after a boss, 1 at the next boss
-const zstarDay = w => w < 2 ? 0 : Math.floor((w - 2) / BOSS_EVERY);   // which day of the run it is: one lasts up to its boss
 const zstarTo = (c, a, k) => c.lerp(STARS.tmp.setRGB(a[0], a[1], a[2]), k);
 const zstarSun = w => STAR.suns[(zoneOf(w) - 1) % STAR.suns.length];
 // Everything the sun lights, set from how far the zone has come (STARS.q) and its colours. k: 0 puts every number back
@@ -2125,10 +2125,10 @@ const sunGlow = new THREE.Mesh(geo.plane, new THREE.ShaderMaterial({ transparent
       #include <colorspace_fragment>
     }` }));
 sunGlow.name = 'sun glow'; sunGlow.renderOrder = -8.5; sunGlow.frustumCulled = false; sunGlow.visible = false; scene.add(sunGlow);
-// A new way across the sky: the side it comes up on, how high it already stands, where it would rest, and how fast it goes.
+// A run's way round the sky: the side it comes up on, how high it already stands, and how fast it goes.
 const zstarRoll = ([a, b]) => a + Math.random() * (b - a);   // (not skyRnd, which is the same on every visit)
-function zstarPath(q) { const S = STARS, p = STAR.path; S.side = Math.random() < 0.5 ? 1 : -1; S.to = zstarRoll(p.to); S.pace = zstarRoll(p.pace); S.a = Math.min(S.to, zstarRoll(p.from) + S.pace * p.day * q); zstarTurn(0); }
-function zstarTurn(dt) { const S = STARS; S.a = Math.min(S.to, S.a + S.pace * dt * clamp((S.to - S.a) / 8, 0, 1)); S.ang = (S.side > 0 ? S.a : 180 - S.a) * Math.PI / 180; }   // (it slows over its last few degrees)
+function zstarPath(q) { const S = STARS, p = STAR.path; S.side = Math.random() < 0.5 ? 1 : -1; S.pace = zstarRoll(p.pace); S.a = zstarRoll(p.from) + S.pace * p.day * q; zstarTurn(0); }
+function zstarTurn(dt) { const S = STARS; S.a = (S.a + S.pace * dt) % 360; S.ang = (S.side > 0 ? S.a : 180 - S.a) * Math.PI / 180; }   // (round and round: it never stops and never jumps)
 // A planet for the sun to be behind: big, partly off the edge on the side away from the sun (backlit: zstarSet), so the lit edge is the one in view. first: the one a run
 // opens with, already most of the way in from the top.
 function zstarPlanet(i, first) {
@@ -2144,13 +2144,13 @@ function zstarStep(dt, room) {
   const held = isBossWave(G.wave) && (st === 'clear' || st === 'draft' || st === 'dying' || st === 'cut' && G.cut.kind !== 'launch');   // after a boss the light stays as it is while the field is in view: the new zone's begins unseen, behind the station's screen
   if (st === 'play' || held) S.tw = G.wave; else if (st === 'clear' || st === 'cut' || st === 'draft' || st === 'station' || st === 'sim') S.tw = G.wave + 1;   // in a gap, what the next swarm will want
   const w = Math.max(1, S.tw), d = zstarSun(w), gap = st !== 'play' || G.waveT < 0; S.tq = zstarZone(w);
-  const day = zstarDay(w); if (S.pathRun !== G.run || S.pathDay !== day && (gap || !S.on)) { S.pathRun = G.run; S.pathDay = day; zstarPath(S.tq); } else zstarTurn(dt);   // each run and each day has a way of its own; it moves on all the time, swarm or no swarm
+  if (S.pathRun !== G.run) { S.pathRun = G.run; zstarPath(S.tq); } else zstarTurn(dt);   // one way for the whole run, bosses or no: it moves on all the time, swarm or no swarm
   if (!S.on || S.run !== G.run || gap && (reduceMotion || S.tq < S.q - 0.01 || S.zone !== d)) {   // (the light never runs backwards in view, and a sun never turns into the next zone's: both are simply there)
     if (!S.on || S.run !== G.run) zstarPlanet(SKY.passes++ % PLANETS.length, true);   // a run opens with a planet already coming in, not on empty sky
     S.on = true; S.run = G.run; S.q = S.tq; S.hot.setRGB(...d.hot); S.edge.setRGB(...d.edge); S.key.setRGB(...d.key); S.zone = d; S.still = -1; }
   else if (gap) { const k = 1 - Math.exp(-STAR.ease * dt); S.q += (S.tq - S.q) * k; }
   zstarSet(1);
-  if (!GFX.q && (Math.abs(S.q - S.still) > 0.004 && (!gap || Math.abs(S.tq - S.q) < 0.004) || Math.abs(S.ang - S.stillA) > 0.07)) { S.still = S.q; S.stillA = S.ang; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the light has come to rest, or the sun has moved four degrees
+  if (!GFX.q && (Math.abs(S.q - S.still) > 0.004 && (!gap || Math.abs(S.tq - S.q) < 0.004) || Math.abs(Math.sin((S.ang - S.stillA) / 2)) > 0.035)) { S.still = S.q; S.stillA = S.ang; planet.stale = true; }   // with the effects off the planet is a still picture: painted again once the light has come to rest, or the sun has moved four degrees
 }
 // While a picture is taken (the Console's, a booster's), the light is as it was before there was a sun.
 function zstarHush(h) { if (!STAR.off && STARS.on) zstarSet(h ? 0 : 1); }
