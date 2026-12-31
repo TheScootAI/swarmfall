@@ -37,6 +37,7 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 - **Phone first.** Drag anywhere to steer; the ship fires on its own. Every screen must work at about 390px wide.
 - **One fixed playfield** (`W`, `H`: the owner's iPhone 18 Pro below its status bar), so difficulty is the same everywhere. Every window shows the whole field, as large as fits, centred; `resize()` never sets `H`; the screens stay window-sized. Side lines only on wide bars (`FIELD.lineMin`): the owner's phone has none. The window's height is always `innerHeight` (`winSize()`). **Do not put back** `apple-mobile-web-app-status-bar-style` `black-translucent` or `apple-mobile-web-app-capable`: tried, it left a black band at the bottom of the owner's phone, and was reverted. In a browser tab the background is drawn on under the browser's bar (`BGH`) and the root and `theme-color` follow the canvas's edges (`EDGE`). Log: **A fixed playfield.**
 - **Main buttons never scroll away, and a screen says when it has more.** Every screen ends in a `.dockbar` holding its main buttons, with a `.more` button ("More below"); a new screen also needs its id in `screens`.
+- **A phone on its side is told to turn upright.** The owner: "If the phone goes to landscape just pause and tell the user to rotate to portrait". A cover with no button (`#turn`, `TURN`, `turnHold`), touch phones only; play goes to the pause screen, and anything that cannot be paused stands still and carries on, so it is never a way to pause or skip a scene. Log: **Turned on its side: the game waits, and asks for the phone upright.**
 - **The phone's own gestures stay out of the game.** Only the second tap of a double tap on the playfield refuses its default; never every touch (a phone starts sound only from an ordinary tap).
 - **Visit counter.** GoatCounter loads only when `location.hostname === 'thescootai.github.io'` (the head's inline script). Never a plain `<script data-goatcounter>` tag: it would count artifact plays and fail the tests. It is the one third-party script besides the Google Fonts stylesheet.
 - **A stale page asks to be refreshed.** `BUILD` is the only version; every new run goes through `newRun()`, and a newer build shows a card whose only button is "Refresh now" (the owner: "Do not allow a Play Anyway"). Nothing can dismiss it; anything unsure (no connection, a file, an embedded copy) launches at once; no polling. The build label is on the pause screen (centred, last line) and the bench, **not on the title**.
@@ -121,7 +122,7 @@ These are the rules the owner holds now, in short. The full record is `docs/desi
 
 ### Test switches in the address
 
-`?debug` (the bench), `?gfx=high|low`, `?intro=off`, `?sim=off`, `?music=off`, `?pics=off`, `?version=off`, `?prologue=on|off`, `?safe=62,34`, `?pwa=show|auto|standalone`, `?screen=402x874`, `?winh=tall`, `?lvh=754`. What each does is in the log (**A fixed playfield.**, **Play full screen.**, **The prologue: a tease on the very first launch.**) and under Testing.
+`?debug` (the bench), `?gfx=high|low`, `?intro=off`, `?sim=off`, `?music=off`, `?pics=off`, `?version=off`, `?prologue=on|off`, `?safe=62,34`, `?turn=off`, `?pwa=show|auto|standalone`, `?screen=402x874`, `?winh=tall`, `?lvh=754`. What each does is in the log (**A fixed playfield.**, **Turned on its side…**, **Play full screen.**, **The prologue: a tease on the very first launch.**) and under Testing.
 
 ## Where things are in `index.html`
 
@@ -152,6 +153,7 @@ The script is split into sections, each marked with a `// ---------- name ------
 | input | keyboard, touch, mouse; flicks (`TRAIL`, `flicked`) |
 | controller | `PADS`, `padPoll`, `padMenu`, `rumble` (numbers in `PAD`) |
 | loop | `frame()` |
+| turned on its side | `turnHold`; `TURN` (when, and the listeners that keep touches out) is in the small script at the top of the page's body |
 | play full screen | `PWA`, `pwaShow` |
 
 `G.state` is one of `title`, `browse` (the station between runs), `cut`, `play`, `clear` (the gap after a wave), `draft`, `sim` (the simulation, after docking and before the docked station screen), `station` (docked after a boss), `pause`, `dying` or `dead`.

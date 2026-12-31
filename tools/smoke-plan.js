@@ -62,6 +62,7 @@ const RULES = [
   [/fieldRect|\bFIELD\b|maskT|maskB|unitsPerPx|visH|camBase|--fw|--fh|--ftop|--colw/, ['field']],
   [/safe-|--safe|safeTop|safeBottom|\?safe|innerHeight|--hudtop|winh/, ['safe', 'safe2']],
   [/dockbar|\.more\b|moreHint|fitScreens/, ['small']],
+  [/\bTURN\b|turnHold|\bresized\b|#turn\b|\bturn[A-Z]|\bLIE\b|sideways\(/, ['turn']],   // the cover over a phone on its side
 ];
 // The groups that draw with the effects' shaders: the looks of the boosters' clouds, blasts, bolts and drones, and the
 // screens' bottom bars (small), which the fast tier has anyway.
@@ -69,6 +70,7 @@ const FX_GROUPS = ['gfx', 'clouds', 'toot', 'emp', 'arc', 'orb', 'cluster', 'str
 // Whole sections that bring in groups whatever the line says. The stage's own sub-sections are named too: a line belongs
 // to the nearest marker above it.
 const SECTIONS = {
+  'turned on its side': ['turn'],
   'the effects\' shaders: what they share': FX_GROUPS, 'the effects\' batch': ['gfx'], 'the sky': ['gfx'], 'post-processing': ['gfx'],
   'three.js stage': ['gfx'], drawing: ['gfx'], 'docking bay': ['bay'], 'version check': ['version'], zones: ['bench'],
   'the Console': ['console'], 'enemy introductions': ['intro'], 'test bench': ['bench'], controller: ['pad', 'rumble'],
@@ -116,7 +118,7 @@ function changedGroups(ref, groupStarts) {
   if (files.includes('index.html')) {
     const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').split('\n'), h = hunks(base, 'index.html');
     const styleAt = src.findIndex(l => l.includes('<style>')), styleEnd = src.findIndex(l => l.includes('</style>'));
-    const scriptAt = src.findIndex((l, i) => i > styleEnd && /^<script>/.test(l));
+    const scriptAt = src.reduce((at, l, i) => i > styleEnd && /^<script>/.test(l) ? i : at, -1);   // the last one: the game's own (the small ones before it count as the page)
     const where = n => {   // the section and the top-level name (function, table) that line n (1-based) sits in
       let section = null, name = null;
       for (let i = Math.min(n, src.length) - 1; i >= 0; i--) {
