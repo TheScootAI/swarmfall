@@ -3886,7 +3886,7 @@ const GROUPS = {
     }
     // a phone on its side: the title scrolls, the stations, Start over and the stamp stay on screen in the bottom bar, and "More below" shows until the end
     {
-      const { page } = await open(undefined, { ...devices['iPhone SE'], viewport: { width: 667, height: 375 } });
+      const { page } = await open('?gfx=low&intro=off&sim=off&prologue=off&turn=off', { ...devices['iPhone SE'], viewport: { width: 667, height: 375 } });   // turn=off: without the cover a phone on its side now wears (the turn group), to see the layout itself
       const look = () => page.evaluate(() => { const el = document.getElementById('scrTitle'), bar = el.querySelector('.dockbar'), b = bar.getBoundingClientRect();
         return { scrolls: el.classList.contains('scrolls'), more: !el.querySelector('.more').hidden, bar: Math.round(b.height), vh: innerHeight,
           inView: [...bar.querySelectorAll('.btn')].every(x => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }; });
@@ -4631,6 +4631,104 @@ const GROUPS = {
         return out; });
       check(Object.values(lost).every(o => o.end === 'rewind' && o.rows === 3 && o.fp === 1 && o.after > 0.5 && o.after < 3.5), 'the Swarm Queen\'s wall ends the opening fight at once: at either edge or the middle, shielded, untouchable and with her health all but gone', JSON.stringify(lost)); await q.context().close(); }
   },
+  // A phone turned on its side is covered, and the game waits under the cover (TURN, turnHold). Real touches, through the browser's own input.
+  turn: async () => {
+    const Q = '?gfx=low&intro=off&sim=off&prologue=off', J = JSON.stringify, UP = PHONE.viewport, SIDE = { width: 874, height: 340 };
+    const seen = page => page.evaluate(() => { const el = document.getElementById('turn'), all = []; for (const x of [2, innerWidth / 2, innerWidth - 3]) for (const y of [2, innerHeight / 2, innerHeight - 3]) { const h = document.elementFromPoint(x, y); all.push(!!h && el.contains(h)); } return { on: TURN.on, all: all.every(Boolean), any: all.some(Boolean) }; });
+    const side = async page => { await page.setViewportSize(SIDE); await page.waitForTimeout(60); return seen(page); };
+    const up = async page => { await page.setViewportSize(UP); await page.waitForFunction(() => !TURN.on, null, { timeout: 5000 }); await page.waitForTimeout(500); };   // past the moment in which a stray tap is still refused
+    const poke = async page => { for (const [x, y] of [[437, 170], [60, 60], [800, 300], [437, 320]]) await page.touchscreen.tap(x, y); for (const k of ['Enter', 'Space', 'p', 'Escape']) await page.keyboard.press(k); await page.waitForTimeout(120); };
+    const fingers = async page => { const c = await page.context().newCDPSession(page); return (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }); };
+    const mark = page => page.evaluate(() => { const h = TURN.hook, s = window.__swarmfall; window.__at = []; TURN.hook = on => { __at.push({ on, t: s.G.time, x: s.P.x, hp: s.P.hp, state: s.G.state, cut: s.G.cut && s.G.cut.t }); h(on); __at.push({ on, t: s.G.time, x: s.P.x, hp: s.P.hp, state: s.G.state, cut: s.G.cut && s.G.cut.t }); }; });
+
+    // ---- the start screen, the title, a menu ----
+    {
+      const { page, st, shot } = await open(Q); await mark(page);
+      await page.evaluate(() => { document.getElementById('gate').hidden = false; });
+      const a = await side(page); await shot('turn-cover'); await poke(page); const g1 = await page.evaluate(() => document.getElementById('gate').hidden); await up(page);
+      const g2 = await page.evaluate(() => ({ gate: document.getElementById('gate').hidden, cover: document.getElementById('turn').hidden })); await page.tap('#gate'); await page.waitForTimeout(600);
+      check(a.on && a.all && !g1 && !g2.gate && g2.cover && await page.evaluate(() => document.getElementById('gate').hidden), 'the start screen, turned sideways: covered from edge to edge, no tap or key reaches it; upright again it is there, and its tap works', J({ a, g1, g2 }));
+      const b = await side(page); await poke(page); const s1 = await st(); await up(page); const s2 = await st();
+      check(b.all && s1.state === 'title' && s2.state === 'title' && await page.isVisible('#scrTitle'), 'the title: covered, nothing on it can be pressed, and it is back afterwards', J({ b, s1: s1.state, s2: s2.state }));
+      await page.tap('#btnConsole'); await page.tap('#cxTabU'); await page.evaluate(() => { document.getElementById('scrConsole').scrollTop = 777; }); await page.waitForTimeout(100);
+      const look = () => page.evaluate(() => ({ top: document.getElementById('scrConsole').scrollTop, tab: document.getElementById('cxTabU').classList.contains('on'), open: !document.getElementById('scrConsole').hidden }));
+      const m0 = await look(); await side(page); await poke(page); await up(page); const m1 = await look();
+      check(m0.top === 777 && J(m0) === J(m1), 'a menu comes back as it was: the same page of it, scrolled to the same place', J({ m0, m1 }));
+      // a finger down while it is covered and lifted after, over a button; and a tap in the moment the cover goes (made in the page, the instant it has gone: a busy machine cannot time one from outside)
+      const box = await page.locator('#cxBack').boundingBox(), t = await fingers(page), mid = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.evaluate(() => { const h = TURN.hook, b = document.getElementById('cxBack'); window.__got = []; for (const n of ['pointerdown', 'pointerup', 'click']) b.addEventListener(n, () => __got.push(n)); TURN.hook = on => { h(on); if (!on) queueMicrotask(() => { for (const n of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(n, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch' })); b.click(); __got.push('tried'); }); }; });
+      await page.setViewportSize(SIDE); await page.waitForTimeout(60); await t('touchStart', mid.map((v, i) => i ? 300 : v)); await page.setViewportSize(UP); await page.waitForFunction(() => __got.includes('tried'));
+      await t('touchMove', mid); await t('touchEnd'); await page.waitForTimeout(400); const got = await page.evaluate(() => __got.join()), kept = (await look()).open; await page.tap('#cxBack');
+      check(kept && got === 'tried' && !(await look()).open, 'a finger that was down during the turn, or a tap as the cover goes, presses nothing; a moment later the buttons answer', J({ kept, got }));
+      await page.context().close();
+    }
+    // ---- a swarm: the ordinary pause, and not a moment of play under the cover ----
+    {
+      const { page, st, waitFor, shot } = await open(Q); await mark(page); await page.touchscreen.tap(200, 700); await page.evaluate(() => { const s = window.__swarmfall; s.DBG.wave = 3; s.startRun(true); }); await waitFor(s => s.state === 'play');
+      const f0 = await page.evaluate(() => JSON.stringify(window.__swarmfall.fieldRect())), snd = [await page.evaluate(() => window.__swarmfall.audioState())];
+      const t = await fingers(page); await t('touchStart', [201, 700]); for (let i = 1; i < 6; i++) { await t('touchMove', [201 + i * 8, 700]); await page.waitForTimeout(16); }
+      await page.evaluate(() => { const { G, P } = window.__swarmfall; P.inv = 0; for (let i = 0; i < 12; i++) G.eb.push({ x: P.x, y: P.y - 60 - i * 6, vx: 0, vy: 300, r: 4, dead: false }); });   // about to be hit
+      const c = await side(page); await t('touchMove', [120, 200]); await poke(page); await page.waitForTimeout(900); snd.push(await page.evaluate(() => window.__swarmfall.audioState()));
+      const under = await page.evaluate(() => { const { G, P } = window.__swarmfall; return { t: G.time, x: P.x, hp: P.hp, alive: P.alive, state: G.state }; }); await t('touchEnd'); await up(page); await page.waitForTimeout(300); await shot('turn-pause'); snd.push(await page.evaluate(() => window.__swarmfall.audioState()));
+      const at = await page.evaluate(() => ({ at: __at, now: { t: window.__swarmfall.G.time, x: window.__swarmfall.P.x, hp: window.__swarmfall.P.hp, state: window.__swarmfall.G.state }, f: JSON.stringify(window.__swarmfall.fieldRect()), shut: document.getElementById('scrPause').hidden })), first = at.at[0];
+      check(c.all && first.state === 'play' && under.state === 'pause' && at.now.state === 'pause' && !at.shut && await page.isVisible('#btnResume'), 'a swarm: the cover comes at once, and upright again the usual pause screen is up', J({ c, first, now: at.now }));
+      check(first.t === under.t && first.t === at.now.t && first.x === at.now.x && first.hp === at.now.hp && under.alive, 'not one tick passes under it: the clock, the ship and its hull are what they were, with shots a hand\'s breadth away', J({ first, under, now: at.now }));
+      check(at.f === f0, 'the playfield is laid out as it was before', J({ before: f0, after: at.f }));
+      check(snd[0] !== 'running' || (snd[1] === 'suspended' && snd[2] === 'running'), 'the sound is held under the cover and comes back', snd.join(' > '));
+      await page.evaluate(() => { const { G } = window.__swarmfall; G.eb.length = 0; G.god = true; }); await page.tap('#btnResume'); await page.waitForTimeout(250); const x1 = await page.evaluate(() => window.__swarmfall.P.x), s1 = await st();
+      check(s1.state === 'play' && Math.abs(x1 - first.x) < 1, 'Resume flies on, and the drag that the turn broke off does not move the ship', J({ s: s1.state, x: first.x, x1 }));
+      // twenty turns
+      const count = () => page.evaluate(() => { const r = window.__swarmfall.renderer; return { nodes: document.querySelectorAll('*').length, tex: r.info.memory.textures, geo: r.info.memory.geometries, prog: r.info.programs.length, n: TURN.n }; });
+      await side(page); await up(page); const n0 = await count(); await page.evaluate(() => { const r = window.__swarmfall.renderer, f = r.setSize; window.__sized = 0; r.setSize = function (...a) { window.__sized++; return f.apply(this, a); }; });
+      for (let i = 0; i < 20; i++) { await page.setViewportSize(SIDE); await page.waitForTimeout(30); await page.setViewportSize(UP); await page.waitForFunction(() => !TURN.on); } await page.waitForTimeout(900);
+      const n1 = await count(), sized = await page.evaluate(() => window.__sized), f1 = await page.evaluate(() => JSON.stringify(window.__swarmfall.fieldRect()));
+      check(n1.n === n0.n + 20 && n1.nodes === n0.nodes && n1.tex <= n0.tex && n1.geo <= n0.geo && n1.prog === n0.prog && sized <= 40 && f1 === f0 && (await st()).state === 'pause', 'twenty turns: nothing piles up, the canvas is sized no more than twice a turn, and the layout is right', J({ n0, n1, sized, same: f1 === f0 }));
+      // the size arrives in steps, the last of them late
+      await side(page); for (const h of [640, 690, 714]) { await page.setViewportSize({ width: 402, height: h }); await page.waitForTimeout(50); } await page.waitForFunction(() => !TURN.on); await page.waitForTimeout(100); await page.setViewportSize({ width: 402, height: 754 }); await page.waitForTimeout(300);
+      const late = await page.evaluate(() => { const f = window.__swarmfall.fieldRect(), b = document.querySelector('#scrPause .dockbar').getBoundingClientRect(); return { vh: f.vh, bottom: Math.round(b.bottom), canvas: document.getElementById('stage').clientHeight }; });
+      check(late.vh === 754 && late.bottom === 754 && late.canvas === 754, 'turned back with a size that comes in steps, the last one late: laid out for the last', J(late));
+      await page.context().close();
+    }
+    // ---- what cannot be paused stands still and carries on where it was ----
+    {
+      const { page, st, waitFor, playTo } = await open(Q); await mark(page);
+      const hold = async (what, get) => { await page.evaluate(() => { __at.length = 0; }); const c = await side(page); await poke(page); await page.waitForTimeout(700); const u = await page.evaluate(get), s = (await st()).state; await page.setViewportSize(UP); await page.waitForFunction(() => __at.length === 4); const at = await page.evaluate(() => __at); await page.waitForTimeout(450);
+        return { ok: c.all && at.every(a => a.t === at[0].t && a.cut === at[0].cut && a.state === at[0].state) && s === at[0].state, state: s, u, at: at[0], what }; };
+      await page.evaluate(() => window.__swarmfall.startRun()); await page.waitForFunction(() => window.__swarmfall.G.cut && window.__swarmfall.G.cut.t > 0.4);
+      const k = await hold('launch', () => window.__swarmfall.G.cut.t), on = await page.evaluate(() => { const c = window.__swarmfall.G.cut; return window.__swarmfall.G.state === 'play' || c.t; }), end = await waitFor(s => s.state === 'play', 15000);
+      check(k.ok && k.state === 'cut' && k.u === k.at.cut && (on === true || on > k.u) && end.state === 'play', 'a cutscene stands still under the cover (no tap or key skips it) and carries on where it was, to its end', J({ k, on, end: end.state }));
+      await page.evaluate(() => { const s = window.__swarmfall; s.G.god = true; s.FIN.on = true; s.FIN.t = 0; s.FIN.dur = 60; }); const fin = await hold('finale', () => window.__swarmfall.FIN.t); await page.evaluate(() => { window.__swarmfall.FIN.on = false; });
+      check(fin.ok && fin.state === 'play', 'a boss\'s death scene: held, not paused', J(fin));
+      const cl = await playTo(s => s.state === 'clear'), w = await hold('clear', () => window.__swarmfall.G.state); check(cl.state === 'clear' && w.ok && w.state === 'clear', 'the wait after a swarm: held, not paused', J(w));
+      const dr = await playTo(s => s.state === 'draft'), ids = () => page.evaluate(() => window.__swarmfall.G.cards.map(c => c.id).join()), c0 = await ids(), d = await hold('draft', () => 0), c1 = await ids();
+      check(dr.state === 'draft' && d.ok && d.state === 'draft' && c0 === c1 && await page.isVisible('#scrDraft'), 'the booster choice: covered, no card can be taken, and the same three are offered afterwards', J({ d, c0, c1 }));
+      await page.context().close();
+    }
+    {
+      const { page, waitFor } = await open('?gfx=low&sim=off&prologue=off'); await page.evaluate(() => window.__swarmfall.startRun()); await waitFor(s => s.state === 'play'); await page.waitForFunction(() => window.__swarmfall.IN.phase === 'hold' && window.__swarmfall.IN.t > 1, null, { timeout: 20000 });
+      const c = await side(page); await poke(page); await up(page); const i = await page.evaluate(() => ({ on: window.__swarmfall.IN.on, phase: window.__swarmfall.IN.phase, up: !document.getElementById('intro').hidden, state: window.__swarmfall.G.state })); await page.touchscreen.tap(200, 760); await page.waitForTimeout(50); const after = await page.evaluate(() => window.__swarmfall.IN.phase !== 'hold');
+      check(c.all && i.on && i.phase === 'hold' && i.up && i.state === 'play' && after, 'a card that waits for a fresh touch does not take the turn for one; the next touch still counts', J({ i, after }));
+      // turned while the game speeds up again after the card: that is play, so it pauses
+      if (await page.evaluate(() => window.__swarmfall.IN.on)) { await side(page); await up(page); const z = await page.evaluate(() => window.__swarmfall.G.state); check(z === 'pause', 'just after the card, the game on its way back to full pace: it pauses', z); }
+      await page.evaluate(() => { document.getElementById('dbgPro').onclick(); }); await page.waitForFunction(() => window.__swarmfall.PRO.on && window.__swarmfall.G.state === 'play', null, { timeout: 15000 }); await side(page); const p0 = await page.evaluate(() => [window.__swarmfall.G.state, window.__swarmfall.G.time]); await page.waitForTimeout(400); const p1 = await page.evaluate(() => [window.__swarmfall.G.state, window.__swarmfall.G.time]);
+      check(p0[0] === 'play' && J(p0) === J(p1), 'the opening tease: held, not paused', J({ p0, p1 })); await page.context().close();
+    }
+    // ---- a controller ----
+    {
+      const { page, st } = await open(Q, PHONE, FAKE_PAD), K = padKit(page); await K.wake(K.B.down); await K.press(K.B.left); await side(page);
+      await K.press(K.B.a); await K.press(K.B.start); await K.set(K.B.a, true); await K.frames(4); const a = await page.isVisible('#scrConsole'); await up(page); await K.frames(6); const b = await page.isVisible('#scrConsole'); await K.set(K.B.a, false); await K.frames(4); await K.press(K.B.a); const c = await page.isVisible('#scrConsole');
+      check(!a && !b && c && (await st()).state === 'title', 'a controller presses nothing beneath the cover, nor does a button held until after it; the next press works', J({ a, b, c })); await page.context().close();
+    }
+    // ---- a page opened sideways, and everything it is not for ----
+    const NONE = '(() => { try { Object.defineProperty(screen, "orientation", { value: undefined }); } catch (e) {} try { delete window.orientation; Object.defineProperty(window, "orientation", { value: undefined }); } catch (e) {} })()';   // a browser that does not say how it is held
+    const lying = { ...PHONE, viewport: SIDE, screen: SIDE };
+    { const { page, st } = await open(Q, lying); const a = await seen(page); await up(page); const f = await page.evaluate(() => window.__swarmfall.fieldRect()); check(a.all && !(await seen(page)).any && (await st()).state === 'title' && f.vw === 402 && f.vh === 874 && await page.isVisible('#btnPlay'), 'a page opened sideways starts with the cover, and is itself when turned upright', J({ a, vw: f.vw, vh: f.vh })); await page.context().close(); }
+    for (const [name, dev, q, init, want] of [
+      ['a phone on its side whose browser does not say so', { ...lying, screen: PHONE.screen }, Q, NONE, true], ['the same phone upright with its keyboard up', { ...PHONE, viewport: { width: 402, height: 330 } }, Q, NONE, false],
+      ['a phone upright with its keyboard up', { ...PHONE, viewport: { width: 402, height: 330 } }, Q, null, false], ['a tablet on its side', { ...devices['iPad Mini landscape'] }, Q, null, false],
+      ['a computer', { viewport: { width: 1280, height: 800 } }, Q, null, false], ['a low, wide window with a mouse', { viewport: SIDE, screen: { width: 1440, height: 900 } }, Q, null, false], ['?turn=off', lying, Q + '&turn=off', null, false]]) {
+      const { page } = await open(q, dev, init), a = await seen(page); check(want ? a.all && a.on : !a.any && !a.on, name + ': ' + (want ? 'covered' : 'never covered'), J(a)); await page.context().close(); }
+  },
 };
 const ABOUT = {
   chase: 'The great migration (swarm 9 and no other): no formation, reinforcements, lancers or elites; left alone the herd swims by, stinging now and then, and the swarm clears; no ray ever leaves it; out of reach and harmless while dim, above both lanes when not; at most six in the plane, of different sizes, young ones, side entries; its body for hits against the triangles drawn; who may sting, how often and from where, a stinger always dodged at the base speed in both lanes, a hurt ray\'s early answer, what puts a barb out; what it pays, when, and that it is never lost; the glimmers; Confusion, EMP, Nova; pause, reboot, the ship lost, reduced motion',
@@ -4671,6 +4769,7 @@ const ABOUT = {
   small: 'A short phone (iPhone SE size): every screen keeps its main buttons on screen and says when there is more; the row of boosters you have, in the lower left.',
   console: 'The Console: the title\'s button; a fresh save shows every enemy, boss, pickup and booster slot as "???" with no name or key anywhere in the page, and only the `START_MODS` modules (ten); every entry has its `CODEX` words; a met enemy and boss show their words (health and scrap from the tables) and a picture of the model (pickups and the missile too), and the rest stay hidden, with no picture; an entry\'s large picture moves, and the beetle\'s opens its wings now and then; nothing of the pictures is left in the scene, the renderer or the save after Back, and they are drawn again after a lost graphics context; Back goes entry, list, title; with everything met all 65 entries open and none says "wave"; an older save without `seenUp`; a real run\'s shuttle offer is logged, saved and listed after a reload; a test run logs nothing; a short phone\'s bar and "More below" on the list and a long entry; a controller\'s ring, A and B; each boss\'s written hits and scrap (here and in the enemy guide) against the tables.',
   pad: 'A game controller (a pretend one, `fakepad.js`): with none nothing changes; the start screen goes at its waking press; the title, pause, death, station, bench and booster-choice screens: the ring starts on the main control, moves the way pressed, A presses, B goes back; buying twice keeps the ring on a live control in view; the right stick scrolls; stick and D-pad at the ship\'s own speed, never faster, a resting stick still; Start and B; the Rumble switch; Burst from a right-stick flick and RB, not from a slow or sideways push; a latcher shaken off and slammed off by the stick; touch steers and hides the ring; a disconnect mid-run and during a cutscene pauses; an introduction\'s card and the simulation\'s cards need a fresh press; no focus outline left after touch; a page that refuses controllers (getGamepads throws) plays on; an idle device listed first does not hide the real controller.',
+  turn: 'A phone turned on its side: covered from edge to edge on the start screen, the title, a menu, a swarm, a cutscene, a boss\'s death, the wait after a swarm, the booster choice, a waiting card and the opening tease; no touch, key or controller button reaches what is beneath; a swarm is on the pause screen afterwards with not one tick passed, the rest carries on where it was, a menu keeps its place; the sound is held and comes back; twenty turns, a size that comes in steps, a page opened sideways; never on a tablet, a computer, a low window or with a keyboard up.',
   field: 'The fixed playfield, at 320 by 480, an iPhone SE, 390 by 664, 402 by 874, 360 by 800, 300 by 800, a phone on its side and a 1280 by 800 window: the field is 727 units high in each, 402:812 on screen (projected through the camera), as large as fits and centred (below the safe top); the bars above and below a field narrower than the window\'s shape are covered exactly by the masks; the HUD\'s top is at the field\'s top; a mouse maps onto the field (its edges to 14 and 346, the middle to 180, a quarter in to 90, a point outside it to the edge); a drag begun in a side bar steers; the bench\'s window line.',
   safe: 'The phone\'s safe areas, at 402 by 874 with `?safe=62,34`: the field starts below the status bar and runs to the bottom (402 by 812, 100%) and the canvas covers the whole window; the title\'s sign, the feedback button, the HUD (hull, swarm, scrap, pause) and the simulation\'s frame below the status bar; the title, Console, Upgrade bay, version card, "Play full screen" card, bench (scrolling), pause, booster choice and death screen each between the two strips, their bottom bars above the home indicator; the bench names the insets; an introduction\'s card between the strips; the iPhone home-screen quirk (a 402 by 812 window on a 402 by 874 screen with `?pwa=standalone`, by Playwright\'s `screen` and by `?screen=402x874`): the canvas, `#ui` and the page run to 874, the field 402 by 812 from y 62, no lines, the title\'s, Console\'s, Upgrade bay\'s, pause, death and version screens end at 840 (the Console\'s bar too), the HUD at the field\'s top above the lancers\' rail and the first row, the bench\'s line; the same window not standalone is sized from the window; without `?safe` nothing moves but the HUD sits at the field\'s top. The home-screen app (402 by 812 window on a 402 by 874 screen, `?pwa=standalone&safe=0,34`): sized from innerHeight, never the screen, the field filling the window.',
   safe2: 'The home-screen app with black-translucent reverted: whatever display-mode standalone, the fixed box, 100lvh, 100vh or the visual viewport report (emulated, each listed on the bench\'s Display block), the page is drawn 812 high from innerHeight, field 100%, navy page; `?winh=tall` still extends on request; a browser tab and an installed Android app from innerHeight.',
@@ -4691,7 +4790,7 @@ const EST = {
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, ordnance: { s: 45 }, stratagem: { s: 60 }, orb: { s: 60 }, arc: { s: 20 },
   burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, moth: { s: 10 }, star: { s: 30 }, mothstage: { s: 60 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
-  says: { s: 8 }, stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 175 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
+  says: { s: 8 }, stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 175 }, pad: { s: 131 }, field: { s: 86 }, turn: { s: 120 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
 

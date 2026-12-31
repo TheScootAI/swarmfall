@@ -704,11 +704,91 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 .fb-row{display:flex;gap:8px;justify-content:flex-end}
 .fb-row .btn{min-height:46px;padding:0 13px;font-size:.86rem;letter-spacing:.05em;white-space:nowrap;display:inline-grid;place-items:center;text-decoration:none}
 #fbSend[aria-disabled="true"]{opacity:.45;cursor:default}
+/* The cover over a phone turned on its side (TURN): the start screen's doors again, with a card and a phone that turns upright. Sized by the
+   window itself (inset 0), never by --sh, which keeps its upright height while the cover is up. It has no button and takes every touch. */
+#turn{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:12px max(20px,env(safe-area-inset-right,0px)) 12px max(20px,env(safe-area-inset-left,0px));touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  background:radial-gradient(80% 90% at 50% 0,rgba(126,146,255,.36),rgba(126,146,255,0)),linear-gradient(180deg,rgba(2,3,16,0) 30%,rgba(2,3,16,.72) 100%),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.6) 0 2px,rgba(150,166,255,.17) 2px 3px,rgba(150,166,255,.05) 3px 26px,rgba(0,0,0,0) 26px 118px),linear-gradient(180deg,#1a2160,#0f1440)}
+#turn .panel{flex-direction:row;align-items:center;gap:26px;padding:20px 30px 20px 22px}
+#turn .panel>div{max-width:17rem}
+#turn svg{flex:none;width:clamp(120px,46vh,168px);height:auto}
+#turn h2{font-size:1.8rem;line-height:1.1}
+#turn p{margin-top:10px;font:500 1.15rem/1.3 var(--body);color:#cbd1fb}
+#turn .turnPhone{transform-origin:60px 60px;animation:turnUp 2.8s cubic-bezier(.5,0,.2,1) infinite}
+#turn.r .turnWay{transform:translateX(120px) scaleX(-1)}
+@keyframes turnUp{0%{transform:rotate(var(--lie,-90deg));opacity:0}8%,24%{transform:rotate(var(--lie,-90deg));opacity:1}56%,92%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+.turned :is(#ui,#gate,#bayFade),.turned :is(#ui,#gate) *,.turned :is(#ui,#gate) *::before,.turned :is(#ui,#gate) *::after{animation-play-state:paused!important}   /* time stands still beneath it: a message half read is still there afterwards */
+@media (prefers-reduced-motion:reduce){#turn .turnPhone{animation:none}}
 #nogl{position:fixed;inset:0;height:var(--sh);z-index:30;display:grid;place-items:center;padding:24px;text-align:center;background:var(--void)}
 @media (prefers-reduced-motion:reduce){.go::before{animation:none}#simPlus.go{animation-duration:1.4s}#simHello{transition:none}.simrow{transition:none}#simEnd{transition:none}#introRing::after{animation:none}#intro{transition:none}#toast.go{animation-name:toastFade}#scrap.pop{animation:none}}
 </style>
 </head>
 <body>
+<!-- Over everything while a phone lies on its side (the script under it): the game is played upright. First in the page, so a page opened sideways starts with it. -->
+<div id="turn" role="alertdialog" aria-modal="true" aria-labelledby="turnT" aria-describedby="turnB" hidden><div class="panel">
+<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="14" y="37" width="92" height="46" rx="9" fill="none" stroke="#4d57ad" stroke-width="1.6" stroke-dasharray="4 4"/>
+<g class="turnWay" fill="none" stroke="#5fe8ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 27A58 58 0 0 1 33 8.5"/><path d="M23.5 6.5L34 8L30 18"/></g>
+<g class="turnPhone"><rect x="37" y="14" width="46" height="92" rx="9" fill="#0a0f2e" stroke="#c3c9f3" stroke-width="2.4"/><rect x="52" y="18.5" width="16" height="4" rx="2" fill="#262c52"/>
+<g fill="#ff7ab8"><path d="M49 36l3.5-3 3.5 3-3.5 5zM56.5 47l3.5-3 3.5 3-3.5 5zM64 36l3.5-3 3.5 3-3.5 5z"/></g><path d="M60 62v14" stroke="#5fe8ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 5"/><path d="M60 81l7 13.5-7-3.5-7 3.5z" fill="#5fe8ff"/><rect x="51" y="100" width="18" height="2" rx="1" fill="#8a93c9"/></g></svg>
+<div><h2 id="turnT">Turn your phone upright</h2><p id="turnB">Swarmfall plays in portrait.</p></div></div></div>
+<script>
+/* A phone turned on its side. The owner: "If the phone goes to landscape just pause and tell the user to rotate to portrait".
+   This part knows when, shows the cover (#turn) and keeps every touch, click and key from what lies under it. It is here,
+   ahead of the game's own script, so that a page opened sideways starts with the cover and so that its listeners are asked
+   first. The game does the rest in turnHold() (TURN.hook): the pause, the clock, the sound, the layout.
+   WHEN: a touch phone (no hover, a coarse pointer, the screen's short side under 500 px) that says it lies on its side,
+   in a window wider than high. The phone's own word is what counts, so a keyboard, which only makes the window low, is
+   never taken for a turn, nor a wide frame in somebody's page. Where the browser will not say, the window must also be
+   wider than the phone is when upright. ?turn=off switches it off (for tests that look at a sideways page). */
+var TURN = (function () {
+  var T = { on: false, hook: null, n: 0 }, el = document.getElementById('turn'), off = /[?&]turn=off\b/.test(location.search);
+  var was = null, grace = 0, timer = 0, still = 0, size = '', quiet = 0, down = {};
+  function short() { return Math.min(screen.width, screen.height); }
+  function phone() { return short() > 0 && short() < 500 && matchMedia('(hover: none) and (pointer: coarse)').matches; }
+  function lying() { var o = screen.orientation, t = o && o.type, w = window.orientation; return !t && typeof w !== 'number' ? null : /^landscape/.test(t || '') || Math.abs(w) === 90; }   // null: the browser does not say
+  function wide() { return innerWidth > innerHeight; }
+  function sideways() {
+    if (off || !phone()) return false;
+    var l = lying(); if (l === null) return wide() && innerWidth > short() + 40;
+    return l && (wide() || performance.now() < grace);
+  }
+  // On a turn the phone says so before the window has its new size: the cover comes at once and waits (grace) for the size.
+  function check() {
+    var l = lying(); if (l !== was) { if (l && was === false) grace = performance.now() + 800; was = l; }
+    if (!T.on && sideways()) cover();
+  }
+  function cover() {
+    T.on = true; T.n++; still = 0; for (var k in down) down[k] = 2;   // a finger already down belongs to the turn from here on
+    var r = window.orientation === -90; el.classList.toggle('r', r); el.style.setProperty('--lie', r ? '90deg' : '-90deg');   // the drawn phone lies the way this one does
+    document.documentElement.classList.add('turned'); el.hidden = false; timer = setInterval(tick, 100);
+    if (T.hook) T.hook(true);
+  }
+  // Upright again: the cover goes once the size has held for two looks, so the layout is made once and for the last of the
+  // sizes a browser reports on the way. A window that stays wide although the phone is upright is not waited for forever.
+  function tick() {
+    var s = innerWidth + 'x' + innerHeight; still = sideways() || s !== size ? 0 : still + 1; size = s;
+    if (still < (wide() ? 8 : 2)) return;
+    clearInterval(timer); T.on = false;
+    document.documentElement.classList.remove('turned'); el.hidden = true;
+    if (T.hook) T.hook(false); quiet = performance.now() + 400;
+  }
+  // Nothing under the cover hears a touch, a click or a key; nor, afterwards, anything from a finger that was down while it was up, or a tap that lands just as it goes.
+  function eat(e) {
+    var ours = T.on || e.timeStamp < quiet, id = e.pointerId, t = e.type;   // when it was made, not when a busy page got round to it
+    if (t === 'pointerdown') down[id] = ours ? 2 : 1;
+    else if (t === 'pointermove') ours = ours || down[id] === 2;
+    else if (t === 'pointerup' || t === 'pointercancel') { if (down[id] === 2) { ours = true; quiet = Math.max(quiet, e.timeStamp + 250); } delete down[id]; }   // the click that follows it
+    if (!ours) return;
+    e.stopImmediatePropagation(); if (e.cancelable && (t === 'click' || t === 'touchstart' || t === 'contextmenu')) e.preventDefault();
+  }
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchend', 'click', 'dblclick', 'contextmenu', 'keydown', 'keyup'].forEach(function (n) { addEventListener(n, eat, true); });
+  addEventListener('touchstart', eat, { capture: true, passive: false });
+  addEventListener('resize', check); addEventListener('pageshow', check);
+  addEventListener('orientationchange', function () { check(); setTimeout(check, 300); });
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', check);
+  check(); return T;
+})();
+</script>
 <canvas id="stage" aria-label="Swarmfall playfield"></canvas>
 <div id="maskT" class="fmask" hidden></div><div id="maskB" class="fmask" hidden></div>
 <div id="bayFade"></div>
@@ -991,7 +1071,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.f86a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.57f6';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -2921,12 +3001,13 @@ function resize() {
   fitScreens();
   if (IN.on && IN.phase === 'hold') introPlace();
 }
-addEventListener('resize', resize);
+const resized = () => { if (!TURN.on) resize(); };   // not for a phone on its side: the cover hides it all, and one resize() follows when it is upright (turnHold)
+addEventListener('resize', resized);
 // An app-like page may settle its measures late (a home-screen app's first frames): measure again once it has loaded,
 // on turning the phone, and when the visual viewport changes (only there: in a tab that fires as the toolbars slide).
-addEventListener('orientationchange', () => setTimeout(resize, 120));
-addEventListener('load', () => setTimeout(resize, 250));
-if (WIN.standalone && window.visualViewport) visualViewport.addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resized, 120));
+addEventListener('load', () => setTimeout(resized, 250));
+if (WIN.standalone && window.visualViewport) visualViewport.addEventListener('resize', resized);
 
 // ---------- game data ----------
 const ET = {
@@ -10286,6 +10367,7 @@ function dbgDisplay() {
     '100lvh ' + n(m.lvh) + ' · fill-available ' + n(m.fill),
     'navigator.standalone ' + yn(WIN.nav),
     'display-mode standalone ' + yn(WIN.dmS) + ' · fullscreen ' + yn(WIN.dmF),
+    'turned: screen.orientation ' + (screen.orientation ? screen.orientation.type + ' ' + n(screen.orientation.angle) : '–') + ' · window.orientation ' + n(window.orientation),
     'app-like ' + yn(WIN.standalone) + (WIN.off ? '' : ' (?winh=tall)'),
     'safe ' + m.safe.map(n).join(' / ') + ' (top/right/bottom/left)',
     'drawn ' + WIN.w + ' x ' + WIN.h + ' from ' + WIN.src + ' · field ' + Math.round(FIELD.h / 812 * 100) + '%',
@@ -10576,7 +10658,7 @@ function holdAudio(hold) {
     else if (!meta.mute) { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); if (hush && hush.paused) { const q = hush.play(); if (q && q.catch) q.catch(() => {}); } }
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); if (document.hidden) rumbleStop(); holdAudio(document.hidden); });
+document.addEventListener('visibilitychange', () => { drewPaused = false; audioStale = true; if (document.hidden && inPlay()) togglePause(); if (document.hidden) rumbleStop(); holdAudio(document.hidden || TURN.on); });
 addEventListener('pageshow', e => { if (e.persisted) audioStale = true; }); addEventListener('focus', () => { audioStale = true; });   // a hidden tab may lose its canvas: redraw on return
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -10656,7 +10738,7 @@ function padLost() {
 addEventListener('gamepaddisconnected', e => { if (PADS.on && e.gamepad && e.gamepad.index === PADS.idx) padLost(); });
 function padPoll(now) {
   const dt = PADS.t ? Math.min(0.1, Math.max(0, now - PADS.t) / 1000) : 0; PADS.t = now;
-  if (PADS.wantPause) {   // the controller went in the middle of a run: pause once the game may be paused
+  if (PADS.wantPause && !TURN.on) {   // the controller went in the middle of a run: pause once the game may be paused
     if (!(inPlay() || G.state === 'cut' || G.state === 'dying' || G.state === 'clear')) PADS.wantPause = false;
     else if (inPlay() && !IN.on && !SIMS.wait && !SIMS.ended) { PADS.wantPause = false; togglePause(); }
   }
@@ -10664,6 +10746,7 @@ function padPoll(now) {
   if (!g) { if (PADS.on) padLost(); padBench(now, null); return; }
   if (!PADS.on) { PADS.on = true; PADS.id = g.id; PADS.map = g.mapping || ''; PADS.btn.fill(0); }   // a browser shows a controller only once a button is pressed: that press counts as a fresh one
   padRead(g); padBench(now, g);
+  if (TURN.on) { PADS.steer = 0; return; }   // a phone on its side: the controller is read, so a button held through it is not a fresh press afterwards, but presses nothing
   let pressed = false; for (let i = 0; i < PADS.btn.length; i++) if (padFresh(i)) { pressed = true; break; }
   const leant = Math.abs(PADS.lx) > PAD.used || Math.abs(PADS.ly) > PAD.used || Math.abs(PADS.rx) > PAD.used || Math.abs(PADS.ry) > PAD.used;
   let woke = false;
@@ -10866,6 +10949,27 @@ $('dbgRumbleTest').onclick = () => {
   next();
 };
 
+// ---------- turned on its side ----------
+// A phone on its side is covered (#turn; TURN, at the top of the page, says when). The owner: "If the phone goes to landscape
+// just pause and tell the user to rotate to portrait". A swarm in play goes to the ordinary pause, so the player taps Resume
+// when the phone is still again. What is not the player's to pause (a cutscene, the opening tease, a boss's death, the wait after
+// a swarm, a card) only has its clock stopped (frame), and carries on where it was: this is no way to pause or skip a scene.
+const LIE = { scr: null, top: 0 };   // the screen that was up, and how far it was scrolled
+function turnHold(on) {
+  if (on) {
+    LIE.scr = screenUp; LIE.top = screenUp ? $(screenUp).scrollTop : 0;
+    drag = null; P.target = null; for (const k in keys) keys[k] = false; gateKey = ''; if (SIMS.leaving) SIMS.lifted = true;   // whatever was held is let go
+    if (typing({ target: document.activeElement })) document.activeElement.blur();   // and a keyboard put away
+    if (IN.on && IN.phase === 'out') { introEnd(); IN.cool = INTRO.gap; }   // a card just read, the game on its way back to full pace: that is play
+    if ((G.state === 'play' || G.state === 'sim') && P.alive && !FIN.on && !PRO.on) togglePause();   // (which leaves alone a card that is up)
+    rumbleStop(); audioStale = true; holdAudio(true);
+  } else {
+    resize(); if (screenUp && screenUp === LIE.scr) { $(screenUp).scrollTop = LIE.top; moreHint(); }
+    audioStale = true; holdAudio(document.hidden);   // as when the page comes back from the background: where a phone will not start it again by itself, the next touch does
+    setTimeout(() => { if (window.innerWidth !== FIELD.vw || window.innerHeight !== FIELD.vh) resized(); }, 600);   // a size that came late and unannounced
+  }
+}
+
 // ---------- loop ----------
 let last = 0;
 const BEHIND = { rate: 20, id: null, at: 0, dt: 0, real: 0, draws: 0 };   // the field behind a nearly solid screen (see frame); draws counts every frame drawn, for the tests
@@ -10875,6 +10979,7 @@ function frame(now) {
   musicStep();   // before the paused frame returns: the station theme must still fade out
   padPoll(now);  // and a controller can still work the pause screen
   const ms = now - last, real = Math.min(0.034, ms / 1000 || 0); last = now;
+  if (TURN.on) return;   // a phone on its side: time stands still under the cover, whatever was going on (turnHold)
   const paused = G.state === 'pause';
   if (paused && drewPaused) return;   // a paused frame never changes: draw it once
   drewPaused = paused;
@@ -10922,6 +11027,7 @@ function gateGo() { if (!$('gate').hidden) gateAt = performance.now(); $('gate')
 // title theme starts with the title screen. The owner: "It plays as soon as i start the debug menu. It is something
 // with starting it. Maybe load it before you even show the title screen?"
 audioInit();
+TURN.hook = turnHold; if (TURN.on) turnHold(true);   // a page opened sideways: the cover is up already
 // ---------- play full screen ----------
 // The owner, of opening the game from the home-screen icon, where it fills the screen: "We should recommend that to people
 // at the bottom of the screen. They could click to show a modal of how to do it." So on a phone's browser the title has a
@@ -10980,7 +11086,7 @@ if (new URLSearchParams(location.search).has('debug')) openDebug();   // the tes
 window.__swarmfall = { zstarPath, zstarTurn, sunGlow, choose, drawHud, rockets, STAR, STARS, zstarStep, zstarSet, zstarSun, planet, planetSet, PLANETS, GLOW, showTitle, ZONES, zstarZone, sun, parts, CX_ORDER, openDebug, STARLET, STARLETS, starWave, starSheet, MOTHLIT, SKY, MOTH, MOTHS, MOTH_LOOK, mothJoin, mothWave, mothGeo, mothBuild, mothWings, mothLamp, boostSays, modSays, nova, CHASE, CHASES, chaseWave, canSting, rayStart, RAY, RYS, rayPose, rayHurt, W, H, TX, TY, bodyD2, BODY, bodyHitsShip, WEAVE, BEETLE, beetlePose, WYRM, wyrmLook, coonLook, slotPos, CXP, renderer, boltsDrawn, SEEKER, BEHIND, MOUSE, proMusic, UPAGAIN, rollCards, WARPH, sideWarp, bossNo, bossAt, isBossWave, LANE, laneGo, PROLOGUE, PRO, proAllowed, zoneLabel, zoneUnlock, RELEASE, releaseSafe, diveToLane, HIVE, HIVES, fireMissile, SCRAP_FADE, scrapFade, beetleFire, beetleMissiles, HITSND, hitVoice, DBG, SFX, audioState: () => AC && AC.state, G, P, S, M, meta, WARDEN, WARDENS, wardenLancer, wardenPair, DRONE, DRONES, droneSteer, droneAim, CUBE, CUBES, cubeSquare, TRIAD, TRIADS, triadDots, hitPlayer, FINAL, FINALS, finalCut, finalBreak, finalSpread, finalWedge, finalSplit, bossFor, simStageOf, bossLeft, cubeStand, cubeSplitters, bossBodies, damageEnemy, MUSIC, MU, ET, UP, SHOP, UNLOCK, BOSSES, CLEAR, SWARM, ELITE, BLAST, SPLIT, SWAY, BURST, ARC, EMP, launchEmp, emps, ORB, ORBS, orbs, launchOrb, CLUSTER, CLUS, clusters, lets, launchCluster, TOOT, TOOTS, toots, launchToot, burstGo, shipHit, bossSway, SHUTTLE, ESCORT, sendEscort, ATTACK, attackKind, sendWedge, wedgeSpots, sendPincer, pincerAt, freeMites, LATCH, SHK, SCRAP_RATE, eliteShare, shuttleAfter, wavesToShuttle, quietWave, SIM, SIMS, WARP, simPath, simYAt, shipY, startSim, spawnHolo, updateHolo, simBegin, ST, backdrop: nebula.m, IN, INTRO, INTRO_TEXT, SIEGE, SIEGES, siegeMad, siegeKids, siegeBrood, puffs, despawn, confuse, empHit, DART, CLOUD, SENTRY, LASER, SH, sats, clouds, launchCloud, GFX, FIN, camera, scene, recalc, nextWave, spawnEnemy, launchDive, fireMissile, spawnPick, LATS, LK, popAllMissiles, PAD, PADS, RUM, rumble, rumbleStop, togglePause, padSet, save, CODEX, CX, openConsole, drawConsole, INTRO_NAME, BUILD, VER, newRun, latestBuild, askRefresh, BAY, BAYS, BAYCLIP, bayClipAt, bayLayout, bayStep, bayFlight, bayRefresh, bayClear, GLOW, ship, fieldRect, FIELD, PWA, pwaShow, ZONES, zonePick, MODES, HARD, HARDS, enemyGrowth, hardUnlock, upNext, boostBase, startRun, arriveStation, BOSS_MODS, UNLOCK_ORDER };
 Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bodyGap, boostLevel, clearClouds, clearMines, fields, launchMines, mineLine, openStation, preyOk, seekerBlast, tongues });
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
-Object.assign(window.__swarmfall, { FT, frameNote, frameReset, introDone, introEnd });
+Object.assign(window.__swarmfall, { FT, frameNote, frameReset, introDone, introEnd, TURN });
 Object.assign(window.__swarmfall, { rayClock, herdRay, deepAt, FARHERD, GLIM, RAYFALL });
 Object.assign(window.__swarmfall, { CLUMP, CLUMPS, clumpWave, clumpStep, clumpX, clumpFlinch, clumpPlan, clumpRoll, clumpTest, FARMOTH });
 requestAnimationFrame(frame);
