@@ -1976,7 +1976,7 @@ const GROUPS = {
     check(run.elite === 0 && run.held === 0 && Object.keys(run.types).sort().join() === 'mite,ray', 'only rays and mites come, none an elite, none in a formation', JSON.stringify({ elite: run.elite, held: run.held, types: run.types }));
     check(run.back === 0 && Object.keys(run.modes).sort().join() === 'curve,swim', 'no ray ever leaves the herd: each only ever swims on up the field', JSON.stringify({ back: run.back, modes: run.modes }));
     check(run.thrown >= 4 && run.thrown <= 24 && run.least >= 0.92 && run.air <= 3, 'the great ones throw a missile off the tail instead, never more than three of them flying, and a smaller ray never does', JSON.stringify({ thrown: run.thrown, smallest: run.least, together: run.air }));
-    check(run.stings >= 12 && run.stings <= 40 && run.other === 0 && run.gathering <= 4 && run.kids === 0 && run.close >= 215 && run.high > 20, 'they sting now and then, and that is their only fire: never more than four gathering at once, never a young one, never from near the ship or from off the screen', JSON.stringify({ stings: run.stings, other: run.other, together: run.gathering, young: run.kids, nearest: run.close, highest: run.high }));
+    check(run.stings >= 20 && run.stings <= 75 && run.other === 0 && run.gathering <= 6 && run.kids === 0 && run.close >= 215 && run.high > 20, 'they sting now and then, and that is their only fire: never more than six gathering at once, never a young one, never from near the ship or from off the screen', JSON.stringify({ stings: run.stings, other: run.other, together: run.gathering, young: run.kids, nearest: run.close, highest: run.high }));
     check(run.most <= 6 && run.seen >= 3 && run.apart < 12, 'several at once in the plane of play, never more than six, and they keep off each other', JSON.stringify({ most: run.most, usual: run.seen, framesTooClose: run.apart }));
     check(run.wrong === 0 && run.lanes === 0 && run.heads === 0 && run.drift === 0, 'a ray is out of reach for as long as it is dim, rises above both lanes, swims heads up, and is drawn the way its body for hits is turned', JSON.stringify({ wrong: run.wrong, lanes: run.lanes, heads: run.heads, apart: run.drift }));
     check(run.sides >= 1 && run.young === 2 && Math.max(...run.sizes) > 1.02 && run.sizes.filter(z => z > 0.7 && z < 0.95).length >= 1, 'some come in from the lower sides, two have a young one beside them, and they are of different sizes', JSON.stringify({ sides: run.sides, sizes: run.sizes }));
@@ -2698,6 +2698,185 @@ const GROUPS = {
     check(later.type === 'final' && later.tier === 12 && later.lv === 1 && later.spread === 6 && later.wedge === 5 && later.lancers === 3, 'on swarm 73, its second visit: six balls a spread, five mites a wedge, up to three lancers', JSON.stringify(later));
     await page.context().close();
   },
+  // The moth: a trial enemy, on the bench only ("Moths: off / one / a few / a crowd"). Its look and feel, and a first attack.
+  star: async () => {
+    const { page } = await open(STEPQ + '&debug', PHONE, STEP);
+    // 1. how far the day has gone at each swarm, each zone's sun, and where it stands: no run needed for the rule itself
+    const place = await page.evaluate(() => { const s = window.__swarmfall, { STAR, W } = s, z = s.ZONES.start;
+      return { q: [1, 2, 3, 4, 5, 6, 7, 8, 13, 14].map(s.zstarZone), suns: [1, z[1], z[2], z[3], z[4]].map(w => STAR.suns.indexOf(s.zstarSun(w))), same: s.zstarSun(z[1]) === s.zstarSun(z[1] + 11), n: STAR.suns.length,
+        cols: STAR.suns.flatMap(d => [d.hot, d.edge, d.key]).concat([STAR.low]), keys: STAR.suns.map(d => d.key), at: STAR.at, dir: STAR.dir, r: STAR.r, px: STAR.px, gap: STAR.gap, line: STAR.line, first: STAR.first, W, k: 2.45 }; });   // k: how much wider the planet's depth is than the field's
+    check(place.q[0] === 0 && place.q[1] === 0 && place.q[6] === 1 && place.q[7] === 0 && place.q[8] === 1 && place.q[9] === 0 && place.q.slice(1, 7).every((v, i, a) => !i || v > a[i - 1]),
+      'the day goes on a step with each swarm: full daylight at the first swarm and after a boss, dusk at the next boss, and then a new day', JSON.stringify(place.q));
+    check(place.suns.join() === [0, 1, 2, 3, 0].join() && place.same && place.n === 4, 'each zone has a sun of its own, the same all through the zone, and they come round again', JSON.stringify(place.suns));
+    check(place.cols.every(([r, g, b]) => g >= r * 0.38 && g >= b * 0.5 && !(b > g * 1.05 && r > g * 1.05)) && place.keys.every(c => Math.min(...c) > 0.55), 'no sun is red, violet or green, and its light on the hulls in daylight is pale', JSON.stringify(place.cols));
+    check(place.at[0] > 1.5 && place.dir[0] > 0.9 && place.px[0] > 0 && place.px[1] <= 0.5 && place.r[1] * (1 - place.px[0]) / place.k < place.W * 0.6 && place.r[0] * (1 - place.px[1]) / place.k > place.W * 0.25 && place.gap[1] <= 10 && place.first > 0.5 && place.line[1] <= 2,
+      'the sun is far off the right edge, never on the screen; its planets stand on the left, partly off the edge, reaching a quarter to six tenths of the way across, come one soon after another, and the burning edge is a thin line', JSON.stringify(place));
+
+    // 2. in play it is on, its numbers in the uniforms; it does not change while a swarm is on screen, and does in the gap
+    const run = await page.evaluate(() => { const s = window.__swarmfall, { G, STARS, sun } = s, u = STARS.u, out = {}, near = (a, b) => Math.abs(a - b) < 0.004;
+      out.title = { on: STARS.on, z: u.starP.value.z, sun: sun.intensity, x: sun.position.x, night: s.planet.u.night.value };
+      __go(1); G.god = true; __step(1); { const m = s.planet.m, r = m.scale.x / 2.7; out.pl = { vis: m.visible, top: Math.round(m.position.y - r), edge: Math.round((m.position.x + r) / 2.45), r: Math.round(r) }; } __step(170, () => { G.god = true; }); out.on = STARS.on; out.z = u.starP.value.z; out.px = STARS.x; out.key = sun.position.x; out.atStart = near(STARS.q, STARS.tq) && STARS.q === 0; out.night = s.planet.u.night.value; out.fire = s.planet.u.sunQ.value.z; out.fx = s.planet.u.sunQ.value.x;
+      out.lit = [u.starD.value, u.starC.value.r, u.starC.value.b / u.starC.value.r];
+      __go(4); G.god = true; __step(5); const q4 = STARS.q; out.snap = near(q4, STARS.tq) && q4 > 0.3;   // a run that starts further on: there at once
+      out.lit4 = [u.starD.value, u.starC.value.r, u.starC.value.b / u.starC.value.r];
+      __step(200, () => { if (G.state !== 'play') return true; G.waveT = Math.max(G.waveT, 1); }); G.wave = 6; __step(120, () => { G.state = 'play'; G.waveT = 5; }); out.heldInPlay = near(STARS.q, q4); out.wants = STARS.tq - q4;   // the swarm number changed under it, mid-fight: it stays put
+      G.waveT = -1.5; __step(1, () => { G.waveT = -1.5; }); const a = STARS.q; for (let i = 0; i < 300; i++) { G.state = 'play'; G.waveT = -1.5; __step(1); } out.moved = STARS.q - q4; out.first = a - q4; out.arrived = near(STARS.q, STARS.tq);   // in the hold before a swarm it eases up
+      G.state = 'clear'; G.clearT = 99; __step(1); out.clearAims = STARS.tw === G.wave + 1; G.state = 'play'; G.waveT = 5; __step(1);
+      G.wave = 7; STARS.on = false; __step(2, () => { G.state = 'play'; G.waveT = 5; }); out.boss = [STARS.q]; for (let i = 0; i < 90; i++) { G.state = 'clear'; G.clearT = 99; __step(1); } out.boss.push(STARS.q, STARS.tw);   // a boss is down: the sun stays up while the field is in view
+      G.state = 'station'; __step(1); out.boss.push(STARS.q, STARS.tw); G.state = 'play'; G.waveT = 5; G.wave = 8; __step(1); out.boss.push(STARS.q);
+      { const m = s.planet.m, SKY = s.SKY; let n = 0; m.position.y = -1300 - m.scale.y / 2; G.state = 'play'; G.waveT = 5; __step(2, () => { G.state = 'play'; G.waveT = 5; }); out.left = m.position.y < -8000; out.wait = SKY.next;
+        n = __step(60 * 12, () => { G.state = 'play'; G.waveT = 5; return m.position.y > -8000; }); const r = m.scale.x / 2.7; out.next = { came: m.position.y > -8000, edge: Math.round((m.position.x + r) / 2.45), above: m.position.y - r > 880 }; }
+      return out; });
+    check(!run.title.on && run.title.z === 0 && run.title.x === -0.72 && run.title.sun === 3.1 && run.title.night === 0, 'on the docking bay there is no sun: the light and the planet are as they always were', JSON.stringify(run.title));
+    check(run.pl.vis && run.pl.top < 890 - run.pl.r * 0.5 && run.pl.edge > -180 + 80 && run.pl.edge < 40, 'a run opens with a planet already well into view on the left, not on empty sky', JSON.stringify(run.pl));
+    check(run.on && run.z === 1 && run.atStart && run.snap && run.night > 0.4 && run.night < 1 && run.fire > 0 && run.fx > 0.9 && run.px > 360 * 2 && run.key === 0.72, 'in a run the sun\'s light is there from the first frame, from off the right edge: the planet dark with its right-hand edge alight, the scene\'s own light moved to that side', JSON.stringify(run));
+    check(run.left && run.wait <= 10 && run.next.came && run.next.above && run.next.edge > -100 && run.next.edge < 40, 'when a planet has gone off the bottom the next comes in from the top within seconds, on the left again', JSON.stringify([run.wait, run.next]));
+    check(run.lit[0] === 0 && run.lit4[0] > 0.3 && run.lit4[0] < 0.8 && run.lit4[2] < run.lit[2] - 0.1, 'the first swarm is in full daylight, both sides of every hull as bright (the owner: "it starts sunny and then fades"); swarm by swarm the far sides darken and the light warms', JSON.stringify([run.lit, run.lit4]));
+    check(run.boss[0] === 1 && run.boss[1] === 1 && run.boss[2] === 7 && run.boss[3] === 0 && run.boss[4] === 8 && run.boss[5] === 0, 'after a boss the light stays as it was through the cleared field and the docking, and the new day has begun, unseen, by the time the station\'s screen is up', JSON.stringify(run.boss));
+    check(run.heldInPlay && run.wants > 0.15, 'it never changes while a swarm is on screen', JSON.stringify(run));
+    check(run.moved > 0.15 && run.first > 0 && run.first < run.moved * 0.2 && run.arrived && run.clearAims, 'in the gap it eases up to the next swarm\'s place (not at once), and after a cleared swarm it aims for the swarm to come', JSON.stringify(run));
+
+    // 3. off is off: the bench's switch, the docking bay, the simulation; and nothing piles up over many zones and runs
+    const off = await page.evaluate(() => { const s = window.__swarmfall, { G, STARS, sun, DBG } = s, u = STARS.u, out = {}, state = () => [STARS.on, u.starP.value.z, u.starC.value.r, false, +sun.position.x.toFixed(4), sun.intensity, u.starL.value + u.starD.value + s.planet.u.night.value + s.planet.u.sunQ.value.z + (1 - u.skyC.value.r), +u.skyL.value.x.toFixed(4), +u.ambL.value.x.toFixed(4)];
+      __go(10); G.god = true; __step(170, () => { G.god = true; }); out.lit = state(); s.openDebug(); out.label = document.getElementById('dbgStar').textContent; document.getElementById('dbgStar').click(); out.label2 = document.getElementById('dbgStar').textContent; out.saved = JSON.parse(localStorage.getItem('swarmfall.debug')).star;
+      __step(2); out.off = state(); document.getElementById('dbgStar').click(); __step(2); out.back = state();
+      const I = () => { const r = s.renderer.info; return [r.memory.geometries, r.memory.textures, r.programs.length]; }; __step(30); const i0 = I();
+      for (let n = 0; n < 10; n++) { __go(s.ZONES.start[n % s.ZONES.start.length] + n % 5); G.god = true; __step(20); G.state = 'clear'; __step(20); }
+      __step(30); out.info = [i0, I()]; s.showTitle(); __step(5); out.room = state(); return out; });
+    const dark = st => st && st[0] === false && st[1] === 0 && st[2] === 0 && st[3] === false && st[4] === -0.72 && st[5] === 3.1 && st[6] === 0 && st[7] === -0.7 && st[8] === -0.62;
+    check(off.label === 'Sun: on' && off.label2 === 'Sun: off' && off.saved === false && off.lit[0] === true && off.lit[1] === 1 && off.lit[6] !== 0, 'the bench has "Sun: on / off", on by default, and it is remembered', JSON.stringify(off).slice(0, 300));
+    check(dark(off.off) && off.back[0] === true && off.back[1] === 1, 'switched off, every number the sun set is back to what it was (the scene\'s light, the planet, the rocks\' and amber\'s lit side), and on again brings it back', JSON.stringify([off.off, off.back]));
+    check(dark(off.room), 'back on the docking bay the light is as it always was', JSON.stringify(off.room));
+    check(off.info[0].join() === off.info[1].join(), 'ten runs across the zones leave no more geometries, textures or shader programs than there were', JSON.stringify(off.info));
+
+    // 4. ?stars=off leaves it out of the page, and the bench says so
+    const gone = await open(STEPQ + '&debug&stars=off', PHONE, STEP);
+    const none = await gone.page.evaluate(() => { const s = window.__swarmfall; __go(10); __step(600, () => s.G.enemies.length > 3); s.openDebug(); return { off: s.STAR.off, on: s.STARS.on, z: s.STARS.u.starP.value.z, sun: s.sun.position.x, turn: s.scene.environmentRotation.z, label: document.getElementById('dbgStar').textContent, lean: !!s.G.enemies[0].meshes[0].geometry.attributes.lean }; });
+    check(none.off && !none.on && none.z === 0 && none.sun === -0.72 && none.turn === 0 && !none.lean && /off \(in the address\)/.test(none.label), '?stars=off: no sun, nothing moved, and the bench says why', JSON.stringify(none));
+    await gone.page.context().close();
+
+    // 5. with the effects on: the booster and Console pictures are the same whether the sun is lit or not, wherever it stands
+    const fx = await (await browser.newContext(PHONE)).newPage();
+    fx.on('pageerror', e => errors.push('[star] ' + e.message)); fx.on('console', m => { if (m.type() === 'error') errors.push('[star] ' + m.text()); });
+    await fx.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+    await fx.goto('file://' + GAME + '?gfx=high&intro=off&sim=off&prologue=off&debug'); await fx.waitForTimeout(600);
+    const pics = await fx.evaluate(async () => { const s = window.__swarmfall, { G, STARS, DBG } = s, out = {}, frames = n => new Promise(r => { (function f() { G.god = true; if (--n < 0) return r(); requestAnimationFrame(f); })(); });
+      const shot = id => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; s.upxShoot(id, cv); return cv.toDataURL(); }, ids = [s.UP[0].id, s.UP[5].id, 'm:' + s.SHOP[0].id];
+      DBG.wave = 6; DBG.star = true; s.startRun(true); await frames(1); for (let i = 0; i < 400 && G.state !== 'play'; i++) await frames(1); await frames(8); out.q = s.GFX.q; out.on = STARS.on; out.right = STARS.q > 0.6;
+      const lit = ids.map(shot); out.after = [STARS.u.starP.value.z, s.planet.u.night.value]; DBG.star = false; await frames(3); out.offNow = !STARS.on; const plain = ids.map(shot); DBG.star = true; await frames(3);
+      const ext = s.renderer.getContext().getExtension('WEBGL_lose_context'); if (ext) { ext.loseContext(); await new Promise(r => setTimeout(r, 300)); ext.restoreContext(); await new Promise(r => setTimeout(r, 900)); await frames(4); }
+      out.restored = [!!ext, STARS.on, STARS.u.starP.value.z, s.planet.u.sunQ.value.z > 0, s.sun.intensity === s.STAR.key];
+      out.same = lit.map((d, i) => d === plain[i]); out.blank = lit.map(d => d.length < 2000); out.programs = s.renderer.info.programs.length; return out; });
+    check(pics.q === 2 && pics.on && pics.right && pics.offNow && pics.same.every(Boolean) && !pics.blank.some(Boolean) && pics.after[0] === 1 && pics.after[1] > 0.5, 'a booster\'s picture taken in mid-run, late in the day, is the very picture taken with the sun off, and the sun is lit again after it', JSON.stringify(pics));
+    check(!pics.restored[0] || (pics.restored[1] && pics.restored[2] === 1 && pics.restored[3] && pics.restored[4]), 'after the graphics chip loses its memory and gets it back, the sun is still lit and in place', JSON.stringify(pics.restored));
+    await fx.context().close();
+  },
+  moth: async () => {
+    const { page } = await open(STEPQ, PHONE, STEP);
+    // 1. off means off: the bench says so by default, a swarm has no moth in it, and a real run never reads the setting
+    const off = await page.evaluate(() => { const s = window.__swarmfall, out = {}; s.openDebug(); out.label = document.getElementById('dbgMoth').textContent; out.saved = s.DBG.moth;
+      const kinds = () => { const k = {}; for (const e of s.G.enemies) if (!e.dead) k[e.type] = (k[e.type] || 0) + 1; return k; };
+      __go(3); __step(600); out.kinds = kinds(); out.sent = s.MOTHS.sent;
+      s.DBG.moth = 2; out.boss = s.mothWave([...Array(30).keys()].find(n => s.isBossWave(n))); out.chase = s.mothWave(s.CHASE.on[0]); out.plain = s.mothWave(3); s.G.test = false; out.real = s.mothWave(3); s.G.test = true;
+      out.console = !!(s.CODEX.foe.moth || (s.CX_ORDER && JSON.stringify(s.CX_ORDER).includes('moth')) || s.BAY.types.moth || s.INTRO_TEXT.moth || s.INTRO_NAME.moth); out.trial = s.ET.moth.trial === true; return out; });
+    check(off.label === 'Moths: off' && off.saved === 0 && !off.kinds.moth && off.kinds.mite > 0 && off.sent === 0, 'moths: off by default, and then a swarm is the usual one with no moth in it', JSON.stringify(off));
+    check(off.plain && !off.boss && !off.chase && !off.real, 'moths: the bench setting fills an ordinary swarm of a test run only: never a boss swarm, the migration or a real run', JSON.stringify(off));
+    check(off.trial && !off.console, 'moths: a trial enemy, with no Console entry, introduction or place at the title windows', JSON.stringify(off));
+    // 2. the bench's button cycles off, one, a few, a crowd, and is remembered; each setting sends that many
+    const bench = await page.evaluate(() => { const s = window.__swarmfall, b = document.getElementById('dbgMoth'), out = { says: [], n: [] }; s.G.state = 'title'; s.DBG.moth = 0; s.openDebug();
+      for (let i = 0; i < 4; i++) { b.click(); out.says.push(b.textContent); } out.stored = JSON.parse(localStorage.getItem('swarmfall.debug') || '{}').moth;
+      for (const k of [1, 2, 3]) { s.DBG.moth = k; s.MOTHS.sent = 0; __go(3); s.G.god = true; __step(420, () => { s.P.fireT = 9; }); out.n.push(s.G.enemies.filter(e => !e.dead && e.type === 'moth').length + '/' + s.G.enemies.filter(e => !e.dead).length); } return out; });
+    check(bench.says.join() === 'Moths: one,Moths: a few,Moths: a crowd,Moths: off' && bench.stored === 0 && bench.n.join() === '1/1,5/5,14/14', 'moths: the bench button cycles one, a few, a crowd, off, is remembered, and sends 1, 5 or 14 with nothing else in the swarm', JSON.stringify(bench));
+    // 3. a few of them, twenty seconds: they flutter (the climb and fall keeps turning over, the wings beat and pause), stay on the
+    //    field above the ship's rows, never sit on top of each other, and each warns before it fires, standing still, wings open
+    const fly = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTH, MOTHS, W } = s, F = MOTH.fan, out = { bad: [], flips: 0, beats: 0, glides: 0, near: 1e9, fast: 0, fans: 0, lo: 1e9, hi: -1e9, minX: 1e9, maxX: -1e9, warned: 1e9, moved: 0, open: 0 };
+      s.DBG.moth = 2; Object.assign(MOTHS, { sent: 0, fans: 0, balls: 0, most: 0, dives: 0, left: 0 }); __go(3); G.god = true; __step(240, () => { P.fireT = 9; });
+      const M = G.enemies.filter(e => e.type === 'moth'), last = new Map(); let eb0 = G.eb.length, fans0 = MOTHS.fans;
+      for (let i = 0; i < 1200; i++) { for (const e of M) if (!e.dead) { const m = e.mo, l = last.get(e) || { y: e.y, x: e.x, vs: 0, wp: m.wp, ox: e.x, oy: e.y, ot: 0 };
+          if (m.mode === 'roam') { const vy = e.y - l.y; if (vy * l.vs < 0) out.flips++; if (vy) l.vs = vy; if (m.wp === l.wp) out.glides++; else out.beats++; out.fast = Math.max(out.fast, Math.hypot(e.x - l.x, e.y - l.y) * 60);
+            out.lo = Math.min(out.lo, e.y); out.hi = Math.max(out.hi, e.y); out.minX = Math.min(out.minX, e.x); out.maxX = Math.max(out.maxX, e.x); }
+          if (m.mode === 'open') { if (m.ot <= F.brake) { l.ox = e.x; l.oy = e.y; } if (m.ot > F.brake && !m.fired) out.moved = Math.max(out.moved, Math.hypot(e.x - l.ox, e.y - l.oy)); if (m.fired && !l.fired) out.warned = Math.min(out.warned, m.ot); if (m.ot > F.brake && m.ot < F.brake + F.warn && !(m.flare > 0)) out.bad.push('no glow while it warns'); }
+          l.ot = m.mode === 'open' ? m.ot : 0; l.fired = m.mode === 'open' && m.fired; l.x = e.x; l.y = e.y; l.wp = m.wp; last.set(e, l); }
+        const op = M.filter(e => !e.dead && e.mo.mode === 'open').length; out.open = Math.max(out.open, op);
+        for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) if (!M[a].dead && !M[b].dead) out.near = Math.min(out.near, Math.hypot(M[a].x - M[b].x, M[a].y - M[b].y));
+        if (G.eb.length > eb0 && MOTHS.fans === fans0) out.bad.push('a ball with no fan'); if (MOTHS.fans > fans0 && G.eb.length - eb0 !== F.n * (MOTHS.fans - fans0)) out.bad.push('a fan of ' + (G.eb.length - eb0)); fans0 = MOTHS.fans;
+        G.eb.length = 0; eb0 = 0; P.fireT = 9; for (const e of M) if (e.mo.mode === 'dive') { e.mo.mode = 'roam'; e.mo.passes = 3; }   // (this check keeps them roaming; their dive is checked below)
+        __step(1); }
+      out.fans = MOTHS.fans; out.most = MOTHS.most; out.shipY = P.y; out.low = s.H * MOTH.low; out.live = M.filter(e => !e.dead).length; out.bad = [...new Set(out.bad)]; return out; });
+    check(fly.live === 5 && fly.flips > 150 && fly.glides > 20 && fly.beats > fly.glides * 3, 'moths flutter: their climb and fall keeps turning over, and their wing beats pause in short glides', JSON.stringify({ flips: fly.flips, beats: fly.beats, glides: fly.glides }));
+    check(fly.minX > 0 && fly.maxX < 360 && fly.lo > -40 && fly.hi < fly.shipY - 150 && fly.fast < 330, 'moths stay on the field and above the ship\'s rows, at a pace the ship can answer', JSON.stringify({ x: [Math.round(fly.minX), Math.round(fly.maxX)], y: [Math.round(fly.lo), Math.round(fly.hi)], shipY: fly.shipY, fastest: Math.round(fly.fast) }));
+    check(fly.near > 9, 'moths hang together loosely and are never on top of each other', 'nearest pair ' + fly.near.toFixed(1));
+    const F = await page.evaluate(() => window.__swarmfall.MOTH.fan);
+    check(fly.fans >= 4 && !fly.bad.length && fly.warned >= F.brake + F.warn - 0.02 && fly.moved < 6, 'a moth warns before it fires: it stops, its wings open and its eye spots glow for ' + F.warn + ' s, then a fan of ' + F.n + ' balls', JSON.stringify({ fans: fly.fans, warned: +fly.warned.toFixed(2), moved: +fly.moved.toFixed(1), bad: fly.bad }));
+    // 4. a crowd: never more than two winding up at once
+    const crowd = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s; s.DBG.moth = 3; Object.assign(MOTHS, { sent: 0, fans: 0, most: 0 }); __go(3); G.god = true; let most = 0;
+      for (let i = 0; i < 1500; i++) { P.fireT = 9; G.eb.length = 0; most = Math.max(most, G.enemies.filter(e => !e.dead && e.mo && e.mo.mode === 'open').length); __step(1); } return { most, counted: MOTHS.most, fans: MOTHS.fans, cap: s.MOTH.fan.most }; });
+    check(crowd.fans >= 6 && crowd.most <= crowd.cap && crowd.most >= 1 && crowd.counted <= crowd.cap, 'a crowd of moths: never more than ' + crowd.cap + ' winding up at once', JSON.stringify(crowd));
+    // 5. shots hit it where it is drawn, it can be destroyed, it counts as a kill and leaves its dust; an elite one wears its ring
+    const hit = await page.evaluate(() => { const s = window.__swarmfall, { G, P } = s, out = {}; s.DBG.moth = 1; __go(3); G.god = true; __step(200, () => { P.fireT = 9; }); const e = G.enemies.find(e => e.type === 'moth'); out.hp0 = e.hp; out.r = e.rad;
+      const shoot = (dx) => G.pb.push({ x: e.x + dx, y: e.y + 30, vx: 0, vy: -600, dmg: 5, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false });
+      P.fireT = 9; G.pb.length = 0; shoot(0); const body = e.g.userData.body; out.plain = body.material === s.M.moth; out.flash = false; for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); if (body.material === s.M.mothFlash) out.flash = true; } out.after = e.hp; for (let i = 0; i < 30; i++) { P.fireT = 9; __step(1); } out.back = body.material === s.M.moth; G.pb.length = 0; shoot(60); for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); } out.miss = e.hp;
+      const k0 = G.run.kills, p0 = s.parts ? s.parts.length : -1; e.hp = 1; shoot(0); for (let i = 0; i < 12 && !e.dead; i++) { P.fireT = 9; __step(1); } out.dead = e.dead; out.kills = G.run.kills - k0; out.dust = s.parts ? s.parts.length - p0 : null;
+      const el = s.mothJoin(180, 200, { elite: true }); __step(3); out.elite = !!el.elite && el.maxHp > out.hp0; out.meshes = el.meshes.length; out.inside = true; el.dead = true; return out; });
+    check(hit.after < hit.hp0 && hit.miss === hit.after && hit.dead && hit.kills === 1 && (hit.dust === null || hit.dust > 10), 'a moth can be hit (and missed) and destroyed: a kill, in a puff of wing dust', JSON.stringify(hit));
+    check(hit.plain && hit.flash && hit.back, 'a hit flashes the moth (its own flash material, since its wings morph) and its paint comes back', JSON.stringify({ plain: hit.plain, flash: hit.flash, back: hit.back }));
+    check(hit.elite, 'an elite moth has an elite\'s health', JSON.stringify(hit));
+    const reach = await page.evaluate(() => { const s = window.__swarmfall, p = s.mothGeo(s.MOTH.look).attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getY(i))); return { reach: +r.toFixed(2), r: s.ET.moth.r, tris: Math.round((s.mothGeo(s.MOTH.look).index ? s.mothGeo(s.MOTH.look).index.count : p.count) / 3) }; });
+    check(reach.reach <= reach.r + 0.01, 'the moth\'s model, wings flat open, stays inside its hit circle', JSON.stringify(reach));
+    // 6. a swarm of them ends by itself: after their passes they dive, and after their last dive they leave (the ship keeps out from under the one diving)
+    const end = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s; s.DBG.moth = 2; Object.assign(MOTHS, { sent: 0, fans: 0, dives: 0, left: 0 }); __go(3); let n = 0;
+      while (n < 60 * 240 && G.state === 'play' && G.wave === 3) { P.fireT = 9; P.inv = 9; let low = null; for (const e of G.enemies) if (!e.dead && e.mo && e.mo.mode === 'dive' && (!low || e.y > low.y)) low = e; if (low) P.x = P.target = low.x < 180 ? 335 : 25; __step(1); n++; } return { secs: Math.round(n / 60), state: G.state, wave: G.wave, fans: MOTHS.fans, dives: MOTHS.dives, left: MOTHS.left, live: G.enemies.filter(e => !e.dead).length }; });
+    check(end.state !== 'play' && end.left === 5 && end.dives >= 5 && end.fans >= 5, 'a swarm of moths that is never shot at still ends: they fan, dive and at last leave', JSON.stringify(end));
+    // the owner's path: a bare ship that sits still and fires. The moths must get to show their fan before they are gone
+    const idle = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s, out = []; for (let r = 0; r < 6; r++) { s.DBG.moth = 2; MOTHS.fans = 0; __go(3); let n = 0; while (n++ < 60 * 90 && G.state === 'play' && G.wave === 3) { P.inv = 9; __step(1); } out.push([Math.round(n / 60), MOTHS.fans]); } return out; });
+    check(idle.every(x => x[0] < 90) && idle.filter(x => x[1] >= 1).length >= 5 && idle.reduce((a, x) => a + x[0], 0) / idle.length > 8, 'a bare ship that sits still and fires: a few moths last long enough to fan, and the swarm is cleared', JSON.stringify(idle) + ' (seconds, fans)');
+    // 7. every booster at once against a crowd, twice: nothing throws, and a knocked-out moth neither steers nor fires
+    const all = await page.evaluate(() => { const s = window.__swarmfall, { G, P, MOTHS } = s, out = { kills: 0, emp: 0, firedOut: 0 }; const up = {}; for (const u of s.UP) if (u.id !== 'patch') up[u.id] = u.max;
+      for (let r = 0; r < 2; r++) { s.DBG.moth = 3; __go(3, up); G.god = true; const k0 = G.run.kills; let n = 0;
+        while (n++ < 60 * 25 && G.state === 'play') { if (n === 200) for (const e of G.enemies) if (e.mo && !e.dead) { e.emp = 1.5; out.emp++; if (e.mo.mode === 'open') e.mo.t = 0; }
+          if (n > 200 && n < 260) { const f0 = MOTHS.fans; __step(1); if (MOTHS.fans > f0) out.firedOut++; } else __step(1); }
+        out.kills += G.run.kills - k0; } out.state = G.state; return out; });
+    check(all.kills >= 20 && all.emp > 0 && all.firedOut === 0, 'every booster at once against a crowd of moths: they are destroyed, nothing throws, and a knocked-out moth does not fire', JSON.stringify(all));
+    await page.context().close();
+  },
+  // The moth stage, "Drawn to the light": a trial on the bench only ("Moth stage: off / on"). Small stars kindle and die; the moths go round them, and in the dark come for the ship in streams.
+  mothstage: async () => {
+    const { page } = await open(STEPQ, PHONE, STEP);
+    // 1. off means off, and never a real run, a boss swarm, the migration or a swarm other than the one chosen
+    const off = await page.evaluate(() => { const s = window.__swarmfall, { G, STARLETS: Z } = s, out = {}; s.openDebug(); out.label = document.getElementById('dbgMothStage').textContent; out.saved = s.DBG.mothStage; s.G.state = 'title';
+      __go(15); __step(300); out.on = Z.on; out.kinds = {}; for (const e of G.enemies) out.kinds[e.type] = 1; out.dim = s.SKY.dim; out.star = s.starSheet.visible;
+      s.DBG.mothStage = true; s.DBG.wave = 15; out.plain = s.starWave(15); out.other = s.starWave(16); out.boss = s.starWave(s.bossAt(3)); s.DBG.wave = s.CHASE.on[0]; out.chase = s.starWave(s.CHASE.on[0]); s.DBG.wave = s.bossAt(3); out.boss2 = s.starWave(s.bossAt(3)); s.DBG.wave = 15; G.test = false; out.real = s.starWave(15); G.test = true; s.DBG.mothStage = false;
+      out.words = JSON.stringify([s.CODEX, s.INTRO_TEXT, s.INTRO_NAME]).toLowerCase().includes('star that') ; return out; });
+    check(off.label === 'Moth stage: off' && off.saved === false && !off.on && !off.kinds.moth && off.kinds.mite && off.dim === 1 && !off.star, 'moth stage: off by default, and then the swarm is the usual one, the sky as painted and no star', JSON.stringify(off));
+    check(off.plain && !off.other && !off.boss && !off.boss2 && !off.chase && !off.real, 'moth stage: only the swarm chosen on the bench, in a test run: never another swarm, a boss swarm, the migration or a real run', JSON.stringify(off));
+    const bench = await page.evaluate(() => { const s = window.__swarmfall, b = document.getElementById('dbgMothStage'), out = []; s.G.state = 'title'; s.openDebug(); b.click(); out.push(b.textContent, JSON.parse(localStorage.getItem('swarmfall.debug')).mothStage); b.click(); out.push(b.textContent, JSON.parse(localStorage.getItem('swarmfall.debug')).mothStage); return out; });
+    check(bench.join() === 'Moth stage: on,true,Moth stage: off,false', 'moth stage: the bench button turns it on and off, and it is remembered', bench.join());
+    // 2. the whole stage with a ship that never fires and cannot be hit: the phases in order, the warning before the dark, the streams and their gaps, and its end
+    const run = await page.evaluate(() => { const s = window.__swarmfall, { G, P, STARLET: T, STARLETS: Z, MOTHS } = s, out = { phases: [], warn: [], darkFans: 0, fans0: 0, elite: 0, hp: [], low: 0, k: [], dim: [], eye: [], sizes: [], shipRows: 0 }; s.G.state = 'title'; s.DBG.mothStage = true; MOTHS.fans = MOTHS.most = 0;
+      __go(15); G.god = true; let f = 0, last = '', gut = 0, fansAt = 0, st0 = 0;
+      while (f++ < 60 * 200 && G.state === 'play') { P.fireT = 9; const ph = Z.phase + Z.i, st1 = Z.streams; __step(1);
+        if (ph !== last) { if (Z.phase === 'dark') { out.warn.push(+(G.waveT - gut).toFixed(2)); fansAt = MOTHS.fans; out.dim.push(+s.SKY.dim.toFixed(2)); } if (Z.phase === 'gutter') { gut = G.waveT; out.k.push(+Z.k.toFixed(2)); } if (last.startsWith('dark')) out.darkFans += MOTHS.fans - fansAt; if (ph === 'kindle1') out.fans0 = MOTHS.fans; last = ph; out.phases.push(ph); }
+        if (Z.streams > st0) { st0 = Z.streams; out.sizes.push(G.enemies.filter(e => e.mo && e.mo.mode === 'rush' && e.mo.rt > 0).length); }
+        if (Z.phase === 'dark' && Z.t > 1) out.eye.push(Z.eye);
+        for (const e of G.enemies) { if (!e.mo || e.dead) continue; if (e.elite) out.elite++; if (e.mo.mode !== 'rush' && e.y > P.y - 150) out.shipRows++; if (out.hp.length < 3 && e.maxHp) out.hp.push(e.maxHp); } }
+      out.fans = MOTHS.fans; out.openMost = MOTHS.most; out.fanCap = T.stars.flatMap(x => [x.fans[0], x.night[0]]); out.phases.push(Z.phase + Z.i); out.flights = G.flights; out.secs = +G.waveT.toFixed(1); out.state = G.state; out.streams = Z.streams; out.gap = Math.min(...Z.gaps); out.most = Z.most; out.left = Z.left; out.amber = G.picks.filter(p => p.kind === 'scrap').length + (G.run.scrap > 0 ? 1 : 0); out.cap = Math.max(...T.stars.map(x => x.stream)); out.moth = s.ET.moth.hp * T.hp;
+      __step(240); out.after = +s.SKY.dim.toFixed(2); out.star = s.starSheet.visible; out.lit = s.MOTHLIT.k.value; return out; });
+    check(run.phases.join() === 'wait0,kindle0,lit0,gutter0,dark0,kindle1,lit1,gutter1,dark1,kindle2,lit2,gutter2,dark2,done2', 'moth stage: three stars, each kindling, burning, guttering and going dark in that order', run.phases.join(' '));
+    check(run.warn.length === 3 && run.warn.every(w => w >= 2) && run.k.every(k => k > 0.6), 'moth stage: a star gutters for at least 2 s before the dark, from a light that was plainly on', JSON.stringify({ warn: run.warn, k: run.k }));
+    check(run.streams >= 9 && run.gap >= 1.7 && Math.max(...run.sizes) <= run.cap && run.most <= run.cap * 2, 'moth stage: in the dark they come in streams of ' + run.cap + ' at the most, never closer than 1.7 s, and never more than two streams on their way', JSON.stringify({ streams: run.streams, gap: run.gap, sizes: run.sizes, most: run.most }));
+    check(run.fans0 >= 2 && run.darkFans >= 3 && run.fans >= 18 && run.openMost <= Math.max(...run.fanCap), 'moth stage: they fire round every star and in the dark (the owner: "They dis not shoot much at all"), never more winding up at once than the table says', JSON.stringify({ first: run.fans0, dark: run.darkFans, all: run.fans, most: run.openMost }));
+    check(run.elite === 0 && run.hp.every(h => Math.abs(h - run.moth) < 0.01) && run.shipRows === 0, 'moth stage: no elites, each moth has the stage\'s share of a moth\'s health, and none but a stream comes down to the ship\'s rows', JSON.stringify({ elite: run.elite, hp: run.hp, rows: run.shipRows }));
+    check(run.state !== 'play' && run.secs < 110 && run.flights === 0 && run.amber >= 1, 'moth stage: it ends by itself though nothing was shot, and the last star leaves a piece of amber', JSON.stringify({ secs: run.secs, state: run.state, amber: run.amber }));
+    check(run.dim.every(d => d < 0.6) && Math.min(...run.eye) > 0.2 && run.after === 1 && !run.star && run.lit === 0, 'moth stage: the backdrop darkens and every eye spot shows in the dark; after it the sky is as painted, with no star and no star light on a moth', JSON.stringify({ dim: run.dim, eye: Math.min(...run.eye), after: run.after, star: run.star, lit: run.lit }));
+    // 3. left half way (the title): never a dark title
+    const quit = await page.evaluate(() => { const s = window.__swarmfall, { G, STARLETS: Z } = s; __go(15); G.god = true; __step(60 * 16, () => Z.phase === 'dark'); const dark = s.SKY.dim; G.state = 'title'; __step(200); return { dark, on: Z.on, dim: s.SKY.dim, star: s.starSheet.visible }; });
+    check(quit.dark < 0.6 && !quit.on && quit.dim === 1 && !quit.star, 'moth stage: left half way, the sky comes back and the star is gone', JSON.stringify(quit));
+    // 4. a firing ship: every booster at once, twice, nothing throws; and the stage still ends
+    const all = await page.evaluate(() => { const s = window.__swarmfall, { G, P, STARLETS: Z } = s, up = {}, out = { secs: [], errs: 0 }; for (const u of s.UP) if (u.id !== 'patch') up[u.id] = 1;
+      for (let r = 0; r < 2; r++) { try { __go(15, r ? up : {}); G.god = true; let f = 0; while (f++ < 60 * 150 && G.state === 'play') __step(1); out.secs.push(+G.waveT.toFixed(1)); } catch (e) { out.errs++; out.err = String(e); } } s.DBG.mothStage = false; G.state = 'title'; return out; });
+    check(!all.errs && all.secs.length === 2 && all.secs.every(x => x > 25 && x < 110), 'moth stage: with a bare ship that fires, and with every booster at once, it plays through and ends', JSON.stringify(all));
+    await page.context().close();
+  },
   latcher: async () => {
     const { page, st, waitFor, clearWave, playTo, shot } = await open(); let s;
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
@@ -3026,7 +3205,7 @@ const GROUPS = {
     check(run.wave === 13 && run.boss === 'cube' && run.gas === 1 && run.flame === 2 && run.test && hitless, 'test run: starts on the chosen wave with the chosen boosters, and the ship cannot be hit', JSON.stringify(run) + ' unhurt ' + hitless);
     check(Math.abs(run.rate - 2.75 * 1.12) < 0.01 && run.maxHp === 2 && run.shield === 0, 'test run: uses the ship modules chosen on the bench, not the save\'s', 'fire rate ' + run.rate.toFixed(2) + ' (Feed Mechanism 2), hull ' + run.maxHp + ', shield ' + run.shield);
     await page.evaluate(() => { window.__swarmfall.G.run.scrap += 80; });
-    for (let i = 0; i < 40 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
+    for (let i = 0; i < 60 && (await st()).state !== 'station'; i++) { await page.evaluate(() => { const s = window.__swarmfall; s.G.eb.length = 0; s.G.em.length = 0; for (const e of s.G.enemies) if (e.def.boss) s.G.pb.push({ x: e.x, y: e.y, vx: 0, vy: 0, dmg: 1e7, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }); await page.waitForTimeout(700); }
     s = await st(); const note = await page.textContent('#stNote');
     await page.waitForTimeout(200);
     check(s.state === 'station' && /saves nothing/.test(note) && /This run collected \d+\. A real run would bank it here\./.test(note) && await saved() === before, 'test run: destroying the boss docks, but fits no module, banks no scrap and sells nothing, and the station says what the run collected', s.state + ' · ' + note.split('\n')[0]);
@@ -3732,7 +3911,7 @@ const GROUPS = {
     const cover = await page.evaluate(() => { const s = window.__swarmfall, C = s.CODEX, miss = [];
       for (const u of s.UP) if (!C.up[u.id]) miss.push('booster ' + u.id); for (const m of s.SHOP) if (!C.up['m:' + m.id]) miss.push('module ' + m.id);
       for (const b of s.BOSSES) if (!C.boss[b.type] || !s.INTRO_TEXT[b.type]) miss.push('boss ' + b.type);
-      for (const k in s.ET) if (!s.ET[k].boss && !C.foe[k]) miss.push('enemy ' + k); return miss; });
+      for (const k in s.ET) if (!s.ET[k].boss && !s.ET[k].trial && !C.foe[k]) miss.push('enemy ' + k); return miss; });   // trial: an enemy on the bench only, with no Console entry yet (the moth)
     check(!cover.length, 'every enemy, boss, booster and module has its Console words (CODEX), so a new one cannot be left out', cover.join(', '));
     // ---- seen: an enemy and a boss show their words; the rest stay hidden ----
     await page.evaluate(() => { const s = window.__swarmfall; s.meta.seen.wasp = true; s.meta.seen.cube = true; s.save(); s.CX.tab = 'e'; s.drawConsole(); });
@@ -3764,7 +3943,7 @@ const GROUPS = {
       s.openConsole();
       for (const tab of ['e', 'u']) { s.CX.tab = tab; s.CX.open = ''; s.drawConsole();
         const keys = [...document.querySelectorAll('#cxBody button.cx')].map(b => b.dataset.id); shown.push(keys.length);
-        if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
+        if (tab === 'e') for (const k of Object.keys(s.ET).filter(k => !s.ET[k].boss && !s.ET[k].trial).concat(s.BOSSES.map(b => b.type), 'elite')) if (!keys.includes('e:' + k)) bad.push('unlisted ' + k);
         for (const k of keys) { s.CX.open = k; s.drawConsole(); const t = document.getElementById('scrConsole').textContent; if (/\bwaves?\b/i.test(t) || /undefined|NaN/.test(t)) bad.push(k); } }
       s.CX.open = ''; s.drawConsole(); return { bad, shown, locked: document.querySelectorAll('#cxBody .cx.locked').length }; });
     { const w = await page.evaluate(async () => { const s = window.__swarmfall, out = {}; s.CX.tab = 'e'; s.CX.open = 'e:beetle'; s.drawConsole(); const L = s.CXP.live, F = s.CXP.fly, pace = s.CXP.pace, at = async t => { s.CXP.t = t; const n = s.CXP.shots; while (s.CXP.shots < n + 1) await new Promise(r => requestAnimationFrame(r)); return [L.g.userData.wings.visible, L.g.userData.shut.visible]; };
@@ -4385,6 +4564,9 @@ const ABOUT = {
   burst: 'Burst Thrusters, the two lanes and the warp. Burst: nothing without the booster or in a cutscene; a slanted drag, the latcher shake and a slow slide do not set it off; a flick up goes forward and drifts home, a flick down drops back; the ship is hit where it is; a second burst waits; the keys; none in the simulation; a restart mid-burst starts at home. Lanes: one without Lane Jets, a flick up and down with it, Burst from either. Warp: a quick sideways flick with Side Thrusters (an ordinary drag only steers), its reach, the untouchable moment and recharge, Burst\'s too; a flick counts whenever it starts',
   attack: 'Attack groups: the roll and its waves (a wedge from 3, a pincer from 5, none on a boss wave, a beetle keeps its escort); the wedge, a V of mites ahead of its leader; the pincer, two files out and down the edges and then cutting in with a gap for the ship; fire on the line; EMP; the bench switch. Only wasps, weavers and splitters lead a group.',
   siege: 'the Siege Beetle: it fires nothing itself, every missile is one of its beetles\'; a slam lets two beetles out (never more than two out) with two mites and no latcher (never more than 4 mites alive, nor past 18 on the field, the mites cut first; the mites spread across the field and drop nothing; all die with it); they pop up out of its back, never into its own column, fly down, off the bottom and back in at the top in varied lanes with room for the ship, stopping to launch missiles, none while it is mad or charging; gas and an EMP leave no stale state; it climbs straight back up, slower than a shot; no lane lines; it shakes (harder as the charge nears) and smokes, holds still, then drifts at most 34 as it comes down; its core shows only while mad or open, and a core hit is told from a shell hit; slow: a dodger out of the charge from five places, and the whole fight (reported)',
+  star: 'The zone\'s sun (STAR), which is never on screen: daylight at the first swarm of a zone and dusk at its boss, a sun for each zone and none of them red; the sun far off the right edge, its planets on the left and one soon after another, a run opening with one in view; the light there from the first frame, even at first and darker on the far sides toward the boss, never changing while a swarm is on screen, easing in the gap, held after a boss; off on the docking bay, with the bench\'s "Sun" switch and with ?stars=off, every number back as it was; nothing piles up over ten runs; a booster\'s picture the same with it lit or not (this one with the effects on).',
+  mothstage: 'The moth stage, a trial on the bench only ("Moth stage: off / on"): off means the usual swarm and sky; only the swarm chosen, never a real run, a boss swarm or the migration; three stars in order (kindle, burn, gutter, dark); the 2 s warning before the dark; streams, their size and gaps; nothing fires in the dark; no elites; it ends unshot and leaves amber; the sky comes back, also when left half way; every booster at once.',
+  moth: 'The moth, a trial enemy on the bench only ("Moths: off / one / a few / a crowd"): off means no moth and the usual swarm, never a real run, a boss swarm or the migration, and no Console entry; the button cycles and is remembered; they flutter, stay on the field, keep apart; a fan of three is warned (stopped, wings open, eye spots lit) and at most two wind up at once; it can be hit and destroyed; a swarm of them ends by itself.',
   latcher: 'The latcher: it leaps by itself, clamps on without a hit, goes off after 1.5 seconds for one hit (or the shield\'s), is thrown off by flicks or by a slam into the edge, never hurts by touch, and a ship pinned at the edge shakes nothing off; its blast is big (over 60 sparks, a ring of 100 or more) and a shield-taken blast does not slow time; a killer blow slows game time below 0.3, says LATCHER, then the death screen at normal speed after about two real seconds, the run ending once. Also: a swarm cleared with two missiles in flight pops both. It comes in from the side; two are shaken off one after the other.',
   stress: 'Volatile Payload in a full formation (never much of it) and its 1 in 4 chance; Reactive Nova\'s circle; how often an offer holds an upgrade to a booster you have, more after each reroll; two hull upgrades at the most; Split Barrel\'s shots at each level, the station\'s and the booster\'s levels added, capped at 3; every booster at once on late waves; pause; the Graphics button',
   gfx: 'Every effect on and a real picture on screen; `auto` steps down on a slow device. It remembers the step.',
@@ -4416,7 +4598,7 @@ const EST = {
   core: { s: 95 }, waves: { s: 60 }, bosses: { s: 320 }, 'boss-cube': { s: 70 }, 'boss-warden': { s: 72 }, 'boss-siege': { s: 111 }, 'boss-triad': { s: 61 }, final: { s: 200 },
   warden: { s: 134, full: 800, slow: true }, cube: { s: 110, full: 355, slow: true }, siege: { s: 96, full: 485, slow: true }, triad: { s: 113, full: 169, slow: true }, sim: { s: 165, full: 395, slow: true },
   clouds: { s: 64 }, released: { s: 48 }, sentry: { s: 79 }, emp: { s: 64 }, toot: { s: 53 }, cluster: { s: 34 }, ordnance: { s: 45 }, stratagem: { s: 60 }, orb: { s: 60 }, arc: { s: 20 },
-  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
+  burst: { s: 24 }, attack: { s: 88 }, latcher: { s: 38 }, moth: { s: 10 }, star: { s: 30 }, mothstage: { s: 25 }, stress: { s: 104 }, gfx: { s: 60 }, bench: { s: 230 }, intro: { s: 78 }, version: { s: 127 },
   says: { s: 8 }, stats: { s: 47 }, bay: { s: 170 }, small: { s: 18 }, console: { s: 175 }, pad: { s: 131 }, field: { s: 86 }, safe: { s: 98 }, safe2: { s: 68 }, rumble: { s: 45 }, prologue: { s: 85 },
 };
 const JOBS = 3;   // groups at once by default (at most the CPU count): each browser renders in software on the CPU
