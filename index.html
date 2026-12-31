@@ -990,7 +990,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.ba32';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.e234';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -4549,6 +4549,7 @@ function spawnEnemy(type, c, r, o = {}) {
     e.laser = { phase: 'idle', t: rand(1.5, 4) }; e.pt = 0; e.pv = 1; e.beam = part(geo.plane, M.beamAim, 1, 1, 1); e.core = part(geo.plane, M.beamCore, 1, 1, 1, 0, 0, 0.5);
     e.beam.visible = e.core.visible = false; e.g.add(e.beam, e.core);
   }
+  e.g.position.set(TX(e.x), o.y === undefined ? 4000 : TY(e.y), e.z);   // where it is from its very first frame: one made after updateEnemies() has run would be drawn at the middle of the screen once (out of sight if its place is still to be worked out)
   scene.add(e.g); G.enemies.push(e); return e;
 }
 // Where an enemy sits in the formation right now (the formation sways and breathes). Returns a shared object:
@@ -6381,6 +6382,7 @@ function spawnPick(kind, x, y, worth = 1, from = null) {   // from: the enemy it
   const p = { kind, x, y, vx: rand(-45, 45), vy: rand(-90, -30), mesh, core, halo, ph: rand(TAU), sp: 1, worth, big, hold: 0, home: false };   // hold: seconds it stays where it is; home: it then flies to the ship from anywhere (a line's bonus in the simulation)   // sp: how fast it flies to the ship when the field is swept, as a share of full speed
   G.picks.push(p);
   if (from && from.type === 'ray' && from.cr) { p.hold = from.fallT; p.soft = CHASE.amber; p.x = clamp(x, 20, W - 20); p.y = Math.min(y, shipY() - 30); p.vx = (x < W / 2 ? 1 : -1) * 34; p.vy = 0; mesh.visible = false; }   // a Void Ray's waits, out of sight, until the ray has folded away
+  mesh.position.set(TX(p.x), TY(p.y), 0);   // (drawn once before updatePicks() has it, if it was dropped after that ran)
   return p;
 }
 function killEnemy(e) {
