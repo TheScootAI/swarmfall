@@ -990,7 +990,7 @@ h1{font:700 clamp(2.5rem,13vw,3.6rem)/.95 var(--display);letter-spacing:.06em;te
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.b5ea';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2026-12-31.1505';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1180,8 +1180,8 @@ const SFX = {
     if (!limited('whale', 2500)) return; const k = Math.random() < 0.5 ? 'whale1' : 'whale2', r = 0.8 + Math.random() * 0.24;
     if (sting(k, 0, near ? 1 : 0.8, r)) { if (Math.random() < 0.65) sting(k === 'whale1' ? 'whale2' : 'whale1', 2.6 + Math.random() * 1.2, 0.3, 0.92 + Math.random() * 0.2); return; }
     const v = near ? 0.09 : 0.06, f = 150 + Math.random() * 40; tone('sine', f, f * 1.7, 0.7, v); tone('sine', f * 1.7, f * 1.15, 0.9, v * 0.8, 0.5); if (near) tone('sine', f * 2, f * 3.1, 0.6, v * 0.35, 0.1); },   // near: one that has been hurt
-  // The moths talk (the owner: "In real life they sound like a squeek toy!", "Maybe they are squeeking to each other?"): one to three squeaks from where the moth is, a big one lower and a small one higher; far: one of those far below. Made by tools/moth-sound.py.
-  squeak(x, size, n, far) { const v = far ? 0.55 : 1, p = clamp(1.04 / Math.pow(size, 0.6), 0.72, 1.4); let d = 0; for (let i = 0; i < n; i++) { const q = p * (0.95 + Math.random() * 0.1); if (!sting(far ? 'squeakfar' : Math.random() < 0.5 ? 'squeak1' : 'squeak2', d, v * (0.75 + Math.random() * 0.25), q, (x / W - 0.5) * 1.2)) { tone('sine', 430 * q, 280 * q, 0.12, 0.03 * v, d); tone('sine', 780 * q, 930 * q, 0.13, 0.04 * v, d + 0.14); } d += (0.34 + Math.random() * 0.14) / q; } },
+  // The moths talk (the owner: "In real life they sound like a squeek toy!", "Maybe they are squeeking to each other?"): one to three squeaks from where the moth is, a big one lower and a small one higher; far: the answering voice, higher and mostly echo. Made by tools/moth-sound.py.
+  squeak(x, size, n, far) { const v = far ? 0.8 : 1, p = clamp(1.04 / Math.pow(size, 0.6), 0.72, 1.4); let d = 0; for (let i = 0; i < n; i++) { const q = p * (0.95 + Math.random() * 0.1); if (!sting(far ? 'squeakfar' : Math.random() < 0.5 ? 'squeak1' : 'squeak2', d, v * (0.75 + Math.random() * 0.25), q, (x / W - 0.5) * 1.2)) { tone('sine', 430 * q, 280 * q, 0.12, 0.03 * v, d); tone('sine', 780 * q, 930 * q, 0.13, 0.04 * v, d + 0.14); } d += (0.34 + Math.random() * 0.14) / q; } },
   split() { if (limited('d', 170)) { tone('triangle', 520, 980, 0.09, 0.1); tone('triangle', 660, 1240, 0.1, 0.08, 0.06); } },
   heal() { tone('sine', 520, 1040, 0.2, 0.3); },
   card() { tone('triangle', 520, 520, 0.1, 0.3); tone('triangle', 660, 660, 0.1, 0.3, 0.08); tone('triangle', 880, 880, 0.18, 0.3, 0.16); },
@@ -3420,7 +3420,8 @@ const CLUMP = {
   room: 23.5, long: 1.15, roam: [4, 0.9, 1.9], swap: [0.8, 1.8], size: [0.92, 1.08], pull: 3, catchUp: 95, quick: 6, flutter: 0.42, apart: 26, push: [800, 170], lean: 1.1,
   open: [0.6, 1, 1.2], wide: 0.45, rest: 0.8, shut: 1.5, start: [95, 210], near: 80, hp: 0.66, amber: [0.05, 1, 10], few: 7, hurry: [2.2, 6], first: 0.2, cap: 90,
   fire: { first: 2.6, every: [0.65, 1.2], most: 2, from: 34, to: 0.54 },
-  talk: { every: [1.5, 2.9], answer: [0.3, 0.6], say: 0.45, reply: 0.85, third: 0.4, far: 0.3 },   // the moths squeak to each other: seconds between two exchanges; how long after the last squeak the answer comes; seconds a squeak takes; how often one is answered, a third joins in, and one of those far below does
+  // The owner: "It plays the "main" squeak a bit to much and the "amswering" squeak to little": so the first squeaks once, seldom twice (`twice`), and is always answered, in the other voice (higher, more echo), up to `back` times. Then: "And overall a bit fewer squeaks": `every` from [1.9, 3.2], and fewer thirds.
+  talk: { every: [2.8, 4.6], answer: [0.3, 0.6], say: 0.45, twice: 0.15, back: 3, reply: 1, third: 0.4, far: 0.2 },   // the moths squeak to each other: seconds between two exchanges; how long after the last squeak the answer comes; seconds a squeak takes; how often one is answered, a third joins in, and one of those far below does
   far: [{ clumps: 24, n: 8, z: [-1900, -2200], size: [0.2, 0.26], speed: [15, 19], loose: 17, haze: [0.8, 1] }, { clumps: 14, n: 8, z: [-1100, -1350], size: [0.36, 0.44], speed: [27, 33], loose: 25, haze: [0.42, 0.58] }, { clumps: 7, n: 8, z: [-560, -680], size: [0.58, 0.68], speed: [44, 52], loose: 33, haze: [0.12, 0.24] }] };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
   // Its blast when the fuse runs out (the owner: "when a latcher explodes have it be a bigger effect"): sparks (parts at
@@ -6243,7 +6244,7 @@ function mothDust(e) {
 // two would run into each other, or would leave too narrow a way through the ship's rows, is thrown away and rolled again (clumpPlan). Nothing on it asks where the ship is.
 // CLUMPS.list: the clumps. s: how far down its middle is; at: when it sets off, on CLUMPS.t; slots (sx, sy) and who sits in each (who); open: how far a hit has opened it; pack: how far those left have drawn together.
 const CLUMPS = { on: false, t: 0, n: 0, list: Array.from({ length: 16 }, () => ({ n: 0, pace: 0, in: 0, out: 0, a: 0, k: 0, ph: 0, len: 0, wide: 0, at: 0, tIn: 0, tOut: 0, s: 0, sent: 0, live: 0, open: 0, rest: 0, swapT: 0, shot: 0, lost: 0, mx: 0, my: 0, sx: new Float32Array(8), sy: new Float32Array(8), who: Array(8).fill(null) })),
-  live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0, ansT: 0, ansN: 0, ansC: null, said: 0, answered: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false };   // live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
+  live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0, ansT: 0, ansN: 0, ansC: null, said: 0, answered: 0, main: 0, back: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false };   // live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
 const clumpWave = n => G.test && DBG.mothStage === 'clumps' && n === DBG.wave && !isBossWave(n) && !chaseWave(n);   // only a test run with the bench's "Moth stage: clumps", and only the swarm chosen there: a real run never reads the setting
 // Where a clump's line is at height y: from its way in to its place in the ship's rows, winding, and straighter as it nears them.
 function clumpX(c, y) { const S = CLUMP.sway, u = smooth(clamp(y / CLUMP.rows[0], 0, 1)), q = 1 - S.calm * smooth(clamp((y / H - S.calmAt) / 0.25, 0, 1)); return W * lerp(c.in, c.out, u) + c.a * q * Math.sin(y * c.k + c.ph); }
@@ -6302,13 +6303,13 @@ function clumpFly(e, dt) {
   e.z = e.y < -10 ? -100 : 0;   // above the top edge nothing reaches it, and it reaches nothing (a little inside the edge at -14: it has yet to move this frame)
 }
 // They squeak to each other: one says something, and one of another clump (or of its own, if there is no other in view) answers; a third may join in. The one that squeaks gives a hop, so that it can be seen who it was.
-function clumpSay(not) {   // one in view squeaks, of any clump but `not`. Returns its clump
+function clumpSay(not, reply) {   // one in view squeaks, of any clump but `not`. Returns its clump
   const Z = CLUMPS; let e = null, n = 0; for (let i = 0; i < Z.n; i++) { const o = Z.list[i]; if (!o.live || (o === not && Z.up > 1)) continue; for (let j = 0; j < o.n; j++) { const m = o.who[j]; if (m && !m.dead && m.y > 24 && m.y < H - 20 && !(m.emp > 0) && Math.random() * ++n < 1) e = m; } }
-  if (!e) return null; const k = 1 + Math.floor(Math.random() * 2.6); SFX.squeak(e.x, e.sz, k, false); if (e.mo.mode !== 'open') e.mo.hop = -rand(...MOTH.hop.lift); Z.said++; Z.ansT = k * CLUMP.talk.say + rand(...CLUMP.talk.answer); return e.mo.cl;
+  if (!e) return null; const T = CLUMP.talk, k = reply ? 1 + Math.floor(Math.random() * T.back) : Math.random() < T.twice ? 2 : 1; if (reply) Z.back += k; else Z.main += k; SFX.squeak(e.x, e.sz, k, reply); if (e.mo.mode !== 'open') e.mo.hop = -rand(...MOTH.hop.lift); Z.said++; Z.ansT = k * CLUMP.talk.say + rand(...CLUMP.talk.answer); return e.mo.cl;
 }
 function clumpTalk(dt) {
-  const Z = CLUMPS, T = CLUMP.talk; if (Z.ansN > 0) { if ((Z.ansT -= dt) <= 0) { const c = clumpSay(Z.ansC); if (c) { Z.answered++; Z.ansC = c; } Z.ansN = c && Z.ansN === 2 && Math.random() < T.third ? 1 : 0; if (!Z.ansN) { Z.talkT = rand(...T.every); if (Math.random() < T.far) SFX.squeak(rand(W), 0.8, 1 + Math.floor(rand(2)), true); } } return; }
-  if ((Z.talkT -= dt) > 0) return; const c = clumpSay(null); Z.ansC = c; if (c && Math.random() < T.reply) Z.ansN = 2; else Z.talkT = rand(...T.every);
+  const Z = CLUMPS, T = CLUMP.talk; if (Z.ansN > 0) { if ((Z.ansT -= dt) <= 0) { const c = clumpSay(Z.ansC, true); if (c) { Z.answered++; Z.ansC = c; } Z.ansN = c && Z.ansN === 2 && Math.random() < T.third ? 1 : 0; if (!Z.ansN) { Z.talkT = rand(...T.every); if (Math.random() < T.far) SFX.squeak(rand(W), 0.8, 1 + Math.floor(rand(2)), true); } } return; }
+  if ((Z.talkT -= dt) > 0) return; const c = clumpSay(null, false); Z.ansC = c; if (c && Math.random() < T.reply) Z.ansN = 2; else Z.talkT = rand(...T.every);
 }
 // Whose turn it is to fire: a clump that has not for longest, and in it one of those in front.
 function clumpFire(dt) {
