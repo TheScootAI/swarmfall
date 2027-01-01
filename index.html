@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-01.033a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-01.949c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3054,7 +3054,7 @@ const ET = {
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
   ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
   // The moth, a small sister of the Swarm Queen, met only on a moth swarm (CLUMP.on), where its health and its amber are CLUMP's. Its colour is its wing dust.
-  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, col: [0.93, 0.86, 1] },
+  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, tinder: 3, col: [0.93, 0.86, 1] },   // tinder: fire (the Fire Drone's, the Flame Cloud's and what the Laser Drone set alight) does this many times its damage (the owner: "Moths should take more damage from flames")
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Cubecoon: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -3156,7 +3156,8 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // always has room units of field in it (near an edge the pair goes on the edge's side and the way out is toward
 // the middle). tilt: no beam leans further
 // from straight down than this. gap: seconds from a pair to its minions. rest: seconds from its minions to the
-// next pair (0.2 less each visit). mites: mites that come down as a pair's lines appear, the first time it is met,
+// next pair (0.2 less each visit). Both were shorter (1.3 and 2.4) until the owner: "Increase the amount of time between
+// when the beam warden releases the mites out a bit. It is a tad to hard". mites: mites that come down as a pair's lines appear, the first time it is met,
 // and mitesMore: how many more on each later visit; they go down the ship's lane and the lanes beside it, lane
 // apart. helpers: no more of those while this many of its mites and wasps are still flying. pack: mites it sends
 // at the ship in place of a lancer while it has one out (one more each visit).
@@ -3170,7 +3171,7 @@ const CUBE = { share: [0.4, 0.15, 0.075], size: [1, 0.68, 0.46], r: [36, 25, 17]
 // less clear (a Burst Thrusters lunge must not reach the mites); edge: how far its patrol keeps from the sides;
 // patrol: the pace of its patrol; shot: seconds before its
 // first beam once there (each beam has a lancer's usual thin red line first); room: none of its minions is let loose past this many enemies on the field.
-const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.3, rest: 2.4, mites: 5, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
+const WARDEN = { charge: 1.2, chargeLess: 0.1, chargeMin: 0.9, fire: 1.3, pen: 56, penLess: 6, penMin: 42, side: 8, room: 90, tilt: 1.3, gap: 1.8, rest: 3.4, mites: 5, mitesMore: 2, lane: 80, helpers: 8, pack: 2,
   // lancer: its walled-in lancers. The guard stack (the owner: "protected by two wasps and then three mites below those"):
   // wasps side by side wgap apart, wdy below it, and mites side by side gap apart, mdy below it. It drops in over the top
   // of the screen (from top, above the Warden's column) and swings out to its patrol at the side away from the ship in
@@ -4003,7 +4004,7 @@ const CODEX = {
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
     moth: { where: 'Only on swarm ' + CLUMP.on[0] + '. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and two or three big ones lead every clump. Many more fly far below you: those are out of reach, and harmless.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
       threat: 'It rams you if you are in its way, but it does not turn to come after you. Now and then one spreads its wings flat, its four eye spots light up, and it fires three slow balls in a fan at where you are, still flying on. It is often the big one. Never more than two do it at once, and only in the upper half of the screen.',
-      beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
+      beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. Moths burn easily: fire of any kind does three times its usual damage to them. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
   },
   boss: {
     boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Amber 14', 'Repair always'],
@@ -7272,7 +7273,7 @@ function updateLaser(dt) {
   for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i];   // whatever is alight burns
     if (e.dead || !(e.lit > 0)) continue;
     e.lit -= dt; if (Math.random() < 0.8) burst(e.x + rand(-0.6, 0.6) * e.rad, e.y - 2, FLAME_RGB, 2, 48, 0.45);   // flames, plain to see: it is on fire
-    damageEnemy(e, d, true);
+    damageEnemy(e, d * (e.def.tinder || 1), true);
   }
   let t = P.las;
   if (t && (t.dead || !inFlight(t) || t.z < -60 || (t.def ? bodyD2(t, dx, dy) : (t.x - dx) ** 2 + (t.y - dy) ** 2) > LASER.range * LASER.range)) { t = P.las = null; P.lasT = LASER.relock; }   // destroyed, back in its place, or gone: a moment, then the next
@@ -7680,7 +7681,7 @@ function updateHound(dt) {
     if (e.dead || !(e.sear > 0)) continue;
     e.sear -= dt; const was = e.hp, k = Math.min(1, 10 * dt); e.svx = lerp(e.svx, (e.x - e.sx) / dt, k); e.svy = lerp(e.svy, (e.y - e.sy) / dt, k); e.sx = e.x; e.sy = e.y;   // which way it is going, for its flames
     if (Math.random() < 14 * dt) burst(e.x + rand(-0.5, 0.5) * e.rad, e.y + rand(-0.5, 0.5) * e.rad, FLAME_RGB, 1, 44, 0.7);
-    damageEnemy(e, S.dmg * C.burn[e.searLv - 1] * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.burn += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
+    damageEnemy(e, S.dmg * C.burn[e.searLv - 1] * (e.def.boss ? C.boss : e.def.tinder || 1) * dt, true); HOUNDS.burn += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
   }
   if (!lv) return;
   const reach = C.reach[lv - 1];
@@ -7698,7 +7699,7 @@ function updateHound(dt) {
   if (!HD.on) return;
   for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (preyOk(e) && inFlame(e)) {
     if (!(e.sear > 0)) { HOUNDS.lit++; e.sx = e.x; e.sy = e.y; e.svx = 0; e.svy = 60; }
-    e.sear = C.last[lv - 1] * S.fireK; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
+    e.sear = C.last[lv - 1] * S.fireK; e.searLv = lv; const was = e.hp; damageEnemy(e, S.dmg * C.dps * (e.def.boss ? C.boss : e.def.tinder || 1) * dt, true); HOUNDS.direct += Math.max(0, was - Math.max(0, e.hp)); if (e.dead) HOUNDS.kills++;
   } }
   const q = houndMouth(); HD.em += C.puffs[lv - 1] * dt;
   while (HD.em >= 1) { HD.em -= 1; const f = tongues[flN = (flN + 1) % FL_MAX], a = HD.a + rand(-0.8, 0.8) * C.cone[lv - 1], v = reach * rand(2.1, 2.6); f.t = f.max = rand(0.38, 0.46); f.x = q.x; f.y = q.y; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; f.sd = fxr(); }
@@ -7779,7 +7780,7 @@ function afflicted(e, dt) {
     if (Math.random() < 0.4) { const w = e.def.span ? e.def.span * e.sz * 0.7 : 5; burst(e.x + rand(-w, w), e.y - 3, FLAME_RGB, 1, 26, 0.38); }   // the trail of flame it leaves (all along a Void Ray's wings)
     if (e.burnT <= 0) {
       e.burnT = 0.25;
-      const C = CLOUD, floor = e.maxHp * C.burnFloor, d = e.maxHp * (C.burnShare + C.burnMore * (e.burnLv - 1)) * (e.def.boss ? C.burnBoss : 1) * 0.25;
+      const C = CLOUD, floor = e.maxHp * C.burnFloor, d = e.maxHp * (C.burnShare + C.burnMore * (e.burnLv - 1)) * (e.def.boss ? C.burnBoss : e.def.tinder || 1) * 0.25;
       if (e.hp > floor && !cubeGuard(e)) { e.hp = Math.max(floor, e.hp - d); if (e.type === 'final') finalCut(e); else if (e.type === 'ray') rayWorn(e); }   // straight off its health: no blink, no sound, and never the last of it (nor past the Swarm Queen's next phase)
     }
   }

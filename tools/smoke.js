@@ -2847,6 +2847,14 @@ const GROUPS = {
       P.fireT = 9; G.pb.length = 0; shoot(0); const body = e.g.userData.body; out.plain = body.material === s.M.moth; out.flash = false; for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); if (body.material === s.M.mothFlash) out.flash = true; } out.after = e.hp; for (let i = 0; i < 30; i++) { P.fireT = 9; __step(1); } out.back = body.material === s.M.moth; G.pb.length = 0; shoot(60); for (let i = 0; i < 12; i++) { P.fireT = 9; __step(1); } out.miss = e.hp;
       const k0 = G.run.kills, p0 = s.parts ? s.parts.length : -1; e.hp = 1; shoot(0); for (let i = 0; i < 12 && !e.dead; i++) { P.fireT = 9; __step(1); } out.dead = e.dead; out.kills = G.run.kills - k0; out.dust = s.parts ? s.parts.length - p0 : null;
       const el = s.mothJoin(180, 200, { elite: true }); __step(3); out.elite = !!el.elite && el.maxHp > out.hp0; out.meshes = el.meshes.length; out.inside = true; el.dead = true; return out; });
+    // fire hurts a moth more than it does others (the owner), and the Flame Cloud's still never finishes it off
+    const fire = await page.evaluate(() => { const s = window.__swarmfall, { G, P, S } = s, D = s.ET.moth, K = D.tinder, out = { K, wasp: s.ET.wasp.tinder || 1, sear: [], burn: [], lit: [] };
+      for (const f of ['sear', 'burn', 'lit']) for (const k of [1, K]) { D.tinder = k; s.DBG.moth = 0; __go(3); G.god = true; for (const e of G.enemies) s.despawn(e); G.queue.length = 0; G.flights = 0; G.up = f === 'lit' ? { beam: 1 } : {}; s.recalc();
+        const e = s.mothJoin(180, 160, {}); e.hp = e.maxHp = 1e5; __step(2, () => { P.fireT = 9; });   // there before a frame goes by, or the swarm counts as cleared
+        const hp = e.hp; e.searLv = e.burnLv = 1; e.sx = e.x; e.sy = e.y; e.svx = e.svy = 0; if (f !== 'lit') P.las = null;
+        __step(60, () => { P.fireT = 9; P.inv = 9; e[f] = 2; }); out[f].push(+((hp - e.hp) / (f === 'burn' ? hp : S.dmg)).toFixed(3)); if (f === 'burn' && k === K) { __step(900, () => { P.fireT = 9; P.inv = 9; e.burn = 2; if (e.y > 400) e.y = 100; }); out.floor = +(e.hp / e.maxHp).toFixed(3); out.alive = !e.dead; } e.dead = true; }
+      D.tinder = K; return out; });
+    check(fire.K === 3 && fire.wasp === 1 && ['sear', 'burn', 'lit'].every(f => fire[f][0] > 0.03 && Math.abs(fire[f][1] / fire[f][0] - 3) < 0.15) && fire.floor === 0.1 && fire.alive, 'fire does a moth three times its usual damage: the Fire Drone\'s, the Flame Cloud\'s and the Laser Drone\'s; the Flame Cloud still never finishes it off', JSON.stringify(fire));
     check(hit.after < hit.hp0 && hit.miss === hit.after && hit.dead && hit.kills === 1 && (hit.dust === null || hit.dust > 10), 'a moth can be hit (and missed) and destroyed: a kill, in a puff of wing dust', JSON.stringify(hit));
     check(hit.plain && hit.flash && hit.back, 'a hit flashes the moth (its own flash material, since its wings morph) and its paint comes back', JSON.stringify({ plain: hit.plain, flash: hit.flash, back: hit.back }));
     check(hit.elite, 'an elite moth has an elite\'s health', JSON.stringify(hit));
@@ -3159,7 +3167,8 @@ const GROUPS = {
     await page.tap('#btnPlay'); await waitFor(x => x.state === 'cut'); await page.touchscreen.tap(195, 400); await waitFor(x => x.state === 'play');
     const stress = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall;
       for (const id of ['dash', 'arc', 'emp', 'orb', 'cluster', 'eagle', 'rail', 'relay', 'toot', 'mine', 'hound', 'twin', 'pierce', 'rico', 'drone', 'crit', 'blast', 'missile', 'chain', 'nova', 'shield', 'gas', 'flame', 'sentry', 'beam']) s.G.up[id] = 2;
-      s.recalc(); s.G.wave = 15; s.nextWave(); s.S.maxHp = 9; s.P.hp = 9;
+      s.recalc(); s.G.wave = 16; s.nextWave(); s.S.maxHp = 9;   // swarm 17, a formation: 16 is the moth swarm, which flies by
+      s.P.hp = 9;
       const seen = { kills: 0, maxShots: 0, maxMissiles: 0, splits: 0, beams: 0, waves: new Set() }; const t0 = performance.now(); let k0 = s.G.run.kills;
       (function f() { const G = s.G;
         if (G.state === 'draft') { document.querySelector('.card').click(); }
