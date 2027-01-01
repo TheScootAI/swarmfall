@@ -1071,7 +1071,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-01.0e8d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-01.487f';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3552,8 +3552,8 @@ const CLUMP = {
   room: 23.5, long: 1.15, roam: [4, 0.9, 1.9], swap: [0.8, 1.8], pull: 3, catchUp: 95, quick: 6, flutter: 0.42, apart: 26, push: [800, 170], lean: 1.1,
   open: [0.6, 1, 1.2], wide: 0.45, rest: 0.8, shut: 1.5, start: [95, 210], near: 80, hp: 0.66, amber: [1, 10], few: 7, hurry: [2.2, 6], first: 0.2, cap: 90,
   // Three sizes (the owner: "Should there be a few different sizes of moths?"), small, middling and big: size against the model (its hit circle goes with it), health against hp above, and how often it leaves amber (his rule for the rays: "The bigger the ray
-  // the more hitpoints? And bigger rewards should drop"). A bare shot: 1 hit, 2, 5. mix: how often a clump has a big one (never more than one; it leads, and keeps its place), and how many small ones.
-  sizes: [{ sz: [0.7, 0.8], hp: 0.5, amber: 0.02 }, { sz: [0.92, 1.08], hp: 1, amber: 0.05 }, { sz: [1.46, 1.58], hp: 2.4, amber: 0.35 }], mix: { big: 0.8, small: [1, 3] },
+  // the more hitpoints? And bigger rewards should drop"). A bare shot: 1 hit, 2, 10. mix: how many big ones a clump has (they lead, side by side, and keep their places) and how many small ones. The owner: "Add a few more large moths to the front of the groups and give them some more hit points" (it was one in four clumps of five, and 5 hits; then "Bu level 18 i am pretty strong", so 10).
+  sizes: [{ sz: [0.7, 0.8], hp: 0.5, amber: 0.02 }, { sz: [0.92, 1.08], hp: 1, amber: 0.05 }, { sz: [1.46, 1.58], hp: 5, amber: 0.35 }], mix: { big: [2, 3], small: [1, 3] },
   // Now and then one on its own, between or beside the clumps (the owner: "and maybe occational ones just flying on the own"). n: how many are meant to come (one that finds no free way in time is let go); from, every: seconds to the first, and from one to the next; two: how often it
   // may come with another still in view; of: how often each size; pace, sway: quicker and more winding than a clump; loose: how far its flutter may take it from its line, across and down (kept clear of everything else); edge, pull: as above; flutter: high up, and in the ship's rows (it steadies on the way down); turn: how much longer than usual until the next fan after one of these has fired.
   alone: { n: [6, 8], from: 1.5, every: [0.4, 1.6], late: 9, two: 0.3, of: [0.42, 0.38, 0.2], pace: [100, 140], sway: { side: [20, 36], over: [210, 330], calm: 0.5 }, loose: [24, 22], edge: 40, pull: 3.2, flutter: [0.8, 0.35], turn: 2.2 },
@@ -3996,7 +3996,7 @@ const CODEX = {
     lancer: { where: 'Patrols a line above the top row, from one side of the screen to the other, with the swarm shielding it. Never dives. A second joins on swarm 20, a third on swarm 26.',
       threat: 'Stops, charges for 1.3 seconds while a thin red line marks its lane, then fires a beam down the whole screen for 1.7 seconds. Cools down for 3 to 5 seconds and moves on.',
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
-    moth: { where: 'Only on swarm ' + CLUMP.on[0] + '. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and most clumps have a big one in front. Many more fly far below you: those are out of reach, and harmless.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
+    moth: { where: 'Only on swarm ' + CLUMP.on[0] + '. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and two or three big ones lead every clump. Many more fly far below you: those are out of reach, and harmless.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
       threat: 'It rams you if you are in its way, but it does not turn to come after you. Now and then one spreads its wings flat, its four eye spots light up, and it fires three slow balls in a fan at where you are, still flying on. It is often the big one. Never more than two do it at once, and only in the upper half of the screen.',
       beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
   },
@@ -6396,21 +6396,22 @@ const clumpWave = n => !isBossWave(n) && !chaseWave(n) && (G.test && DBG.mothSta
 // Where a clump's line is at height y: from its way in to its place in the ship's rows, winding, and straighter as it nears them.
 function clumpX(c, y) { const S = CLUMP.sway, u = smooth(clamp(y / CLUMP.rows[0], 0, 1)), q = 1 - c.calm * smooth(clamp((y / H - S.calmAt) / 0.25, 0, 1)); return W * lerp(c.in, c.out, u) + c.a * q * Math.sin(y * c.k + c.ph); }
 // Its moths' places in it: each new one takes the nearest free spot to the middle that is not too near another, among some tried by chance, so no two clumps are alike and none is a grid.
-// The big one, if there is one, comes last, near the front and with more room round it; the small ones have as much as any, so they can change places with the others.
+// The big ones come last, near the front and with more room round them; the small ones have as much as any, so they can change places with the others.
 function clumpPack(c) {
   const C = CLUMP, R = C.room * (c.big ? 2.2 : 1.9), last = c.n - c.big; let mx = 0, my = 0;
   for (let i = 0; i < c.n; i++) c.kind[i] = i < last ? 1 : 2; for (let k = Math.round(rand(C.mix.small[0] - 0.5, C.mix.small[1] + 0.5)); k > 0; k--) c.kind[Math.floor(rand(last))] = 0;
-  for (let i = 0; i < c.n; i++) { c.sz[i] = rand(...C.sizes[c.kind[i]].sz); const w = Math.max(1, c.sz[i]), lead = i < last ? 0 : 0.7; let best = 1e9, bx = 0, by = 0;
+  for (let i = 0; i < c.n; i++) { c.sz[i] = rand(...C.sizes[c.kind[i]].sz); const w = Math.max(1, c.sz[i]), lead = i < last ? 0 : 1.6; let best = 1e9, bx = 0, by = 0;
     for (let j = 0; j < 90; j++) { const x = rand(-R, R), y = rand(-R, R) * C.long; let near = 0; for (let k = 0; k < i; k++) near = Math.max(near, C.room * (w + Math.max(1, c.sz[k])) / 2 - Math.hypot(x - c.sx[k], y - c.sy[k])); const v = Math.hypot(x, y / C.long) * rand(0.8, 1.3) + near * 40 - y * lead; if (v < best) { best = v; bx = x; by = y; } }
     c.sx[i] = bx; c.sy[i] = by; mx += bx / c.n; my += by / c.n; }
   c.len = c.wide = c.reach = c.tall = c.half = 0; for (let i = 0; i < c.n; i++) { const w = Math.max(1, c.sz[i]), x = Math.abs(c.sx[i] -= mx), y = Math.abs(c.sy[i] -= my); c.wide = Math.max(c.wide, x); c.len = Math.max(c.len, y); c.reach = Math.max(c.reach, x + 12 * w); c.tall = Math.max(c.tall, y + 12 * w); c.half = Math.max(c.half, x * 1.15 + 14 * w + C.roam[0]); }
 }
 const clumpFrom = c => -40 - c.len * (1 + CLUMP.wide);   // where its middle starts: all of it above the top edge, however open
 // Rolls the places and paces and works out when each sets off, so that they reach the ship's rows one after another as the table says.
-function clumpRoll() {
+// fresh: the clumps themselves are made anew as well; if not, only their lines, paces and times, which is much quicker (several tries are made with the same clumps).
+function clumpRoll(fresh = true) {
   const C = CLUMP, Z = CLUMPS, J = C.jitter, m = Z.mirror, D = C.rows; let i = LONERS, out = 0, t0 = 1e9;
-  for (let q = 0; q < Z.order.length + C.more.length; q++) for (const g of q < Z.order.length ? C.groups[Z.order[q]] : C.more[q - Z.order.length]) { const c = Z.list[i], p = Z.list[i - 1]; c.sent = c.live = 0; c.calm = C.sway.calm; c.n = g[0]; c.big = Math.random() < C.mix.big ? 1 : 0; c.pace = g[1] * (1 + rand(-J[1], J[1])); const a = clamp(g[2] + rand(-J[0], J[0]), C.edge / W, 1 - C.edge / W), o = clamp(g[3] + rand(-J[0], J[0]), C.edge / W, 1 - C.edge / W); c.in = m ? 1 - a : a; c.out = m ? 1 - o : o;
-    c.a = Math.min(rand(...C.sway.side), Math.min(c.in, c.out, 1 - c.in, 1 - c.out) * W - C.edge + 8); c.k = TAU / rand(...C.sway.over); c.ph = rand(TAU); clumpPack(c);
+  for (let q = 0; q < Z.order.length + C.more.length; q++) for (const g of q < Z.order.length ? C.groups[Z.order[q]] : C.more[q - Z.order.length]) { const c = Z.list[i], p = Z.list[i - 1]; c.sent = c.live = 0; c.calm = C.sway.calm; c.n = g[0]; if (fresh) c.big = Math.round(rand(C.mix.big[0] - 0.5, C.mix.big[1] + 0.5)); c.pace = g[1] * (1 + rand(-J[1], J[1])); const a = clamp(g[2] + rand(-J[0], J[0]), C.edge / W, 1 - C.edge / W), o = clamp(g[3] + rand(-J[0], J[0]), C.edge / W, 1 - C.edge / W); c.in = m ? 1 - a : a; c.out = m ? 1 - o : o;
+    c.a = Math.min(rand(...C.sway.side), Math.min(c.in, c.out, 1 - c.in, 1 - c.out) * W - C.edge + 8); c.k = TAU / rand(...C.sway.over); c.ph = rand(TAU); if (fresh) clumpPack(c);
     const s0 = clumpFrom(c), L = c.len + 20; c.tIn = (D[0] - L - s0) / c.pace; c.tOut = (D[1] + L - s0) / c.pace; const at = g[4] ? out + g[4] : p.at + p.tIn; c.at = at - c.tIn; out = Math.max(g[4] ? 0 : out, c.at + c.tOut); t0 = Math.min(t0, c.at); i++; }
   Z.n = i; Z.base = i - C.more.reduce((a, b) => a + b.length, 0); for (let j = LONERS; j < i; j++) Z.list[j].at -= t0;
 }
@@ -6441,7 +6442,7 @@ function clumpAlone() {
 }
 function clumpPlan() {
   const Z = CLUMPS, n = CLUMP.groups.length, o = Z.order = Array.from({ length: n }, (_, i) => i);
-  for (Z.tries = 1; Z.tries < 200; Z.tries++) { for (let i = n - 2; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i), q = o[i]; o[i] = o[j]; o[j] = q; } Z.mirror = Math.random() < 0.5; clumpRoll(); if (clumpTest()) return; }
+  for (Z.tries = 1; Z.tries < 1000; Z.tries++) { const fresh = Z.tries % 12 === 1; if (fresh) for (let i = n - 2; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i), q = o[i]; o[i] = o[j]; o[j] = q; } Z.mirror = Math.random() < 0.5; clumpRoll(fresh); if (clumpTest()) return; }
 }
 function clumpBegin() {
   const Z = CLUMPS; Object.assign(Z, { on: true, t: -CLUMP.first, live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0.8, ansT: 0, ansN: 0, ansC: null, fireT: CLUMP.fire.first, turn: 0, flinches: 0, whole: 0, paid: 0, alone: 0, let: 0, loners: Math.round(rand(CLUMP.alone.n[0] - 0.5, CLUMP.alone.n[1] + 0.5)), aloneAt: CLUMP.alone.from, two: false }); clumpPlan(); G.flights = 1;
