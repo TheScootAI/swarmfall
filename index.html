@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-01.e293';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-01.033a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -4037,7 +4037,7 @@ const CODEX = {
     thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. A little rocket on each side of the nose shows that it is fitted: lit when the warp is ready, dark while it recharges. (Keys: Q and E. Controller: flick the right stick sideways.)',
     plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
-    magnet: 'Pickup reach grows from 42 to 102, 162, then 222: about five times as far at level 3.',
+    magnet: 'Pickup reach grows from 40 to 100, 160, then 220.',
     patch: 'Repairs 2 hull now and nothing else. Only offered while your hull is damaged. No limit on how often.',
     twin: 'Level 1: every 3rd volley fires 1 extra shot. Level 2: every 2nd volley fires 1 extra. Level 3: every volley fires 1 extra, so the ship fires 2 solid shots a volley. The Split Barrel ship module (three levels, bought at the station) starts each run at that level, and the booster adds to it, up to level 3 in all.',
     pierce: 'Each level lets a shot pass through 1 more enemy, up to 3. A shot bounces (Ricochet) only after its passes are used up.',
@@ -4078,7 +4078,7 @@ const CODEX = {
     'm:drone': 'One drone from the first swarm. It fires fast, aimed shots every 1.4 seconds for half your shot damage. Wing Drone boosters add more, up to 3.',
     'm:missile': 'A homing missile from the first swarm, one at a time: the next follows 1.5 seconds after the last has gone off. It counts as the first of Seeker Pod\'s three levels, so boosters shorten the wait to 1 second, then half a second.',
     'm:scrap': '+20%, then +30%, then +40% amber in total at levels 1, 2 and 3.',
-    'm:magnet': 'Pickup reach grows from 42 to 64, then 86.',
+    'm:magnet': 'Pickup reach grows from 40 to 60, then 80.',
     'm:reroll': 'Each level is 1 more reroll per run. A reroll deals three new cards of the same kind of offer, and the chance that one of them upgrades a booster you already have goes up to 75%, then 90% on a second reroll of the same offer.',
     'm:lanes': 'Gives your ship a second, higher lane, clear of your thumb. Flick up to fly up to it and flick down to come back. (Keys: up and down.) With Burst Thrusters, a flick the way you already are is a burst.',
     'm:simrate': 'Only for the training simulation after a boss: your ship fires 10% faster there, 15% with the second level and 20% with the third. It does nothing in a run.',
@@ -4123,7 +4123,7 @@ function recalc() {
   S.ordK = 1 / (1 + FITTED.bay * mlv('bay')); S.blastK = 1 + FITTED.charges * mlv('charges'); S.fireK = 1 + FITTED.mix * mlv('mix');   // 1 without the module, and in the simulation
   S.ebMul = 1 - 0.2 * ulv('slow');
   S.scrapMul = (1 + [0, 0.2, 0.3, 0.4][mlv('scrap')]) * (1 + 0.5 * ulv('scav'));
-  S.magnet = 42 + 22 * mlv('magnet') + 60 * ulv('magnet');
+  S.magnet = 40 + 20 * mlv('magnet') + 60 * ulv('magnet');
   if (G.sim) { const k = modLevel('simrate'); if (k) S.rate *= 1 + SIM.rig[Math.min(k, SIM.rig.length) - 1]; }   // the Training Rig (the only module the simulation's bare ship keeps)
   if (G.sim && hull) S.maxHp = hull;
 }
