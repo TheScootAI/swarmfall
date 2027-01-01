@@ -1071,7 +1071,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2026-12-31.340a';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-01.da21';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1577,8 +1577,9 @@ const STAR = {
   r: [440, 560], px: [0.15, 0.40], gap: [3, 8], first: 0.9,   // the planets while the sun is on: their size, how far off the left edge the middle is (of the radius), the seconds of empty sky between two, and how far in the first of a run already is (of its radius, from the top)
   // these are for the start of a zone and its boss:
   fire: [0.95, 0.85], line: [1.5, 1.2], full: [1.0, 0.5], night: [0.55, 1],   // the crescent's strength, how thick its line is (game units) and how far round the edge it reaches; how dark the planet's face is
-  dusk: [0, 0.93], warm: [0, 0.55], low: [1.0, 0.50, 0.20], lit: [0.1, 0.35], rims: [0.5, 0.9],   // how much of its darkness a hull's far side has (0: as bright as the sun side); how far the light has gone from the sun's own colour to `low`; how much brighter the sun side is; how strong its hot edge is
-  wide: 1.5, far: 0.32, ship: 2, rich: 0.75, cool: [0.80, 0.90, 1.12], term: [-0.03, 0.09], face: 0.2, side: 1.2,   // the hulls. wide: how much the sideways way to the sun counts (a hull divided left from right shows at a glance); far: the far side's brightness on screen (0.32 is 32%); ship: the ship's far side times this (2: both its wings stay plain, the orchestrating session's number); rich: how much more of its own colour the sun side has; term: where a hull divides; face, side: how much a face's own lean and its place on the model count
+  dusk: [0.2, 1, 0.62], warm: [0, 0.55], low: [1.0, 0.50, 0.20], lit: [0.25, 0.45], rims: [0.8, 1.1],   // dusk: how much of its darkness a hull's far side has (0: as bright as the sun side) at the first swarm, at the last one before the boss, and at the boss (zstarDusk); how far the light has gone from the sun's own colour to `low`; how much brighter the sun side is; how strong its hot edge is
+  wide: 1.5, far: 0.22, ship: 2.8, rich: 0.75, cool: [0.80, 0.90, 1.12], term: [-0.08, 0.10], face: 0.36, side: 1.0,   // the hulls. wide: how much the sideways way to the sun counts (a hull divided left from right shows at a glance); far: the far side's brightness on screen (0.22 is 22%); ship: the ship's far side times this, so both its wings stay plain; rich: how much more of its own colour the sun side has; term: where a hull divides; face, side: how much a face's own lean and its place on the model count
+  edge: 0.4, turn: [0.4, 0.85], trace: 0.36, most: 2.4,   // edge: the hot edge on each part's own sunward turn: its strength; turn: and how far a face has turned to the sun where it starts and is whole; trace: the blue left on the far side's outer parts; most: the sun side is never brighter than this (1 is white), or a thin edge breaks into dots
   rim: 2.6, band: [0.78, 0.97], blue: 1.7,   // the hot edge on the outermost sun-side faces: its strength and the band of the model it sits in; blue: the cool rim on the far edge, which keeps the dark side's outline
   key: 3.2, tintKey: 0.6, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; how fast the light changes in the gap (per second)
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // without a sun: the lit side of the planet and rocks, and of amber
@@ -1595,14 +1596,20 @@ const STAR_RIM = `
 // from where on the model it is (vLean: the sun's side of a hull against its far side, which is what shows on a small
 // hull seen from above, whose faces nearly all look at the eye). The hull divides at a terminator (a soft ramp across a
 // 25 px hull does not show). The far side is the hull's own colour, much darker and a little cooler; the sun side is
-// brighter and richer, in the light's colour; the outermost band of the sun side has a hot edge.
+// brighter and richer, in the light's colour; the outermost band of the sun side, and the sunward turn of every part on
+// it, has a hot edge; the outer parts of the far side keep a trace of blue, so a hull's whole outline still reads.
+// The far side is made from sB, the hull's light brought under white, and never by mixing in some of the sun side: that is
+// far brighter than white, and a few hundredths of it lit the far side up again (the owner: "Not really seeing the light
+// effecting the enemies and ship as much as i thought it would"). starD works as a power: the far side is far to the starD.
 const STAR_GLSL = `
-        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sF = dot(normal.xy, sD) * ${STAR.face.toFixed(3)} + dot(vLean, sD) * ${STAR.side.toFixed(3)}, sLit = mix(1.0, smoothstep(${STAR.term[0].toFixed(3)}, ${STAR.term[1].toFixed(3)}, sF), starD);
+        { float own = starP.z * (1.0 - smoothstep(0.5, 1.0, vSurf.z)), sO = dot(vLean, sD), sF = dot(normal.xy, sD) * ${STAR.face.toFixed(3)} * smoothstep(-0.4, -0.1, sO) + sO * ${STAR.side.toFixed(3)}, sLit = smoothstep(${STAR.term[0].toFixed(3)}, ${STAR.term[1].toFixed(3)}, sF);
           float sLen = length(vLean), sNear = 1.0;
           float sRim = smoothstep(${STAR.band[0].toFixed(3)}, ${STAR.band[1].toFixed(3)}, sLen) * smoothstep(0.45, 0.9, dot(vLean / max(sLen, 0.001), sD)) * sLit;
+          sRim = max(sRim, ${STAR.edge.toFixed(3)} * smoothstep(${STAR.turn[0].toFixed(3)}, ${STAR.turn[1].toFixed(3)}, dot(normal.xy, sD)) * sLit);
           vec3 sB = outgoingLight / max(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * 0.8), sW = starC / max(max(starC.r, max(starC.g, starC.b)), 0.001);
-          vec3 sDark = sB * vec3(${STAR.cool.map(c => (c * Math.pow(STAR.far, 2.2)).toFixed(4)).join(', ')}) * starF;
+          vec3 sDark = sB * pow(vec3(${STAR.cool.map(c => (c * Math.pow(STAR.far, 2.2)).toFixed(4)).join(', ')}) * starF, vec3(starD)) + vec3(0.10, 0.20, 0.42) * ${STAR.trace.toFixed(3)} * starD * smoothstep(0.35, 0.95, sLen);
           vec3 sWarm = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, ${(1 + STAR.rich).toFixed(3)}) * (1.0 + starL * sNear) * mix(vec3(1.0), sW, 0.8);
+          sWarm *= min(1.0, ${STAR.most.toFixed(3)} / max(0.001, max(sWarm.r, max(sWarm.g, sWarm.b))));
           outgoingLight = mix(outgoingLight, mix(sDark, max(sWarm, vec3(0.0)), sLit), own) + own * starC * mix(vec3(1.0), diffuseColor.rgb * 1.6, 0.3) * sRim * (0.25 + 0.75 * smoothstep(0.02, 0.25, dot(sB, vec3(0.3, 0.6, 0.1)))); }
         #include <opaque_fragment>`;
 function foeMat(env = 1, far = 1) {
@@ -2090,6 +2097,7 @@ const planet = (() => {
   m.name = 'planet'; m.position.set(0, -9000, -1650); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return { m, u, rt, live, still, paint, stale: true };
 })();
 const zstarZone = w => w < 2 ? 0 : ((w - 2) % BOSS_EVERY) / (BOSS_EVERY - 1);   // how far the zone's light has come: 0 at the first swarm after a boss, 1 at the next boss
+const zstarDusk = q => { const [a, b, c] = STAR.dusk, p = 1 - 1 / (BOSS_EVERY - 1); return q < p ? lerp(a, b, q / p) : lerp(b, c, (q - p) / (1 - p)); };   // deepest at the last swarm before a boss; a boss is big and its whole size must be seen, so there it is softer
 const zstarTo = (c, a, k) => c.lerp(STARS.tmp.setRGB(a[0], a[1], a[2]), k);
 const zstarSun = w => STAR.suns[(zoneOf(w) - 1) % STAR.suns.length];
 // Everything the sun lights, set from how far the zone has come (STARS.q) and its colours. k: 0 puts every number back
@@ -2101,7 +2109,7 @@ function zstarSet(k) {
   const cx = camera.position.x, cy = camera.position.y, d2 = SKY.dim * SKY.dim, q = S.q, p = u.starP.value;   // SKY.dim: the moth stage darkens the sky, and the sun's light on the hulls goes out with it
   const co = Math.cos(S.ang), si = Math.sin(S.ang), R = STAR.path.away * W, R0 = Math.hypot(S0.x, S0.y); S.x = W / 2 + co * R; S.y = H / 2 - si * R;   // ang: the way to the sun, in radians from the right, up being positive
   p.set(TX(S.x) - cx, TY(S.y) - cy, d2); S.light.copy(S.key); zstarTo(S.light, STAR.low, lerp(STAR.warm[0], STAR.warm[1], q));
-  u.starC.value.copy(S.light).multiplyScalar(STAR.rim * d2 * lerp(STAR.rims[0], STAR.rims[1], q)); u.starL.value = lerp(STAR.lit[0], STAR.lit[1], q); u.starD.value = lerp(STAR.dusk[0], STAR.dusk[1], q);
+  u.starC.value.copy(S.light).multiplyScalar(STAR.rim * d2 * lerp(STAR.rims[0], STAR.rims[1], q)); u.starL.value = lerp(STAR.lit[0], STAR.lit[1], q); u.starD.value = zstarDusk(q);
   sun.position.x = co * R0; sun.position.y = si * R0; scene.environmentRotation.z = S.ang - Math.PI / 2; sun.intensity = lerp(S0.k, STAR.key, d2);   // the scene's key light, and so every highlight, comes from the sun's side, and the room the lacquer mirrors has its bright side there too (a light's place is only a number: nothing is recompiled)
   sun.color.copy(S0.col).lerp(S.light, STAR.tintKey * d2);
   const n = Math.hypot(p.x, p.y) || 1, dx = p.x / n, dy = p.y / n, len = Math.hypot(STAR.sky[0], STAR.sky[1], STAR.sky[2]);
