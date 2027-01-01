@@ -1071,7 +1071,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-01.da21';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-01.0e8d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -1559,9 +1559,12 @@ const RIM = { value: 1 };
 // to be a set thing for each swarm. Meaning the light source will be the same on the bosses every time. I want the "sun"
 // to move at different speeds every run. And there should be a slight indicator of where the light is coming from a light
 // glow from the source on the edge of the screen". And: "I don't think the "sun" should reset after a boss. Have it
-// continue on its path". So the sun crosses the sky (STAR.path, zstarPath): up from one side, over the top, down the
-// other and round under the field, slowly and all the time, for as long as the run lasts; which side, where it starts and
-// its pace are drawn afresh for every run and for nothing else; the planets come by on the side away from it; and a soft glow lies on the edge of the window where it
+// continue on its path". And: "Want to make sure the starting point, direction of
+// movement and speed is always different for every run? I mean, it need to start near where it does now on the left or
+// right so things are lit right for new players, but then from there it should feel a bit different every run". So the sun
+// goes round the sky (STAR.path, zstarPath): from low on the left or right, over the top or under the field, slowly and
+// all the time, for as long as the run lasts; the side, the way round, where it starts and its pace are drawn afresh for
+// every run, and never come out like the run before; the planets come by on the side away from it; and a soft glow lies on the edge of the window where it
 // is (sunGlow), behind everything that flies. The rocks and amber take their lit side from it too.
 // `?stars=off` leaves all of it out of the page, shaders included; the bench's "Sun" switch turns it off in a running
 // page (every number back to what it was, and the backdrop the live game's). All the numbers here are Claude's.
@@ -1572,7 +1575,7 @@ const STAR = {
     { hot: [0.62, 0.80, 1.0], edge: [0.30, 0.52, 1.0], key: [0.86, 0.93, 1.0] },   // a blue-white giant
     { hot: [1.0, 0.66, 0.26], edge: [1.0, 0.40, 0.09], key: [1.0, 0.84, 0.62] },   // deep orange
     { hot: [1.0, 0.96, 0.86], edge: [1.0, 0.76, 0.50], key: [1.0, 0.99, 0.96] }],   // pale white
-  path: { from: [-12, 70], pace: [0.12, 0.7], day: 290, away: 2.4 },   // the sun's way across the sky, in degrees up from the side it comes from (90: straight up; 180: the other side; 270: straight below): where it starts and how many it goes in a second, on and on; day: about how long it is from one boss to the next, for a test run that starts part way (seconds); away: how far off it stands, never in view (field widths from the middle)
+  path: { from: [-12, 45], pace: [0.18, 0.7], day: 290, away: 2.4, apart: [12, 0.13] },   // the sun's way across the sky, in degrees up from the side it comes from (90: straight up; 180: the other side; 270: straight below): where it starts and how many it goes in a second, on and on, upward or downward; apart: the least that both differ from the run before; day: about how long it is from one boss to the next, for a test run that starts part way (seconds); away: how far off it stands, never in view (field widths from the middle)
   glow: { size: 0.34, long: 2.1, out: 0.035, k: [0.2, 0.3] },   // the glow on the edge: how far it reaches in and how much further along the edge (of the window's shorter side); how far outside the edge its middle lies; its strength at the start of a zone and at its boss
   r: [440, 560], px: [0.15, 0.40], gap: [3, 8], first: 0.9,   // the planets while the sun is on: their size, how far off the left edge the middle is (of the radius), the seconds of empty sky between two, and how far in the first of a run already is (of its radius, from the top)
   // these are for the start of a zone and its boss:
@@ -1583,7 +1586,7 @@ const STAR = {
   rim: 2.6, band: [0.78, 0.97], blue: 1.7,   // the hot edge on the outermost sun-side faces: its strength and the band of the model it sits in; blue: the cool rim on the far edge, which keeps the dark side's outline
   key: 3.2, tintKey: 0.6, ease: 1.3,   // the scene's one sun: its strength and how much of the sun's colour it takes; how fast the light changes in the gap (per second)
   sky: [0.70, 0.69, 0.18], amb: [0.62, 0.66, 0.42] };   // without a sun: the lit side of the planet and rocks, and of amber
-const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null, a: 0, side: 1, pace: 0, pathRun: null, ang: 0, stillA: 9,
+const STARS = { tmp: new THREE.Color(), on: false, x: 0, y: 0, q: 0, tq: 0, tw: 1, run: null, zone: 0, still: -1, sun0: null, a: 0, side: 1, dir: 1, pace: 0, last: null, pathRun: null, ang: 0, stillA: 9,
   hot: new THREE.Color(), edge: new THREE.Color(), key: new THREE.Color(), light: new THREE.Color(),
   u: { starP: { value: new THREE.Vector3() }, starC: { value: new THREE.Color(0) }, starL: { value: 0 }, starD: { value: 0 }, skyL: { value: new THREE.Vector3(-STAR.sky[0], STAR.sky[1], STAR.sky[2]) }, skyC: { value: new THREE.Color(1, 1, 1) }, ambL: { value: new THREE.Vector3(-0.62, 0.66, 0.42) }, ambO: { value: new THREE.Vector3(0.5, -0.56, 0.66) } } };
 // starP: where the sun stands in the plane of play, from the eye's own place (xy), and how much of its light there is
@@ -2133,10 +2136,19 @@ const sunGlow = new THREE.Mesh(geo.plane, new THREE.ShaderMaterial({ transparent
       #include <colorspace_fragment>
     }` }));
 sunGlow.name = 'sun glow'; sunGlow.renderOrder = -8.5; sunGlow.frustumCulled = false; sunGlow.visible = false; scene.add(sunGlow);
-// A run's way round the sky: the side it comes up on, how high it already stands, and how fast it goes.
+// A run's way round the sky: the side it starts on, whether it goes up or down from there, how high it stands, and how fast
+// it goes. None of it is like the run before (STARS.last, kept on the device so that a fresh page knows it too).
 const zstarRoll = ([a, b]) => a + Math.random() * (b - a);   // (not skyRnd, which is the same on every visit)
-function zstarPath(q) { const S = STARS, p = STAR.path; S.side = Math.random() < 0.5 ? 1 : -1; S.pace = zstarRoll(p.pace); S.a = zstarRoll(p.from) + S.pace * p.day * q; zstarTurn(0); }
-function zstarTurn(dt) { const S = STARS; S.a = (S.a + S.pace * dt) % 360; S.ang = (S.side > 0 ? S.a : 180 - S.a) * Math.PI / 180; }   // (round and round: it never stops and never jumps)
+function zstarPath(q) {
+  const S = STARS, p = STAR.path, key = 'swarmfall.sun'; let o = S.last, from, pace, way;
+  if (!o) { try { o = JSON.parse(localStorage.getItem(key)); } catch (e) {} if (!o || ![o.way, o.from, o.pace].every(Number.isFinite)) o = { way: -1, from: 999, pace: 9 }; }
+  do way = Math.floor(Math.random() * 4); while (way === o.way);   // left or right, up or down
+  do from = zstarRoll(p.from); while (Math.abs(from - o.from) < p.apart[0]);
+  do pace = zstarRoll(p.pace); while (Math.abs(pace - o.pace) < p.apart[1]);
+  S.last = { way, from, pace }; try { localStorage.setItem(key, JSON.stringify(S.last)); } catch (e) {}
+  S.side = way & 1 ? 1 : -1; S.dir = way & 2 ? 1 : -1; S.pace = pace; S.a = from + S.dir * pace * p.day * q; zstarTurn(0);
+}
+function zstarTurn(dt) { const S = STARS; S.a = (S.a + S.dir * S.pace * dt) % 360; S.ang = (S.side > 0 ? S.a : 180 - S.a) * Math.PI / 180; }   // (round and round: it never stops and never jumps)
 // A planet for the sun to be behind: big, partly off the edge on the side away from the sun (backlit: zstarSet), so the lit edge is the one in view. first: the one a run
 // opens with, already most of the way in from the top.
 function zstarPlanet(i, first) {
@@ -3811,7 +3823,7 @@ const PATCH = 2, CRIT = 2.5, COIL = { chance: 0.2, to: 2, dmg: 0.7 };   // Patch
 const UP = [
   { id: 'rapid', c: 'w', n: 'Rapid Feed', r: 0, max: 8, d: '+20% fire rate.',
     s: '# fire rate.', f: (s, o) => plus(s.rate / o.rate - 1) },
-  { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 8, d: '+25% damage.',
+  { id: 'heavy', c: 'w', n: 'Heavy Rounds', r: 0, max: 3, d: '+25% damage.',
     s: '# damage.', f: (s, o) => plus(s.dmg / o.dmg - 1) },
   { id: 'thrust', c: 's', n: 'Side Thrusters', r: 0, max: 4, d: '+15% steering speed. Flick sideways to warp. Nothing can hit you as you go. (Keys:\u00a0Q\u00a0and\u00a0E.)',
     s: '# steering. Flick sideways to *warp*, unhurt.', f: (s, o) => plus(s.move / o.move - 1) },
@@ -4016,7 +4028,7 @@ const CODEX = {
   },
   up: {
     rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
-    heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
+    heavy: 'A shot does 10. Level 1 adds 25% of your base damage, level 2 makes that 33%, level 3 makes it 50%.',
     thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. A little rocket on each side of the nose shows that it is fitted: lit when the warp is ready, dark while it recharges. (Keys: Q and E. Controller: flick the right stick sideways.)',
     plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
     velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
@@ -4086,6 +4098,7 @@ const S = {};   // derived player stats
 // What a level of three ship modules adds. bay (Ordnance Bay): how much faster everything lobbed, thrown or called in recharges: its wait is
 // multiplied by S.ordK. charges (Blast Charges): how much wider the ship's explosions reach: their radius is multiplied by S.blastK, and nothing
 // that can hurt the ship is. mix (Incendiary Mix): how much longer what the ship set on fire burns: its seconds are multiplied by S.fireK.
+const HEAVY = [0, 0.25, 0.33, 0.5];   // Heavy Rounds: the damage it adds in all at each level (the owner: it was 25% a level, up to 8 levels: "It gets to OP now")
 const FITTED = { bay: 0.1, charges: 0.1, mix: 0.2 };
 const ulv = id => G.up[id] || 0, boostLevel = ulv;
 function recalc() {
@@ -4093,7 +4106,7 @@ function recalc() {
   // (mlv and ulv themselves must go on telling the truth: the shop and the booster draw read them.) Hull stays as it is.
   const none = () => 0, mlv = G.sim ? none : modLevel, ulv = G.sim ? none : boostLevel, hull = S.maxHp;
   const od = ulv('over');
-  S.dmg = 10 * (1 + 0.1 * mlv('dmg')) * (1 + 0.25 * ulv('heavy')) * (1 + 0.1 * ulv('velocity')) * (1 + 0.2 * od);
+  S.dmg = 10 * (1 + 0.1 * mlv('dmg')) * (1 + HEAVY[Math.min(ulv('heavy'), HEAVY.length - 1)]) * (1 + 0.1 * ulv('velocity')) * (1 + 0.2 * od);
   S.shotSpeed = SHOT_SPEED * (1 + 0.08 * mlv('speed')) * (1 + 0.25 * ulv('velocity'));
   S.shots = 1; S.split = Math.min(SPLIT.length - 1, mlv('twin') + ulv('twin')); S.pierce = ulv('pierce'); S.rico = ulv('rico');   // Split Barrel: the station's levels and the booster's add up, to 3
   S.move = 240 * (1 + 0.15 * ulv('thrust')); S.warp = ulv('thrust'); S.burst = ulv('dash');

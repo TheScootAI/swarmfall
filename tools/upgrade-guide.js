@@ -24,7 +24,7 @@ const pct = ws => { const t = ws[0] + ws[1] + ws[2]; return ws.map(x => x ? Math
 const NOTES = {
   // boosters
   rapid: 'Each level adds 20% of your base fire rate. A new ship fires 2.75 volleys a second; all 8 levels make that 7.2.',
-  heavy: 'Each level adds 25% of your base damage. A shot does 10; all 8 levels make that 30.',
+  heavy: 'A shot does 10. Level 1 adds 25% of your base damage, level 2 makes that 33%, level 3 makes it 50%.',
   thrust: 'Each level adds 15% steering speed (all 4: 60% quicker). Flick your thumb quickly sideways to warp 90 units that way (a quarter of the field), untouchable for a quarter of a second: enough to cross a beam. It recharges in 3 seconds, then 2.6, 2.2 and 1.8 by level. Not while a latcher is clamped on. A little rocket on each side of the nose shows that it is fitted: lit when the warp is ready, dark while it recharges. (Keys: Q and E. Controller: flick the right stick sideways.)',
   plate: 'Each level adds 1 hull and repairs 1 on the spot. A ship can add 2 hull at the most, counting the station\'s Reinforced Hull: with that fitted, one Hull Plate is the limit; without it, two.',
   velocity: 'Each level adds 25% shot speed and 10% damage. All 4 double shot speed and add 40% damage.',
