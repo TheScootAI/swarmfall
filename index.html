@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-02.610e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.1550';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3565,6 +3565,10 @@ const CLUMP = {
   alone: { n: [6, 8], from: 1.5, every: [0.4, 1.6], late: 9, two: 0.3, of: [0.42, 0.38, 0.2], pace: [100, 140], sway: { side: [20, 36], over: [210, 330], calm: 0.5 }, loose: [24, 22], edge: 40, pull: 3.2, flutter: [0.8, 0.35], turn: 2.2 },
   fire: { first: 2.6, every: [0.7, 1.25], most: 2, from: 34, to: 0.54, big: 60 },   // big: how far ahead of its place in the queue a big one counts, so it is usually the one that fires
   // The owner: "It plays the "main" squeak a bit to much and the "amswering" squeak to little": so the first squeaks once, seldom twice (`twice`), and is always answered, in the other voice (higher, more echo), up to `back` times. Then: "And overall a bit fewer squeaks": `every` from [1.9, 3.2], and fewer thirds.
+  // On the swarms round it a few come as guests, beside the usual formation (the owner: "Have a few moths appear two stages before their stage. Then a clump fly in the stage before and the same thing after").
+  // on: [how many swarms before or after it, what comes]. few: moths on their own, n of them, the first after `first` seconds and the rest `every` so many; of: how often each size. clump: one clump of n, once the formation is down to `thin` of its size, or after `first` seconds if that is sooner.
+  // fire: seconds between two fans, of all the guests together (never more than one winding up). hurry: with nothing else left to shoot, the next comes this many times sooner. cap: seconds after the last has set off, and any stray is gone.
+  guests: { on: { 1: 'clump', 2: 'few' }, few: { n: [3, 4], first: 5, every: [2.4, 4], of: [0.42, 0.43, 0.15] }, clump: { n: [6, 8], first: 12, thin: 0.6, pace: [74, 84] }, fire: [1.6, 2.6], hurry: 5, cap: 30 },
   talk: { every: [2.8, 4.6], answer: [0.3, 0.6], say: 0.45, twice: 0.15, back: 3, reply: 1, third: 0.4, far: 0.2 },   // the moths squeak to each other: seconds between two exchanges; how long after the last squeak the answer comes; seconds a squeak takes; how often one is answered, a third joins in, and one of those far below does
   far: [{ clumps: 24, n: 8, z: [-1900, -2200], size: [0.2, 0.26], speed: [15, 19], loose: 17, haze: [0.8, 1] }, { clumps: 14, n: 8, z: [-1100, -1350], size: [0.36, 0.44], speed: [27, 33], loose: 25, haze: [0.42, 0.58] }, { clumps: 7, n: 8, z: [-560, -680], size: [0.58, 0.68], speed: [44, 52], loose: 33, haze: [0.12, 0.24] }] };
 const LATCH = { fuse: 1.5, grace: 1.0, off: 15, flick: 50, flicks: 3, slamRun: 60, slamSpeed: 200, wait: [1.5, 5], accel: 900, turn: 4, side: 320, wide: 100, jink: 20, hookAt: 30, hook: 420, chase: 1.2, chance: 0.04, more: 0.004, most: 0.1, lots: 0.3,
@@ -4002,7 +4006,7 @@ const CODEX = {
     lancer: { where: 'Patrols a line above the top row, from one side of the screen to the other, with the swarm shielding it. Never dives. A second joins on swarm 20, a third on swarm 26.',
       threat: 'Stops, charges for 1.3 seconds while a thin red line marks its lane, then fires a beam down the whole screen for 1.7 seconds. Cools down for 3 to 5 seconds and moves on.',
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
-    moth: { where: 'Only on swarm ' + CLUMP.on[0] + '. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and two or three big ones lead every clump. Many more fly far below you: those are out of reach, and harmless.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
+    moth: { where: 'Swarm ' + CLUMP.on[0] + ' is theirs alone. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and two or three big ones lead every clump. Many more fly far below you: those are out of reach, and harmless. On the swarms just before and after it, one clump flies through beside the usual enemies, and on the ones before and after those, three or four moths on their own.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
       threat: 'It rams you if you are in its way, but it does not turn to come after you. Now and then one spreads its wings flat, its four eye spots light up, and it fires three slow balls in a fan at where you are, still flying on. It is often the big one. Never more than two do it at once, and only in the upper half of the screen.',
       beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. Moths burn easily: fire of any kind does three times its usual damage to them. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
   },
@@ -4092,7 +4096,7 @@ const CODEX = {
 };
 // Hits a bare ship's shot (10 damage) needs on swarm n: the health spawnEnemy() gives an ordinary enemy there.
 const codexHits = (hp, n, k = MODES.normal.toughness) => Math.ceil(hp * enemyGrowth(n, k) / 10);   // k: the mode's toughness (normal by default)
-const codexArrives = k => { const n = k === 'mite' ? 1 : k === 'ray' ? CHASE.on[0] : k === 'moth' ? CLUMP.on[0] : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
+const codexArrives = k => { const n = k === 'mite' ? 1 : k === 'ray' ? CHASE.on[0] : k === 'moth' ? CLUMP.on[0] - Math.max(...Object.keys(CLUMP.guests.on)) : [].concat(UNLOCK[k])[0]; return isBossWave(n) ? n + 1 : n; };   // the swarm an enemy is first met on: one that unlocks on a boss's swarm comes on the next
 
 // ---------- game state ----------
 const G = { state: 'title', prev: 'play', time: 0, wave: 0, enemies: [], pb: [], eb: [], em: [], picks: [], queue: [], blastQ: [], up: {}, run: { scrap: 0, kills: 0, banked: 0, kinds: {}, bosses: 0, shots: 0, hits: 0, got: 0, bm: 0 },
@@ -6059,7 +6063,7 @@ function queueFlight(n, at, most) {
 // So an ordinary swarm's clock starts this many seconds below zero: nothing flies in until it has run out.
 const SWARM_HOLD = 2;
 function buildWave(n) {
-  G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss(); CLUMPS.on = STARLETS.on = false;   // (whatever swarm comes next, nothing of a moth stage runs on into it)
+  G.queue = []; G.waveT = isBossWave(n) ? 0 : -SWARM_HOLD; G.diveT = 2.6; G.shootT = 3; G.enterT = 2; G.bossDown = false; G.flights = 0; G.repairs = 0; clearBoss(); CLUMPS.on = STARLETS.on = false; CLUMPS.guest = '';   // (whatever swarm comes next, nothing of a moth stage runs on into it)
   if (isBossWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 1 }; G.queue.push({ t: 0.9, fn: () => spawnBoss(bossNo(n)) }); return; }
   if (chaseWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; CHASES.n = CHASES.sent = CHASES.up = CHASES.stings = CHASES.thrown = CHASES.gone = CHASES.dives = CHASES.diving = CHASES.gapT = 0; CHASES.stingT = CHASE.sting.first; CHASES.flingT = 0; CHASES.nextT = 99; CHASES.callT = 1.4; G.flights = 1; G.queue.push({ t: 0, fn: () => { for (const up of CHASE.lead) herdRay(up); CHASES.nextT = rand(...CHASE.every); } }); return; }   // no formation, no reinforcements, no lancers
   if (clumpWave(n)) { G.form = { cols: 1, rows: 1, top: 96, shape: null, size: 0 }; clumpBegin(); return; }   // the moth swarm: no formation, no reinforcements, no lancers either
@@ -6075,6 +6079,7 @@ function buildWave(n) {
   G.form = { cols, rows, top: 96, shape: pick(shapes), size: 0 };
   G.form.size = queueFlight(n, 0, Infinity);
   G.flights = Z.flights.filter(w => n >= w).length;   // reinforcement flights still to come
+  const guests = guestKind(n); if (guests) guestBegin(guests);   // a few moths, or a clump of them, on the swarms round the moth swarm
   // lancers (the laser enemy) ride a rail above the top row, where the swarm shields them; they have no slot
   const lancers = UNLOCK.lancer.filter(w => n >= w).length, pace = enterPace();
   for (let i = 0; i < lancers; i++) G.queue.push({ t: (0.6 + i * 0.5) / pace, fn: () => { const e = spawnEnemy('lancer', null, null, { elite: Math.random() < eliteShare(n) && eliteTier(n) }); e.ph = i * 2.1 + rand(0.6); startEnter(e, 2, i % 2 === 1); } });
@@ -6394,7 +6399,7 @@ function mothDust(e) {
 // two would run into each other, or would leave too narrow a way through the ship's rows, is thrown away and rolled again (clumpPlan). Nothing on it asks where the ship is.
 // CLUMPS.list: first the LONERS places for those flying on their own (solo; each used again and again), then the clumps. kind, sz: the size of the moth in each place; reach, tall: how far the clump goes across and down, its moths' own size included; half: the same across, kept clear in the ship's rows. s: how far down its middle is; at: when it sets off, on CLUMPS.t; slots (sx, sy) and who sits in each (who); open: how far a hit has opened it; pack: how far those left have drawn together.
 const LONERS = 2;
-const CLUMPS = { on: false, t: 0, n: 0, list: Array.from({ length: 16 }, (_, i) => ({ solo: i < LONERS, n: 1, calm: 0, big: 0, reach: 0, tall: 0, half: 0, kind: new Uint8Array(8), sz: new Float32Array(8), pace: 0, in: 0, out: 0, a: 0, k: 0, ph: 0, len: 0, wide: 0, at: 0, tIn: 0, tOut: 0, s: 0, sent: 0, live: 0, open: 0, rest: 0, swapT: 0, shot: 0, lost: 0, mx: 0, my: 0, sx: new Float32Array(8), sy: new Float32Array(8), who: Array(8).fill(null) })),
+const CLUMPS = { on: false, guest: '', t: 0, n: 0, list: Array.from({ length: 16 }, (_, i) => ({ solo: i < LONERS, n: 1, calm: 0, big: 0, reach: 0, tall: 0, half: 0, kind: new Uint8Array(8), sz: new Float32Array(8), pace: 0, in: 0, out: 0, a: 0, k: 0, ph: 0, len: 0, wide: 0, at: 0, tIn: 0, tOut: 0, s: 0, sent: 0, live: 0, open: 0, rest: 0, swapT: 0, shot: 0, lost: 0, mx: 0, my: 0, sx: new Float32Array(8), sy: new Float32Array(8), who: Array(8).fill(null) })),
   live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0, ansT: 0, ansN: 0, ansC: null, said: 0, answered: 0, main: 0, back: 0, fireT: 0, turn: 0, tries: 0, flinches: 0, whole: 0, paid: 0, base: 0, room: 0, gap: 0, view: 0, order: [], mirror: false,
   loners: 0, alone: 0, let: 0, aloneAt: 0, two: false, q: { on: new Uint8Array(16), s: new Float32Array(16), x: new Float32Array(16), a: new Float32Array(16), b: new Float32Array(16) } };   // loners: how many are to come; alone: have come; let: were let go; q: clumpTest's workings. live: moths on the field; up: clumps with any; the rest are counts for the checks (tries: layouts rolled, room: the narrowest way through the ship's rows in the one kept)
 // Is swarm n the moth swarm? Those in CLUMP.on are, in any run; a test run whose bench says "Moth stage: clumps" has it on the swarm chosen there too, and "stars" puts the star stage there instead. A real run never reads the setting.
@@ -6436,13 +6441,18 @@ function clumpTest(one) {
 }
 // One on its own: when its time comes it is given a line of its own by chance, and sets off if that keeps clear of every clump and of the other one, leaves the way through the ship's rows, and has it gone before the last clump is (so the swarm is no longer for it). If not, another line the next frame.
 function clumpNext() { const A = CLUMP.alone; CLUMPS.aloneAt = CLUMPS.t + rand(...A.every); CLUMPS.two = Math.random() < A.two; }   // when the next one on its own is due
+// One flying on its own: its size, its line and its pace, made afresh in the place c.
+function clumpSolo(c, of) {
+  const C = CLUMP, A = C.alone;
+  const u = Math.random(), k = u < of[0] ? 0 : u < of[0] + of[1] ? 1 : 2, z = c.sz[0] = rand(...C.sizes[k].sz), w = Math.max(1, z), g = A.edge / W; c.kind[0] = k; c.n = 1; c.big = 0; c.sx[0] = c.sy[0] = c.len = c.wide = 0; c.calm = A.sway.calm; c.reach = 12 * w + A.loose[0]; c.tall = 12 * w + A.loose[1]; c.half = 14 * w + A.loose[0];
+  c.pace = rand(...A.pace); c.in = rand(g, 1 - g); c.out = rand(g, 1 - g); c.a = Math.min(rand(...A.sway.side), Math.min(c.in, c.out, 1 - c.in, 1 - c.out) * W - A.edge + 14); c.k = TAU / rand(...A.sway.over); c.ph = rand(TAU); c.s = clumpFrom(c);
+}
 function clumpAlone() {
   const C = CLUMP, A = C.alone, Z = CLUMPS; if (Z.alone + Z.let >= Z.loners || Z.t < Z.aloneAt) return; let c = null, up = 0; for (let i = 0; i < LONERS; i++) { const o = Z.list[i]; if (o.sent) up++; else c = o; }
   if (up && !(Z.two && up < LONERS)) return; let out = 0, crowd = 0, fresh = false; for (let i = LONERS; i < Z.n; i++) { const o = Z.list[i]; if (o.live) { crowd += o.live; if (o.s < H * 0.3) fresh = true; } if (i >= Z.base) continue; if (!o.sent) out = Math.max(out, o.at + (H + 34 - clumpFrom(o)) / o.pace); else if (o.live) out = Math.max(out, Z.t + (H + 34 - o.s) / o.pace); }
   if (Z.t > Z.aloneAt + A.late) { Z.let++; clumpNext(); return; }
   if (crowd <= C.few && !fresh) return;   // the next clump is being hurried on: it is not to wait for this one, which comes in beside it instead
-  const u = Math.random(), k = u < A.of[0] ? 0 : u < A.of[0] + A.of[1] ? 1 : 2, z = c.sz[0] = rand(...C.sizes[k].sz), w = Math.max(1, z), g = A.edge / W; c.kind[0] = k; c.n = 1; c.big = 0; c.sx[0] = c.sy[0] = c.len = c.wide = 0; c.calm = A.sway.calm; c.reach = 12 * w + A.loose[0]; c.tall = 12 * w + A.loose[1]; c.half = 14 * w + A.loose[0];
-  c.pace = rand(...A.pace); c.in = rand(g, 1 - g); c.out = rand(g, 1 - g); c.a = Math.min(rand(...A.sway.side), Math.min(c.in, c.out, 1 - c.in, 1 - c.out) * W - A.edge + 14); c.k = TAU / rand(...A.sway.over); c.ph = rand(TAU); c.s = clumpFrom(c); c.sent = c.live = 1;
+  clumpSolo(c, A.of); c.sent = c.live = 1;
   if (Z.t + (H + 40 - c.s) / c.pace > out || !clumpTest(c)) { c.sent = c.live = 0; return; }
   c.sent = 0; c.open = c.rest = c.lost = c.mx = c.my = 0; c.shot = Z.turn - 1; clumpJoin(c); c.live = 1; Z.alone++; clumpNext();
 }
@@ -6450,9 +6460,28 @@ function clumpPlan() {
   const Z = CLUMPS, n = CLUMP.groups.length, o = Z.order = Array.from({ length: n }, (_, i) => i);
   for (Z.tries = 1; Z.tries < 1000; Z.tries++) { const fresh = Z.tries % 12 === 1; if (fresh) for (let i = n - 2; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i), q = o[i]; o[i] = o[j]; o[j] = q; } Z.mirror = Math.random() < 0.5; clumpRoll(fresh); if (clumpTest()) return; }
 }
-function clumpBegin() {
-  const Z = CLUMPS; Object.assign(Z, { on: true, t: -CLUMP.first, live: 0, up: 0, most: 0, sent: 0, left: 0, talkT: 0.8, ansT: 0, ansN: 0, ansC: null, fireT: CLUMP.fire.first, turn: 0, flinches: 0, whole: 0, paid: 0, alone: 0, let: 0, loners: Math.round(rand(CLUMP.alone.n[0] - 0.5, CLUMP.alone.n[1] + 0.5)), aloneAt: CLUMP.alone.from, two: false }); clumpPlan(); G.flights = 1;
-  for (const c of Z.list) { c.sent = c.live = c.open = c.rest = c.shot = c.lost = c.mx = c.my = 0; c.swapT = rand(...CLUMP.swap); c.s = clumpFrom(c); c.who.fill(null); }
+function clumpReset() {
+  const Z = CLUMPS; Object.assign(Z, { on: false, guest: '', t: 0, live: 0, up: 0, most: 0, sent: 0, left: 0, last: 0, talkT: 0.8, ansT: 0, ansN: 0, ansC: null, fireT: CLUMP.fire.first, turn: 0, flinches: 0, whole: 0, paid: 0, alone: 0, let: 0, loners: Math.round(rand(CLUMP.alone.n[0] - 0.5, CLUMP.alone.n[1] + 0.5)), aloneAt: CLUMP.alone.from, two: false });
+  for (let i = 0; i < Z.list.length; i++) { const c = Z.list[i]; c.solo = i < LONERS; c.sent = c.live = c.open = c.rest = c.shot = c.lost = c.mx = c.my = 0; c.swapT = rand(...CLUMP.swap); c.who.fill(null); }
+}
+function clumpBegin() { const Z = CLUMPS; clumpReset(); Z.on = true; Z.t = -CLUMP.first; clumpPlan(); for (const c of Z.list) c.s = clumpFrom(c); G.flights = 1; }
+// The guests on the swarms round the moth swarm (CLUMP.guests): '' if none come. They fly as the moth swarm's do, in at the top and out at the bottom, over and above the formation, its dives and its reinforcements.
+const guestKind = n => { if (isBossWave(n) || chaseWave(n) || clumpWave(n)) return ''; for (const w of CLUMP.on) { const k = CLUMP.guests.on[Math.abs(n - w)]; if (k) return k; } return ''; };
+function guestBegin(kind) {
+  const C = CLUMP, N = C.guests, K = N[kind], Z = CLUMPS, n = Math.round(rand(K.n[0] - 0.5, K.n[1] + 0.5)); clumpReset(); Z.guest = kind; Z.fireT = 0;
+  if (kind === 'few') { Z.n = n; let t = K.first; for (let i = 0; i < n; i++) { const c = Z.list[i]; c.solo = true; clumpSolo(c, K.of); c.at = t; t += rand(...K.every); } return; }
+  const c = Z.list[0], g = C.edge / W; Z.n = 1; c.solo = false; c.n = n; c.big = Math.round(rand(C.mix.big[0] - 0.5, C.mix.big[1] + 0.5)); c.calm = C.sway.calm; c.pace = rand(...K.pace); c.in = rand(g, 1 - g); c.out = rand(g, 1 - g);
+  c.a = Math.min(rand(...C.sway.side), Math.min(c.in, c.out, 1 - c.in, 1 - c.out) * W - C.edge + 8); c.k = TAU / rand(...C.sway.over); c.ph = rand(TAU); clumpPack(c); c.s = clumpFrom(c); c.at = K.first;
+}
+const guestsDue = () => { const Z = CLUMPS; if (!Z.guest) return false; for (let i = 0; i < Z.n; i++) if (Z.list[i].sent < Z.list[i].n) return true; return false; };   // some have yet to come: the swarm is not over
+// Called every frame beside reinforce().
+function guestStep(dt) {
+  const C = CLUMP, N = C.guests, Z = CLUMPS; if (G.waveT < 0) return; clumpTend(dt); const due = guestsDue(); let others = G.queue.length + G.flights, held = 0;
+  for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.dead || e.mo) continue; others++; if (e.c != null) held++; }
+  Z.t += dt * (due && !others ? N.hurry : 1); if (Z.guest === 'clump' && !Z.list[0].sent && !G.queue.length && held <= G.form.size * N.clump.thin) Z.t = Math.max(Z.t, Z.list[0].at);
+  for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (Z.t < c.at) continue; if (c.sent < c.n) { clumpJoin(c); Z.last = Z.t; } c.s += c.pace * dt; }
+  clumpFire(dt); clumpTalk(dt);
+  if (!due && Z.t > Z.last + N.cap) for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (!e.dead && e.mo && e.mo.cl) { e.mo.cl.who[e.mo.slot] = null; despawn(e); Z.left++; } }
 }
 function clumpJoin(c) {   // one more of its moths, above the top edge
   const C = CLUMP, i = c.sent++, y = c.s + c.sy[i], K = C.sizes[c.kind[i]], e = mothJoin(clumpX(c, y) + c.sx[i], y, { hpMul: C.hp * K.hp, sz: c.sz[i] }), m = e.mo; e.bare = true; m.kind = c.kind[i]; m.own /= Math.sqrt(e.sz); e.z = -100; m.cl = c; m.slot = i; m.hx = c.sx[i]; m.hy = c.sy[i]; m.hp = e.hp; m.lean = 0; m.wa = rand(TAU); m.wb = rand(TAU); m.ra = rand(C.roam[1], C.roam[2]); m.rb = rand(C.roam[1], C.roam[2]); m.cx = 0; m.cy = c.pace; c.who[i] = e; CLUMPS.sent++;
@@ -6480,8 +6509,8 @@ function clumpSay(not, reply) {   // one in view squeaks, of any clump but `not`
   if (!e) return null; const T = CLUMP.talk, k = reply ? 1 + Math.floor(Math.random() * T.back) : Math.random() < T.twice ? 2 : 1; if (reply) Z.back += k; else Z.main += k; SFX.squeak(e.x, e.sz, k, reply); if (e.mo.mode !== 'open') e.mo.hop = -rand(...MOTH.hop.lift); Z.said++; Z.ansT = k * CLUMP.talk.say + rand(...CLUMP.talk.answer); return e.mo.cl;
 }
 function clumpTalk(dt) {
-  const Z = CLUMPS, T = CLUMP.talk; if (Z.ansN > 0) { if ((Z.ansT -= dt) <= 0) { const c = clumpSay(Z.ansC, true); if (c) { Z.answered++; Z.ansC = c; } Z.ansN = c && Z.ansN === 2 && Math.random() < T.third ? 1 : 0; if (!Z.ansN) { Z.talkT = rand(...T.every); if (Math.random() < T.far) SFX.squeak(rand(W), 0.8, 1 + Math.floor(rand(2)), true); } } return; }
-  if ((Z.talkT -= dt) > 0) return; const c = clumpSay(null, false); Z.ansC = c; if (c && Math.random() < T.reply) Z.ansN = 2; else Z.talkT = rand(...T.every);
+  const Z = CLUMPS, T = CLUMP.talk; if (Z.ansN > 0) { if ((Z.ansT -= dt) <= 0) { const c = clumpSay(Z.ansC, true); if (c) { Z.answered++; Z.ansC = c; } Z.ansN = c && Z.ansN === 2 && Math.random() < T.third ? 1 : 0; if (!Z.ansN) { Z.talkT = rand(...T.every); if (!Z.guest && Math.random() < T.far) SFX.squeak(rand(W), 0.8, 1 + Math.floor(rand(2)), true); } } return; }
+  if ((Z.talkT -= dt) > 0) return; const c = clumpSay(null, false); Z.ansC = c; if (c && Z.live > 1 && Math.random() < T.reply) Z.ansN = 2; else Z.talkT = rand(...T.every);
 }
 // Whose turn it is to fire: a clump that has not for longest, and in it one of those in front.
 function clumpFire(dt) {
@@ -6489,17 +6518,22 @@ function clumpFire(dt) {
   let n = 0, best = null, lone = null, b0 = 1e9; for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (!c.live) continue; let pick = null, py = -1e9;
     for (let j = 0; j < c.n; j++) { const e = c.who[j]; if (!e || e.dead || e.state !== 'dive') continue; if (e.mo.mode === 'open') { n++; continue; } if (e.emp > 0 || e.y < F.from || e.y > H * F.to - c.pace * w || e.x < 16 || e.x > W - 16) continue; const v = e.y + rand(0, 26) + (e.mo.kind === 2 ? F.big : 0); if (v > py) { py = v; pick = e; } }
     if (c.solo) { if (pick) lone = pick; } else if (pick && c.shot < b0) { b0 = c.shot; best = pick; } }
-  if (best && lone && lone.mo.cl.shot < b0) best = lone;   // one on its own takes a clump's turn: it never adds one
-  if (!best || n >= F.most) return; const m = best.mo; m.mode = 'open'; m.ot = 0; m.fired = false; m.cl.shot = ++Z.turn; Z.fireT = rand(...F.every) * (m.cl.solo ? C.alone.turn : 1); MOTHS.openAt = G.time; if (n + 1 > MOTHS.most) MOTHS.most = n + 1; if (limited('mo', 200)) SFX.puff();
+  if (lone && (best ? lone.mo.cl.shot < b0 : Z.guest)) best = lone;   // one on its own takes a clump's turn: it never adds one
+  if (!best || n >= (Z.guest ? 1 : F.most)) return; const m = best.mo; m.mode = 'open'; m.ot = 0; m.fired = false; m.cl.shot = ++Z.turn; Z.fireT = Z.guest ? rand(...C.guests.fire) : rand(...F.every) * (m.cl.solo ? C.alone.turn : 1); MOTHS.openAt = G.time; if (n + 1 > MOTHS.most) MOTHS.most = n + 1; if (limited('mo', 200)) SFX.puff();
+}
+// The clumps' upkeep, every frame: who is left in each, what those that were shot leave, and how it opens and closes. Returns how many clumps have moths still to come.
+function clumpTend(dt) {
+  const C = CLUMP, Z = CLUMPS; let live = 0, up = 0, wait = 0, alone = 0;
+  for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (c.sent < c.n && !c.solo) wait++; if (!c.sent) continue; let n = 0, mx = 0, my = 0; if (c.rest > 0) c.rest -= dt; c.open -= c.open * Math.min(1, C.shut * dt);
+    for (let j = 0; j < c.sent; j++) { const e = c.who[j]; if (!e) continue; if (e.dead) { c.who[j] = null; if (e.y < H + 30) { clumpFlinch(c, e.x, e.y, true); clumpPay(c, e); } continue; } n++; mx += c.sx[j]; my += c.sy[j]; }
+    c.live = n; if (c.solo) { alone += n; if (!n && !Z.guest) c.sent = 0; } if (n) { live += n; up++; const q = Math.min(1, 1.2 * dt); if (c.sent === c.n) { c.mx += (mx / n - c.mx) * q; c.my += (my / n - c.my) * q; } }
+    if ((c.swapT -= dt) <= 0 && n > 1) { c.swapT = rand(...C.swap); clumpSwap(c); } }
+  Z.live = live; Z.lone = alone; Z.up = up; if (up > Z.most) Z.most = up; return wait;
 }
 // Called every frame of the stage, in place of reinforce().
 function clumpStep(dt) {
-  const C = CLUMP, Z = CLUMPS; if (G.waveT < 0) return; let live = 0, up = 0, wait = 0, alone = 0;
-  for (let i = 0; i < Z.n; i++) { const c = Z.list[i]; if (c.sent < c.n && !c.solo) wait++; if (!c.sent) continue; let n = 0, mx = 0, my = 0; if (c.rest > 0) c.rest -= dt; c.open -= c.open * Math.min(1, C.shut * dt);
-    for (let j = 0; j < c.sent; j++) { const e = c.who[j]; if (!e) continue; if (e.dead) { c.who[j] = null; if (e.y < H + 30) { clumpFlinch(c, e.x, e.y, true); clumpPay(c, e); } continue; } n++; mx += c.sx[j]; my += c.sy[j]; }
-    c.live = n; if (c.solo) { alone += n; if (!n) c.sent = 0; } if (n) { live += n; up++; const q = Math.min(1, 1.2 * dt); if (c.sent === c.n) { c.mx += (mx / n - c.mx) * q; c.my += (my / n - c.my) * q; } }
-    if ((c.swapT -= dt) <= 0 && n > 1) { c.swapT = rand(...C.swap); clumpSwap(c); } }
-  Z.live = live; Z.up = up; if (up > Z.most) Z.most = up; Z.t += dt * (live - alone <= C.few && clumpHurry() ? C.hurry[live > alone ? 0 : 1] : 1); clumpAlone();
+  const C = CLUMP, Z = CLUMPS; if (G.waveT < 0) return; const wait = clumpTend(dt), live = Z.live, alone = Z.lone;
+  Z.t += dt * (live - alone <= C.few && clumpHurry() ? C.hurry[live > alone ? 0 : 1] : 1); clumpAlone();
   for (let i = 0; i < LONERS; i++) if (Z.list[i].sent) Z.list[i].s += Z.list[i].pace * dt;
   for (let i = LONERS; i < Z.n; i++) { const c = Z.list[i]; if (Z.t < c.at) continue; if (i >= Z.base && !c.sent && G.waveT > C.until) { Z.n = i; break; } if (c.sent < c.n) clumpJoin(c); if (c.sent) c.s += c.pace * dt; }   // (one a frame, still above the top edge)
   clumpFire(dt);
@@ -6620,6 +6654,7 @@ function reinforce(dt) {
   if (chaseWave(G.wave)) { chaseStep(dt); return; }
   if (STARLETS.on) { starStep(dt); return; }
   if (CLUMPS.on) { clumpStep(dt); return; }
+  if (CLUMPS.guest) guestStep(dt);
   if (!G.flights || G.queue.length) return;
   let held = 0; for (let i = 0, L = G.enemies; i < L.length; i++) { const e = L[i]; if (e.c != null && !e.dead) held++; }
   if (held > G.form.size * SWARM.thin) return;
@@ -8141,7 +8176,7 @@ function updateGame(dt) {
   if (G.boss) { const f = Math.round(clamp(bossLeft() / G.bossMax, 0, 1) * 400) / 400; if (f !== bossFrac) { bossFrac = f; $('bossbar').firstElementChild.style.transform = 'scaleX(' + f + ')'; } }
   if (G.state === 'play') reinforce(dt);
   else if (G.state === 'sim') simStep(dt);
-  if (G.state === 'play' && !G.queue.length && !G.enemies.length && !G.flights) { G.state = 'clear'; G.clearT = G.bossDown ? CLEAR.boss : CLEAR.wave; if (!G.bossDown) popAllMissiles(); clearedToast(); }
+  if (G.state === 'play' && !G.queue.length && !G.enemies.length && !G.flights && !guestsDue()) { G.state = 'clear'; G.clearT = G.bossDown ? CLEAR.boss : CLEAR.wave; if (!G.bossDown) popAllMissiles(); clearedToast(); }
   else if (G.state === 'clear') {
     G.clearT -= dt;
     if (G.clearT <= 0 && P.alive) {
@@ -9016,7 +9051,7 @@ function resetField() {
   stratReset();
   for (const e of G.enemies) scene.remove(e.g); for (const e of RAYFALL) scene.remove(e.g); RAYFALL.length = 0; for (const q of GLIM.list) { q.m = 0; q.e = null; }
   for (const p of G.picks) scene.remove(p.mesh);
-  G.enemies = []; G.picks = []; G.pb = []; G.eb = []; G.em = []; G.queue = []; G.blastQ = []; G.flights = 0; clearBoss();
+  G.enemies = []; G.picks = []; G.pb = []; G.eb = []; G.em = []; G.queue = []; G.blastQ = []; G.flights = 0; clearBoss(); CLUMPS.guest = '';
   G.cut = null; ST.on = false; SH.on = false; SH.leave = false; SH.gift = -1;
 }
 function titleScene() {   // the docking bay: no enemies on the field (what flies past its windows is bayStep's)
@@ -11116,7 +11151,7 @@ Object.assign(window.__swarmfall, { FITTED, HD, HOUND, HOUNDS, MINED, MINES, bod
 Object.assign(window.__swarmfall, { UPX, UPSHOT, upxShoot, upxAsk, upxStep, upxOn, upPic, EAGLE, EAG, EAGLES, eagBombs, eagleAim, launchEagle, RAIL, RLC, RAILS, railFire, railMesh, RELAY, RLY, RELAYS, launchRelay, relayDome, stratOk, updateStrats, clearStrats, startCut });
 Object.assign(window.__swarmfall, { FT, frameNote, frameReset, introDone, introEnd, TURN });
 Object.assign(window.__swarmfall, { rayClock, herdRay, deepAt, FARHERD, GLIM, RAYFALL });
-Object.assign(window.__swarmfall, { CLUMP, CLUMPS, clumpWave, clumpStep, clumpX, clumpFlinch, clumpPlan, clumpRoll, clumpTest, FARMOTH });
+Object.assign(window.__swarmfall, { guestKind, guestStep, guestsDue, CLUMP, CLUMPS, clumpWave, clumpStep, clumpX, clumpFlinch, clumpPlan, clumpRoll, clumpTest, FARMOTH });
 requestAnimationFrame(frame);
 })();
 </script>
