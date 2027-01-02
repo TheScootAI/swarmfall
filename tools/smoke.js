@@ -3815,6 +3815,11 @@ const GROUPS = {
         s.bayClear(); return out; });
       check(/^mite>,mite>,mite>,(wasp|weaver|splitter)$/.test(forms.group) && forms.wall === 'beetle,mite>,mite>,mite>' && forms.file === 'triplet,triplet>,triplet>' && forms.flock === 'moth,moth>,moth>' && forms.streak === 'latcher',
         'its flights: a wasp, weaver or splitter behind a V of mites, a beetle behind a wall of three mites, triplets in a file, three moths together, a latcher streaking alone', JSON.stringify(forms));
+      // head first (the owner: "The wasps should fly face first"): a wasp's model has its sting where the others have their face
+      const face = await page.evaluate(() => new Promise(res => { const s = window.__swarmfall, out = {}, kinds = ['wasp', 'mite', 'lancer', 'moth'], ways = {}; let tries = 0;
+        (function next() { const t = kinds[0]; if (!t || ++tries > 80) { s.bayClear(); return res(out); } s.bayClear(); s.bayFlight('pass', t); const f = s.BAYS.f.find(f => f.on);
+          setTimeout(() => { const head = t === 'wasp' ? 1 : -1, v = Math.hypot(f.vx, f.vy), r = f.g.rotation.z, w = ways[t] = ways[t] || {}; w[Math.sign(f.vx)] = +(head * (-Math.sin(r) * f.vx + Math.cos(r) * f.vy) / v).toFixed(2); if (w[1] != null && w[-1] != null) { out[t] = [w[-1], w[1]]; kinds.shift(); } next(); }, 120); })(); }));
+      check(['wasp', 'mite', 'lancer', 'moth'].every(t => face[t] && face[t].every(c => c > 0.95)), 'what flies past goes head first, to the left and to the right, the wasp too', JSON.stringify(face));
       const glow = await page.evaluate(() => { const s = window.__swarmfall; let n = 0, all = 0; for (const g of [s.BAYS.outside, s.BAYS.ringG]) g.traverse(o => { if (o.isMesh) { all++; if (o.layers.isEnabled(s.GLOW)) n++; } }); return { n, all }; });
       check(glow.all > 4 && glow.n === 0, 'nothing outside the windows glows (a halo would shine through the wall)', JSON.stringify(glow));
       // the labels follow the save; meeting a boss lets no boss outside

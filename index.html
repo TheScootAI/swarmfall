@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-01.949c';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.610e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -8837,7 +8837,7 @@ function bayStep(dt) {
     if (f.type === 'weaver') wyrmLook(g, f.x, -f.y, t, dt, true);
     else if (f.type === 'splitter') coonLook(g, t, 0, 0);
     else if (f.type === 'ray') rayPose(g, t, 1, Math.sin(t * 0.8) * 0.15, 0, Math.atan2(f.vy, f.vx) + Math.PI / 2);
-    else { g.rotation.z = Math.atan2(f.vy, f.vx) + Math.PI / 2; g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back
+    else { g.rotation.z = Math.atan2(f.vy, f.vx) + (f.type === 'wasp' ? -Math.PI / 2 : Math.PI / 2); g.rotation.y = Math.sin(t * 2.6) * (f.type === 'mite' ? 0.55 : 0.3); }   // it faces its way and rocks, never turning its back. A wasp's model has its sting where the others have their face (in play it dives sting first): here it goes head first (the owner)
     if (f.type === 'beetle') beetlePose(g, 1, t); else if (f.type === 'moth') g.rotation.x = mothBeat(g, t);
     const h = g.userData.halo; if (h) ringFace(h, g, t);   // an elite's ring wobbles as in play
   }
