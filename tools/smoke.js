@@ -3289,7 +3289,9 @@ const GROUPS = {
     const lg = await page.locator('#logo').boundingBox(), tapLogo = () => page.touchscreen.tap(lg.x + lg.width / 2, lg.y + lg.height / 2);
     await tapLogo(); await tapLogo(); await tapLogo(); await page.waitForTimeout(3200); await tapLogo(); await tapLogo();   // three taps, a pause, two more: not five together
     check(await page.isHidden('#scrDebug'), 'test bench: stays hidden from ordinary taps on the title');
-    await page.waitForTimeout(3200); for (let i = 0; i < 5; i++) await tapLogo();
+    // (nothing is drawn while it taps: at a phone's resolution software drawing takes about 0.7 s a tap, so five real taps here could run past the three seconds)
+    const drawing = on => page.evaluate(on => { const P = WebGL2RenderingContext.prototype, K = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'], was = window.__drew || (window.__drew = K.map(k => P[k])); K.forEach((k, i) => { P[k] = on ? was[i] : () => {}; }); }, on);
+    await page.waitForTimeout(3200); await drawing(false); for (let i = 0; i < 5; i++) await tapLogo(); await drawing(true);
     check(await page.isVisible('#scrDebug'), 'test bench: five taps on the title within three seconds open it');
     {   // the hit sound: new or classic, remembered; a button that plays every kind in turn; a table that covers every kind
       const hs = await page.evaluate(() => { const w = window.__swarmfall, b = document.getElementById('dbgHitSound'); return { start: b.textContent, kinds: Object.keys(w.ET).every(k => w.HITSND[k]), other: !!w.HITSND.other, names: Object.keys(w.HITSND) }; });
@@ -3369,14 +3371,14 @@ const GROUPS = {
     const z1 = await zp.page.evaluate(() => { const s = window.__swarmfall; return s.meta.zone; });
     await zp.page.evaluate(() => { const s = window.__swarmfall; s.meta.zone = 2; s.save(); });
     await zp.page.tap('#btnPlay'); await zp.page.waitForTimeout(300);
-    const zc = await zp.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, n: document.querySelectorAll('#zoneList button').length, state: window.__swarmfall.G.state }));
+    const zc = await zp.page.evaluate(() => ({ shown: !document.getElementById('scrZone').hidden, n: document.querySelectorAll('#zoneList button').length, pay: /3 boosters at level 2/.test(document.getElementById('zoneBtn2').textContent) && /\+25% amber/.test(document.getElementById('zoneBtn2').textContent) && window.__swarmfall.ZONES.scrap.slice(0, 6).join(), state: window.__swarmfall.G.state }));
     await zp.page.tap('#zoneBtn2'); await zp.waitFor(x => x.state === 'draft', 15000);
-    for (let k = 0; k < 2; k++) { await zp.page.tap('#cards .card[data-i="0"]'); await zp.page.waitForTimeout(150); }
+    for (let k = 0; k < 3; k++) { await zp.page.tap('#cards .card[data-i="0"]'); await zp.page.waitForTimeout(150); }
     const zs = await zp.waitFor(x => x.state === 'play', 15000);
     const zg = await zp.page.evaluate(() => ({ wave: window.__swarmfall.G.wave, zone: window.__swarmfall.G.zone, test: window.__swarmfall.G.test, last: window.__swarmfall.meta.lastZone }));
     await zp.page.tap('#btnPause'); await zp.page.waitForTimeout(200); await zp.page.tap('#btnQuit'); await zp.waitFor(x => x.state === 'dead', 5000);
     const zd = await zp.page.textContent('#deadStats');
-    check(z1 === 1 && zc.shown && zc.n === 2 && zc.state === 'title' && zg.wave === 14 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones); Zone 2 starts a real run on swarm 14, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
+    check(z1 === 1 && zc.shown && zc.n === 2 && zc.pay === '1,1.25,1.5,1,1.25,1.5' && zc.state === 'title' && zg.wave === 14 && zg.zone === 2 && !zg.test && zg.last === 2 && /Depth bonus0/.test(zd), 'zones: with zone 2 unlocked, Launch shows the zone card (two zones, with its boosters and its bonus amber); Zone 2 starts a real run on swarm 14, remembered, with no depth bonus for the swarms skipped', JSON.stringify({ z1, ...zc, ...zg, zd }));
     // hives: beating the Queen (swarm 37) opens hive 2's zone 1 (swarm 38), and each later zone opens two bosses on
     const hv = await zp.page.evaluate(() => { const s = window.__swarmfall, G = s.G, out = {}; s.meta.zone = 3; G.test = false; G.sim = false; G.wave = 31; s.zoneUnlock && s.zoneUnlock(); out.after30 = s.meta.zone;   // (keys keep the old swarm numbers' names: bosses 5 to 8, now on 31, 37, 43, 49)
       G.wave = 37; s.zoneUnlock(); out.after36 = s.meta.zone; G.wave = 43; s.zoneUnlock(); out.after42 = s.meta.zone; G.wave = 49; s.zoneUnlock(); out.after48 = s.meta.zone;

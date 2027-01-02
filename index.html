@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-02.7717';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.108e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3093,8 +3093,8 @@ const HARDS = { growth: enemyGrowth, mode: () => G.hard ? 'hard' : 'normal', mul
 const ZONES = { hives: 4, every: false, onlyStarted: true };
 ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 3, 4];   // (the owner: "if you start on zone 2 you get to pick 3 boosters instead of 2. And 4 if you start on zone 3")
 // scrapOf: what a run started in that zone gets from every ring it picks up in play (not training pay, a skip or the depth bonus). The owner: "When you start at
-// zone 2 or zone 3 there should be a booster for the amount of scrap that is dropped"; +50% and +100% are my suggestion, to be tried.
-ZONES.scrapOf = [1, 1.5, 2];
+// zone 2 or zone 3 there should be a booster for the amount of scrap that is dropped"; it was +50% and +100% (my suggestion), halved when those starts were given one more booster (the owner: "Since we are giving more firepower reduce the bonus amber in half").
+ZONES.scrapOf = [1, 1.25, 1.5];
 if (ZONES.hives * 3 !== ZONE_N) throw new Error('ZONE_N must be ZONES.hives * 3');
 ZONES.start = []; ZONES.boost = []; ZONES.needs = []; ZONES.picks = []; ZONES.scrap = [];
 for (let i = 0; i < ZONES.hives * 3; i++) { ZONES.start.push(i ? 2 + 12 * i : 1); ZONES.needs.push(2 * i); ZONES.boost.push(ZONES.boostOf[i % 3]); ZONES.picks.push(ZONES.picksOf[i % 3]); ZONES.scrap.push(ZONES.scrapOf[i % 3]); }
