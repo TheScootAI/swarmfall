@@ -3354,7 +3354,7 @@ const GROUPS = {
     await zb.page.tap('#dbgClear'); await zb.page.tap('#dbgZone [data-z="2"]');
     const zw = await zb.page.textContent('#dbgWave'); await zb.page.tap('#dbgGo'); await zb.waitFor(x => x.state === 'draft', 15000);
     const zpk = [];
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 5; k++) {
       const d = await zb.page.evaluate(() => { const s = window.__swarmfall; if (s.G.state !== 'draft' || s.G.draftKind !== 'start') return null; const ids = s.G.cards.map(u => u.id); return { eb: document.getElementById('draftEyebrow').textContent, ids, lv: [...document.querySelectorAll('#cards .lv')].map(x => x.textContent), skip: document.getElementById('btnSkip').hidden, reroll: document.getElementById('btnReroll').hidden, id: ids[0], max: s.UP.find(u => u.id === ids[0]).max }; });
       if (!d) break;
       await zb.page.tap('#cards .card[data-i="0"]'); await zb.page.waitForTimeout(150);
@@ -3362,8 +3362,8 @@ const GROUPS = {
     }
     await zb.waitFor(x => x.state === 'play', 15000);
     const zr = await zb.page.evaluate(() => { const s = window.__swarmfall, by = id => s.UP.find(u => u.id === id); return { wave: s.G.wave, zone: s.G.zone, test: s.G.test, fresh: s.upNext(s.UP.find(u => u.id !== 'patch' && u.id !== 'plate' && !s.G.up[u.id])), dash: s.G.up.dash ? 1 : s.upNext(by('dash')) }; });
-    const pkOk = zpk.length === 2 && zpk.every((d, k) => d.eb === 'Zone 2 · pick ' + (k + 1) + ' of 2' && new Set(d.ids).size === d.ids.length && d.skip && d.reroll && d.got >= Math.min(2, d.max));
-    check(zw.startsWith('Swarm 14') && pkOk && zr.wave === 14 && zr.zone === 2 && zr.test && zr.fresh === 1 && zr.dash === 1, 'zones: the bench\'s Zone 2 chip starts a test run with two starting picks (three different boosters each, no Skip or Reroll, each picked at level 2, capped at its top), then swarm 14; a booster picked later goes in at level 1', JSON.stringify({ zw, zpk, ...zr }));
+    const pkOk = zpk.length === 3 && zpk.every((d, k) => d.eb === 'Zone 2 · pick ' + (k + 1) + ' of 3' && new Set(d.ids).size === d.ids.length && d.skip && d.reroll && d.got >= Math.min(2, d.max));
+    check(zw.startsWith('Swarm 14') && pkOk && zr.wave === 14 && zr.zone === 2 && zr.test && zr.fresh === 1 && zr.dash === 1, 'zones: the bench\'s Zone 2 chip starts a test run with three starting picks (three different boosters each, no Skip or Reroll, each picked at level 2, capped at its top), then swarm 14; a booster picked later goes in at level 1', JSON.stringify({ zw, zpk, ...zr }));
     await zb.page.context().close();
     const zp = await open('?gfx=low&intro=off&sim=off&prologue=off');
     const z1 = await zp.page.evaluate(() => { const s = window.__swarmfall; return s.meta.zone; });
@@ -3381,7 +3381,7 @@ const GROUPS = {
     const hv = await zp.page.evaluate(() => { const s = window.__swarmfall, G = s.G, out = {}; s.meta.zone = 3; G.test = false; G.sim = false; G.wave = 31; s.zoneUnlock && s.zoneUnlock(); out.after30 = s.meta.zone;   // (keys keep the old swarm numbers' names: bosses 5 to 8, now on 31, 37, 43, 49)
       G.wave = 37; s.zoneUnlock(); out.after36 = s.meta.zone; G.wave = 43; s.zoneUnlock(); out.after42 = s.meta.zone; G.wave = 49; s.zoneUnlock(); out.after48 = s.meta.zone;
       out.labels = [3, 4, 5, 6].map(s.zoneLabel); out.starts = [4, 5, 6, 7].map(z => s.ZONES.start[z - 1]); out.picks = [4, 5, 6].map(z => s.ZONES.picks[z - 1] + '/' + s.ZONES.boost[z - 1]); return out; });
-    check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '38,50,62,74' && hv.picks.join() === '0/1,2/2,3/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 38), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
+    check(hv.after30 === 3 && hv.after36 === 4 && hv.after42 === 4 && hv.after48 === 5 && hv.labels.join() === 'Zone 3,Hive 2 · Zone 1,Hive 2 · Zone 2,Hive 2 · Zone 3' && hv.starts.join() === '38,50,62,74' && hv.picks.join() === '0/1,3/2,4/3', 'hives: beating the Queen opens hive 2 zone 1 (swarm 38), later zones open two bosses on, each hive runs its zones like the first', JSON.stringify(hv));
     await zp.page.context().close();
     // ---- hard mode: the bench's Mode switch; ordinary enemies grow with the swarm only in hard mode ----
     const hm = await open('?gfx=low&intro=off&sim=off&prologue=off&debug');

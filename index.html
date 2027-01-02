@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-02.cf90';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.7717';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3089,9 +3089,9 @@ const HARD = { unlock: 5 };   // bosses destroyed in one real run to unlock it: 
 const enemyGrowth = (n, k) => k <= 0 ? 1 : 1 + k * ((1 + 0.05 * (n - 1)) * Math.pow(1.3, Math.floor(n / 12)) - 1);
 const HARDS = { growth: enemyGrowth, mode: () => G.hard ? 'hard' : 'normal', mul: n => enemyGrowth(n, MODES[G.hard ? 'hard' : 'normal'].toughness) };
 // Zones come three to a hive (the owner: "After you beat the queen, you are technically done with a hive. So you should be able to start at hive 2 zone 1 and then get to hive 2 zone 2 etc. so you can keep getting new check point to start from."):
-// a zone is 12 swarms (two bosses), the six bosses make a hive, and beating the Queen opens hive 2's zone 1 (swarm 38), and so on up to `hives` hives. Every hive runs its zones like the first: zone 1 plain, zone 2 two picks at level 2, zone 3 three picks at level 3.
+// a zone is 12 swarms (two bosses), the six bosses make a hive, and beating the Queen opens hive 2's zone 1 (swarm 38), and so on up to `hives` hives. Every hive runs its zones like the first: zone 1 plain, zone 2 three picks at level 2, zone 3 four picks at level 3.
 const ZONES = { hives: 4, every: false, onlyStarted: true };
-ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 2, 3];
+ZONES.boostOf = [1, 2, 3]; ZONES.picksOf = [0, 3, 4];   // (the owner: "if you start on zone 2 you get to pick 3 boosters instead of 2. And 4 if you start on zone 3")
 // scrapOf: what a run started in that zone gets from every ring it picks up in play (not training pay, a skip or the depth bonus). The owner: "When you start at
 // zone 2 or zone 3 there should be a booster for the amount of scrap that is dropped"; +50% and +100% are my suggestion, to be tried.
 ZONES.scrapOf = [1, 1.5, 2];

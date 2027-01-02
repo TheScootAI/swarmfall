@@ -116,7 +116,7 @@ const VIEWS = [
   { on: 'offer', pics: [['draft-mid', () => { __m.rich(); __m.cards('rapid', 'toot', 'cluster'); __m.draft(10, { rapid: 1, shield: 1, velocity: 2, drone: 1, pierce: 1 }); }, () => __m.has('scrDraft', 'Level 1 → 2', 'Common', 'Rare', 'Prototype') && __m.has('btnReroll', '2 left')],
     ['draft-mid-end', () => { __m.scroll('scrDraft', 1); __m.step(2); }, () => __m.has('draftLoadout', 'Rapid Feed')]] },
   { on: 'offer', pics: [['draft-long', () => { __m.rich(); __m.cards('twin', 'arc', 'emp'); __m.draft(34, LONGUP); }, () => __m.has('draftLoadout', 'Time Dilation', 'Cluster') && __m.fits()]] },
-  { on: 'offer', pics: [['draft-zone', () => { __m.rich(); __m.cards('heavy', 'sentry', 'nova'); __m.click('btnPlay'); __m.click('zoneBtn3'); __m.to('draft', 60, s => s.G.state === 'draft'); __m.step(5); }, () => __m.has('draftEyebrow', 'pick 1 of 3') && !__m.vis('btnSkip')]] },
+  { on: 'offer', pics: [['draft-zone', () => { __m.rich(); __m.cards('heavy', 'sentry', 'nova'); __m.click('btnPlay'); __m.click('zoneBtn3'); __m.to('draft', 60, s => s.G.state === 'draft'); __m.step(5); }, () => __m.has('draftEyebrow', 'pick 1 of 4') && !__m.vis('btnSkip')]] },
   { on: 'offer', pics: [['station-docked-new', () => { __m.after(1, { rapid: 1, heavy: 1 }, 86); __m.step(5); }, () => __m.has('stTitle', 'New module') && __m.vis('btnUndock')],
     ['draft-boss', () => { __m.cards('crit', 'beam', 'orb'); __m.click('btnUndock'); __m.step(5); }, () => __m.has('draftEyebrow', 'rare booster') && __m.has('cards', 'Laser Drone')]] },
   { on: 'offer', pics: [['station-docked-none', () => { __m.rich(); __m.after(4, LONGUP, 240); __m.step(5); }, () => __m.has('stTitle', 'Nothing new') && __m.vis('btnUndock')]] },
