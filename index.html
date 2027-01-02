@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-02.108e';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.651d';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -3054,7 +3054,7 @@ const ET = {
   // span: from its middle to a wing tip. scrap 2 is certain, whatever SCRAP_RATE takes off.
   ray: { hp: 120, r: 14, scrap: 2, col: [0.16, 0.78, 0.74], blink: 0.18, span: 53, hull: [[0, 0.2, 20.7, 13, -0.3, 16.7], [13, -0.3, 16.7, 33, -1.8, 10], [33, -1.8, 10, 50, 3.5, 3]] },
   // The moth, a small sister of the Swarm Queen, met only on a moth swarm (CLUMP.on), where its health and its amber are CLUMP's. Its colour is its wing dust.
-  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, tinder: 3, col: [0.93, 0.86, 1] },   // tinder: fire (the Fire Drone's, the Flame Cloud's and what the Laser Drone set alight) does this many times its damage (the owner: "Moths should take more damage from flames")
+  moth: { hp: 30, r: 12, speed: 150, scrap: 0.4, tinder: 3, volt: 0.75, col: [0.93, 0.86, 1] },   // tinder: fire (the Fire Drone's, the Flame Cloud's and what the Laser Drone set alight) does this many times its damage (the owner: "Moths should take more damage from flames"). volt: electricity (the Arc Caster, the Arc Coil, Ball Lightning) does this share of its damage (the owner: "Have moths have a 25% reduction in damage from electricity. The arc stuff murders them in their clumps")
   boss: { hp: 950, r: 34, col: [1, 0.31, 0.55], boss: true },      // the Hive Core
   cube: { hp: 1000, r: 36, col: [1, 0.6, 0.2], boss: true },        // the Cubecoon: hp is all of its pieces together
   warden: { hp: 840, r: 34, col: [1, 0.25, 0.4], boss: true },     // the Beam Warden
@@ -4008,7 +4008,7 @@ const CODEX = {
       beat: 'Leave the lane as soon as the thin line appears. Destroying it cuts the beam off instantly. No more than two charge or fire at the same time.' },
     moth: { where: 'Swarm ' + CLUMP.on[0] + ' is theirs alone. There is no formation: clumps of 6 to 8 come in at the top, wind down the screen and leave at the bottom, two or three clumps at a time and about ten in all. Now and then one flies by on its own. They come in three sizes, and two or three big ones lead every clump. Many more fly far below you: those are out of reach, and harmless. On the swarms just before and after it, one clump flies through beside the usual enemies, and on the ones before and after those, three or four moths on their own.', hp: () => CLUMP.hp, more: () => [[0, 2].map((k, i) => (i ? 'big' : 'Small') + ' one ' + codexHits(ET.moth.hp * CLUMP.hp * CLUMP.sizes[k].hp, CLUMP.on[0])).join(', ') + ' hits'], scrap: '1 in 20, 1 in 3 from a big one',
       threat: 'It rams you if you are in its way, but it does not turn to come after you. Now and then one spreads its wings flat, its four eye spots light up, and it fires three slow balls in a fan at where you are, still flying on. It is often the big one. Never more than two do it at once, and only in the upper half of the screen.',
-      beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. Moths burn easily: fire of any kind does three times its usual damage to them. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
+      beat: 'There is always a clear way between the clumps: find it early and let them stream past. Shoot the one that spreads its wings before it fires. Moths burn easily: fire of any kind does three times its usual damage to them, and lightning a quarter less. The last of a clump you clear whole leaves amber, up to ten pieces in the swarm. What gets past you does not come back, and the swarm ends when the last clump has gone by.' },
   },
   boss: {
     boss: { where: 'The whole swarm is just the core. It sweeps side to side near the top and cycles through four attacks.', stats: ['Hits to destroy 95', 'Amber 14', 'Repair always'],
@@ -7298,7 +7298,7 @@ function updateArc(dt) {
     arcRun.length = 0; arcRun.push(i < 0 ? arcFrom : arcPts[i], arcPts[i + 1]); if (i + 2 < arcPts.length) arcRun.push(arcPts[i + 2]);
     zapFx(arcRun, 0.2);
   }
-  for (const e of arcPts) { burst(e.x, e.y, HIT_RGB, 8, 150, 0.3); damageEnemy(e, S.dmg * ARC.dmg[lv - 1]); }
+  for (const e of arcPts) { burst(e.x, e.y, HIT_RGB, 8, 150, 0.3); damageEnemy(e, S.dmg * ARC.dmg[lv - 1] * (e.def.volt || 1)); }
   flash(arcPts[0].x, arcPts[0].y, 90000); SFX.arc(); P.arcT = ARC.every[lv - 1];
 }
 function updateLaser(dt) {
@@ -7768,7 +7768,7 @@ function orbZap(c) {   // one arc: it strikes the nearest thing in reach, then (
     for (const m of G.em) { if (m.dead || m.wide > 0) continue; const d = Math.hypot(m.x - c.x, m.y - c.y); if (d < bd) { bd = d; best = m; missile = true; } }
     if (!best) break;
     orbAt.x = c.x; orbAt.y = c.y; orbPts[0] = orbAt; orbPts[1] = best; zapFx(orbPts, 0.2); zapFx(orbPts, 0.2); burst(best.x, best.y, HIT_RGB, 5, 130, 0.28);
-    if (missile) popMissile(best, false); else { best.orbTag = id; damageEnemy(best, S.dmg * ORB.dmg[lv - 1]); }
+    if (missile) popMissile(best, false); else { best.orbTag = id; damageEnemy(best, S.dmg * ORB.dmg[lv - 1] * (best.def.volt || 1)); }
     n++; ORBS.hits++; if (!missile) { if (best.dead) ORBS.kills++; if (best.def.boss) ORBS.boss++; }
   }
   if (n) { flash(c.x, c.y, 50000); SFX.orbZap(); }
@@ -7864,7 +7864,7 @@ function onHit(b, e) {
   if (S.chain > 0 && Math.random() < COIL.chance * S.chain) {
     const pts = [e]; let from = e;
     for (let i = 0; i < COIL.to; i++) { const t = nearest(from.x, from.y, pts, 120); if (!t) break; pts.push(t); from = t; }
-    if (pts.length > 1) { zapFx(pts); for (let i = 1; i < pts.length; i++) damageEnemy(pts[i], b.dmg * COIL.dmg); }
+    if (pts.length > 1) { zapFx(pts); for (let i = 1; i < pts.length; i++) damageEnemy(pts[i], b.dmg * COIL.dmg * (pts[i].def.volt || 1)); }
   }
   if (b.pierce > 0) { b.pierce--; (b.hit || (b.hit = [])).push(e); }
   else if (b.rico > 0) {

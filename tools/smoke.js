@@ -2855,6 +2855,14 @@ const GROUPS = {
         __step(60, () => { P.fireT = 9; P.inv = 9; e[f] = 2; }); out[f].push(+((hp - e.hp) / (f === 'burn' ? hp : S.dmg)).toFixed(3)); if (f === 'burn' && k === K) { __step(900, () => { P.fireT = 9; P.inv = 9; e.burn = 2; if (e.y > 400) e.y = 100; }); out.floor = +(e.hp / e.maxHp).toFixed(3); out.alive = !e.dead; } e.dead = true; }
       D.tinder = K; return out; });
     check(fire.K === 3 && fire.wasp === 1 && ['sear', 'burn', 'lit'].every(f => fire[f][0] > 0.03 && Math.abs(fire[f][1] / fire[f][0] - 3) < 0.15) && fire.floor === 0.1 && fire.alive, 'fire does a moth three times its usual damage: the Fire Drone\'s, the Flame Cloud\'s and the Laser Drone\'s; the Flame Cloud still never finishes it off', JSON.stringify(fire));
+    // electricity hurts it a quarter less (the owner), from each of the three that do electric damage, and nothing else so
+    const volt = await page.evaluate(() => { const s = window.__swarmfall, { G, P, S } = s, D = s.ET.moth, K = D.volt, out = { K, others: Object.keys(s.ET).filter(k => s.ET[k].volt).join(), arc: [], orb: [], chain: [] };
+      for (const f of ['arc', 'orb', 'chain']) for (const k of [1, K]) { D.volt = k; s.DBG.moth = 0; __go(3); G.god = true; for (const e of G.enemies) s.despawn(e); G.queue.length = 0; G.flights = 0; G.up = { [f]: 1 }; s.recalc(); G.pb.length = 0;
+        const e = s.mothJoin(P.x, P.y - 110, {}); e.hp = e.maxHp = 1e5; let dmg = S.dmg, near = null; P.arcT = P.orbT = 0;
+        if (f === 'chain') { S.chain = 5; near = s.mothJoin(P.x, P.y - 200, {}); near.hp = near.maxHp = 1e5; P.fireT = 9; __step(1); G.pb.push({ x: near.x, y: near.y + 20, vx: 0, vy: -600, dmg: dmg, pierce: 0, rico: 0, crit: false, kind: 0, hit: null, dead: false }); }
+        __step(240, () => { P.fireT = 9; P.inv = 9; if (e.y > P.y - 60) e.y = P.y - 110; return e.hp < 1e5; }); out[f].push(+((1e5 - e.hp) / dmg).toFixed(3)); e.dead = true; if (near) near.dead = true; }
+      D.volt = K; return out; });
+    check(volt.K === 0.75 && volt.others === 'moth' && ['arc', 'orb', 'chain'].every(f => volt[f][0] > 0.5 && Math.abs(volt[f][1] / volt[f][0] - 0.75) < 0.01), 'electricity does a moth a quarter less damage: the Arc Caster\'s, Ball Lightning\'s and the Arc Coil\'s', JSON.stringify(volt));
     check(hit.after < hit.hp0 && hit.miss === hit.after && hit.dead && hit.kills === 1 && (hit.dust === null || hit.dust > 10), 'a moth can be hit (and missed) and destroyed: a kill, in a puff of wing dust', JSON.stringify(hit));
     check(hit.plain && hit.flash && hit.back, 'a hit flashes the moth (its own flash material, since its wings morph) and its paint comes back', JSON.stringify({ plain: hit.plain, flash: hit.flash, back: hit.back }));
     check(hit.elite, 'an elite moth has an elite\'s health', JSON.stringify(hit));
