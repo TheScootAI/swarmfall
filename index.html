@@ -1076,7 +1076,7 @@ var TURN = (function () {
 <script>
 (() => {
 'use strict';
-const BUILD = '2027-01-02.1550';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
+const BUILD = '2027-01-02.cf90';   // the build stamp, written by `node tools/stamp.js` before every push to main (a date and a hash of this page); checkBuild() compares it with a fresh copy of the page
 const GEM = '<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="Amber"><use href="#i-gem"/></svg>', gem = words => String(words).replace(/◆ ?/g, GEM);   // the one place the money's mark is made: a ◆ in the game's words becomes it (they go into the page as HTML)
 const $ = id => document.getElementById(id);
 if (!window.THREE) { $('nogl').hidden = false; return; }
@@ -10271,7 +10271,7 @@ const INTRO_TEXT = {
   ray: ['A peaceful giant. Its herd comes from behind, passes under you and swims on.', 'It pays well. When the end of its tail curls up and glows red, a stinger is coming, or a missile from a big one: step aside.'],
   triplet: ['Breaks into three when it leaves the formation.', 'Shoot it while it sits and it never splits.'],
   lancer: ['Charges up, then fires a laser down the whole screen.', 'A thin red line shows the lane first. Leave it.'],
-  moth: ['Flies past you in clumps, and never comes back.', 'When one spreads its wings and its eye spots glow, three shots are coming: hit it first, or step aside.'],
+  moth: ['Flies past you, alone or in a clump, and never comes back.', 'When one spreads its wings and its eye spots glow, three shots are coming: hit it first, or step aside.'],
   latcher: ['It comes round your side, clamps on and blows up 1.5 seconds later.', 'Shake it off: flick left and right, or slam into the edge.'],
   boss: ['Sweeps across the top, firing fans and rings of shots, missiles and ships.', 'It attacks faster when it is badly hurt.'],
   cube: ['Fires squares of shots. Breaks in two, then four.', 'Step round the squares. The last piece glows: shoot it once that fades.'],
